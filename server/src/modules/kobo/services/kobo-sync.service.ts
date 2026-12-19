@@ -1000,6 +1000,9 @@ export class KoboSyncService {
     if (scopes.length === 0) return new Map();
 
     const libraryIds = accessibleLibraryIds ?? (await this.db.select({ id: schema.libraries.id }).from(schema.libraries)).map((row) => row.id);
+    // A superuser (no library list) is not filtered, as in buildEligibleBooksWhereClause. Everyone else's scope
+    // rules, series gaps included, are judged only on the books their content filters let them see.
+    const contentFilters = accessibleLibraryIds === null ? undefined : await this.contentFilterRepository.findByUserId(userId);
 
     const matches = await Promise.all(
       scopes.map(async (scope): Promise<[number, SmartScopeMatch]> => {
@@ -1009,7 +1012,12 @@ export class KoboSyncService {
         if (!scope.filter) {
           return [scope.id, { name: scope.name, bookIds: [], where: undefined }];
         }
-        const where = this.queryBuilder.buildWhere(scope.filter as GroupRule, { accessibleLibraryIds: libraryIds, userId, timeZone });
+        const where = this.queryBuilder.buildWhere(scope.filter as GroupRule, {
+          accessibleLibraryIds: libraryIds,
+          userId,
+          timeZone,
+          ...(contentFilters ? { contentFilters } : {}),
+        });
         const bookIds = await this.fetchSmartScopeBookIds(where);
         return [scope.id, { name: scope.name, bookIds, where }];
       }),

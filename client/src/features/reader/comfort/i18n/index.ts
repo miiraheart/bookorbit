@@ -1,35 +1,15 @@
-import { effectScope, watch, type WritableComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_LOCALE, type Locale } from '@bookorbit/types'
-import { i18n, type MessageSchema } from '@/i18n'
-import { compileIcuCatalog } from '@/i18n/icu'
 import { EN } from './en'
 import { FR } from './fr'
+import { featureCatalog, frenchOrEnglish } from '@/i18n/feature-catalog'
 
 export const READER_COMFORT_ROOT = 'readerComfort'
 
-function catalogFor(locale: string) {
-  return { [READER_COMFORT_ROOT]: locale.toLowerCase().startsWith('fr') ? FR : EN }
-}
+const catalog = featureCatalog(frenchOrEnglish(READER_COMFORT_ROOT, EN, FR))
 
-export function mergeReaderComfortMessages(locale: Locale): void {
-  i18n.global.mergeLocaleMessage(locale, compileIcuCatalog(catalogFor(locale), locale) as unknown as MessageSchema)
-}
+export const mergeReaderComfortMessages = catalog.merge
 
-let installed = false
-
-/**
- * Merges after every locale switch: a catalog loads before its locale activates, so the merge lands on
- * top of it. The watcher lives in its own scope: inside the first component's, it would stop with it.
- */
-export function installReaderComfortMessages(): void {
-  if (installed) return
-  installed = true
-  mergeReaderComfortMessages(DEFAULT_LOCALE)
-  effectScope(true).run(() => {
-    watch(() => (i18n.global.locale as WritableComputedRef<Locale>).value, mergeReaderComfortMessages, { immediate: true })
-  })
-}
+export const installReaderComfortMessages = catalog.install
 
 /** `t` for this feature's strings: `ct('aids.ruler')`. */
 export function useComfortI18n() {

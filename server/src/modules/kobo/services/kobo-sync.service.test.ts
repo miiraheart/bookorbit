@@ -1192,7 +1192,7 @@ describe('KoboSyncService', () => {
 
     const tags = await (service as any).buildTagItems(9, new Set([10, 22]), new Map());
 
-    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filter, { accessibleLibraryIds: [1, 2], userId: 9, timeZone: 'UTC' });
+    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filter, { accessibleLibraryIds: [1, 2], userId: 9, timeZone: 'UTC', contentFilters: [] });
     expect(tags).toHaveLength(1);
     expect(tags[0]).toEqual(
       expect.objectContaining({
@@ -1227,6 +1227,27 @@ describe('KoboSyncService', () => {
     ]);
   });
 
+  it("judges a synced smart scope's rules (series gaps included) only on the books her content filters let her see", async () => {
+    const db = makeDb({ select: [[{ id: 10 }], [{ id: 10 }]] });
+    const filter = { type: 'group', join: 'AND', rules: [] };
+    smartScopeService.findKoboSyncScopes.mockResolvedValue([{ id: 5, name: 'Gaps', filter, syncToKobo: true }]);
+    const hideTag9 = { includeTagIds: [], includeGenreIds: [], excludeTagIds: [9], excludeGenreIds: [] };
+    contentFilterRepository.findByUserId.mockResolvedValue(hideTag9);
+    queryBuilder.buildWhere.mockReturnValue('WHERE_CLAUSE');
+    const service = makeService(db);
+
+    await (service as any).getSyncedSmartScopeMatches(9, [1], 'UTC');
+    expect(queryBuilder.buildWhere).toHaveBeenLastCalledWith(filter, {
+      accessibleLibraryIds: [1],
+      userId: 9,
+      timeZone: 'UTC',
+      contentFilters: hideTag9,
+    });
+
+    await (service as any).getSyncedSmartScopeMatches(9, null, 'UTC');
+    expect(queryBuilder.buildWhere).toHaveBeenLastCalledWith(filter, { accessibleLibraryIds: [10], userId: 9, timeZone: 'UTC' });
+  });
+
   it('getSyncedSmartScopeMatches resolves multiple scopes independently, keyed by scope id', async () => {
     const db = makeDb({ select: [[{ id: 10 }], [{ id: 20 }, { id: 21 }]] });
     const filterA = { type: 'group', join: 'AND', rules: [] };
@@ -1240,8 +1261,18 @@ describe('KoboSyncService', () => {
 
     const matches = await (service as any).getSyncedSmartScopeMatches(9, [1], 'America/New_York');
 
-    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filterA, { accessibleLibraryIds: [1], userId: 9, timeZone: 'America/New_York' });
-    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filterB, { accessibleLibraryIds: [1], userId: 9, timeZone: 'America/New_York' });
+    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filterA, {
+      accessibleLibraryIds: [1],
+      userId: 9,
+      timeZone: 'America/New_York',
+      contentFilters: [],
+    });
+    expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filterB, {
+      accessibleLibraryIds: [1],
+      userId: 9,
+      timeZone: 'America/New_York',
+      contentFilters: [],
+    });
     expect(matches.get(1)).toEqual({ name: 'Scope A', bookIds: [10], where: 'WHERE_CLAUSE' });
     expect(matches.get(2)).toEqual({ name: 'Scope B', bookIds: [20, 21], where: 'WHERE_CLAUSE' });
   });
