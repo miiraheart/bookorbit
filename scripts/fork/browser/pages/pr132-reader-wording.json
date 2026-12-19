@@ -1,0 +1,19 @@
+{
+  "name": "pr132-reader-wording",
+  "note": "Screen queue row BO-fork-reader-controls-a11y-2 (bead 3ku): Settings > Ebook with the font list, named by its label.",
+  "pages": [
+    {
+      "name": "ebook-settings-font",
+      "path": "/settings/reader/ebook",
+      "waitFor": "select",
+      "steps": [
+        {
+          "scrollTo": "select[aria-labelledby]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    }
+  ]
+}
