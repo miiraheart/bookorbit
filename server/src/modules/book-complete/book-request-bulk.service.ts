@@ -19,7 +19,9 @@ import type {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { isDependencyOutage } from '../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { withDeadline } from '../../common/utils/with-deadline.utils';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
 import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service';
@@ -47,6 +49,8 @@ const BULK_POLL_MS = 3_000;
 export const BULK_RETRY_MS = 60_000;
 /** How many times one book is tried after an unexpected failure before it is closed, so a bad book never holds the queue. */
 export const BULK_ITEM_ATTEMPTS = 3;
+/** How long reading a batch's progress for its end-of-batch line may take before the queue goes on without it. */
+export const BULK_PROGRESS_DEADLINE_MS = 10_000;
 /** What the batch owner reads for such a book: the error itself only goes to the log. */
 export const BULK_ITEM_FAILED_MESSAGE = 'This book could not be asked for. Try again later.';
 
@@ -181,13 +185,21 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    */
   private async logBatchEnd(batch: BulkBatchRow): Promise<void> {
     let progress: Awaited<ReturnType<BookRequestBulkRepository['batchProgress']>>;
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), BULK_PROGRESS_DEADLINE_MS);
     try {
-      progress = await this.repository.batchProgress(batch.id);
+      progress = await withDeadline(
+        Promise.resolve(this.repository.batchProgress(batch.id)),
+        deadline.signal,
+        () => new Error(`batch progress not read within ${BULK_PROGRESS_DEADLINE_MS} ms`),
+      );
     } catch (error) {
       this.logger.warn(
         `[book_request.bulk] [fail] batchId=${batch.id} durationMs=${this.now() - batch.createdAt.getTime()} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - batch progress not read, end of batch not logged`,
       );
       return;
+    } finally {
+      clearTimeout(timer);
     }
     const { open, stoppedReason } = progress;
     if (open > 0) return;
@@ -197,10 +209,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   /**
-   * One book. A refusal from the request service closes it with that refusal. Anything else is
-   * tried again through the queue's own retry, up to a few times, then closed with a plain message
-   * and whatever requests it had already made, so a bad book never holds the queue for long. The
-   * count lives in memory: a restart gives each book its tries again.
+   * One book. A refusal from the request service closes it with that refusal. The database or a
+   * service being out of reach is not the book's fault: the queue rests and tries the same book
+   * again, for as long as the outage lasts, without counting it. Anything else is tried again
+   * through the queue's own retry, up to a few times, then closed with a plain message and whatever
+   * requests it had already made, so a bad book never holds the queue for long. The count lives in
+   * memory: a restart gives each book its tries again.
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
@@ -221,6 +235,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         await this.finishFailed(batch, item, cause.message.slice(0, 300));
         this.forget(item.id);
         return [];
+      }
+      if (isDependencyOutage(cause)) {
+        this.logger.warn(
+          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - a dependency is out of reach, bulk item kept for when it is back`,
+        );
+        throw error;
       }
       const tries = (this.attempts.get(item.id) ?? 0) + 1;
       if (tries < BULK_ITEM_ATTEMPTS) {

@@ -7,6 +7,7 @@ import {
   BULK_ITEM_FAILED_MESSAGE,
   BULK_MAX_WAIT_MS,
   BULK_MIN_GAP_MS,
+  BULK_PROGRESS_DEADLINE_MS,
   BULK_RETRY_MS,
   BookRequestBulkService,
 } from './book-request-bulk.service';
@@ -261,6 +262,43 @@ describe('BookRequestBulkService', () => {
       ['failed', BULK_ITEM_FAILED_MESSAGE],
     ]);
     expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
+  });
+
+  it('keeps a book through an outage of the database or a service, however long, and asks for it once it is back', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, requests, items, sleeps } = setup({ searchMs: 1 });
+    const outage = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
+    for (let down = 0; down < BULK_ITEM_ATTEMPTS + 3; down++) requests.checkAvailability.mockRejectedValueOnce(outage);
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+    expect(sleeps.filter((ms) => ms === BULK_RETRY_MS)).toHaveLength(BULK_ITEM_ATTEMPTS + 3);
+    expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+    vi.restoreAllMocks();
+  });
+
+  it('goes on with the next book when reading the batch progress hangs', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const { service, repository, items } = setup({ searchMs: 1 });
+      repository.batchProgress.mockReturnValue(new Promise(() => {}));
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      const run = service.kick();
+
+      await vi.advanceTimersByTimeAsync(BULK_PROGRESS_DEADLINE_MS * 3);
+      await run;
+
+      expect(items.map((item) => item.status)).toEqual(['done', 'done']);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it('closes a book the request service refuses at once, with that refusal', async () => {
