@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EPUB_FONT_SIZE_MAX, EPUB_FONT_SIZE_MIN } from '@bookorbit/types'
 import { BookOpen, Columns2, RectangleVertical, ScrollText } from '@lucide/vue'
@@ -20,6 +20,9 @@ const { ct } = useComfortI18n()
 
 const state = computed(() => props.controller.state.value)
 const comfort = computed(() => props.controller.comfort.value)
+
+const layoutForcedId = useId()
+const layoutForced = computed(() => props.controller.flowForced.value)
 
 const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 
@@ -69,14 +72,19 @@ function setFlow(value: string) {
             :options="pagesOptions"
             :model-value="state.maxColumnCount >= 2 ? '2' : '1'"
             :aria-label="ct('readAlong.pageLayout')"
+            :aria-describedby="layoutForced ? layoutForcedId : undefined"
             @update:model-value="setPages"
           />
           <ReaderSegmentedControl
             :options="flowOptions"
             :model-value="state.flow"
             :aria-label="t('reader.settings.readingFlow')"
+            :aria-describedby="layoutForced ? layoutForcedId : undefined"
             @update:model-value="setFlow"
           />
+          <p v-if="layoutForced" :id="layoutForcedId" data-layout-forced class="text-xs text-muted-foreground">
+            {{ ct('readAlong.layoutForced', { switch: ct('readAlong.scrolledView') }) }}
+          </p>
         </div>
       </div>
     </template>

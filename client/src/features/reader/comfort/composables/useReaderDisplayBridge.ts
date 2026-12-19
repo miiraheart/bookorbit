@@ -14,6 +14,8 @@ export interface ReaderDisplayController {
   updateLook: (patch: Partial<ReaderState>) => void
   updateComfort: (patch: Partial<EpubComfortSettings>) => void
   applyPreset: (id: ComfortPresetId) => void
+  /** Read-along shows the book scrolled, so the page layout choice applies only once it stops. */
+  flowForced: ComputedRef<boolean>
 }
 
 const controller = shallowRef<ReaderDisplayController | null>(null)

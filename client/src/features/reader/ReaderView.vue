@@ -33,6 +33,7 @@ import { useTtsPosition } from '@/features/tts/composables/useTtsPosition'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
+import { useMiniPlayerClearance } from './media-overlay/composables/useMiniPlayerSpace'
 import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import {
@@ -101,6 +102,10 @@ const trackingEnabled = computed(() => !isPeekMode.value)
 const isTtsAvailable = normalizedFileFormat === 'epub'
 
 const containerRef = ref<HTMLElement | null>(null)
+/** The book keeps its last line above the read-along mini player. */
+const bookAreaRef = ref<HTMLElement | null>(null)
+const playerClearance = useMiniPlayerClearance(bookAreaRef)
+const bookAreaStyle = computed(() => (playerClearance.value > 0 ? { bottom: `${playerClearance.value}px` } : undefined))
 const showSidebar = ref(false)
 const showSettings = ref(false)
 const showSearch = ref(false)
@@ -1477,6 +1482,7 @@ onUnmounted(() => {
             :toolbar-pinned="isPinned"
             :comfort="readerComfort.comfort.value"
             :has-read-along="isMediaOverlayAvailable"
+            :flow-forced="readerComfort.flowForced.value"
             @update-comfort="readerComfort.updateComfort"
             @preset="readerComfort.applyPreset"
             @update="applyUpdate"
@@ -1505,8 +1511,8 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned }">
-        <div ref="containerRef" class="absolute inset-0" />
+      <div class="relative min-h-0 flex-1" ref="bookAreaRef" :class="{ 'mt-3': isPinned }">
+        <div ref="containerRef" class="absolute inset-0" :style="bookAreaStyle" />
         <Transition name="bookmark-fade">
           <div v-if="bookmarks.isCurrentCfiBookmarked.value" class="pointer-events-none absolute start-8 top-0 z-30" aria-hidden="true">
             <div class="h-14 w-7 bg-primary" style="clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)" />

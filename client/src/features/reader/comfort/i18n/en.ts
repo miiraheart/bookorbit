@@ -72,6 +72,7 @@ export const EN = {
     followUpper: 'In the top third',
     scrolledView: 'Use scrolled view while reading along',
     scrolledViewHint: 'Keeps the narrated line in place. Your page layout comes back when read-along stops.',
+    layoutForced: 'Shown scrolled while reading along. This layout comes back when read-along stops, or turn off “{switch}”.',
     lyrics: 'Lyrics mode',
     lyricsHint: 'Shows the chapter sentence by sentence, large, and keeps the one being read in view. Tap a sentence or a word to play from there.',
     lyricsSize: 'Lyrics size',
