@@ -116,8 +116,11 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await french.saveMatch(`gr:${gid(11)}`, gid(11), now, `w${run}1`);
     await french.saveMatch(`gr:${gid(2)}`, gid(2), now, `w${run}2`);
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([{ itemKey: `gr:${gid(2)}`, libraryKey: `isbn:978${run}001` }]);
+    expect(await holdings.checking([gid(2)], since)).toEqual(new Set([gid(2)]));
     await french.saveMatch(`isbn:978${run}001`, null, now, null);
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([]);
+    expect(await holdings.checking([gid(2)], since)).toEqual(new Set());
+    expect(await holdings.checking([gid(2)], new Date(now.getTime() + 1000))).toEqual(new Set([gid(2)]));
   });
 
   it('owns a copy only when the works agree, by edition id or by ISBN, and never a missing copy', async () => {
