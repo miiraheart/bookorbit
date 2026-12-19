@@ -30,6 +30,11 @@ export interface ReadingAidsOptions {
   scrolled: () => boolean
   /** Called after bold word starts were added or removed in a laid-out chapter. */
   onTextChanged?: () => void
+  /**
+   * Called before the text may change; the function it returns is called when it did. Replacing
+   * text nodes moves the renderer's place to the start of the paragraph unless it is put back.
+   */
+  keepPlace?: () => () => void
 }
 
 const MIN_BAND_LINES = 1.4
@@ -217,8 +222,12 @@ export function useReadingAids(options: ReadingAidsOptions) {
   function refresh() {
     let changed = false
     const docs = options.docs()
+    const restorePlace = options.keepPlace?.()
     for (const doc of docs) changed = decorate(doc) || changed
-    if (changed) options.onTextChanged?.()
+    if (changed) {
+      options.onTextChanged?.()
+      restorePlace?.()
+    }
     if (options.comfort().lineFocus) {
       for (const doc of docs) {
         if (options.narrating() || !hasLineFocus(doc)) focus(doc, startingBlock(doc))

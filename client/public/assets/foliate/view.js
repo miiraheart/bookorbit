@@ -863,6 +863,13 @@ export class View extends HTMLElement {
     for (const list of this.#searchResults.values()) for (const item of list) this.deleteAnnotation(item)
     this.#searchResults.clear()
   }
+  // BookOrbit: the reader’s text aids replace text nodes (bold word starts), which leaves the search
+  // marks of a laid-out chapter on removed text: they are drawn again from their CFIs.
+  redrawSearchResults() {
+    for (const { index } of this.renderer.getContents?.() ?? []) {
+      for (const item of this.#searchResults.get(index) ?? []) void this.addAnnotation(item)
+    }
+  }
 
   async initTTS(granularity = 'word', highlight) {
     const doc = this.renderer.getContents()[0].doc

@@ -157,7 +157,27 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     narrating: () => voice.leads(),
     narrated: (doc) => voice.current(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
-    onTextChanged: options.redrawAnnotations,
+    onTextChanged: () => {
+      options.redrawAnnotations()
+      ;(options.foliateView.value as { redrawSearchResults?: () => void } | null)?.redrawSearchResults?.()
+    },
+    keepPlace: () => {
+      type PlaceView = {
+        lastLocation?: { cfi?: string } | null
+        resolveNavigation?: (cfi: string) => { index?: number; anchor?: (doc: Document) => Range | null } | undefined
+      }
+      const view = options.foliateView.value as PlaceView | null
+      const cfi = view?.lastLocation?.cfi
+      return () => {
+        const renderer = options.getRenderer() as (FoliateRenderer & { reanchor?: (anchor: Range) => Promise<void> }) | null
+        if (!cfi || !renderer?.reanchor) return
+        const resolved = view?.resolveNavigation?.(cfi)
+        // Another chapter coming onto the screen: the place belongs to the one leaving.
+        const content = renderer.getContents?.().find((item) => item.index === resolved?.index)
+        const anchor = content?.doc ? resolved?.anchor?.(content.doc) : null
+        if (anchor) void renderer.reanchor(anchor)
+      }
+    },
   })
 
   const follow = useReadAlongFollow({

@@ -210,3 +210,90 @@ describe('line length limit reaches the renderer', () => {
     expect(await pageWidth(null, 'paginated')).toBe('720px')
   })
 })
+
+describe('switching bold word starts on in the middle of a chapter', () => {
+  function mountWithChapter(sectionOnScreen: number) {
+    localStorage.clear()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+    const chapter = document.implementation.createHTMLDocument('')
+    chapter.body.innerHTML = '<p>Several words to embolden here</p>'
+    const place = chapter.createRange()
+    place.setStart(chapter.body.firstChild!.firstChild!, 9)
+    const reanchor = vi.fn<(anchor: Range) => Promise<void>>(async () => {})
+    const renderer = Object.assign(new EventTarget(), {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      getContents: () => [{ index: sectionOnScreen, doc: chapter }],
+      reanchor,
+    })
+    const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
+      index: 2,
+      anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? place : null),
+    }))
+    // The place the view reports moves once the text changed, as the collapsed anchor would make it.
+    const view = Object.assign(new EventTarget(), {
+      get lastLocation() {
+        return { cfi: chapter.querySelector('b') ? 'after' : 'before' }
+      },
+      resolveNavigation,
+      redrawSearchResults: vi.fn<() => void>(),
+    })
+    const goTo = vi.fn<(target: string) => undefined>()
+    const redrawAnnotations = vi.fn<() => void>()
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(45, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(view as never),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations,
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.onChapterLoad(chapter, sectionOnScreen)
+    return { api, wrapper, chapter, place, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
+  }
+
+  it('puts the place read before the change back as a reflow does, not as a move that saves progress', async () => {
+    const { api, wrapper, chapter, place, reanchor, resolveNavigation, goTo, redrawAnnotations, view } = mountWithChapter(2)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    expect(chapter.querySelector('b')).not.toBeNull()
+    expect(resolveNavigation).toHaveBeenCalledWith('before')
+    expect(reanchor).toHaveBeenCalledWith(place)
+    expect(goTo).not.toHaveBeenCalled()
+    expect(redrawAnnotations).toHaveBeenCalled()
+    expect(view.redrawSearchResults).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('leaves the view alone when another chapter is coming onto the screen', async () => {
+    const { api, wrapper, reanchor, goTo } = mountWithChapter(3)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    expect(reanchor).not.toHaveBeenCalled()
+    expect(goTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('leaves the view alone when a setting changes no text', async () => {
+    const { api, wrapper, reanchor } = mountWithChapter(2)
+    api.updateComfort({ lineFocus: true })
+    await nextTick()
+    expect(reanchor).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
