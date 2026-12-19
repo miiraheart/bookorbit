@@ -1,4 +1,5 @@
 import { isPastelAccent } from '@/lib/theme-accent-meta'
+import { parseOklch } from '@/lib/css-color'
 
 export interface BookCoverPalette {
   gradient: string
@@ -53,7 +54,14 @@ function resolveIsDarkFromDocument(): boolean {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
 }
 
+/** Presets' pastels sit at chroma 0.085 to 0.14 and their vivids at 0.16 or more. */
+const PASTEL_CHROMA = 0.15
+
 function resolveTone(accent: string | null): CoverTone {
+  if (accent === 'custom' && typeof document !== 'undefined') {
+    const custom = parseOklch(document.documentElement.style.getPropertyValue('--custom-light-primary'))
+    return custom && custom.c < PASTEL_CHROMA ? 'pastel' : 'vivid'
+  }
   return isPastelAccent(accent) ? 'pastel' : 'vivid'
 }
 

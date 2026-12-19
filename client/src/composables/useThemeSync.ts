@@ -1,5 +1,5 @@
 import {
-  ACCENT_IDS,
+  ACCENT_CHOICE_IDS,
   BACKGROUND_IDS,
   GLOW_REACH_MAX,
   GLOW_REACH_MIN,
@@ -10,6 +10,7 @@ import {
   SURFACE_OPACITY_MIN,
   SURFACE_PALETTE_IDS,
   THEME_IDS,
+  isCustomAccent,
   type ThemePreferences,
 } from '@bookorbit/types'
 import { watch } from 'vue'
@@ -25,12 +26,14 @@ let isApplyingServerPrefs = false
 let pendingSave: ReturnType<typeof setTimeout> | null = null
 let pagehideRegistered = false
 
-function getCurrentPrefs(): ThemePreferences {
+/** Every theme preference as this device holds it: what a save or a first upload sends. */
+export function currentThemePreferences(): ThemePreferences {
   const store = useThemeStore()
 
   return {
     theme: store.theme,
     accent: store.accent,
+    customAccent: store.customAccent,
     radius: store.radius,
     background: store.background,
     brightness: store.brightness,
@@ -55,7 +58,11 @@ function sanitizeServerPrefs(raw: unknown): Partial<ThemePreferences> {
   const out: Partial<ThemePreferences> = {}
 
   if (THEME_IDS.includes(obj.theme as ThemePreferences['theme'])) out.theme = obj.theme as ThemePreferences['theme']
-  if (ACCENT_IDS.includes(obj.accent as ThemePreferences['accent'])) out.accent = obj.accent as ThemePreferences['accent']
+  if (isCustomAccent(obj.customAccent)) out.customAccent = obj.customAccent
+  // Her own accent without its colour (an older app saved over it) leaves this device's accent as it is.
+  if (ACCENT_CHOICE_IDS.includes(obj.accent as ThemePreferences['accent']) && (obj.accent !== 'custom' || out.customAccent)) {
+    out.accent = obj.accent as ThemePreferences['accent']
+  }
   if (RADIUS_IDS.includes(obj.radius as ThemePreferences['radius'])) out.radius = obj.radius as ThemePreferences['radius']
   if (BACKGROUND_IDS.includes(obj.background as ThemePreferences['background'])) out.background = obj.background as ThemePreferences['background']
   if (typeof obj.brightness === 'number' && Number.isInteger(obj.brightness) && obj.brightness >= 0 && obj.brightness <= 100) {
@@ -100,7 +107,7 @@ function flushPendingSave(): void {
     },
     credentials: 'include',
     keepalive: true,
-    body: JSON.stringify({ settings: getCurrentPrefs() }),
+    body: JSON.stringify({ settings: currentThemePreferences() }),
   })
 }
 
@@ -118,7 +125,12 @@ export async function loadFromServer(): Promise<void> {
     isApplyingServerPrefs = true
     try {
       if (prefs.theme !== undefined) store.setTheme(prefs.theme)
-      if (prefs.accent !== undefined) store.setAccent(prefs.accent)
+      // Her colour first, so `custom` is never painted with this device's older one.
+      if (prefs.customAccent !== undefined && prefs.accent === 'custom') store.setCustomAccent(prefs.customAccent)
+      else {
+        if (prefs.customAccent !== undefined) store.customAccent = prefs.customAccent
+        if (prefs.accent !== undefined) store.setAccent(prefs.accent)
+      }
       if (prefs.radius !== undefined) store.setRadius(prefs.radius)
       if (prefs.background !== undefined) store.setBackground(prefs.background)
       if (prefs.brightness !== undefined) store.setBrightness(prefs.brightness)
@@ -187,6 +199,7 @@ export function initThemeSync(): void {
       [
         store.theme,
         store.accent,
+        store.customAccent,
         store.radius,
         store.background,
         store.brightness,
@@ -203,7 +216,7 @@ export function initThemeSync(): void {
       if (pendingSave !== null) clearTimeout(pendingSave)
       pendingSave = setTimeout(() => {
         pendingSave = null
-        void saveToServer(getCurrentPrefs())
+        void saveToServer(currentThemePreferences())
       }, 1500)
     },
     { flush: 'sync' },

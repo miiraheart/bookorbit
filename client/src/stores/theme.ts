@@ -3,8 +3,10 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import {
   BACKGROUND_IDS,
   type Background,
-  ACCENT_IDS,
-  type Accent,
+  ACCENT_CHOICE_IDS,
+  type AccentChoice,
+  type CustomAccent,
+  isCustomAccent,
   DEFAULT_GLOW_TEXTURE,
   DEFAULT_STYLE,
   DEFAULT_SURFACE_PALETTE,
@@ -27,6 +29,7 @@ import {
   type Theme,
 } from '@bookorbit/types'
 import { readCssColor, toLegacyColor } from '@/lib/css-color'
+import { customAccentVariables, NEUTRAL_CHROMA, normalizedCustomAccent } from '@/lib/custom-accent'
 import { DEFAULT_ACCENT } from '@/lib/theme-accent-meta'
 import { getAppearanceControls, getThemeStyle, isAppShellPath } from '@/lib/theme-styles'
 import { storage } from '@/services/storage'
@@ -122,6 +125,14 @@ export function clampSurfaceOpacity(value: unknown): number {
   return Math.min(SURFACE_OPACITY_MAX, Math.max(SURFACE_OPACITY_MIN, Math.round(numeric)))
 }
 
+/** Teal, the default accent, as a starting point for her own colour. */
+const DEFAULT_CUSTOM_ACCENT: CustomAccent = normalizedCustomAccent({ h: 180, c: 0.18, l: 0.52 })
+
+function storedCustomAccent(): CustomAccent {
+  const stored = storage.get<unknown>('customAccent', null)
+  return isCustomAccent(stored) ? normalizedCustomAccent(stored) : DEFAULT_CUSTOM_ACCENT
+}
+
 function storedChoice<T extends string>(key: string, ids: readonly T[], fallback: T, retiredFallback: T = fallback): T {
   const stored = storage.get<T>(key, fallback)
   return ids.includes(stored) ? stored : retiredFallback
@@ -138,7 +149,9 @@ export const useThemeStore = defineStore('theme', () => {
 
   const theme = ref<Theme>(storedChoice('theme', THEME_IDS, 'system'))
   const resolvedTheme = computed<ResolvedTheme>(() => (theme.value === 'system' ? systemTheme.value : theme.value))
-  const accent = ref<Accent>(storedChoice('accent', ACCENT_IDS, DEFAULT_ACCENT))
+  const accent = ref<AccentChoice>(storedChoice('accent', ACCENT_CHOICE_IDS, DEFAULT_ACCENT))
+  /** The reader's own colour, kept when she goes back to a preset so the Custom swatch shows it again. */
+  const customAccent = ref<CustomAccent>(storedCustomAccent())
   const radius = ref<Radius>(storedChoice('radius', RADIUS_IDS, DEFAULT_RADIUS))
   // A background that has since been removed falls back to the quietest pattern, not the default.
   const background = ref<Background>(storedChoice('background', BACKGROUND_IDS, 'vinyl', 'dots'))
@@ -174,7 +187,7 @@ export const useThemeStore = defineStore('theme', () => {
   const appearanceKey = computed(() =>
     [
       resolvedTheme.value,
-      accent.value,
+      accent.value === 'custom' ? `custom(${customAccent.value.h},${customAccent.value.c},${customAccent.value.l})` : accent.value,
       appliedStyle.value,
       appliedStyleDefinition.value.controls.surfacePalette ? surfacePalette.value : '',
       resolvedTheme.value === 'dark' ? appliedBrightness.value : '',
@@ -185,9 +198,16 @@ export const useThemeStore = defineStore('theme', () => {
     systemTheme.value = event.matches ? 'dark' : 'light'
   }
 
-  function applyAccent(a: Accent) {
-    ACCENT_IDS.forEach((id) => root.classList.remove(`accent-${id}`))
+  /**
+   * A preset is a class; the reader's own colour is the `accent-custom` class reading `--custom-*`
+   * inputs set here for both modes at once, so a light or dark switch needs nothing from the store.
+   */
+  function applyAccent([a, custom]: [AccentChoice, CustomAccent]) {
+    ACCENT_CHOICE_IDS.forEach((id) => root.classList.remove(`accent-${id}`))
     root.classList.add(`accent-${a}`)
+    const variables = customAccentVariables(custom)
+    for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value)
+    root.classList.toggle('accent-custom-neutral', a === 'custom' && custom.c < NEUTRAL_CHROMA)
   }
 
   function applyRadius(r: Radius) {
@@ -216,8 +236,14 @@ export const useThemeStore = defineStore('theme', () => {
     setTheme(resolvedTheme.value === 'dark' ? 'light' : 'dark')
   }
 
-  function setAccent(a: Accent) {
+  function setAccent(a: AccentChoice) {
     accent.value = a
+  }
+
+  /** Sets her own colour and picks it, in one step, so `custom` is never painted with older values. */
+  function setCustomAccent(value: CustomAccent) {
+    customAccent.value = normalizedCustomAccent(value)
+    accent.value = 'custom'
   }
 
   function setRadius(r: Radius) {
@@ -265,7 +291,7 @@ export const useThemeStore = defineStore('theme', () => {
   onScopeDispose(() => colorSchemeQuery?.removeEventListener('change', handleColorSchemeChange))
 
   watch(resolvedTheme, (t) => root.classList.toggle('dark', t === 'dark'), SYNC)
-  watch(accent, applyAccent, SYNC)
+  watch(() => [accent.value, customAccent.value] as [AccentChoice, CustomAccent], applyAccent, SYNC)
   watch(radius, applyRadius, SYNC)
   watch(appliedBackgroundClass, applyBackgroundClass, SYNC)
   watch(appliedBrightness, (b) => root.style.setProperty('--bg-lift', ((b / 100) * 0.12).toFixed(4)), SYNC)
@@ -279,6 +305,15 @@ export const useThemeStore = defineStore('theme', () => {
 
   watch(theme, (t) => storage.set('theme', t), { immediate: true })
   watch(accent, (a) => storage.set('accent', a), { immediate: true })
+  watch(
+    customAccent,
+    (value) => {
+      storage.set('customAccent', value)
+      // theme-init.js paints these before the app loads, without working anything out itself.
+      storage.set('customAccentPaint', { ...customAccentVariables(value), neutral: value.c < NEUTRAL_CHROMA })
+    },
+    { immediate: true },
+  )
   watch(radius, (r) => storage.set('radius', r), { immediate: true })
   watch(background, (b) => storage.set('background', b), { immediate: true })
   watch(brightness, (b) => storage.set('brightness', b), { immediate: true })
@@ -293,6 +328,7 @@ export const useThemeStore = defineStore('theme', () => {
     theme,
     resolvedTheme,
     accent,
+    customAccent,
     radius,
     background,
     brightness,
@@ -310,6 +346,7 @@ export const useThemeStore = defineStore('theme', () => {
     setTheme,
     toggleTheme,
     setAccent,
+    setCustomAccent,
     setRadius,
     setBackground,
     setBrightness,

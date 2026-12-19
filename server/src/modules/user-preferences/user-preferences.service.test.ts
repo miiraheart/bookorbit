@@ -467,6 +467,23 @@ describe('UserPreferencesService', () => {
     expect(repo.upsert).not.toHaveBeenCalled();
   });
 
+  it('upsertThemePreferences keeps the reader’s own accent colour', async () => {
+    const customAccent = { h: 300, c: 0.15, l: 0.5 };
+    await service.upsertThemePreferences(11, { ...validThemePreferences, accent: 'custom', customAccent });
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'theme', expect.objectContaining({ accent: 'custom', customAccent }));
+  });
+
+  it.each([
+    ['custom without its colour', { accent: 'custom' }],
+    ['a hue past 360', { accent: 'custom', customAccent: { h: 400, c: 0.1, l: 0.5 } }],
+    ['a brightness below the limit', { accent: 'custom', customAccent: { h: 30, c: 0.1, l: 0.1 } }],
+    ['a colour with an extra field', { accent: 'custom', customAccent: { h: 30, c: 0.1, l: 0.5, css: 'x' } }],
+    ['a colour missing intensity', { accent: 'custom', customAccent: { h: 30, l: 0.5 } }],
+  ])('upsertThemePreferences refuses %s', async (_label, change) => {
+    await expect(service.upsertThemePreferences(11, { ...validThemePreferences, ...change } as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
   it('upsertThemePreferences rejects invalid radius ids', async () => {
     await expect(service.upsertThemePreferences(11, { ...validThemePreferences, radius: 'soft' } as never)).rejects.toBeInstanceOf(
       BadRequestException,

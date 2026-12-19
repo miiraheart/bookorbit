@@ -20,7 +20,11 @@ const languageError = ref(false)
 
 const isDark = computed(() => themeStore.resolvedTheme === 'dark')
 const themeToggleLabel = computed(() => (isDark.value ? t('auth.themePicker.switchToLight') : t('auth.themePicker.switchToDark')))
-const currentAccent = computed(() => ACCENT_OPTIONS.find((option) => option.id === themeStore.accent))
+const currentAccent = computed(() => {
+  if (themeStore.accent !== 'custom') return ACCENT_OPTIONS.find((option) => option.id === themeStore.accent)
+  // Her own colour: the variables the store painted, as the presets' swatches pair light and dark.
+  return { swatchClass: '', color: 'light-dark(var(--custom-light-primary), var(--custom-dark-primary))' }
+})
 const currentLanguage = computed(() => LOCALE_LABELS[localeStore.locale])
 
 function handleToggleTheme() {
