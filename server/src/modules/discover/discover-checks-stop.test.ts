@@ -6,8 +6,8 @@ import { NOW, quietNight, setup } from './discover-refresh.test-helpers';
 import { DISCOVER_NIGHTLY_CRON } from './discover-sources.config';
 
 const HOUR = 60 * 60 * 1000;
-const PAIRS = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
-const isCheck = (path: string) => path.startsWith('/book/show/');
+const PAIRS = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }];
+const isCheck = (path: string) => path === '/book/auto_complete?format=json&q=checked%20book';
 
 function nextNightlyStart(from: number): number {
   return new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(from)).toMillis();

@@ -1,8 +1,8 @@
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
-import type { DiscoverHoldingsRepository } from './discover-holdings.repository';
+import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverChallengeError, hasChallengeMarkers, isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { MatchStore } from './discover-title-matcher';
-import { parseAutocomplete } from './parsers/goodreads-autocomplete.parser';
+import { parseAutocomplete, type AutocompleteBook } from './parsers/goodreads-autocomplete.parser';
 import { parseEditionFacts, type EditionFacts } from './parsers/goodreads-work.parser';
 
 async function bookPage(fetcher: DiscoverFetcher, goodreadsId: string): Promise<EditionFacts> {
@@ -13,12 +13,12 @@ async function bookPage(fetcher: DiscoverFetcher, goodreadsId: string): Promise<
   return facts;
 }
 
-async function isbnLookup(fetcher: DiscoverFetcher, isbn: string): Promise<{ goodreadsId: string | null; workId: string | null }> {
-  const path = `/book/auto_complete?format=json&q=${isbn}`;
+async function autocomplete(fetcher: DiscoverFetcher, query: string): Promise<AutocompleteBook[]> {
+  const path = `/book/auto_complete?format=json&q=${encodeURIComponent(query)}`;
   const body = await fetcher.page(path);
   const hits = body === null ? [] : parseAutocomplete(body);
   if (body !== null && hits.length === 0 && hasChallengeMarkers(body)) throw new DiscoverChallengeError(path);
-  return { goodreadsId: hits[0]?.goodreadsId ?? null, workId: hits[0]?.workId ?? null };
+  return hits;
 }
 
 /**
@@ -35,24 +35,58 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** One work check: a book page for a Goodreads id, an ISBN lookup for an ISBN; the answer is kept either way. */
-async function checkKey(fetcher: DiscoverFetcher, store: MatchStore, key: string, now: number): Promise<void> {
+/** What one night of checks shares: the answers already received, by query, and the keys they settled. */
+interface Night {
+  fetcher: DiscoverFetcher;
+  store: MatchStore;
+  now: number;
+  asked: Map<string, AutocompleteBook[] | null>;
+  settled: Set<string>;
+}
+
+/** One question to autocomplete per night: a second key asking the same thing reuses the answer, or the failure. */
+async function ask(night: Night, query: string): Promise<AutocompleteBook[] | null> {
+  if (!night.asked.has(query)) night.asked.set(query, await readable(() => autocomplete(night.fetcher, query)));
+  return night.asked.get(query)!;
+}
+
+/**
+ * One work check, from Goodreads' autocomplete, never a book page: an ISBN is looked up as such; a Goodreads id
+ * through its title and first author, as the title matcher asks. Each hit's own id is kept with its own work, so a
+ * book of the same title by someone else only settles its own id and never lends its work to the id asked about. An
+ * id the hits do not hold is kept as a miss and asked again after a while; an unanswered search keeps nothing.
+ */
+async function checkKey(night: Night, key: string, pair: Pick<OwnershipPair, 'title' | 'author'>): Promise<void> {
   const [kind, value] = key.split(':') as ['gr' | 'isbn', string];
-  if (kind === 'gr') {
-    const facts = await readable(() => bookPage(fetcher, value));
-    if (facts) await store.saveMatch(key, value, new Date(now), facts.workId);
+  const at = new Date(night.now);
+  if (kind === 'isbn') {
+    const hits = await ask(night, value);
+    if (hits === null) return;
+    night.settled.add(key);
+    await night.store.saveMatch(key, hits[0]?.goodreadsId ?? null, at, hits[0]?.workId ?? null);
     return;
   }
-  const hit = await readable(() => isbnLookup(fetcher, value));
-  if (hit) await store.saveMatch(key, hit.goodreadsId, new Date(now), hit.workId);
+  const hits = await ask(night, [pair.title, pair.author].filter(Boolean).join(' '));
+  if (hits === null) return;
+  for (const hit of hits) {
+    const hitKey = `gr:${hit.goodreadsId}`;
+    if (!hit.workId || night.settled.has(hitKey)) continue;
+    night.settled.add(hitKey);
+    await night.store.saveMatch(hitKey, hit.goodreadsId, at, hit.workId);
+  }
+  if (!night.settled.has(key)) {
+    night.settled.add(key);
+    await night.store.saveMatch(key, value, at, null);
+  }
 }
 
 /**
  * Book checks after a pass, within `budget` requests (retries included, as the fetcher counts them), each answer kept:
  * - ownership first: whether library copies titled like a Discover book are that book, each side's Goodreads
- *   work read once, books on the shelves' first places first, so a copy shows as owned only when the works agree;
+ *   work read once from autocomplete (by ISBN, or by title and author for a Goodreads id), books on the shelves'
+ *   first places first, so a copy shows as owned only when the works agree;
  * - then the edition language of books a French prize lists (Goodreads may list a translation, which the French
- *   filter then leaves out).
+ *   filter then leaves out): the one check that needs a book page.
  * Ownership gets at least `budget - editionChecksPerNight` requests and editions at most `editionChecksPerNight`;
  * whichever queue runs short leaves the rest to the other. Returns the requests spent.
  */
@@ -67,16 +101,23 @@ export async function settleOwnership(
   const used = () => fetcher.requests - before;
   const editions = await holdings.uncheckedPrizeEditions(budget);
   const pairs = await holdings.unsettledPairs(new Date(now - DISCOVER_OWNERSHIP.retryMissAfterMs), budget);
-  const keys = [...new Set(pairs.flatMap((pair) => [pair.itemKey, pair.libraryKey]))];
+  const pairOf = new Map<string, OwnershipPair>();
+  for (const pair of pairs) {
+    if (!pairOf.has(pair.itemKey)) pairOf.set(pair.itemKey, pair);
+    if (!pairOf.has(pair.libraryKey)) pairOf.set(pair.libraryKey, pair);
+  }
+  const keys = [...pairOf.keys()];
   const known = await store.matches(keys);
   const due = keys.filter((key) => {
     const kept = known.get(key);
     return !kept?.workId && !(kept && now - kept.checkedAt.getTime() < DISCOVER_OWNERSHIP.retryMissAfterMs);
   });
   const editionShare = Math.min(editions.length, DISCOVER_OWNERSHIP.editionChecksPerNight);
+  const night: Night = { fetcher, store, now, asked: new Map(), settled: new Set() };
   for (const key of due) {
     if (used() >= budget - editionShare) break;
-    await checkKey(fetcher, store, key, now);
+    if (night.settled.has(key)) continue;
+    await checkKey(night, key, pairOf.get(key)!);
   }
   for (const goodreadsId of editions) {
     if (used() >= budget) break;

@@ -60,11 +60,11 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     ids[name] = book!.id;
   }
 
-  function discoverBook(id: string, title: string): ParsedBook {
+  function discoverBook(id: string, title: string, author = 'Suzanne Collins'): ParsedBook {
     return {
       goodreadsId: id,
       title,
-      authors: ['Suzanne Collins'],
+      authors: [author],
       coverUrl: null,
       description: null,
       avgRating: null,
@@ -105,8 +105,13 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
   });
 
   it('pairs a Discover book with present copies of its title that carry a Goodreads id or an ISBN, until both works are known', async () => {
-    const mine = (pairs: { itemKey: string; libraryKey: string }[]) => pairs.filter((pair) => pair.itemKey.includes(run));
+    const mine = (pairs: { itemKey: string; libraryKey: string; title: string }[]) =>
+      pairs.filter((pair) => pair.itemKey.includes(run)).map((pair) => ({ itemKey: pair.itemKey, libraryKey: pair.libraryKey }));
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    expect((await holdings.unsettledPairs(since, 1000)).find((pair) => pair.itemKey === `gr:${gid(1)}`)).toMatchObject({
+      title: 'the hunger games',
+      author: 'Suzanne Collins',
+    });
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([
       { itemKey: `gr:${gid(1)}`, libraryKey: `gr:${gid(11)}` },
       { itemKey: `gr:${gid(2)}`, libraryKey: `isbn:978${run}001` },
@@ -168,5 +173,24 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
       .from(schema.discoverItems)
       .where(eq(schema.discoverItems.sourceId, gid(5)));
     expect(row.editionLanguage).toBe('english');
+  });
+
+  it('asks by a copy’s ISBN before its edition id, and never owns a book of the same title by someone else', async () => {
+    await new DiscoverRepository(ctx.db as never).replaceFeed({
+      feedKey: `e2e:${run}:same-title`,
+      shelf: 'chart',
+      language: 'en',
+      entries: [{ book: discoverBook(gid(3), 'Dark Matter', 'Michelle Paver'), tab: 'all', rank: 3, award: null }],
+    });
+    await copy('darkMatter', 'Dark Matter', { goodreadsId: gid(33), isbn13: `978${run}003` }, ['epub']);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const pair = (await holdings.unsettledPairs(since, 1000)).find((entry) => entry.itemKey === `gr:${gid(3)}`);
+    expect(pair).toEqual({ itemKey: `gr:${gid(3)}`, libraryKey: `isbn:978${run}003`, title: 'dark matter', author: 'Michelle Paver' });
+
+    const now = new Date();
+    await french.saveMatch(`gr:${gid(3)}`, gid(3), now, `w${run}paver`);
+    await french.saveMatch(`isbn:978${run}003`, gid(33), now, `w${run}crouch`);
+    expect((await holdings.sameWork([gid(3)])).get(gid(3))).toBeUndefined();
   });
 });

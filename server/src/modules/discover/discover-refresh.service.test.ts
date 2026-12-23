@@ -24,6 +24,7 @@ import {
 
 const HOUR = 60 * 60 * 1000;
 const firstChart = 'gr:chart:all:week';
+const CHECK = '/book/auto_complete?format=json&q=checked%20book';
 
 function nextNightlyStart(from: number): number {
   return new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(from)).toMillis();
@@ -271,8 +272,8 @@ describe('DiscoverRefreshService', () => {
   }, 60_000);
 
   it('keeps a bot challenge in the book checks to the checks: the pass stands, Goodreads is not paused, the next night checks again', async () => {
-    const checks = (path: string) => path.startsWith('/book/show/');
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    const checks = (path: string) => path === CHECK;
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }];
     const first = setup({ feeds: quietNight, pairs, override: (path) => (checks(path) ? { status: 202, body: '' } : null) });
 
     const status = await first.service.run(false);
@@ -283,7 +284,7 @@ describe('DiscoverRefreshService', () => {
     const stop = first.stored.get('stop:checks') as { until: string; reason: string };
     expect(Date.parse(stop.until)).toBeGreaterThan(first.clock());
     expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(NOW));
-    expect(stop.reason).toMatch(/bot challenge on \/book\/show\/1/);
+    expect(stop.reason).toMatch(/bot challenge on \/book\/auto_complete\?format=json&q=checked%20book/);
 
     first.paths.length = 0;
     await first.service.run(false);
@@ -299,10 +300,10 @@ describe('DiscoverRefreshService', () => {
   });
 
   it('ends a stop from a daytime refresh before the next nightly checks', async () => {
-    const checks = (path: string) => path.startsWith('/book/show/');
+    const checks = (path: string) => path === CHECK;
     const t = setup({
       feeds: quietNight,
-      pairs: [{ itemKey: 'gr:1', libraryKey: 'gr:2' }],
+      pairs: [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }],
       override: (path) => (checks(path) ? { status: 202, body: '' } : null),
     });
     const base = t.service.fetchDeps;
@@ -315,25 +316,25 @@ describe('DiscoverRefreshService', () => {
   });
 
   it('skips a book a check cannot read and goes on: no stop, the pass ends as usual', async () => {
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
-    const t = setup({ feeds: quietNight, pairs, override: (path) => (path === '/book/show/1' ? { status: 400, body: '' } : null) });
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'isbn:9780000000002', title: 'checked book', author: null }];
+    const t = setup({ feeds: quietNight, pairs, override: (path) => (path === CHECK ? { status: 400, body: '' } : null) });
 
     const status = await t.service.run(false);
 
     expect(status.stopReason).toBeNull();
-    expect(t.paths).toContain('/book/show/2');
+    expect(t.paths).toContain('/book/auto_complete?format=json&q=9780000000002');
     expect(t.stored.get('stop:checks')).toBeUndefined();
     expect(t.calls.prune).toBe(1);
   });
 
   it('writes no stop when the checks meet a pause set elsewhere', async () => {
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }];
     let pausedAt = 0;
     const t = setup({
       feeds: quietNight,
       pairs,
       override: (path) => {
-        if (path === '/book/show/1') {
+        if (path === CHECK) {
           pausedAt = t.clock() + HOUR;
           t.pace.pause(pausedAt);
         }

@@ -3,9 +3,9 @@ import type { DiscoverHoldings } from '@bookorbit/types';
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Book checks after each nightly pass (Goodreads book pages and ISBN lookups), on their own allowance beside the
- * pass's cap and spaced wider than the pass; a challenge or throttle stops only the checks, until the next night.
- * A miss waits.
+ * Book checks after each nightly pass, on their own allowance beside the pass's cap and spaced wider than the pass:
+ * autocomplete lookups for ownership, Goodreads book pages only for the edition language of French prize books. A
+ * challenge or throttle stops only the checks, until the next night. A miss waits.
  */
 export const DISCOVER_OWNERSHIP = {
   checksPerNight: 40,
