@@ -418,12 +418,13 @@ function handleClickOutside(event: MouseEvent) {
   }
 }
 
+// Capture: a tap on another card's menu button stops its click from bubbling, and must still close this panel.
 onMounted(() => {
-  window.addEventListener('click', handleClickOutside)
+  window.addEventListener('click', handleClickOutside, true)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('click', handleClickOutside)
+  window.removeEventListener('click', handleClickOutside, true)
 })
 
 function openQuickView() {

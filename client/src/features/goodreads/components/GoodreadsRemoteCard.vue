@@ -86,8 +86,9 @@ function handleClickOutside(event: MouseEvent) {
   if (touchRevealed.value && !root.value?.contains(event.target as Node)) touchRevealed.value = false
 }
 
-onMounted(() => window.addEventListener('click', handleClickOutside))
-onBeforeUnmount(() => window.removeEventListener('click', handleClickOutside))
+// Capture: a tap on another card's menu button stops its click from bubbling, and must still close this panel.
+onMounted(() => window.addEventListener('click', handleClickOutside, true))
+onBeforeUnmount(() => window.removeEventListener('click', handleClickOutside, true))
 
 function handleOpen() {
   emit('open')

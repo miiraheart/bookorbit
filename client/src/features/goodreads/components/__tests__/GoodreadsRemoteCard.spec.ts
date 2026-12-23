@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
@@ -187,6 +187,22 @@ describe('GoodreadsRemoteCard', () => {
 
       expect(primary().classes()).toContain('scale-100')
       expect(primary().classes()).not.toContain('scale-75')
+    })
+
+    it('hides the revealed panel on a tap elsewhere, even one another card keeps to itself (its menu button)', async () => {
+      const wrapper = mountCard()
+      const elsewhere = document.createElement('button')
+      elsewhere.addEventListener('click', (event) => event.stopPropagation())
+      document.body.appendChild(elsewhere)
+
+      await longPress(wrapper)
+      expect(overlay(wrapper).classes()).toContain('opacity-100')
+      elsewhere.click()
+      await nextTick()
+
+      expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+      elsewhere.remove()
+      wrapper.unmount()
     })
 
     it('never reveals the panel while selecting, so it is not left open once selection ends', async () => {
