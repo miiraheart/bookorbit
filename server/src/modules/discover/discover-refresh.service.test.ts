@@ -273,7 +273,7 @@ describe('DiscoverRefreshService', () => {
 
   it('keeps a bot challenge in the book checks to the checks: the pass stands, Goodreads is not paused, the next night checks again', async () => {
     const checks = (path: string) => path === CHECK;
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }];
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null, copyAuthor: null }];
     const first = setup({ feeds: quietNight, pairs, override: (path) => (checks(path) ? { status: 202, body: '' } : null) });
 
     const status = await first.service.run(false);
@@ -303,7 +303,7 @@ describe('DiscoverRefreshService', () => {
     const checks = (path: string) => path === CHECK;
     const t = setup({
       feeds: quietNight,
-      pairs: [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }],
+      pairs: [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null, copyAuthor: null }],
       override: (path) => (checks(path) ? { status: 202, body: '' } : null),
     });
     const base = t.service.fetchDeps;
@@ -316,7 +316,7 @@ describe('DiscoverRefreshService', () => {
   });
 
   it('skips a book a check cannot read and goes on: no stop, the pass ends as usual', async () => {
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'isbn:9780000000002', title: 'checked book', author: null }];
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'isbn:9780000000002', title: 'checked book', author: null, copyAuthor: null }];
     const t = setup({ feeds: quietNight, pairs, override: (path) => (path === CHECK ? { status: 400, body: '' } : null) });
 
     const status = await t.service.run(false);
@@ -328,7 +328,7 @@ describe('DiscoverRefreshService', () => {
   });
 
   it('writes no stop when the checks meet a pause set elsewhere', async () => {
-    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null }];
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2', title: 'checked book', author: null, copyAuthor: null }];
     let pausedAt = 0;
     const t = setup({
       feeds: quietNight,

@@ -13,8 +13,10 @@ export interface OwnershipPair {
   libraryKey: string;
   /** The shared title, lower case, series left out: what a work check asks Goodreads' autocomplete for. */
   title: string;
-  /** The Discover book's first author, asked with the title to narrow the answer; null when the feed named none. */
+  /** The Discover book's first author, asked with the title for the Discover side; null when the feed named none. */
   author: string | null;
+  /** The library copy's own first author, asked with the title for a copy known by its Goodreads id; null when none. */
+  copyAuthor: string | null;
 }
 
 const list = (values: readonly (string | number)[]): SQL =>
@@ -74,11 +76,25 @@ export class DiscoverHoldingsRepository {
         known as (
           select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
         )
-        select item_key as "itemKey", library_key as "libraryKey", min(t) as title, min(author) as author from pairs
-        where item_key not in (select key from known) or library_key not in (select key from known)
-        group by item_key, library_key
-        order by min(best), item_key, library_key
-        limit ${limit}
+        due as (
+          select item_key, library_key, min(t) as title, min(author) as author, min(best) as best from pairs
+          where item_key not in (select key from known) or library_key not in (select key from known)
+          group by item_key, library_key
+          order by min(best), item_key, library_key
+          limit ${limit}
+        )
+        select item_key as "itemKey", library_key as "libraryKey", title, author,
+          (
+            select a.name from book_metadata m
+            join books b on b.id = m.book_id and b.status = 'present'
+            join book_authors ba on ba.book_id = m.book_id
+            join authors a on a.id = ba.author_id
+            where library_key like 'gr:%' and m.goodreads_id = substr(library_key, 4)
+            order by ba.display_order, m.book_id
+            limit 1
+          ) as "copyAuthor"
+        from due
+        order by best, item_key, library_key
       `,
     );
   }

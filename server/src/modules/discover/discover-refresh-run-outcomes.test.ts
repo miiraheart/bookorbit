@@ -5,7 +5,13 @@ import { DAY, nightlyPaths, NOW, quietNight, readerPass, setup } from './discove
 
 const HOUR = 60 * 60 * 1000;
 const challengeOnThirdPage = (_: string, call: number) => (call === 3 ? { status: 202, body: '' } : null);
-const PAIRS = [...Array(10).keys()].map((n) => ({ itemKey: `gr:${900_000 + n}`, libraryKey: `gr:${800_000 + n}`, title: `book ${n}`, author: null }));
+const PAIRS = [...Array(10).keys()].map((n) => ({
+  itemKey: `gr:${900_000 + n}`,
+  libraryKey: `gr:${800_000 + n}`,
+  title: `book ${n}`,
+  author: null,
+  copyAuthor: null,
+}));
 
 function logLines() {
   const lines: string[] = [];

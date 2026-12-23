@@ -27,6 +27,7 @@ const PAIRS = [...Array(400).keys()].map((n) => ({
   libraryKey: `gr:${800_000 + n}`,
   title: `book ${n}`,
   author: null,
+  copyAuthor: null,
 }));
 
 async function requestsFor(feeds: Parameters<typeof setup>[0]['feeds'], full = false): Promise<number> {

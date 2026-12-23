@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto';
 
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 
 import * as schema from '../src/db/schema';
 import { DiscoverFrenchRepository } from '../src/modules/discover/discover-french.repository';
@@ -101,6 +101,8 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await ctx.db.delete(schema.discoverFeeds).where(like(schema.discoverFeeds.feedKey, `e2e:${run}:%`));
     await ctx.db.delete(schema.discoverItems).where(like(schema.discoverItems.sourceId, `${run}%`));
     await ctx.db.delete(schema.discoverTitleMatches).where(like(schema.discoverTitleMatches.key, `%${run}%`));
+    await ctx.db.delete(schema.bookAuthors).where(inArray(schema.bookAuthors.bookId, Object.values(ids)));
+    await ctx.db.delete(schema.authors).where(like(schema.authors.name, `% ${run}`));
     await closeAuthorizationMatrixE2EContext(ctx);
   });
 
@@ -108,9 +110,17 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     const mine = (pairs: { itemKey: string; libraryKey: string; title: string }[]) =>
       pairs.filter((pair) => pair.itemKey.includes(run)).map((pair) => ({ itemKey: pair.itemKey, libraryKey: pair.libraryKey }));
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    expect((await holdings.unsettledPairs(since, 1000)).find((pair) => pair.itemKey === `gr:${gid(1)}`)).toMatchObject({
+    const [writer] = await ctx.db
+      .insert(schema.authors)
+      .values({ name: `Suzanne Collins ${run}` })
+      .returning({ id: schema.authors.id });
+    await ctx.db.insert(schema.bookAuthors).values({ bookId: ids.hungerEbook, authorId: writer!.id, displayOrder: 0 });
+    expect((await holdings.unsettledPairs(since, 1000)).find((pair) => pair.itemKey === `gr:${gid(1)}`)).toEqual({
+      itemKey: `gr:${gid(1)}`,
+      libraryKey: `gr:${gid(11)}`,
       title: 'the hunger games',
       author: 'Suzanne Collins',
+      copyAuthor: `Suzanne Collins ${run}`,
     });
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([
       { itemKey: `gr:${gid(1)}`, libraryKey: `gr:${gid(11)}` },
@@ -186,7 +196,13 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
     const pair = (await holdings.unsettledPairs(since, 1000)).find((entry) => entry.itemKey === `gr:${gid(3)}`);
-    expect(pair).toEqual({ itemKey: `gr:${gid(3)}`, libraryKey: `isbn:978${run}003`, title: 'dark matter', author: 'Michelle Paver' });
+    expect(pair).toEqual({
+      itemKey: `gr:${gid(3)}`,
+      libraryKey: `isbn:978${run}003`,
+      title: 'dark matter',
+      author: 'Michelle Paver',
+      copyAuthor: null,
+    });
 
     const now = new Date();
     await french.saveMatch(`gr:${gid(3)}`, gid(3), now, `w${run}paver`);
