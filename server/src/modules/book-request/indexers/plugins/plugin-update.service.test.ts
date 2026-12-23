@@ -12,6 +12,7 @@ vi.mock('../../../../common/utils/safe-fetch', () => ({ safeFetch: vi.fn() }));
 
 const MANIFEST_URL = 'https://updates.example/plugin.json';
 const SOURCE_URL = 'https://updates.example/index.mjs';
+const operator = { id: 5, name: 'operator@example.com' };
 const SOURCE = `export default { apiVersion: 1, version: '1.1.0', type: 'demo' };\n`;
 
 describe('PluginUpdateService', () => {
@@ -20,7 +21,8 @@ describe('PluginUpdateService', () => {
   let plugin: IndexerPlugin;
   let registry: { all: () => PluginIndexerAdapter[]; find: (type: string) => PluginIndexerAdapter | undefined };
   let loader: { root: string; directoryForType: (type: string) => string | undefined };
-  let installer: { inspect: ReturnType<typeof vi.fn>; installVerifiedUpdate: ReturnType<typeof vi.fn> };
+  let installer: { inspect: ReturnType<typeof vi.fn>; installVerifiedUpdate: ReturnType<typeof vi.fn>; runRequest: ReturnType<typeof vi.fn> };
+  let runs: { execute: ReturnType<typeof vi.fn>; recordFailure: ReturnType<typeof vi.fn>; outcomes: Array<{ cancelled?: boolean }> };
   let manifest: PluginUpdateManifest;
 
   beforeEach(async () => {
@@ -71,9 +73,25 @@ describe('PluginUpdateService', () => {
         source: SOURCE,
         replaces: true,
       }),
-      installVerifiedUpdate: vi.fn().mockResolvedValue({ type: 'demo', label: 'Demo', version: '1.1.0', active: true }),
+      installVerifiedUpdate: vi.fn().mockResolvedValue({ type: 'demo', label: 'Demo', version: '1.1.0', fromVersion: '1.0.0' }),
+      runRequest: vi.fn((kind: string, inspection: { type: string }, directory: string, _source: unknown, requester: { id: number | null }) => ({
+        kind,
+        pluginType: inspection.type,
+        directory,
+        requestedByUserId: requester.id,
+      })),
     };
-    service = new PluginUpdateService(registry as never, loader as never, installer as never);
+    const outcomes: Array<{ cancelled?: boolean }> = [];
+    runs = {
+      outcomes,
+      execute: vi.fn(async (_request: unknown, work: (run: { id: number }) => Promise<{ result: unknown; cancelled?: boolean }>) => {
+        const outcome = await work({ id: 3 });
+        outcomes.push(outcome);
+        return { run: { id: 3 }, result: outcome.result };
+      }),
+      recordFailure: vi.fn().mockResolvedValue(undefined),
+    };
+    service = new PluginUpdateService(registry as never, loader as never, installer as never, runs as never);
     vi.mocked(safeFetch).mockReset();
     vi.mocked(safeFetch).mockImplementation((url) => {
       if (url === MANIFEST_URL) return Promise.resolve(new Response(JSON.stringify(manifest), { headers: { ETag: '"one"' } }));
@@ -133,40 +151,70 @@ describe('PluginUpdateService', () => {
   it('installs immediately when signed automatic updates are enabled', async () => {
     const status = await service.setAutomatic('demo', true);
 
-    expect(installer.installVerifiedUpdate).toHaveBeenCalledWith(SOURCE, 'demo', 'system:auto-update');
+    expect(installer.installVerifiedUpdate).toHaveBeenCalledWith(SOURCE, 'demo');
+    expect(runs.execute).toHaveBeenCalledWith(expect.objectContaining({ kind: 'auto-update', requestedByUserId: null }), expect.any(Function));
     expect(status).toMatchObject({ state: 'current', currentVersion: '1.1.0', autoUpdate: true });
+  });
+
+  /** A restore switches automatic updates off; an automatic run that waited behind it must not undo it. */
+  it('ends an automatic update cancelled when automatic updates were switched off while it waited', async () => {
+    await service.setAutomatic('demo', false);
+    installer.installVerifiedUpdate.mockClear();
+
+    await service.apply('demo', undefined, { id: null, name: 'system:auto-update' });
+
+    expect(runs.outcomes.at(-1)).toMatchObject({ cancelled: true });
+    expect(installer.installVerifiedUpdate).not.toHaveBeenCalled();
+  });
+
+  it('records a failed automatic check as a failed run, so nobody has to be watching', async () => {
+    await service.setAutomatic('demo', true);
+    vi.mocked(safeFetch).mockRejectedValue(new Error('network down'));
+
+    await service.refreshAll(true, true);
+
+    expect(runs.recordFailure).toHaveBeenCalledWith(expect.objectContaining({ kind: 'auto-update', pluginType: 'demo' }), 'check-failed');
+  });
+
+  it('switches automatic updates off for a restore and says whether they were on', async () => {
+    await service.setAutomatic('demo', true);
+
+    await expect(service.disableAutomatic('demo')).resolves.toBe(true);
+    await expect(service.disableAutomatic('demo')).resolves.toBe(false);
+    await expect(service.list()).resolves.toEqual([expect.objectContaining({ type: 'demo', autoUpdate: false })]);
   });
 
   it('keeps automatic-update consent across service instances', async () => {
     await service.setAutomatic('demo', true);
-    const restarted = new PluginUpdateService(registry as never, loader as never, installer as never);
+    const restarted = new PluginUpdateService(registry as never, loader as never, installer as never, runs as never);
 
     await expect(restarted.list()).resolves.toEqual([expect.objectContaining({ type: 'demo', autoUpdate: true })]);
   });
 
   it('checks and installs the latest published update in one call', async () => {
-    const status = await service.checkAndInstall('demo', 'operator@example.com');
+    const status = await service.checkAndInstall('demo', operator);
 
-    expect(installer.installVerifiedUpdate).toHaveBeenCalledWith(SOURCE, 'demo', 'operator@example.com');
+    expect(installer.installVerifiedUpdate).toHaveBeenCalledWith(SOURCE, 'demo');
+    expect(runs.execute).toHaveBeenCalledWith(expect.objectContaining({ kind: 'update', requestedByUserId: 5 }), expect.any(Function));
     expect(status).toMatchObject({ state: 'current', currentVersion: '1.1.0', latestVersion: '1.1.0' });
   });
 
   it('installs nothing when the check finds no newer version', async () => {
     manifest.version = '1.0.0';
 
-    await expect(service.checkAndInstall('demo', 'operator@example.com')).resolves.toMatchObject({ state: 'custom', latestVersion: '1.0.0' });
+    await expect(service.checkAndInstall('demo', operator)).resolves.toMatchObject({ state: 'custom', latestVersion: '1.0.0' });
     expect(installer.installVerifiedUpdate).not.toHaveBeenCalled();
   });
 
   it('reports a failed check instead of installing', async () => {
     vi.mocked(safeFetch).mockRejectedValue(new Error('network down'));
 
-    await expect(service.checkAndInstall('demo', 'operator@example.com')).resolves.toMatchObject({ state: 'failed', error: 'network down' });
+    await expect(service.checkAndInstall('demo', operator)).resolves.toMatchObject({ state: 'failed', error: 'network down' });
     expect(installer.installVerifiedUpdate).not.toHaveBeenCalled();
   });
 
   it('requires the reviewed digest when a person confirms an update', async () => {
-    await expect(service.apply('demo', '0'.repeat(64), 'operator@example.com')).rejects.toThrow('changed after it was reviewed');
+    await expect(service.apply('demo', '0'.repeat(64), operator)).rejects.toThrow('changed after it was reviewed');
     expect(installer.installVerifiedUpdate).not.toHaveBeenCalled();
   });
 });

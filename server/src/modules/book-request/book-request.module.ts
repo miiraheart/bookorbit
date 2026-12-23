@@ -60,6 +60,12 @@ import { IndexerRegistry } from './indexers/indexer-registry';
 import { PluginLoaderService } from './indexers/plugins/plugin-loader.service';
 import { PluginInstallService } from './indexers/plugins/plugin-install.service';
 import { PluginUpdateService } from './indexers/plugins/plugin-update.service';
+import { PluginBackupStore } from './indexers/plugins/plugin-backup.store';
+import { PluginReplaceService } from './indexers/plugins/plugin-replace.service';
+import { PluginRestoreService } from './indexers/plugins/plugin-restore.service';
+import { PluginRunsRepository } from './indexers/plugins/plugin-runs.repository';
+import { PluginRunsService } from './indexers/plugins/plugin-runs.service';
+import { IndexerPluginJobSource } from './indexers/plugins/indexer-plugin-job-source';
 import { IndexerRepository } from './indexers/indexer.repository';
 import { IndexerSearchService } from './indexers/indexer-search.service';
 import { ReleaseCoverService } from './indexers/release-cover.service';
@@ -166,6 +172,12 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     PluginInstallService,
     PluginUpdateService,
     PluginLoaderService,
+    PluginBackupStore,
+    PluginReplaceService,
+    PluginRestoreService,
+    PluginRunsRepository,
+    PluginRunsService,
+    IndexerPluginJobSource,
     IndexerCredentialStore,
     IndexerSearchService,
     ReleaseCoverService,

@@ -127,6 +127,7 @@ export enum AuditAction {
   RequestIndexerPluginInspect = "request_indexer.plugin.inspect",
   RequestIndexerPluginInstall = "request_indexer.plugin.install",
   RequestIndexerPluginRemove = "request_indexer.plugin.remove",
+  RequestIndexerPluginRestore = "request_indexer.plugin.restore",
 
   MetadataHttpProviderCreate = "metadata_http_provider.create",
   MetadataHttpProviderUpdate = "metadata_http_provider.update",

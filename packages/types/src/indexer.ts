@@ -226,17 +226,67 @@ export interface PluginInspection {
 
 /**
  * The outcome of an install. A plugin is put to work in the running process as soon as it is
- * written, so `active` is normally true and the page needs to say nothing about restarting; it is
- * false only when the file is on disk but would not load here, which a restart will retry.
+ * written; one that would not load there is rolled back and the install fails instead.
  */
 export interface PluginInstallResult extends PluginInspection {
-  active: boolean;
+  /** The run on the Jobs page that did the install. */
+  runId: number;
 }
 
 /** A plugin that would not load, so the settings page can say which file failed and why. */
 export interface IndexerPluginFailure {
   directory: string;
   reason: string;
+}
+
+/** What replaced a plugin file: an upload, a signed update asked for or made on its own, or a restore. */
+export const INDEXER_PLUGIN_RUN_KINDS = ["install", "update", "auto-update", "restore"] as const;
+export type IndexerPluginRunKind = (typeof INDEXER_PLUGIN_RUN_KINDS)[number];
+
+export const INDEXER_PLUGIN_RUN_STATUSES = ["queued", "running", "completed", "failed", "cancelled"] as const;
+export type IndexerPluginRunStatus = (typeof INDEXER_PLUGIN_RUN_STATUSES)[number];
+
+/**
+ * Why a plugin run failed, as stable words the client translates.
+ * `interrupted`: the server stopped mid-run. `load-failed`: the new file would not load and the
+ * previous one was put back. `timed-out`: loading did not finish in time and was rolled back.
+ * `invalid-plugin`: the file is not a usable plugin. `fetch-failed`: the signed update could not be
+ * downloaded or verified. `check-failed`: the automatic update check failed. `not-installed`: the
+ * plugin is gone. `no-backup`: nothing to restore. `failed`: anything else.
+ */
+export const INDEXER_PLUGIN_RUN_ERRORS = [
+  "interrupted",
+  "load-failed",
+  "timed-out",
+  "invalid-plugin",
+  "fetch-failed",
+  "check-failed",
+  "not-installed",
+  "no-backup",
+  "failed",
+] as const;
+export type IndexerPluginRunError = (typeof INDEXER_PLUGIN_RUN_ERRORS)[number];
+
+/** The plugin file kept from before the last install, update or restore, ready to be put back. */
+export interface IndexerPluginBackup {
+  directory: string;
+  type: string;
+  label: string;
+  version?: string;
+  savedAt: string;
+}
+
+export interface IndexerPluginBackupListResult {
+  backups: IndexerPluginBackup[];
+}
+
+/** After a restore: the version now running, and whether automatic updates had to be switched off to keep it. */
+export interface PluginRestoreResult {
+  runId: number;
+  type: string;
+  label: string;
+  version?: string;
+  autoUpdateTurnedOff: boolean;
 }
 
 export const INDEXER_ERROR_CODES = [

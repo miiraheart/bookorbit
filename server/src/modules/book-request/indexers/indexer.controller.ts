@@ -16,8 +16,10 @@ import {
 import { AuditAction, AuditResource, Permission } from '@bookorbit/types';
 import type {
   IndexerAdapterListResult,
+  IndexerPluginBackupListResult,
   PluginInspection,
   PluginInstallResult,
+  PluginRestoreResult,
   PluginUpdateListResult,
   PluginUpdateReview,
   PluginUpdateStatus,
@@ -29,7 +31,8 @@ import { RequirePermission } from '../../../common/decorators/require-permission
 import { IndexerConfigService } from './indexer-config.service';
 import { IndexerRegistry } from './indexer-registry';
 import { PluginLoaderService } from './plugins/plugin-loader.service';
-import { MAX_PLUGIN_BYTES, PluginInstallService } from './plugins/plugin-install.service';
+import { MAX_PLUGIN_BYTES, PluginInstallService, pluginRequesterOf } from './plugins/plugin-install.service';
+import { PluginRestoreService } from './plugins/plugin-restore.service';
 import { PluginUpdateService } from './plugins/plugin-update.service';
 import { CreateIndexerDto, InstallPluginUpdateDto, UpdateIndexerDto, UpdatePluginAutomaticDto } from './dto/indexer.dto';
 import type { RequestUser } from '../../../common/types/request-user';
@@ -49,6 +52,7 @@ export class IndexerController {
     private readonly plugins: PluginLoaderService,
     private readonly pluginInstaller: PluginInstallService,
     private readonly pluginUpdates: PluginUpdateService,
+    private readonly pluginRestores: PluginRestoreService,
   ) {}
 
   @Get()
@@ -100,7 +104,27 @@ export class IndexerController {
       `${(res as PluginInspection)?.replaces ? 'Replaced' : 'Installed'} indexer plugin '${(res as PluginInspection)?.type ?? 'unknown'}'`,
   })
   async installPlugin(@CurrentUser() user: RequestUser, @Req() req: MultipartRequest): Promise<PluginInstallResult> {
-    return this.pluginInstaller.install(await readPluginUpload(user, req), user.email ?? `user:${user.id}`);
+    return this.pluginInstaller.install(await readPluginUpload(user, req), pluginRequesterOf(user));
+  }
+
+  /** The file kept from before each plugin's last change, by folder, so a plugin that no longer loads can be restored too. */
+  @Get('plugins/backups')
+  async listPluginBackups(@CurrentUser() user: RequestUser): Promise<IndexerPluginBackupListResult> {
+    assertSuperuser(user);
+    return { backups: await this.pluginRestores.list() };
+  }
+
+  @Post('plugins/backups/:directory/restore')
+  @HttpCode(HttpStatus.OK)
+  @Auditable({
+    action: AuditAction.RequestIndexerPluginRestore,
+    resource: AuditResource.RequestIndexer,
+    description: (_req, res: unknown) =>
+      `Restored the previous version${(res as PluginRestoreResult)?.version ? ` (${(res as PluginRestoreResult).version})` : ''} of indexer plugin '${(res as PluginRestoreResult)?.type ?? 'unknown'}'`,
+  })
+  async restorePlugin(@CurrentUser() user: RequestUser, @Param('directory') directory: string): Promise<PluginRestoreResult> {
+    assertSuperuser(user);
+    return this.pluginRestores.restore(directory, pluginRequesterOf(user));
   }
 
   @Get('plugins/updates')
@@ -144,7 +168,7 @@ export class IndexerController {
     @Body() dto: InstallPluginUpdateDto,
   ): Promise<PluginUpdateStatus> {
     assertSuperuser(user);
-    return this.pluginUpdates.apply(type, dto.sha256, user.email ?? `user:${user.id}`);
+    return this.pluginUpdates.apply(type, dto.sha256, pluginRequesterOf(user));
   }
 
   @Post('plugins/:type/update/latest')
@@ -157,7 +181,7 @@ export class IndexerController {
   })
   async installLatestPluginUpdate(@CurrentUser() user: RequestUser, @Param('type') type: string): Promise<PluginUpdateStatus> {
     assertSuperuser(user);
-    return this.pluginUpdates.checkAndInstall(type, user.email ?? `user:${user.id}`);
+    return this.pluginUpdates.checkAndInstall(type, pluginRequesterOf(user));
   }
 
   @Put('plugins/:type/auto-update')

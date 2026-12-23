@@ -5,7 +5,33 @@ import { INDEXER_ADAPTER_TYPES } from '@bookorbit/types';
 
 import { PluginInstallService, MAX_PLUGIN_BYTES } from './plugin-install.service';
 import { PluginLoaderService } from './plugin-loader.service';
+import { PluginBackupStore } from './plugin-backup.store';
+import { PluginReplaceService } from './plugin-replace.service';
+import type { PluginRunsService } from './plugin-runs.service';
 import type { IndexerRegistry } from '../indexer-registry';
+
+const someone = { id: 1, name: 'someone' };
+
+/** Enough of the registry for the swap to see what is loaded: what was registered, by type. */
+function fakeRegistry() {
+  const adapters = new Map<string, { type: string }>();
+  return {
+    register: vi.fn((adapter: { type: string }) => void adapters.set(adapter.type, adapter)),
+    unregister: vi.fn((type: string) => void adapters.delete(type)),
+    all: () => [...adapters.values()],
+  };
+}
+
+/** The run around the work, without a database: the work runs at once, as run 7. */
+function fakeRuns() {
+  return {
+    execute: vi.fn(async (_request: unknown, work: (run: { id: number }) => Promise<{ result: unknown }>) => ({
+      run: { id: 7 },
+      result: (await work({ id: 7 })).result,
+    })),
+    exclusive: vi.fn((operation: () => Promise<unknown>) => operation()),
+  };
+}
 
 /** A plugin that satisfies the contract, with individual fields overridable. */
 function pluginSource(overrides: Record<string, string> = {}): string {
@@ -35,16 +61,26 @@ describe('PluginInstallService', () => {
   let appDataPath: string;
   let service: PluginInstallService;
   let loader: PluginLoaderService;
-  let registry: { register: ReturnType<typeof vi.fn>; unregister: ReturnType<typeof vi.fn> };
+  let registry: ReturnType<typeof fakeRegistry>;
+  let runs: ReturnType<typeof fakeRuns>;
   let indexers: { countByAdapterType: ReturnType<typeof vi.fn>; deleteByAdapterType: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     appDataPath = await mkdtemp(join(tmpdir(), 'bookorbit-install-'));
     // The real loader, because installing has to produce something it can actually read back.
     loader = new PluginLoaderService({ appDataPath } as never, { rotate: vi.fn() } as never);
-    registry = { register: vi.fn(), unregister: vi.fn() };
+    registry = fakeRegistry();
+    runs = fakeRuns();
     indexers = { countByAdapterType: vi.fn().mockResolvedValue(0), deleteByAdapterType: vi.fn().mockResolvedValue(0) };
-    service = new PluginInstallService({ appDataPath } as never, registry as unknown as IndexerRegistry, loader, indexers as never);
+    const replacer = new PluginReplaceService(loader, registry as unknown as IndexerRegistry, new PluginBackupStore(loader));
+    service = new PluginInstallService(
+      { appDataPath } as never,
+      registry as unknown as IndexerRegistry,
+      loader,
+      indexers as never,
+      replacer,
+      runs as unknown as PluginRunsService,
+    );
   });
 
   afterEach(async () => {
@@ -108,7 +144,7 @@ describe('PluginInstallService', () => {
     });
 
     it('says when an install would replace one already there', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
 
       await expect(service.inspect(pluginSource())).resolves.toMatchObject({ replaces: true });
     });
@@ -204,26 +240,26 @@ describe('PluginInstallService', () => {
     it('writes the plugin where the loader will find it', async () => {
       const source = pluginSource();
 
-      await service.install(source, 'someone');
+      await service.install(source, someone);
 
       await expect(readFile(installed('example-tracker'), 'utf8')).resolves.toBe(source);
     });
 
     it('names the directory after the type the plugin declares, not the upload', async () => {
-      await service.install(pluginSource({ type: "'chosen-name'" }), 'someone');
+      await service.install(pluginSource({ type: "'chosen-name'" }), someone);
 
       await expect(readFile(installed('chosen-name'), 'utf8')).resolves.toContain('chosen-name');
     });
 
     /** Checked again on install, so what was reviewed and what lands cannot differ. */
     it('refuses on install what it would refuse on inspection', async () => {
-      await expect(service.install(pluginSource({ apiVersion: '99' }), 'someone')).rejects.toThrow(/version/i);
+      await expect(service.install(pluginSource({ apiVersion: '99' }), someone)).rejects.toThrow(/version/i);
       await expect(readFile(installed('example-tracker'), 'utf8')).rejects.toThrow();
     });
 
     it('replaces a plugin of the same type rather than adding a second', async () => {
-      await service.install(pluginSource(), 'someone');
-      await service.install(pluginSource({ label: "'Renamed'" }), 'someone');
+      await service.install(pluginSource(), someone);
+      await service.install(pluginSource({ label: "'Renamed'" }), someone);
 
       await expect(readFile(installed('example-tracker'), 'utf8')).resolves.toContain('Renamed');
     });
@@ -231,7 +267,7 @@ describe('PluginInstallService', () => {
 
   describe('remove', () => {
     it('deletes an installed plugin', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
 
       await service.remove('example-tracker', 'someone');
 
@@ -239,7 +275,7 @@ describe('PluginInstallService', () => {
     });
 
     it('deletes every source configured for the plugin', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
       indexers.deleteByAdapterType.mockResolvedValue(3);
 
       await service.remove('example-tracker', 'someone');
@@ -283,7 +319,7 @@ describe('PluginInstallService', () => {
     });
 
     it('keeps the plugin installed when its sources could not be deleted', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
       indexers.countByAdapterType.mockResolvedValue(1);
       indexers.deleteByAdapterType.mockRejectedValue(new Error('database unavailable'));
 
@@ -319,8 +355,8 @@ describe('PluginInstallService', () => {
     });
 
     it('leaves a neighbouring plugin alone', async () => {
-      await service.install(pluginSource(), 'someone');
-      await service.install(pluginSource({ type: "'other-one'" }), 'someone');
+      await service.install(pluginSource(), someone);
+      await service.install(pluginSource({ type: "'other-one'" }), someone);
 
       await service.remove('example-tracker', 'someone');
 
@@ -334,14 +370,18 @@ describe('PluginInstallService', () => {
    */
   describe('taking effect without a restart', () => {
     it('registers the adapter it just wrote', async () => {
-      const result = await service.install(pluginSource(), 'someone');
+      const result = await service.install(pluginSource(), someone);
 
-      expect(result.active).toBe(true);
+      expect(result.runId).toBe(7);
+      expect(runs.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'install', pluginType: 'example-tracker', requestedByUserId: 1 }),
+        expect.any(Function),
+      );
       expect(registry.register).toHaveBeenCalledWith(expect.objectContaining({ type: 'example-tracker' }));
     });
 
     it('drops the adapter it just deleted', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
 
       await service.remove('example-tracker', 'someone');
 
@@ -350,36 +390,32 @@ describe('PluginInstallService', () => {
 
     /** Node caches a module by URL, so a replacement has to come back as the new code, not the old. */
     it('registers the replacement rather than the code it replaced', async () => {
-      await service.install(pluginSource(), 'someone');
+      await service.install(pluginSource(), someone);
       registry.register.mockClear();
 
-      await service.install(pluginSource({ label: "'Renamed'" }), 'someone');
+      await service.install(pluginSource({ label: "'Renamed'" }), someone);
 
       const registered = registry.register.mock.calls.at(-1)?.[0] as { plugin: { label: string } };
       expect(registered.plugin.label).toBe('Renamed');
     });
 
-    /**
-     * The file is written before it is loaded here, so a module that will not load in this process
-     * still landed. Saying so beats failing an install that did happen.
-     */
-    it('reports a plugin that landed but would not load', async () => {
+    /** A first install that will not load here is taken out again, so the next boot does not trip over it. */
+    it('takes a first install back out when it would not load', async () => {
       vi.spyOn(loader, 'loadDirectory').mockRejectedValueOnce(new Error('nope'));
 
-      const result = await service.install(pluginSource(), 'someone');
+      await expect(service.install(pluginSource(), someone)).rejects.toMatchObject({ code: 'load-failed' });
 
-      expect(result.active).toBe(false);
-      await expect(readFile(installed('example-tracker'), 'utf8')).resolves.toContain('example-tracker');
+      await expect(readFile(installed('example-tracker'), 'utf8')).rejects.toThrow();
     });
 
     it('rolls a verified update back when its activation fails', async () => {
       const previous = pluginSource({ version: "'1.0.0'", label: "'Working'" });
-      await service.install(previous, 'someone');
+      await service.install(previous, someone);
       vi.spyOn(loader, 'loadDirectory').mockRejectedValueOnce(new Error('nope'));
 
-      await expect(
-        service.installVerifiedUpdate(pluginSource({ version: "'1.1.0'", label: "'Broken'" }), 'example-tracker', 'system:auto-update'),
-      ).rejects.toThrow(/restored/i);
+      await expect(service.installVerifiedUpdate(pluginSource({ version: "'1.1.0'", label: "'Broken'" }), 'example-tracker')).rejects.toMatchObject({
+        code: 'load-failed',
+      });
 
       await expect(readFile(installed('example-tracker'), 'utf8')).resolves.toBe(previous);
       expect(registry.register.mock.calls.at(-1)?.[0]).toMatchObject({ type: 'example-tracker' });
@@ -388,7 +424,7 @@ describe('PluginInstallService', () => {
 
   /** What the installer writes has to be what the loader reads, or the two rule sets have drifted. */
   it('installs something the loader then loads', async () => {
-    await service.install(pluginSource(), 'someone');
+    await service.install(pluginSource(), someone);
 
     const adapters = await loader.load();
 

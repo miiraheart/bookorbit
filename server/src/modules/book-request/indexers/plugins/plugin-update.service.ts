@@ -3,14 +3,19 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import type { IndexerPlugin, PluginUpdateManifest } from '@bookorbit/plugin-api';
-import type { PluginInstallResult, PluginUpdateReview, PluginUpdateStatus } from '@bookorbit/types';
+import type { PluginInspection, PluginUpdateReview, PluginUpdateStatus } from '@bookorbit/types';
 
 import { safeFetch } from '../../../../common/utils/safe-fetch';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { IndexerRegistry } from '../indexer-registry';
 import { PluginIndexerAdapter } from './plugin-host';
-import { MAX_PLUGIN_BYTES, PluginInstallService } from './plugin-install.service';
+import { MAX_PLUGIN_BYTES, PluginInstallService, type PluginRequester } from './plugin-install.service';
 import { PluginLoaderService } from './plugin-loader.service';
+import { PluginRunFailure } from './plugin-replace.service';
+import { PluginRunsService } from './plugin-runs.service';
+
+/** The automatic update asks for nothing in anyone's name. */
+const AUTOMATIC: PluginRequester = { id: null, name: 'system:auto-update' };
 
 const UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -42,6 +47,7 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
     private readonly registry: IndexerRegistry,
     private readonly loader: PluginLoaderService,
     private readonly installer: PluginInstallService,
+    private readonly runs: PluginRunsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -66,10 +72,15 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
       const status = await this.checkOne(plugin.type, force);
       if (installAutomatic && status.autoUpdate && status.state === 'available') {
         try {
-          results.push(await this.apply(plugin.type, undefined, 'system:auto-update'));
+          results.push(await this.apply(plugin.type, undefined, AUTOMATIC));
         } catch (error) {
           results.push(await this.failedStatus(plugin, error));
         }
+      } else if (installAutomatic && status.autoUpdate && status.state === 'failed') {
+        // Nobody is watching an automatic update, so a check that failed has to be seen on the Jobs page.
+        const directory = this.loader.directoryForType(plugin.type);
+        if (directory) await this.runs.recordFailure(this.installer.runRequest('auto-update', plugin, directory, null, AUTOMATIC), 'check-failed');
+        results.push(status);
       } else {
         results.push(status);
       }
@@ -118,10 +129,10 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
     }
   }
 
-  async checkAndInstall(type: string, installedBy: string): Promise<PluginUpdateStatus> {
+  async checkAndInstall(type: string, requester: PluginRequester): Promise<PluginUpdateStatus> {
     const status = await this.checkOne(type, true);
     if (status.state !== 'available') return status;
-    return this.apply(type, undefined, installedBy);
+    return this.apply(type, undefined, requester);
   }
 
   async inspect(type: string): Promise<PluginUpdateReview> {
@@ -137,26 +148,50 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
     };
   }
 
-  async apply(type: string, expectedSha256: string | undefined, installedBy: string): Promise<PluginUpdateStatus> {
+  /**
+   * Downloads, verifies and installs the published update, as one run on the Jobs page. An automatic
+   * one that waited behind a restore finds automatic updates switched off and ends cancelled.
+   */
+  async apply(type: string, expectedSha256: string | undefined, requester: PluginRequester): Promise<PluginUpdateStatus> {
     const plugin = this.requirePlugin(type);
-    const candidate = await this.candidateFor(plugin);
-    if (expectedSha256 && candidate.manifest.sha256 !== expectedSha256) {
-      throw new BadRequestException('The published update changed after it was reviewed. Review the new version before installing it.');
-    }
-    if (compareVersions(candidate.manifest.version, plugin.version ?? '0.0.0') <= 0) {
-      throw new BadRequestException('That plugin version is not newer than the installed version');
-    }
+    const directory = this.loader.directoryForType(type)!;
+    const automatic = requester.id === null;
+    const request = { ...this.installer.runRequest(automatic ? 'auto-update' : 'update', plugin, directory, null, requester), toVersion: null };
 
-    const result = await this.installer.installVerifiedUpdate(candidate.source, type, installedBy);
+    const { result } = await this.runs.execute(request, async () => {
+      if (automatic && !(await this.readState(type)).autoUpdate) return { result: await this.initialStatus(plugin), cancelled: true };
+      const candidate = await this.fetchCandidate(plugin);
+      if (expectedSha256 && candidate.manifest.sha256 !== expectedSha256) {
+        throw new BadRequestException('The published update changed after it was reviewed. Review the new version before installing it.');
+      }
+      if (compareVersions(candidate.manifest.version, plugin.version ?? '0.0.0') <= 0) {
+        throw new BadRequestException('That plugin version is not newer than the installed version');
+      }
+
+      const installed = await this.installer.installVerifiedUpdate(candidate.source, type);
+      const stored = await this.readState(type);
+      const next: StoredUpdateState = {
+        ...stored,
+        manifestUrl: plugin.update!.manifestUrl,
+        checkedAt: new Date().toISOString(),
+        manifest: candidate.manifest,
+      };
+      await this.writeState(type, next);
+      return {
+        result: this.remember(statusFromInstall(installed, next)),
+        ending: { toVersion: installed.version ?? null, fromVersion: installed.fromVersion ?? null },
+      };
+    });
+    return result;
+  }
+
+  /** A restore keeps the version it put back: the next automatic check would otherwise reinstall the one just rolled back from. */
+  async disableAutomatic(type: string): Promise<boolean> {
     const stored = await this.readState(type);
-    const next: StoredUpdateState = {
-      ...stored,
-      manifestUrl: plugin.update!.manifestUrl,
-      checkedAt: new Date().toISOString(),
-      manifest: candidate.manifest,
-    };
-    await this.writeState(type, next);
-    return this.remember(statusFromInstall(result, next));
+    if (!stored.autoUpdate) return false;
+    await this.writeState(type, { ...stored, autoUpdate: false });
+    this.statuses.delete(type);
+    return true;
   }
 
   async setAutomatic(type: string, enabled: boolean): Promise<PluginUpdateStatus> {
@@ -165,8 +200,17 @@ export class PluginUpdateService implements OnApplicationBootstrap, OnModuleDest
     const stored = await this.readState(type);
     await this.writeState(type, { ...stored, autoUpdate: enabled });
     const status = await this.checkOne(type, true);
-    if (enabled && status.state === 'available') return this.apply(type, undefined, 'system:auto-update');
+    if (enabled && status.state === 'available') return this.apply(type, undefined, AUTOMATIC);
     return status;
+  }
+
+  /** The candidate, inside a run: any reason it cannot be had is a fetch that may work on a retry. */
+  private async fetchCandidate(plugin: IndexerPlugin): Promise<Candidate> {
+    try {
+      return await this.candidateFor(plugin);
+    } catch (error) {
+      throw new PluginRunFailure('fetch-failed', messageOf(error));
+    }
   }
 
   private async candidateFor(plugin: IndexerPlugin): Promise<Candidate> {
@@ -339,7 +383,7 @@ function sha256(source: string): string {
   return createHash('sha256').update(source).digest('hex');
 }
 
-function statusFromInstall(result: PluginInstallResult, stored: StoredUpdateState): PluginUpdateStatus {
+function statusFromInstall(result: PluginInspection, stored: StoredUpdateState): PluginUpdateStatus {
   return {
     type: result.type,
     ...(result.version ? { currentVersion: result.version, latestVersion: result.version } : {}),

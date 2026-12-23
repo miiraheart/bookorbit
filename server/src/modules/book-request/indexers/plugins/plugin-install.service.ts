@@ -1,19 +1,32 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { INDEXER_ADAPTER_TYPES, type PluginInspection, type PluginInstallResult } from '@bookorbit/types';
+import { INDEXER_ADAPTER_TYPES, type IndexerPluginRunKind, type PluginInspection, type PluginInstallResult } from '@bookorbit/types';
 
+import type { RequestUser } from '../../../../common/types/request-user';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { storageConfig } from '../../../../config/config';
 import { IndexerRegistry } from '../indexer-registry';
 import { IndexerRepository } from '../indexer.repository';
+import { sha256Of } from './plugin-backup.store';
 import { PluginLoaderService } from './plugin-loader.service';
+import { PluginReplaceService, PluginRunFailure } from './plugin-replace.service';
+import { PluginRunsService } from './plugin-runs.service';
 import { assertPluginShape, isPluginTypeSlug, type DeclaredPluginShape } from './plugin-shape';
+
+/** Who asked for a change to the plugin files: an account, or nobody for the automatic update. */
+export interface PluginRequester {
+  id: number | null;
+  name: string;
+}
+
+export function pluginRequesterOf(user: RequestUser): PluginRequester {
+  return { id: user.id, name: user.email ?? `user:${user.id}` };
+}
 
 /**
  * What the child process reports back: the shape rules judge it, and the rest is what the
@@ -91,6 +104,8 @@ export class PluginInstallService {
     private readonly registry: IndexerRegistry,
     private readonly loader: PluginLoaderService,
     private readonly indexers: IndexerRepository,
+    private readonly replacer: PluginReplaceService,
+    private readonly runs: PluginRunsService,
   ) {}
 
   private get root(): string {
@@ -139,47 +154,68 @@ export class PluginInstallService {
   /**
    * Inspected again rather than trusting what the browser was shown. The client sends the file a
    * second time to confirm, so nothing is staged between the two calls and there is no window in
-   * which a checked file and an installed file could differ.
+   * which a checked file and an installed file could differ. A file that is not a plugin is refused
+   * here, before a run exists; what is left can only fail by not loading, and is rolled back.
    */
-  async install(source: string, installedBy: string): Promise<PluginInstallResult> {
+  async install(source: string, requester: PluginRequester): Promise<PluginInstallResult> {
     const inspection = await this.inspect(source);
     const directoryName = this.loader.directoryForType(inspection.type) ?? inspection.type;
-    const directory = this.directoryFor(directoryName);
+    this.directoryFor(directoryName);
 
-    await mkdir(directory, { recursive: true });
-    await writeAtomically(join(directory, 'index.mjs'), source);
-    const active = await this.activate(inspection.type, directoryName);
-
-    this.logger.log(
-      `[request_indexer.plugin_install] [end] type=${inspection.type} bytes=${Buffer.byteLength(source)} replaced=${inspection.replaces} ` +
-        `active=${active} user="${sanitizeLogValue(installedBy)}" - plugin installed`,
-    );
-    return { ...inspection, active };
+    const { result } = await this.runs.execute(this.runRequest('install', inspection, directoryName, source, requester), async (run) => {
+      const outcome = await this.replacer.replace(directoryName, source, inspection);
+      this.logger.log(
+        `[request_indexer.plugin_install] [end] type=${inspection.type} bytes=${Buffer.byteLength(source)} replaced=${inspection.replaces} ` +
+          `changed=${outcome.changed} user="${sanitizeLogValue(requester.name)}" - plugin installed`,
+      );
+      return { result: { ...inspection, runId: run.id }, ending: { fromVersion: outcome.fromVersion ?? null } };
+    });
+    return result;
   }
 
-  /** A verified remote update is rolled back on activation failure, so automation cannot strand a working plugin. */
-  async installVerifiedUpdate(source: string, expectedType: string, installedBy: string): Promise<PluginInstallResult> {
-    const inspection = await this.inspect(source);
-    if (inspection.type !== expectedType) throw new BadRequestException(`The update declares "${inspection.type}" instead of "${expectedType}"`);
-
-    const directoryName = this.loader.directoryForType(expectedType);
-    if (!directoryName) throw new BadRequestException(`No installed plugin called "${expectedType}" exists`);
-    const directory = this.directoryFor(directoryName);
-    const entrypoint = join(directory, 'index.mjs');
-    const previous = await readOptional(entrypoint);
-
-    await writeAtomically(entrypoint, source);
-    if (!(await this.activate(expectedType, directoryName))) {
-      if (previous === null) await rm(entrypoint, { force: true });
-      else await writeAtomically(entrypoint, previous);
-      await this.activate(expectedType, directoryName);
-      throw new BadRequestException(`The ${expectedType} update did not load, so the previous version was restored`);
+  /**
+   * A verified remote update, inside the run that its caller opened. A file that does not load is
+   * rolled back by the swap, so automation cannot strand a working plugin.
+   */
+  async installVerifiedUpdate(source: string, expectedType: string): Promise<PluginInspection & { fromVersion?: string }> {
+    const inspection = await this.inspectForRun(source);
+    if (inspection.type !== expectedType) {
+      throw new PluginRunFailure('invalid-plugin', `The update declares "${inspection.type}" instead of "${expectedType}"`);
     }
 
-    this.logger.log(
-      `[request_indexer.plugin_update] [end] type=${expectedType} bytes=${Buffer.byteLength(source)} user="${sanitizeLogValue(installedBy)}" - verified update installed`,
-    );
-    return { ...inspection, active: true };
+    const directoryName = this.loader.directoryForType(expectedType);
+    if (!directoryName) throw new PluginRunFailure('not-installed', `No installed plugin called "${expectedType}" exists`);
+    const outcome = await this.replacer.replace(directoryName, source, inspection);
+    this.logger.log(`[request_indexer.plugin_update] [end] type=${expectedType} bytes=${Buffer.byteLength(source)} - verified update installed`);
+    return { ...inspection, ...(outcome.fromVersion ? { fromVersion: outcome.fromVersion } : {}) };
+  }
+
+  /** The inspection a run makes of a file it did not receive from the operator directly. */
+  private async inspectForRun(source: string): Promise<PluginInspection> {
+    try {
+      return await this.inspect(source);
+    } catch (error) {
+      throw new PluginRunFailure('invalid-plugin', error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  runRequest(
+    kind: IndexerPluginRunKind,
+    inspection: Pick<PluginInspection, 'type' | 'label' | 'version'>,
+    directory: string,
+    source: string | null,
+    requester: PluginRequester,
+  ) {
+    return {
+      kind,
+      pluginType: inspection.type,
+      directory,
+      label: inspection.label,
+      fromVersion: this.replacer.loadedFrom(directory)?.plugin.version ?? null,
+      toVersion: inspection.version ?? null,
+      sourceSha256: source === null ? null : sha256Of(source),
+      requestedByUserId: requester.id,
+    };
   }
 
   /**
@@ -193,6 +229,11 @@ export class PluginInstallService {
    * before, not by, the destructive write.
    */
   async remove(identifier: string, removedBy: string): Promise<void> {
+    // After the change in progress, never in the middle of it: that change is writing into the folder this deletes.
+    await this.runs.exclusive(() => this.removeNow(identifier, removedBy));
+  }
+
+  private async removeNow(identifier: string, removedBy: string): Promise<void> {
     if ((INDEXER_ADAPTER_TYPES as readonly string[]).includes(identifier)) {
       throw new BadRequestException(`"${identifier}" is built into this install rather than a plugin, so it cannot be uninstalled`);
     }
@@ -216,26 +257,6 @@ export class PluginInstallService {
       `[request_indexer.plugin_install] [end] identifier="${sanitizeLogValue(identifier)}" directory="${sanitizeLogValue(directoryName)}" ` +
         `sources=${sourceCount} user="${sanitizeLogValue(removedBy)}" - plugin and sources removed`,
     );
-  }
-
-  /**
-   * Puts a freshly written plugin to work in this process. It has already been imported once in a
-   * child, so the usual reason to fail is a module that behaves differently the second time; that
-   * leaves the file installed and the operator with a restart to fall back on, which is worth
-   * saying rather than failing the install that did in fact write the file.
-   */
-  private async activate(type: string, directory: string): Promise<boolean> {
-    try {
-      this.registry.register(await this.loader.loadDirectory(directory));
-      this.loader.forgetFailure(directory);
-      return true;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `[request_indexer.plugin_install] [fail] type=${type} error="${sanitizeLogValue(reason)}" - plugin written but not loaded, a restart will retry`,
-      );
-      return false;
-    }
   }
 
   /** A failed disk-installed plugin can have any directory name, so containment is enforced here. */
@@ -279,24 +300,6 @@ export class PluginInstallService {
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
-  }
-}
-
-async function readOptional(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch {
-    return null;
-  }
-}
-
-async function writeAtomically(path: string, source: string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, source, { encoding: 'utf8', mode: 0o600 });
-    await rename(temporary, path);
-  } finally {
-    await rm(temporary, { force: true });
   }
 }
 

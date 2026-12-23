@@ -44,7 +44,16 @@ describe('IndexerController plugin routes', () => {
     setAutomatic: vi.fn(),
   };
 
-  const controller = new IndexerController(service as never, registry as never, plugins as never, pluginInstaller as never, pluginUpdates as never);
+  const pluginRestores = { list: vi.fn(), restore: vi.fn() };
+
+  const controller = new IndexerController(
+    service as never,
+    registry as never,
+    plugins as never,
+    pluginInstaller as never,
+    pluginUpdates as never,
+    pluginRestores as never,
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -81,6 +90,13 @@ describe('IndexerController plugin routes', () => {
       expect(pluginInstaller.remove).not.toHaveBeenCalled();
     });
 
+    it('refuses listing and restoring kept versions', async () => {
+      await expect(controller.listPluginBackups(operator)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(controller.restorePlugin(operator, 'demo')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(pluginRestores.list).not.toHaveBeenCalled();
+      expect(pluginRestores.restore).not.toHaveBeenCalled();
+    });
+
     it('refuses every remote update operation', async () => {
       await expect(controller.listPluginUpdates(operator)).rejects.toBeInstanceOf(ForbiddenException);
       await expect(controller.checkPluginUpdates(operator)).rejects.toBeInstanceOf(ForbiddenException);
@@ -114,7 +130,7 @@ describe('IndexerController plugin routes', () => {
 
       await controller.installPlugin(makeUser({ isSuperuser: true, email: 'admin@example.com' }), makeUpload());
 
-      expect(pluginInstaller.install).toHaveBeenCalledWith('export const type = "demo";', 'admin@example.com');
+      expect(pluginInstaller.install).toHaveBeenCalledWith('export const type = "demo";', { id: 1, name: 'admin@example.com' });
     });
 
     it('falls back to the user id when the account has no email to attribute to', async () => {
@@ -122,7 +138,7 @@ describe('IndexerController plugin routes', () => {
 
       await controller.installPlugin(makeUser({ id: 42, isSuperuser: true, email: null }), makeUpload());
 
-      expect(pluginInstaller.install).toHaveBeenCalledWith('export const type = "demo";', 'user:42');
+      expect(pluginInstaller.install).toHaveBeenCalledWith('export const type = "demo";', { id: 42, name: 'user:42' });
     });
 
     it('removes a plugin by type', async () => {
@@ -146,7 +162,7 @@ describe('IndexerController plugin routes', () => {
 
       await controller.installLatestPluginUpdate(admin, 'demo');
 
-      expect(pluginUpdates.checkAndInstall).toHaveBeenCalledWith('demo', 'operator@example.com');
+      expect(pluginUpdates.checkAndInstall).toHaveBeenCalledWith('demo', { id: 1, name: 'operator@example.com' });
     });
 
     it('installs a reviewed signed update and attributes it to the caller', async () => {
@@ -154,7 +170,21 @@ describe('IndexerController plugin routes', () => {
 
       await controller.installPluginUpdate(admin, 'demo', { sha256: 'a'.repeat(64) });
 
-      expect(pluginUpdates.apply).toHaveBeenCalledWith('demo', 'a'.repeat(64), 'operator@example.com');
+      expect(pluginUpdates.apply).toHaveBeenCalledWith('demo', 'a'.repeat(64), { id: 1, name: 'operator@example.com' });
+    });
+
+    it('lists the kept versions', async () => {
+      pluginRestores.list.mockResolvedValue([{ directory: 'demo', type: 'demo', label: 'Demo', version: '1.0.0', savedAt: 'x' }]);
+
+      await expect(controller.listPluginBackups(admin)).resolves.toEqual({ backups: [expect.objectContaining({ directory: 'demo' })] });
+    });
+
+    it('restores the kept version of a folder and attributes it to the caller', async () => {
+      pluginRestores.restore.mockResolvedValue({ runId: 4, type: 'demo', label: 'Demo', version: '1.0.0', autoUpdateTurnedOff: false });
+
+      await controller.restorePlugin(admin, 'demo');
+
+      expect(pluginRestores.restore).toHaveBeenCalledWith('demo', { id: 1, name: 'operator@example.com' });
     });
   });
 
