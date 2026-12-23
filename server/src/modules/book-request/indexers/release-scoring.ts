@@ -332,10 +332,12 @@ function positionCovers(position: string, index: number): boolean | null {
 
 /**
  * Whether positions `from` to `to` hold the requested book. Decision aay5 (2026-12-23): a position
- * only ever matches itself, so a novella numbered 3.5 is never book 3, and book 3 never 3.5.
+ * only ever matches itself, so a novella numbered 3.5 is never book 3, and book 3 never 3.5. A pack
+ * lists the novellas it carries ("1-16, 13.5"), so a half number counts only where it is named.
  */
 function holdsRequested(from: number, to: number, requested: number): boolean {
-  return requested >= from && requested <= to;
+  if (Number.isInteger(requested)) return requested >= from && requested <= to;
+  return requested === from || requested === to;
 }
 
 /**

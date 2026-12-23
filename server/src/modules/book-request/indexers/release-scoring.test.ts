@@ -284,9 +284,10 @@ describe('scoreRelease', () => {
         expect(pointsFor(scoredFor(3.5, '3.5-5'), 'authorMatch')).toBe(61);
       });
 
-      it('removes them from a stated 3 for a 3.5 request', () => {
+      it('removes them from a stated 3 for a 3.5 request, and from a pack that does not name 3.5', () => {
         expect(pointsFor(scoredFor(3.5, '3'), 'titleMatch')).toBe(0);
         expect(pointsFor(scoredFor(3.5, '2.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor(3.5, '1-4'), 'titleMatch')).toBe(0);
       });
 
       it('removes them from a stated 3.5 for a request of 3, however it was filed', () => {

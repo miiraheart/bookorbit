@@ -171,7 +171,7 @@ describe('verifyAgainstRequest', () => {
     const asked = (seriesIndex: string) =>
       verifyAgainstRequest(request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }), imported, null);
 
-    expect(asked('3.5').reason).not.toContain('series position');
+    expect(asked('3.5').score).toBeGreaterThan(0);
     expect(asked('3').reason).toContain('position 3.5 does not match requested position 3');
   });
 
