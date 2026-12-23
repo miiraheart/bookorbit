@@ -167,7 +167,7 @@ describe('BookLevelsService', () => {
     await service.request('import', 'manual', 7);
     await service.request('measure', 'manual', 7);
     const drained = service.drain();
-    // The file is stat'ed for real before the read starts: wait for the read, then let its deadline pass.
+    // The file is stat'ed for real under the deadline: wait for the read to start, then let the deadline pass.
     for (let turn = 0; turn < 100 && vi.mocked(readLexiconFile).mock.calls.length === 0; turn++) {
       await new Promise((resolve) => setImmediate(resolve));
     }

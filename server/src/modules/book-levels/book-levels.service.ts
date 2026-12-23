@@ -21,8 +21,8 @@ const SWEEP_EVERY_MS = 60_000;
 export const LEXICON_NAME = 'Lexique 3.83';
 export const LEXICON_LANGUAGE = 'fr';
 /**
- * A read of the file that has not ended by then fails the import: a stalled drive never answers, and the
- * heartbeat would otherwise keep the run alive and hold the one running slot for good.
+ * A look for the file and its read that have not ended by then fail the import: a stalled drive never
+ * answers, and the heartbeat would otherwise keep the run alive and hold the one running slot for good.
  */
 export const LEXICON_READ_DEADLINE_MS = 5 * 60_000;
 
@@ -221,16 +221,20 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
 
   /** Stores the file's word list in place of the current one; the current list's own file stores nothing. */
   private async importFile(path: string): Promise<ImportEnd> {
-    const info = await stat(path).catch(() => null);
-    if (!info?.isFile()) throw new RunError('lexicon-missing');
-    const reading = readLexiconFile(path).catch(() => {
-      throw new RunError('lexicon-unreadable');
-    });
-    const read = await unreadableAfter(reading, LEXICON_READ_DEADLINE_MS);
+    const read = await unreadableAfter(this.readFile(path), LEXICON_READ_DEADLINE_MS);
     if (!isLexiqueHeader(read.header) || read.lexicon.lemmas.size === 0) throw new RunError('lexicon-invalid');
     const saved = await this.repo.saveLexicon({ language: LEXICON_LANGUAGE, name: LEXICON_NAME, sha256: read.sha256 }, read.lexicon);
     const { lexicon, imported } = saved;
     return { lexiconId: lexicon.id, forms: imported ? lexicon.formCount : 0, lemmas: imported ? lexicon.lemmaCount : 0 };
+  }
+
+  /** Looks for the file and reads it: both wait on the drive, so both sit under the one deadline. */
+  private async readFile(path: string): Promise<Awaited<ReturnType<typeof readLexiconFile>>> {
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile()) throw new RunError('lexicon-missing');
+    return await readLexiconFile(path).catch(() => {
+      throw new RunError('lexicon-unreadable');
+    });
   }
 
   private notify(state: boolean): void {
