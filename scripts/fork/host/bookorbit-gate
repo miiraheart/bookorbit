@@ -120,7 +120,7 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
 # it is read here.
 IN_SLOT='
-docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+docker run --rm --init --name "$4-install" --label bookorbit-gate=1 -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -v "$1:$1" -v "$3:$3" -w "$1" node:24 \
   corepack pnpm install --frozen-lockfile --store-dir "$3" --package-import-method copy > "$8" 2>&1 || {
   tail -30 "$8"
@@ -138,7 +138,7 @@ docker run -d --name "$DB" --label bookorbit-gate=1 --network "$NET" --memory 4g
 ready=0
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1 && { ready=1; break; }; sleep 2; done
 [ "$ready" = 1 ] || { docker logs --tail 20 "$DB"; echo "[FAIL] the throwaway database did not come up in 2 minutes"; exit 1; }
-docker run --rm --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
+docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
   -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
@@ -149,7 +149,7 @@ export DB NET DB_LIST DB_IMAGE
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  setsid "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
+  setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
   slot=$!
   wait "$slot"
   code=$?
