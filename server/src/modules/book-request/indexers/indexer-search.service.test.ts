@@ -268,7 +268,7 @@ describe('IndexerSearchService', () => {
     expect(result.releases.find((item) => item.guid === 'book3')?.score).toBeLessThan(50);
   });
 
-  it('keeps a whole-number request filed before fractions were kept lenient toward its half-numbered novella', async () => {
+  it('keeps a whole-number request away from the half-numbered novella beside it', async () => {
     const torznab = {
       search: vi
         .fn()
@@ -282,7 +282,7 @@ describe('IndexerSearchService', () => {
       request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
     );
 
-    expect(result.releases.find((item) => item.guid === 'novella')?.score).toBeGreaterThanOrEqual(50);
+    expect(result.releases.find((item) => item.guid === 'novella')?.score).toBeLessThan(50);
   });
 
   it('records the outcome of every source that took part in a real search', async () => {

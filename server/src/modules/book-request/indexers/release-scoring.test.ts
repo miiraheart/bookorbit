@@ -268,23 +268,50 @@ describe('scoreRelease', () => {
     });
 
     /**
-     * Seen live on 2026-12-01: "Threshing Day" is The Empyrean 3.5, the request form stored it as 3,
-     * and the tracker's stated 3.5 marked the right release as another volume.
+     * Seen live on 2026-12-01: "Threshing Day" is The Empyrean 3.5. Decision aay5 (2026-12-23): a
+     * half-numbered book only ever matches its own position, so 3 and 3.5 never stand for each other.
      */
-    it('keeps them for a half-numbered book the request could only store as a whole number', () => {
-      const novella = request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: 3 });
-      const stated = (position: string) =>
+    describe('a half-numbered book', () => {
+      const scoredFor = (seriesIndex: number, position: string) =>
         scoreRelease(
           release({ title: 'Rebecca Yarros - Threshing Day [M4B]', format: 'm4b', series: [{ name: 'The Empyrean', position }] }),
-          novella,
+          request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }),
         );
 
-      expect(pointsFor(stated('3.5'), 'authorMatch')).toBe(61);
-      expect(pointsFor(stated('1-2, 3.5'), 'authorMatch')).toBe(61);
-      expect(pointsFor(stated('3.5-5'), 'authorMatch')).toBe(61);
-      expect(pointsFor(stated('2.5'), 'titleMatch')).toBe(0);
-      expect(pointsFor(stated('4'), 'titleMatch')).toBe(0);
-      expect(pointsFor(stated('1-2'), 'titleMatch')).toBe(0);
+      it('keeps the points of a stated 3.5 for a 3.5 request, alone or in a pack', () => {
+        expect(pointsFor(scoredFor(3.5, '3.5'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor(3.5, '1-2, 3.5'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor(3.5, '3.5-5'), 'authorMatch')).toBe(61);
+      });
+
+      it('removes them from a stated 3 for a 3.5 request', () => {
+        expect(pointsFor(scoredFor(3.5, '3'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor(3.5, '2.5'), 'titleMatch')).toBe(0);
+      });
+
+      it('removes them from a stated 3.5 for a request of 3, however it was filed', () => {
+        expect(pointsFor(scoredFor(3, '3.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor(3, '1-2, 3.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor(3, '3.5-5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor(3, '4'), 'titleMatch')).toBe(0);
+      });
+
+      it('keeps a whole number equal to itself however it is written', () => {
+        expect(pointsFor(scoredFor(3, '3'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor(3, '3.0'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor(3, '1-3'), 'authorMatch')).toBe(61);
+      });
+
+      it('reads 3.5 after the series name in a release name that states no position', () => {
+        const named = (seriesIndex: number) =>
+          scoreRelease(
+            release({ title: 'The Empyrean 3.5 - Threshing Day - Rebecca Yarros [M4B]', format: 'm4b' }),
+            request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }),
+          );
+
+        expect(pointsFor(named(3.5), 'authorMatch')).toBeGreaterThan(0);
+        expect(pointsFor(named(3), 'titleMatch')).toBe(0);
+      });
     });
 
     it('ignores a position stated for another series, or one it cannot read', () => {

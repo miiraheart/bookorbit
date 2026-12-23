@@ -156,6 +156,25 @@ describe('verifyAgainstRequest', () => {
     expect(book3).toMatchObject({ passed: false, score: 0, code: 'below_threshold' });
   });
 
+  it('holds a half-numbered file for a request of the whole number', () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
+      metadata({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3.5' }),
+      null,
+    );
+
+    expect(outcome).toMatchObject({ passed: false, score: 0 });
+  });
+
+  it('reads 3.5 after the series name in an imported title that states no position', () => {
+    const imported = metadata({ title: 'The Empyrean 3.5: Threshing Day', authors: ['Rebecca Yarros'], seriesName: null, seriesIndex: null });
+    const asked = (seriesIndex: string) =>
+      verifyAgainstRequest(request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }), imported, null);
+
+    expect(asked('3.5').reason).not.toContain('series position');
+    expect(asked('3').reason).toContain('position 3.5 does not match requested position 3');
+  });
+
   it('holds a different volume inferred from the imported title', () => {
     const outcome = verifyAgainstRequest(
       request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }),

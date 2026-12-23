@@ -1,8 +1,14 @@
-import { normalizeTitleText } from './title-match';
+import { foldTextForComparison, normalizeTitleText } from './title-match';
 
 const SERIES_POSITION_MARKERS = new Set(['book', 'bk', 'vol', 'volume', 'part']);
-const EXPLICIT_POSITION = /(?:^|[^\p{L}\p{N}])(?:book|bk|vol(?:ume)?|part)\.?\s*(?:#\s*)?(\d+(?:[.,]\d+)?)(?![\p{L}\p{N}])/giu;
-const HASH_POSITION = /(?:^|[^\p{L}\p{N}])#\s*(\d+(?:[.,]\d+)?)(?![\p{L}\p{N}])/gu;
+// A fraction is one separator between two runs of digits: "1,2,3" is a list of volumes, not 1.2.
+const POSITION_NUMBER = String.raw`\d+(?:[.,]\d+(?![.,]\d))?`;
+const EXPLICIT_POSITION = new RegExp(
+  String.raw`(?:^|[^\p{L}\p{N}])(?:book|bk|vol(?:ume)?|part)\.?\s*(?:#\s*)?(${POSITION_NUMBER})(?![\p{L}\p{N}])`,
+  'giu',
+);
+const HASH_POSITION = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])#\s*(${POSITION_NUMBER})(?![\p{L}\p{N}])`, 'gu');
+const POSITION_TOKEN = new RegExp(String.raw`${POSITION_NUMBER}|[\p{L}\p{M}\p{N}]+`, 'gu');
 
 export function parseSeriesPosition(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -26,8 +32,8 @@ export function inferSeriesPositionFromTitle(title: string, seriesName: string |
   if (!title.trim()) return null;
 
   if (seriesName?.trim()) {
-    const titleTokens = normalizeTitleText(title).split(' ').filter(Boolean);
-    const seriesTokens = normalizeTitleText(seriesName).split(' ').filter(Boolean);
+    const titleTokens = positionTokens(title);
+    const seriesTokens = positionTokens(seriesName);
 
     for (let start = 0; start <= titleTokens.length - seriesTokens.length; start++) {
       if (!seriesTokens.every((token, offset) => titleTokens[start + offset] === token)) continue;
@@ -47,6 +53,11 @@ export function inferSeriesPositionFromTitle(title: string, seriesName: string |
   }
 
   return null;
+}
+
+/** The words of a title as `normalizeTitleText` splits them, except that "3.5" stays one token. */
+function positionTokens(value: string): string[] {
+  return foldTextForComparison(value).match(POSITION_TOKEN) ?? [];
 }
 
 function parseInferredPosition(value: string | undefined): number | null {
