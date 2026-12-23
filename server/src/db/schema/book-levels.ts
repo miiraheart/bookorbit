@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
-  boolean,
   check,
   doublePrecision,
   index,
@@ -19,12 +18,13 @@ import { users } from './auth';
 import { bookFiles, books } from './books';
 
 /**
- * A French word list (Lexique 3.83) the owner supplied, imported once per distinct file. The file and
+ * A French word list (Lexique 3.83) the owner supplied, imported from the file by an import run. The file and
  * anything built from it never go in the repository or the image (CC BY-SA 4.0): only her database holds it.
  */
 export const lexicons = pgTable('lexicons', {
   id: serial('id').primaryKey(),
-  language: varchar('language', { length: 8 }).notNull(),
+  /** One list per language: an import of a new file replaces it, and every measure then reads the new one. */
+  language: varchar('language', { length: 8 }).notNull().unique(),
   name: varchar('name', { length: 100 }).notNull(),
   sha256: varchar('sha256', { length: 64 }).notNull().unique(),
   formCount: integer('form_count').notNull(),
@@ -64,6 +64,9 @@ export const lexiconLemmas = pgTable(
 
 export const BOOK_LEVEL_RUN_STATUSES = ['queued', 'running', 'needs-you', 'completed', 'failed', 'cancelled'] as const;
 export type BookLevelRunStatus = (typeof BOOK_LEVEL_RUN_STATUSES)[number];
+/** An import reads the word list file into the tables; a measure reads only the tables, never the file. */
+export const BOOK_LEVEL_RUN_KINDS = ['import', 'measure'] as const;
+export type BookLevelRunKind = (typeof BOOK_LEVEL_RUN_KINDS)[number];
 export const BOOK_LEVEL_RUN_TRIGGERS = ['manual', 'retry'] as const;
 export type BookLevelRunTrigger = (typeof BOOK_LEVEL_RUN_TRIGGERS)[number];
 export const BOOK_LEVEL_RUN_PHASES = ['lexicon', 'measuring'] as const;
@@ -74,15 +77,17 @@ export const bookLevelRuns = pgTable(
   'book_level_runs',
   {
     id: serial('id').primaryKey(),
+    kind: varchar('kind', { length: 10 }).$type<BookLevelRunKind>().notNull(),
     trigger: varchar('trigger', { length: 10 }).$type<BookLevelRunTrigger>().notNull(),
     status: varchar('status', { length: 20 }).$type<BookLevelRunStatus>().notNull().default('queued'),
     phase: varchar('phase', { length: 20 }).$type<BookLevelRunPhase>(),
     requestedByUserId: integer('requested_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     retryOfRunId: integer('retry_of_run_id'),
-    /** The word list the run ended with; set null if that list is ever removed. */
+    /** The word list the run imported or measured with; set null if that list is ever removed. */
     lexiconId: integer('lexicon_id').references(() => lexicons.id, { onDelete: 'set null' }),
-    /** True when this run imported a new word list, false when the file was one already imported. */
-    lexiconImported: boolean('lexicon_imported'),
+    /** Rows an import stored: 0 for a file already imported, null for a measure. */
+    formsImported: integer('forms_imported'),
+    lemmasImported: integer('lemmas_imported'),
     errorCode: varchar('error_code', { length: 50 }),
     /** Books whose preferred file needed measuring when the measuring began, and how each one ended. */
     totalBooks: integer('total_books').notNull().default(0),
@@ -101,14 +106,16 @@ export const bookLevelRuns = pgTable(
   (t) => [
     index('book_level_runs_status_created_idx').on(t.status, t.createdAt),
     index('book_level_runs_finished_idx').on(sql`${t.finishedAt} desc`, sql`${t.id} desc`),
-    // One run waits and one runs (or waits on the owner) at a time, whatever the number of server instances.
-    uniqueIndex('book_level_runs_one_queued_uidx')
+    // Whatever the number of server instances: one run of each kind waits (queued or on the owner), and one
+    // run of either kind runs, so a measure never reads a list an import is replacing.
+    uniqueIndex('book_level_runs_one_waiting_uidx')
+      .on(t.kind)
+      .where(sql`${t.status} in ('queued', 'needs-you')`),
+    uniqueIndex('book_level_runs_one_running_uidx')
       .on(sql`(true)`)
-      .where(sql`${t.status} = 'queued'`),
-    uniqueIndex('book_level_runs_one_active_uidx')
-      .on(sql`(true)`)
-      .where(sql`${t.status} in ('running', 'needs-you')`),
+      .where(sql`${t.status} = 'running'`),
     check('book_level_runs_status_chk', sql`${t.status} in ('queued', 'running', 'needs-you', 'completed', 'failed', 'cancelled')`),
+    check('book_level_runs_kind_chk', sql`${t.kind} in ('import', 'measure')`),
     check('book_level_runs_trigger_chk', sql`${t.trigger} in ('manual', 'retry')`),
     check('book_level_runs_phase_chk', sql`${t.phase} is null or ${t.phase} in ('lexicon', 'measuring')`),
   ],

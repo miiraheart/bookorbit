@@ -1359,6 +1359,13 @@
       "when": 1797616318517,
       "tag": "0193_fork_book_level_measures",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798066517804,
+      "tag": "0194_fork_book_level_run_kinds",
+      "breakpoints": true
     }
   ]
 }

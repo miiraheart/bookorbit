@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 
+/** The columns the measurer reads, where Lexique 3.83 has them: a file without them is another list. */
+export function isLexiqueHeader(columns: readonly string[]): boolean {
+  return columns[0] === 'ortho' && columns[2] === 'lemme' && columns[7] === 'freqlemlivres';
+}
+
 /** A word list as the measurer uses it: each form's lemma, and each lemma's frequency and rank (1 the most frequent). */
 export interface BuiltLexicon {
   forms: Map<string, string>;
@@ -32,6 +37,8 @@ export function pythonFloat(text: string): number {
  */
 export class LexiconBuilder {
   private header = true;
+  /** The first line's columns, so a reader can tell a Lexique file from another TSV. */
+  headerColumns: string[] = [];
   private readonly forms = new Map<string, string>();
   private readonly best = new Map<string, number>();
   private readonly lemmaFreq = new Map<string, number>();
@@ -39,6 +46,7 @@ export class LexiconBuilder {
   add(line: string): void {
     if (this.header) {
       this.header = false;
+      this.headerColumns = line.split('\t');
       return;
     }
     const columns = line.split('\t');
@@ -66,7 +74,7 @@ export class LexiconBuilder {
  * Reads a word list file in one pass: its SHA-256 over the bytes as stored, and the list built from its
  * lines. Like Python's text mode, every line ending counts (\n, \r\n, \r) and bytes that are not UTF-8 are dropped.
  */
-export async function readLexiconFile(path: string): Promise<{ sha256: string; lexicon: BuiltLexicon }> {
+export async function readLexiconFile(path: string): Promise<{ sha256: string; lexicon: BuiltLexicon; header: string[] }> {
   const hash = createHash('sha256');
   const decoder = new TextDecoder('utf-8');
   const builder = new LexiconBuilder();
@@ -95,5 +103,5 @@ export async function readLexiconFile(path: string): Promise<{ sha256: string; l
     take(decoder.decode(chunk as Buffer, { stream: true }), false);
   }
   take(decoder.decode(), true);
-  return { sha256: hash.digest('hex'), lexicon: builder.result() };
+  return { sha256: hash.digest('hex'), lexicon: builder.result(), header: builder.headerColumns };
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { Permission, type JobActionKind, type JobCounts, type JobStatus, type JobSubject } from '@bookorbit/types';
+import { Permission, type JobActionKind, type JobCounts, type JobExtra, type JobStatus, type JobSubject } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -27,12 +27,16 @@ export interface BookLevelsJobRow extends SourceRow {
   run: BookLevelRunPageRow;
 }
 
-type RunState = Pick<BookLevelRun, 'status' | 'dismissedAt' | 'cancelRequestedAt'>;
+type RunState = Pick<BookLevelRun, 'kind' | 'status' | 'dismissedAt' | 'cancelRequestedAt'>;
 
 function stateAllows(run: RunState, action: JobActionKind): boolean {
   switch (action) {
     case 'cancel':
-      return run.status === 'queued' || run.status === 'needs-you' || (run.status === 'running' && run.cancelRequestedAt === null);
+      return (
+        run.status === 'queued' ||
+        run.status === 'needs-you' ||
+        (run.kind === 'measure' && run.status === 'running' && run.cancelRequestedAt === null)
+      );
     case 'retry':
       return (run.status === 'failed' && run.dismissedAt === null) || run.status === 'needs-you';
     case 'dismiss':
@@ -48,8 +52,9 @@ function coversServerWork(owner: JobOwnerFilter): boolean {
 }
 
 /**
- * Reading level runs in the Jobs area: the server's own work, seen and handled by the accounts that
- * manage the levels. A running run is cancelled between books; the word list import itself is one transaction.
+ * Reading level runs in the Jobs area, imports of the word list and measures of the books: the server's own
+ * work, seen and handled by the accounts that manage the levels. A running measure is cancelled between
+ * books; a running import is one transaction of seconds and is not cancelled midway.
  */
 @Injectable()
 export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModuleInit {
@@ -89,13 +94,13 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
         key: run.key,
         run,
         item: {
-          kind: run.trigger,
+          kind: run.kind,
           shape: 'job',
           status,
           reason: status === 'failed' || status === 'needs-you' ? run.errorCode : null,
           phase: status === 'running' ? run.phase : null,
-          done: run.phase === 'measuring' || ended ? run.processedBooks : null,
-          total: run.totalBooks > 0 ? run.totalBooks : null,
+          done: run.kind === 'measure' && (run.phase === 'measuring' || ended) ? run.processedBooks : null,
+          total: run.kind === 'measure' && run.totalBooks > 0 ? run.totalBooks : null,
           percent: null,
           position: null,
           requester: run.requestedByUserId === null ? null : { id: run.requestedByUserId, name: run.requesterName ?? '' },
@@ -104,10 +109,16 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
           startedAt: run.startedAt?.toISOString() ?? null,
           pausedAt: null,
           finishedAt: ended ? (run.finishedAt?.toISOString() ?? null) : null,
-          extra: run.failedBooks > 0 ? { failed: run.failedBooks } : null,
+          extra: this.extra(run),
         },
       };
     });
+  }
+
+  /** A completed import says how many word forms it stored; a measure, how many books it could not read. */
+  private extra(run: BookLevelRun): JobExtra | null {
+    if (run.kind === 'import') return run.status === 'completed' ? { imported: run.formsImported ?? 0 } : null;
+    return run.failedBooks > 0 ? { failed: run.failedBooks } : null;
   }
 
   async counts(query: SourceCountQuery): Promise<JobCounts> {
@@ -154,7 +165,7 @@ export class BookLevelsJobSource implements JobSource<BookLevelsJobRow>, OnModul
         case 'retry': {
           // A waiting run is asked again in place; a failed one leaves Failed for a new run.
           if (row.status === 'failed') await this.levels.dismiss(row.id);
-          const run = await this.levels.request('retry', viewer.user.id, row.status === 'failed' ? row.id : null);
+          const run = await this.levels.request(row.kind, 'retry', viewer.user.id, row.status === 'failed' ? row.id : null);
           return { id, outcome: 'done', status: run.id === row.id ? run.status : row.status };
         }
         case 'dismiss': {

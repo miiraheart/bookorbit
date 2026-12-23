@@ -1,7 +1,8 @@
 /**
- * The French word list import against a real Postgres: one row per distinct file, all or nothing, one
- * winner when two instances import at once, one run waiting and one running at a time, and a run the
- * server stopped mid-way swept to failed. The word list here is made up: Lexique rows never go in tests.
+ * The French word list import and the measure queue against a real Postgres: one list for French, replaced
+ * all or nothing by a new file, one winner when two instances import at once, a measure that never reads
+ * the file, one run of each kind waiting and one running at a time, and a run the server stopped mid-way
+ * swept to failed. The word list here is made up: Lexique rows never go in tests.
  */
 import { mkdtemp, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -52,53 +53,80 @@ describe('French word list import (e2e)', { timeout: 90_000 }, () => {
 
   const lexiconRows = async () => (await ctx.db.select({ n: count() }).from(schema.lexicons))[0]!.n;
 
-  it('waits on the owner when there is no file and no word list, and shows that run under Needs you', async () => {
-    const run = await levels.request('manual', userId);
+  async function run(kind: 'import' | 'measure') {
+    const asked = await levels.request(kind, 'manual', userId);
     await levels.drain();
-    const [stored] = await repo.findByIds([run.id]);
-    expect(stored).toMatchObject({ status: 'needs-you', errorCode: 'lexicon-missing' });
+    return (await repo.findByIds([asked.id]))[0]!;
+  }
 
+  it('lets a measure with no list wait on the owner under Needs you, and fails an import with no file', async () => {
+    const measure = await run('measure');
+    expect(measure).toMatchObject({ kind: 'measure', status: 'needs-you', errorCode: 'lexicon-not-imported' });
     const page = await jobs.list({ view: 'needs-you', owner: null, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 10 });
-    expect(page.map((item) => [item.nativeId, item.item.reason])).toEqual([[String(run.id), 'lexicon-missing']]);
+    expect(page.map((item) => [item.nativeId, item.item.kind, item.item.reason])).toEqual([[String(measure.id), 'measure', 'lexicon-not-imported']]);
+
+    expect(await run('import')).toMatchObject({ kind: 'import', status: 'failed', errorCode: 'lexicon-missing' });
+    expect((await repo.findByIds([measure.id]))[0]).toMatchObject({ status: 'needs-you' });
   });
 
-  it('imports the file once asked again, ranks in the file order on ties, and keeps one row per file', async () => {
+  it('imports the file, ranks ties in the file order, counts the rows, and starts the measure that waited', async () => {
     await writeFile(lexiconPath, FIRST);
-    const run = await levels.request('manual', userId);
-    await levels.drain();
-
-    const [stored] = await repo.findByIds([run.id]);
-    expect(stored).toMatchObject({ status: 'completed', lexiconImported: true });
+    const imported = await run('import');
+    expect(imported).toMatchObject({ status: 'completed', formsImported: 4, lemmasImported: 3 });
+    const forms = await ctx.db.select({ n: count() }).from(schema.lexiconForms).where(eq(schema.lexiconForms.lexiconId, imported.lexiconId!));
+    expect(forms[0]!.n).toBe(imported.formsImported);
     const lemmas = await ctx.db
       .select({ lemma: schema.lexiconLemmas.lemma, rank: schema.lexiconLemmas.rank })
       .from(schema.lexiconLemmas)
-      .where(eq(schema.lexiconLemmas.lexiconId, stored!.lexiconId!))
+      .where(eq(schema.lexiconLemmas.lexiconId, imported.lexiconId!))
       .orderBy(schema.lexiconLemmas.rank);
     expect(lemmas).toEqual([
       { lemma: 'chat', rank: 1 },
       { lemma: 'tie-b', rank: 2 },
       { lemma: 'tie-a', rank: 3 },
     ]);
+    const measures = await ctx.db.select().from(schema.bookLevelRuns).where(eq(schema.bookLevelRuns.kind, 'measure'));
+    expect(measures.map((row) => [row.status, row.lexiconId])).toEqual([['completed', imported.lexiconId]]);
 
-    const again = await levels.request('manual', userId);
-    await levels.drain();
-    expect((await repo.findByIds([again.id]))[0]).toMatchObject({ status: 'completed', lexiconImported: false, lexiconId: stored!.lexiconId });
+    const again = await run('import');
+    expect(again).toMatchObject({ status: 'completed', formsImported: 0, lemmasImported: 0, lexiconId: imported.lexiconId });
     expect(await lexiconRows()).toBe(1);
+  });
+
+  it('measures with the stored list only: a changed or missing file changes nothing until it is imported', async () => {
+    const [before] = await ctx.db.select().from(schema.lexicons);
+    await writeFile(lexiconPath, `${FIRST}\n${row('chien', 'chien', 30)}`);
+    expect(await run('measure')).toMatchObject({ status: 'completed', lexiconId: before!.id });
+    await unlink(lexiconPath);
+    expect(await run('measure')).toMatchObject({ status: 'completed', lexiconId: before!.id });
+    expect(await ctx.db.select().from(schema.lexicons)).toEqual([before]);
 
     await writeFile(lexiconPath, `${FIRST}\n${row('chien', 'chien', 30)}`);
-    await levels.request('manual', userId);
-    await levels.drain();
-    expect(await lexiconRows()).toBe(2);
+    const replaced = await run('import');
+    expect(replaced).toMatchObject({ status: 'completed', formsImported: 5 });
+    const lists = await ctx.db.select().from(schema.lexicons);
+    expect(lists.map((list) => [list.language, list.id])).toEqual([['fr', replaced.lexiconId]]);
+    expect(replaced.lexiconId).not.toBe(before!.id);
+    const orphans = await ctx.db.select({ n: count() }).from(schema.lexiconForms).where(eq(schema.lexiconForms.lexiconId, before!.id));
+    expect(orphans[0]!.n).toBe(0);
+  });
+
+  it('refuses a file that is not Lexique and keeps the stored list', async () => {
+    const [before] = await ctx.db.select().from(schema.lexicons);
+    await writeFile(lexiconPath, ['word\tcount', 'chat\t3'].join('\n'));
+    expect(await run('import')).toMatchObject({ status: 'failed', errorCode: 'lexicon-invalid' });
+    expect(await ctx.db.select().from(schema.lexicons)).toEqual([before]);
   });
 
   it('stores all of a word list or nothing, and one copy when two instances import it at once', async () => {
+    const [before] = await ctx.db.select().from(schema.lexicons);
     const broken = new LexiconBuilder();
     for (const line of [HEADER, row('un', 'un', 1), row('deux', 'deux', 2)]) broken.add(line);
     const built = broken.result();
     built.lemmas.set('deux', { freq: 2, rank: 2 });
     built.lemmas.set('un', { freq: 1, rank: 2 });
     await expect(repo.saveLexicon({ language: 'fr', name: 'Broken', sha256: 'b'.repeat(64) }, built)).rejects.toThrow();
-    expect(await repo.lexiconBySha('b'.repeat(64))).toBeNull();
+    expect(await repo.currentLexicon('fr')).toEqual(before);
     const [orphans] = await ctx.db
       .execute<{ n: number }>(
         sql`select count(*)::int as n from lexicon_forms f where not exists (select 1 from lexicons l where l.id = f.lexicon_id)`,
@@ -115,51 +143,49 @@ describe('French word list import (e2e)', { timeout: 90_000 }, () => {
     ]);
     expect(both.map((saved) => saved.imported).sort()).toEqual([false, true]);
     expect(both[0]!.lexicon.id).toBe(both[1]!.lexicon.id);
+    expect(await lexiconRows()).toBe(1);
   });
 
-  it('keeps one run waiting and one running, whatever asks at once', async () => {
-    const asked = await Promise.all([repo.queue('manual', userId), repo.queue('manual', userId), repo.queue('retry', null)]);
-    expect(new Set(asked.map((run) => run.id)).size).toBe(1);
+  it('keeps one run of each kind waiting and one running, imports first, whatever asks at once', async () => {
+    const asked = await Promise.all([
+      repo.queue('measure', 'manual', userId),
+      repo.queue('measure', 'manual', userId),
+      repo.queue('import', 'manual', userId),
+      repo.queue('import', 'retry', null),
+    ]);
+    expect(new Set(asked.map((one) => one.id)).size).toBe(2);
+    const importId = asked[2]!.id;
+    expect(asked[3]!.id).toBe(importId);
+
+    const queue = await jobs.list({ view: 'queue', owner: null, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 10 });
+    expect(queue.map((item) => item.item.kind)).toEqual(['import', 'measure']);
 
     const claims = await Promise.all([repo.claim(), repo.claim()]);
-    expect(claims.filter(Boolean)).toHaveLength(1);
-    const running = claims.find(Boolean)!;
-
-    await repo.queue('manual', userId);
+    expect(claims.filter(Boolean).map((one) => one!.id)).toEqual([importId]);
     expect(await repo.claim()).toBeNull();
+
+    await expect(ctx.db.insert(schema.bookLevelRuns).values({ kind: 'measure', trigger: 'manual', status: 'needs-you' })).rejects.toThrow();
 
     await ctx.db
       .update(schema.bookLevelRuns)
       .set({ heartbeatAt: new Date(Date.now() - 11 * 60_000) })
-      .where(eq(schema.bookLevelRuns.id, running.id));
+      .where(eq(schema.bookLevelRuns.id, importId));
     const swept = await repo.sweep(new Date(Date.now() - 10 * 60_000));
-    expect(swept.map((run) => [run.id, run.status, run.errorCode])).toEqual([[running.id, 'failed', 'interrupted']]);
+    expect(swept.map((one) => [one.id, one.status, one.errorCode])).toEqual([[importId, 'failed', 'interrupted']]);
 
     const failed = await jobs.list({ view: 'failed', owner: null, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 10 });
-    expect(failed.map((item) => item.nativeId)).toContain(String(running.id));
+    expect(failed.map((item) => item.nativeId)).toContain(String(importId));
     await levels.drain();
   });
 
-  it('lets the waiting run wait on the owner when the running one finds no file, and finishes once the file is back', async () => {
-    await unlink(lexiconPath);
+  it('lets an import run while a measure waits on the owner, and hands that measure the new list', async () => {
     await ctx.db.delete(schema.lexicons);
-
-    const running = (await repo.queue('manual', userId)).id;
-    expect((await repo.claim())?.id).toBe(running);
-    const waiting = (await repo.queue('manual', userId)).id;
-    expect(waiting).not.toBe(running);
-
-    expect(await repo.needsYou(running, 'lexicon-missing')).toMatchObject({ id: running, status: 'cancelled', errorCode: 'superseded' });
-    await levels.drain();
-    expect((await repo.findByIds([waiting]))[0]).toMatchObject({ status: 'needs-you', errorCode: 'lexicon-missing' });
+    const waiting = await run('measure');
+    expect(waiting).toMatchObject({ status: 'needs-you', errorCode: 'lexicon-not-imported' });
 
     await writeFile(lexiconPath, FIRST);
-    await levels.request('retry', userId);
-    await levels.drain();
-    const ends = await repo.findByIds([running, waiting]);
-    expect(ends.map((run) => [run.id, run.status]).sort()).toEqual([
-      [running, 'cancelled'],
-      [waiting, 'completed'],
-    ]);
+    const imported = await run('import');
+    expect(imported).toMatchObject({ status: 'completed', formsImported: 4 });
+    expect((await repo.findByIds([waiting.id]))[0]).toMatchObject({ status: 'completed', lexiconId: imported.lexiconId });
   });
 });

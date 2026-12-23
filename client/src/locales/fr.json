@@ -18220,23 +18220,32 @@
       "book-levels": {
         "label": "Niveaux de lecture",
         "title": "Niveaux de lecture",
+        "titles": {
+          "import": "Liste de mots française",
+          "measure": "Niveaux de lecture"
+        },
         "kinds": {
-          "manual": "Mesure des niveaux de lecture",
-          "retry": "Nouvelle mesure des niveaux de lecture"
+          "import": "Import de la liste de mots française",
+          "measure": "Mesure des niveaux de lecture"
         },
         "phases": {
-          "lexicon": "Lecture de la liste de mots",
+          "lexicon": "Import de la liste de mots",
           "measuring": "Mesure des livres français"
         },
         "progress": "{done} livres sur {total}",
         "completed": "Niveaux de lecture à jour.",
+        "completedKinds": {
+          "import": "{count, plural, =0 {Le fichier contient la liste déjà importée : rien n’a changé.} one {# forme de mot importée.} other {# formes de mots importées.}}",
+          "measure": "Niveaux de lecture à jour."
+        },
         "completedFailed": "{count, plural, one {Mesuré, # livre illisible.} other {Mesuré, # livres illisibles.}}",
         "cancelledAt": "Annulée après {done} livres sur {total}.",
         "failedDefault": "L’exécution s’est arrêtée sur une erreur.",
         "reasons": {
-          "lexicon-missing": "Pas de liste de mots française : placez Lexique383.tsv à l’endroit configuré (par défaut le dossier de données de l’application, lexicons), puis relancez.",
-          "lexicon-unreadable": "Le fichier de la liste de mots n’a pas pu être lu.",
-          "lexicon-invalid": "Le fichier de la liste de mots ne contient aucune ligne utilisable : est-ce bien Lexique 3.83 ?",
+          "lexicon-missing": "Pas de fichier de liste de mots à l’endroit configuré (LEXICON_PATH, par défaut le dossier de données de l’application, lexicons) : placez-y Lexique383.tsv, puis relancez.",
+          "lexicon-unreadable": "Le fichier de la liste de mots n’a pas pu être lu à temps.",
+          "lexicon-invalid": "Le fichier n’est pas Lexique 3.83 : la liste déjà importée est conservée.",
+          "lexicon-not-imported": "Aucune liste de mots importée : importez-la dans Paramètres, Découvrir. La mesure démarre dès qu’elle est là.",
           "interrupted": "A cessé de répondre : le serveur a redémarré pendant l’exécution. Relancez-la.",
           "internal": "L’exécution s’est arrêtée sur une erreur. Relancez-la."
         }

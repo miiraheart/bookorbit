@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
@@ -8,11 +6,12 @@ import type { BookLevelsWordList } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { bookLevelsConfig } from '../../config/config';
-import type { BookLevelRun, BookLevelRunTrigger } from '../../db/schema';
+import type { BookLevelRun, BookLevelRunKind, BookLevelRunTrigger } from '../../db/schema';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { BookLevelMeasuring } from './book-level-measuring';
 import { BookLevelsRepository } from './book-levels.repository';
-import { readLexiconFile } from './lexicon-file';
+import { LEVEL_MEASURER_VERSION } from './level-measure';
+import { isLexiqueHeader, readLexiconFile } from './lexicon-file';
 
 export const BOOK_LEVELS_JOB_TYPE = 'book-levels' as const;
 /** A run writes a heartbeat while it works; a running row silent this long belonged to a server that stopped. */
@@ -20,9 +19,22 @@ export const BOOK_LEVEL_RUN_STALE_MS = 10 * 60_000;
 const HEARTBEAT_MS = 30_000;
 const SWEEP_EVERY_MS = 60_000;
 export const LEXICON_NAME = 'Lexique 3.83';
+export const LEXICON_LANGUAGE = 'fr';
+/**
+ * A read of the file that has not ended by then fails the import: a stalled drive never answers, and the
+ * heartbeat would otherwise keep the run alive and hold the one running slot for good.
+ */
+export const LEXICON_READ_DEADLINE_MS = 5 * 60_000;
 
 /** Stable reasons the Jobs page words; never text taken from an error. */
-export type BookLevelRunErrorCode = 'lexicon-missing' | 'lexicon-unreadable' | 'lexicon-invalid' | 'interrupted' | 'internal';
+export type BookLevelRunErrorCode =
+  'lexicon-missing' | 'lexicon-unreadable' | 'lexicon-invalid' | 'lexicon-not-imported' | 'interrupted' | 'internal';
+
+interface ImportEnd {
+  lexiconId: number;
+  forms: number;
+  lemmas: number;
+}
 
 class RunError extends Error {
   constructor(readonly code: BookLevelRunErrorCode) {
@@ -30,17 +42,22 @@ class RunError extends Error {
   }
 }
 
-async function fileSha256(path: string): Promise<string> {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest('hex');
+function unreadableAfter<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new RunError('lexicon-unreadable')), ms);
+    timer.unref?.();
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 /**
- * Reading level runs, server work with no owner. A run is asked for (queued), claimed by one instance
- * (running), and ends completed or failed; with no word list to read and none imported, it waits on the
- * owner (needs-you) until asked again. This slice has one phase, the word list: a file not seen before is
- * imported once, a file already imported is left as it is.
+ * Reading level runs, server work with no owner, of two kinds. An import, asked for by the owner, is the
+ * only code that reads the word list file (LEXICON_PATH): a new file replaces the stored list, the file of
+ * the stored list changes nothing, a missing or wrong file fails and leaves the stored list as it is. A
+ * measure reads only the tables, so it runs with the drives asleep, and a changed file changes no level
+ * until it is imported. A run is asked for (queued), claimed by one instance (running), and ends completed,
+ * failed or cancelled; a measure with no list imported waits on the owner (needs-you) until one is.
  */
 @Injectable()
 export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
@@ -67,8 +84,13 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Asks for a run and starts it when nothing else runs. The answer is the run as it stands when asked. */
-  async request(trigger: BookLevelRunTrigger, requestedByUserId: number | null, retryOfRunId: number | null = null): Promise<BookLevelRun> {
-    const run = await this.repo.queue(trigger, requestedByUserId, retryOfRunId);
+  async request(
+    kind: BookLevelRunKind,
+    trigger: BookLevelRunTrigger,
+    requestedByUserId: number | null,
+    retryOfRunId: number | null = null,
+  ): Promise<BookLevelRun> {
+    const run = await this.repo.queue(kind, trigger, requestedByUserId, retryOfRunId);
     this.notify(true);
     void this.drain().catch((error: unknown) =>
       this.logger.warn(`[book_levels.drain] [fail] runId=${run.id} durationMs=0 ${this.errorFields(error)} - reading level runs did not start`),
@@ -76,7 +98,7 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
     return run;
   }
 
-  /** A waiting run ends now; a running one stops before its next book. */
+  /** A waiting run ends now; a running measure stops before its next book. An import is one transaction. */
   async cancel(id: number): Promise<BookLevelRun | null> {
     const run = (await this.repo.cancel(id)) ?? (await this.repo.requestCancel(id));
     if (run) this.notify(true);
@@ -89,25 +111,43 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
     return run;
   }
 
-  /** The word list in use and the last run, for the levels settings. */
+  /**
+   * The word list measures read, the last import and the last measure, and how many books the next measure
+   * would read, for the levels settings. The file itself is never looked at here: only its configured place.
+   */
   async wordList(): Promise<BookLevelsWordList> {
-    const [lexicon, run] = await Promise.all([this.repo.latestLexicon(), this.repo.latestRun()]);
+    const [lexicon, lastImport, lastMeasure] = await Promise.all([
+      this.repo.currentLexicon(LEXICON_LANGUAGE),
+      this.repo.latestRun('import'),
+      this.repo.latestRun('measure'),
+    ]);
+    const measuring = lastMeasure?.status === 'running';
+    const staleBooks = lexicon && !measuring ? await this.repo.countStale(LEVEL_MEASURER_VERSION, lexicon.id) : null;
     return {
+      path: this.config.lexiconPath,
+      staleBooks,
       lexicon: lexicon && {
         name: lexicon.name,
         formCount: lexicon.formCount,
         lemmaCount: lexicon.lemmaCount,
         importedAt: lexicon.importedAt.toISOString(),
       },
-      lastRun: run && {
-        id: run.id,
-        status: run.status,
-        errorCode: run.errorCode,
-        imported: run.lexiconImported,
-        totalBooks: run.totalBooks,
-        measuredBooks: run.measuredBooks,
-        failedBooks: run.failedBooks,
-        finishedAt: run.finishedAt?.toISOString() ?? null,
+      lastImport: lastImport && {
+        id: lastImport.id,
+        status: lastImport.status,
+        errorCode: lastImport.errorCode,
+        formsImported: lastImport.formsImported,
+        lemmasImported: lastImport.lemmasImported,
+        finishedAt: lastImport.finishedAt?.toISOString() ?? null,
+      },
+      lastMeasure: lastMeasure && {
+        id: lastMeasure.id,
+        status: lastMeasure.status,
+        errorCode: lastMeasure.errorCode,
+        totalBooks: lastMeasure.totalBooks,
+        measuredBooks: lastMeasure.measuredBooks,
+        failedBooks: lastMeasure.failedBooks,
+        finishedAt: lastMeasure.finishedAt?.toISOString() ?? null,
       },
     };
   }
@@ -140,23 +180,18 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
 
   private async process(run: BookLevelRun): Promise<void> {
     const startedAt = Date.now();
-    const path = this.config.lexiconPath;
-    this.logger.log(`[book_levels.run] [start] runId=${run.id} trigger=${run.trigger} phase=lexicon - reading level run started`);
+    this.logger.log(`[book_levels.run] [start] runId=${run.id} kind=${run.kind} trigger=${run.trigger} - reading level run started`);
     const beat = setInterval(() => void this.repo.heartbeat(run.id).catch(() => undefined), HEARTBEAT_MS);
     beat.unref?.();
     try {
-      const { lexiconId, imported } = await this.lexiconPhase(path);
-      const counts = await this.measuring.run(run.id, lexiconId, () => this.notify(false));
-      await this.repo.finish(run.id, counts.cancelled ? 'cancelled' : 'completed', { lexiconId, lexiconImported: imported });
-      this.logger.log(
-        `[book_levels.run] [end] runId=${run.id} durationMs=${Date.now() - startedAt} lexiconId=${lexiconId} imported=${imported} processed=${counts.processed} measured=${counts.measured} skipped=${counts.skipped} failed=${counts.failed} cancelled=${counts.cancelled} - reading level run ended`,
-      );
+      if (run.kind === 'import') await this.importRun(run, startedAt);
+      else await this.measureRun(run, startedAt);
     } catch (error) {
       const code = error instanceof RunError ? error.code : 'internal';
-      if (code === 'lexicon-missing') await this.repo.needsYou(run.id, code);
+      if (code === 'lexicon-not-imported') await this.repo.needsYou(run.id, run.kind, code);
       else await this.repo.finish(run.id, 'failed', { errorCode: code });
       this.logger.warn(
-        `[book_levels.run] [fail] runId=${run.id} durationMs=${Date.now() - startedAt} code=${code} ${this.errorFields(error)} - reading level run stopped`,
+        `[book_levels.run] [fail] runId=${run.id} kind=${run.kind} durationMs=${Date.now() - startedAt} code=${code} ${this.errorFields(error)} - reading level run stopped`,
       );
     } finally {
       clearInterval(beat);
@@ -164,26 +199,38 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** The word list the run measures with: the file's, imported once; the last imported one when the file is away. */
-  private async lexiconPhase(path: string): Promise<{ lexiconId: number; imported: boolean }> {
+  private async importRun(run: BookLevelRun, startedAt: number): Promise<void> {
+    const end = await this.importFile(this.config.lexiconPath);
+    await this.repo.finish(run.id, 'completed', { lexiconId: end.lexiconId, formsImported: end.forms, lemmasImported: end.lemmas });
+    this.logger.log(
+      `[book_levels.run] [end] runId=${run.id} kind=import durationMs=${Date.now() - startedAt} lexiconId=${end.lexiconId} forms=${end.forms} lemmas=${end.lemmas} - word list import ended`,
+    );
+    if (await this.repo.requeueWaitingMeasure()) this.notify(true);
+  }
+
+  /** Measures with the last imported word list, read from the tables; the file is never looked at. */
+  private async measureRun(run: BookLevelRun, startedAt: number): Promise<void> {
+    const lexicon = await this.repo.currentLexicon(LEXICON_LANGUAGE);
+    if (!lexicon) throw new RunError('lexicon-not-imported');
+    const counts = await this.measuring.run(run.id, lexicon.id, () => this.notify(false));
+    await this.repo.finish(run.id, counts.cancelled ? 'cancelled' : 'completed', { lexiconId: lexicon.id });
+    this.logger.log(
+      `[book_levels.run] [end] runId=${run.id} kind=measure durationMs=${Date.now() - startedAt} lexiconId=${lexicon.id} processed=${counts.processed} measured=${counts.measured} skipped=${counts.skipped} failed=${counts.failed} cancelled=${counts.cancelled} - reading level run ended`,
+    );
+  }
+
+  /** Stores the file's word list in place of the current one; the current list's own file stores nothing. */
+  private async importFile(path: string): Promise<ImportEnd> {
     const info = await stat(path).catch(() => null);
-    if (!info?.isFile()) {
-      const latest = await this.repo.latestLexicon();
-      if (!latest) throw new RunError('lexicon-missing');
-      return { lexiconId: latest.id, imported: false };
-    }
-    const sha256 = await fileSha256(path).catch(() => {
+    if (!info?.isFile()) throw new RunError('lexicon-missing');
+    const reading = readLexiconFile(path).catch(() => {
       throw new RunError('lexicon-unreadable');
     });
-    const known = await this.repo.lexiconBySha(sha256);
-    if (known) return { lexiconId: known.id, imported: false };
-    const read = await readLexiconFile(path).catch(() => {
-      throw new RunError('lexicon-unreadable');
-    });
-    if (read.lexicon.lemmas.size === 0) throw new RunError('lexicon-invalid');
-    // The bytes read are the ones hashed; a file swapped between the two reads is imported under what was read.
-    const saved = await this.repo.saveLexicon({ language: 'fr', name: LEXICON_NAME, sha256: read.sha256 }, read.lexicon);
-    return { lexiconId: saved.lexicon.id, imported: saved.imported };
+    const read = await unreadableAfter(reading, LEXICON_READ_DEADLINE_MS);
+    if (!isLexiqueHeader(read.header) || read.lexicon.lemmas.size === 0) throw new RunError('lexicon-invalid');
+    const saved = await this.repo.saveLexicon({ language: LEXICON_LANGUAGE, name: LEXICON_NAME, sha256: read.sha256 }, read.lexicon);
+    const { lexicon, imported } = saved;
+    return { lexiconId: lexicon.id, forms: imported ? lexicon.formCount : 0, lemmas: imported ? lexicon.lemmaCount : 0 };
   }
 
   private notify(state: boolean): void {

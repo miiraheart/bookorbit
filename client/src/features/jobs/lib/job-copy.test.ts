@@ -77,6 +77,22 @@ describe('job copy', () => {
     expect(jobOutcomeText(job({ type: 'read-along', status: 'cancelled', reason: 'cancelled' }))).toBe('Cancelled')
   })
 
+  it('words a word list import by the rows it stored, and a measure by its books', () => {
+    const imported = (count: number) => job({ type: 'book-levels', kind: 'import', status: 'completed', extra: { imported: count } })
+    expect(jobOutcomeText(imported(142694))).toBe('Imported 142,694 word forms.')
+    expect(jobOutcomeText(imported(0))).toBe('The file holds the list already imported: nothing changed.')
+    expect(jobSubjectLabel(job({ type: 'book-levels', kind: 'import', subject: { label: null, byline: null, image: null, url: null } }))).toBe(
+      'French word list',
+    )
+    expect(jobOutcomeText(job({ type: 'book-levels', kind: 'measure', status: 'completed', extra: null }))).toBe('Reading levels up to date.')
+    expect(jobPhaseText(job({ type: 'book-levels', kind: 'import', status: 'running', phase: 'lexicon', done: null, total: null }))).toBe(
+      'Importing the word list',
+    )
+    expect(jobReasonText(job({ type: 'book-levels', kind: 'measure', status: 'needs-you', reason: 'lexicon-not-imported' }))).toBe(
+      'No word list imported yet: import it in Settings, Discover. The measure starts once it is there.',
+    )
+  })
+
   it('words merges, chapter changes, duplicate scans and downloads in their own terms', () => {
     expect(jobPhaseText(job({ type: 'book-merge', status: 'running', phase: 'moving' }))).toBe('Moving files')
     expect(jobReasonText(job({ type: 'book-merge', status: 'failed', reason: 'FILE_CHANGED' }))).toBe('A file changed on disk while the merge ran.')

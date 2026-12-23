@@ -19,13 +19,15 @@ const AT = new Date('2026-12-18T12:00:00.000Z');
 function page(change: Partial<BookLevelRunPageRow> = {}): BookLevelRunPageRow {
   return {
     id: 5,
+    kind: 'measure',
     trigger: 'manual',
     status: 'running',
-    phase: 'lexicon',
+    phase: 'measuring',
     requestedByUserId: manager.id,
     retryOfRunId: null,
     lexiconId: null,
-    lexiconImported: null,
+    formsImported: null,
+    lemmasImported: null,
     errorCode: null,
     totalBooks: 0,
     processedBooks: 0,
@@ -83,20 +85,31 @@ describe('BookLevelsJobSource', () => {
     const { source, repo } = makeSource();
     const after = { prefix: [0, 0], suffix: [9], id: 3, typeIndex: 13 };
 
-    const [row] = await source.list(query({ view: 'failed', after, owner: { id: 2, ownerless: true } }));
-    expect(repo.pageForJobs).toHaveBeenCalledWith({ view: 'failed', cutoffAt: AT, after, typeIndex: 13, limit: 20 });
+    const importing = makeSource([page({ kind: 'import', phase: 'lexicon' })]);
+    const [row] = await importing.source.list(query({ view: 'failed', after, owner: { id: 2, ownerless: true } }));
+    expect(importing.repo.pageForJobs).toHaveBeenCalledWith({ view: 'failed', cutoffAt: AT, after, typeIndex: 13, limit: 20 });
     expect(row!.item).toMatchObject({
-      kind: 'manual',
+      kind: 'import',
       status: 'running',
       phase: 'lexicon',
       done: null,
       total: null,
+      extra: null,
       requester: { id: 2, name: 'Owner' },
     });
 
+    const imported = makeSource([
+      page({ kind: 'import', status: 'completed', formsImported: 142694, lemmasImported: 46947, finishedAt: AT }),
+      page({ id: 6, kind: 'import', status: 'completed', formsImported: 0, lemmasImported: 0, finishedAt: AT }),
+    ]);
+    const [stored, unchanged] = await imported.source.list(query({ view: 'history' }));
+    expect(stored!.item).toMatchObject({ kind: 'import', done: null, total: null, extra: { imported: 142694 } });
+    expect(unchanged!.item.extra).toEqual({ imported: 0 });
+    expect(repo.pageForJobs).not.toHaveBeenCalled();
+
     const measuring = makeSource([page({ phase: 'measuring', totalBooks: 40, processedBooks: 12, failedBooks: 2 })]);
     const [progress] = await measuring.source.list(query());
-    expect(progress!.item).toMatchObject({ phase: 'measuring', done: 12, total: 40, extra: { failed: 2 } });
+    expect(progress!.item).toMatchObject({ kind: 'measure', phase: 'measuring', done: 12, total: 40, extra: { failed: 2 } });
 
     expect(await source.list(query({ owner: { id: 2, ownerless: false } }))).toEqual([]);
     expect(await source.counts({ owner: { id: 2, ownerless: false }, cutoffAt: AT })).toMatchObject({ queue: 0, needsYou: 0, failed: 0 });
@@ -105,15 +118,15 @@ describe('BookLevelsJobSource', () => {
 
   it('gives a waiting run its reason, and no phase once it ended', async () => {
     const { source } = makeSource([
-      page({ status: 'needs-you', errorCode: 'lexicon-missing' }),
+      page({ status: 'needs-you', errorCode: 'lexicon-not-imported' }),
       page({ id: 8, status: 'failed', errorCode: 'interrupted', finishedAt: AT }),
     ]);
     const [waiting, failed] = await source.list(query({ view: 'needs-you' }));
-    expect(waiting!.item).toMatchObject({ status: 'needs-you', reason: 'lexicon-missing', phase: null, finishedAt: null });
+    expect(waiting!.item).toMatchObject({ status: 'needs-you', reason: 'lexicon-not-imported', phase: null, finishedAt: null });
     expect(failed!.item).toMatchObject({ status: 'failed', reason: 'interrupted', finishedAt: AT.toISOString() });
   });
 
-  it('offers cancel on a waiting or running run, retry and dismiss on a failed one', () => {
+  it('offers cancel on a waiting run or a running measure, never a running import; retry and dismiss on a failed one', () => {
     const { source } = makeSource();
     const asManager = viewer(manager, source);
     const actionsOf = (change: Partial<BookLevelRunPageRow>) =>
@@ -124,21 +137,23 @@ describe('BookLevelsJobSource', () => {
     expect(actionsOf({ status: 'failed', dismissedAt: AT })).toEqual([]);
     expect(actionsOf({ status: 'running' })).toEqual(['cancel']);
     expect(actionsOf({ status: 'running', cancelRequestedAt: AT })).toEqual([]);
+    expect(actionsOf({ kind: 'import', phase: 'lexicon', status: 'running' })).toEqual([]);
+    expect(actionsOf({ kind: 'import', status: 'queued' })).toEqual(['cancel']);
     expect(
       source.actions({ nativeId: '5', key: page().key, run: page({ status: 'failed' }), item: {} as never }, viewer(reader, source)).actions,
     ).toEqual([]);
   });
 
-  it('retries a failed run as a new run and takes it out of Failed; a waiting run is asked again in place', async () => {
-    const failed = makeSource([page({ status: 'failed' })]);
+  it('retries a failed run as a new run of its kind and takes it out of Failed; a waiting run is asked again in place', async () => {
+    const failed = makeSource([page({ kind: 'import', status: 'failed' })]);
     expect(await failed.source.act('retry', ['5'], viewer(manager, failed.source))).toEqual([{ id: '5', outcome: 'done', status: 'failed' }]);
     expect(failed.levels.dismiss).toHaveBeenCalledWith(5);
-    expect(failed.levels.request).toHaveBeenCalledWith('retry', manager.id, 5);
+    expect(failed.levels.request).toHaveBeenCalledWith('import', 'retry', manager.id, 5);
 
     const waiting = makeSource([page({ status: 'needs-you' })]);
     await waiting.source.act('retry', ['5'], viewer(manager, waiting.source));
     expect(waiting.levels.dismiss).not.toHaveBeenCalled();
-    expect(waiting.levels.request).toHaveBeenCalledWith('retry', manager.id, null);
+    expect(waiting.levels.request).toHaveBeenCalledWith('measure', 'retry', manager.id, null);
   });
 
   it('cancels a queued run, skips what cannot move, and hides runs from those who may not see them', async () => {

@@ -2261,6 +2261,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/book-levels/book-levels.controller.ts",
+    "className": "BookLevelsController",
+    "methodName": "measure",
+    "httpMethod": "POST",
+    "path": "/admin/book-levels/measure",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/push/push.controller.ts",
     "className": "PushController",
     "methodName": "getVapidPublicKey",

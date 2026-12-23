@@ -97,9 +97,14 @@ export function fetchBookLevelsWordList(): Promise<BookLevelsWordList> {
   return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/word-list', undefined, 'discover.levels.wordList.loadFailed')
 }
 
-/** Asks for the word list import, which runs on the Jobs page (admin). */
+/** Asks for the word list import from the configured file, which runs on the Jobs page (admin). */
 export function importBookLevelsWordList(): Promise<BookLevelsWordList> {
-  return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/word-list/import', { method: 'POST' }, 'discover.levels.wordList.importFailed')
+  return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/word-list/import', { method: 'POST' }, 'discover.levels.wordList.askImportFailed')
+}
+
+/** Asks for a measure of the books with the imported list, which runs on the Jobs page (admin). */
+export function measureBookLevels(): Promise<BookLevelsWordList> {
+  return apiJson<BookLevelsWordList>('/api/v1/admin/book-levels/measure', { method: 'POST' }, 'discover.levels.wordList.askMeasureFailed')
 }
 
 export function saveDiscoverPreferences(preferences: Pick<DiscoverShelfPreferences, 'order' | 'hidden'>): Promise<DiscoverShelfPreferences> {

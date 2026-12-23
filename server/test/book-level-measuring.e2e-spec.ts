@@ -4,7 +4,7 @@
  * twice, a changed file is read again, and an imported level never replaces a measured one. The word list
  * is made up: Lexique rows never go in tests.
  */
-import { copyFile, mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -62,14 +62,16 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
     books[name] = { bookId: created!.id, fileId: file!.id, path };
   }
 
-  async function runOnce() {
-    const run = await levels.request('manual', userId);
+  let lexiconPath = '';
+
+  async function runOnce(kind: 'import' | 'measure' = 'measure') {
+    const run = await levels.request(kind, 'manual', userId);
     await levels.drain();
     return (await repo.findByIds([run.id]))[0]!;
   }
 
   beforeAll(async () => {
-    const lexiconPath = join(await mkdtemp(join(tmpdir(), 'measure-list-')), 'Lexique383.tsv');
+    lexiconPath = join(await mkdtemp(join(tmpdir(), 'measure-list-')), 'Lexique383.tsv');
     await writeFile(
       lexiconPath,
       [HEADER, ...WORDS.map((word, index) => [word, 'x', word, 'ART', '', '', '0', String(1000 - index), '0', '0'].join('\t'))].join('\n'),
@@ -97,6 +99,7 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
     (await ctx.db.select().from(schema.discoverBookLevels).where(eq(schema.discoverBookLevels.bookId, books[name]!.bookId)))[0];
 
   it('measures the French book, stores what every other book came to, and gives the measured level to Discover', async () => {
+    expect(await runOnce('import')).toMatchObject({ kind: 'import', status: 'completed', totalBooks: 0, processedBooks: 0 });
     const run = await runOnce();
     expect(run).toMatchObject({
       status: 'completed',
@@ -116,6 +119,15 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
     // 39495 words make 157.98 pages.
     expect(await levelOf('french')).toMatchObject({ source: 'measure', cefr: measured!.cefr, n95: measured!.n95, pagesEst: 158 });
     expect(await levelOf('english')).toBeUndefined();
+  });
+
+  it('never reads the word list file: with it unreadable or changed, nothing is measured again', async () => {
+    await chmod(lexiconPath, 0o000);
+    expect(await runOnce()).toMatchObject({ status: 'completed', totalBooks: 0, processedBooks: 0 });
+    await chmod(lexiconPath, 0o644);
+    await writeFile(lexiconPath, [HEADER, ['chat', 'x', 'chat', 'NOM', '', '', '0', '5', '0', '0'].join('\t')].join('\n'));
+    const [list] = await ctx.db.select().from(schema.lexicons);
+    expect(await runOnce()).toMatchObject({ status: 'completed', totalBooks: 0, lexiconId: list!.id });
   });
 
   it('reads nothing unchanged again, and reads a changed file again', async () => {

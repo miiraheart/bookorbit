@@ -1,20 +1,25 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { BookLevelRun, Lexicon } from '../../db/schema';
+import type { BookLevelRun, BookLevelRunKind, Lexicon } from '../../db/schema';
 import type { JobChangesService } from '../jobs/job-changes.service';
 import type { BookLevelMeasuring } from './book-level-measuring';
 import type { BookLevelsRepository, RunEnding } from './book-levels.repository';
-import { BookLevelsService } from './book-levels.service';
-import type { BuiltLexicon } from './lexicon-file';
+import { BookLevelsService, LEXICON_READ_DEADLINE_MS } from './book-levels.service';
+import { readLexiconFile, type BuiltLexicon } from './lexicon-file';
+
+vi.mock('./lexicon-file', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lexicon-file')>();
+  return { ...actual, readLexiconFile: vi.fn(actual.readLexiconFile) };
+});
 
 const HEADER = 'ortho\tphon\tlemme\tcgram\tgenre\tnombre\tfreqlemfilms2\tfreqlemlivres\tfreqfilms2\tfreqlivres';
 const row = (form: string, lemma: string, freq: number) => [form, 'x', lemma, 'NOM', '', '', '0', String(freq), '0', '0'].join('\t');
 
-/** Runs and word lists kept in memory, moved the way the repository's guarded updates move them. */
+/** Runs and the one word list kept in memory, moved the way the repository's guarded updates move them. */
 function memoryRepo() {
   const runs: BookLevelRun[] = [];
   const lists: Lexicon[] = [];
@@ -24,7 +29,8 @@ function memoryRepo() {
     requestedByUserId: null,
     retryOfRunId: null,
     lexiconId: null,
-    lexiconImported: null,
+    formsImported: null,
+    lemmasImported: null,
     errorCode: null,
     totalBooks: 0,
     processedBooks: 0,
@@ -35,17 +41,19 @@ function memoryRepo() {
   };
   const times = { createdAt: new Date(), startedAt: null, heartbeatAt: null, finishedAt: null, dismissedAt: null };
   const repo = {
-    queue: vi.fn((trigger: BookLevelRun['trigger']) => {
-      const waiting = runs.find((run) => run.status === 'queued' || run.status === 'needs-you');
+    queue: vi.fn((kind: BookLevelRunKind, trigger: BookLevelRun['trigger']) => {
+      const waiting = runs.find((run) => run.kind === kind && (run.status === 'queued' || run.status === 'needs-you'));
       if (waiting) return Promise.resolve(Object.assign(waiting, { status: 'queued' as const }));
-      const run = { id: runs.length + 1, trigger, status: 'queued' as const, ...base, ...times };
+      const run = { id: runs.length + 1, kind, trigger, status: 'queued' as const, ...base, ...times };
       runs.push(run);
       return Promise.resolve(run);
     }),
     claim: vi.fn(() => {
       if (runs.some((run) => run.status === 'running')) return Promise.resolve(null);
-      const run = runs.find((candidate) => candidate.status === 'queued');
-      return Promise.resolve(run ? Object.assign(run, { status: 'running' as const, phase: 'lexicon' as const }) : null);
+      const queued = runs.filter((candidate) => candidate.status === 'queued');
+      const run = queued.find((candidate) => candidate.kind === 'import') ?? queued[0];
+      const phase = run?.kind === 'import' ? ('lexicon' as const) : ('measuring' as const);
+      return Promise.resolve(run ? Object.assign(run, { status: 'running' as const, phase }) : null);
     }),
     heartbeat: vi.fn(() => Promise.resolve()),
     finish: vi.fn((id: number, status: 'completed' | 'failed' | 'cancelled', ending: RunEnding = {}) => {
@@ -56,21 +64,27 @@ function memoryRepo() {
               status,
               errorCode: ending.errorCode ?? null,
               lexiconId: ending.lexiconId ?? null,
-              lexiconImported: ending.lexiconImported ?? null,
+              formsImported: ending.formsImported ?? null,
+              lemmasImported: ending.lemmasImported ?? null,
             })
           : null,
       );
     }),
-    needsYou: vi.fn((id: number, errorCode: string) => {
+    needsYou: vi.fn((id: number, _kind: BookLevelRunKind, errorCode: string) => {
       const run = runs.find((candidate) => candidate.id === id && candidate.status === 'running');
       return Promise.resolve(run ? Object.assign(run, { status: 'needs-you' as const, errorCode }) : null);
     }),
+    requeueWaitingMeasure: vi.fn(() => {
+      const run = runs.find((candidate) => candidate.kind === 'measure' && candidate.status === 'needs-you');
+      return Promise.resolve(run ? Object.assign(run, { status: 'queued' as const, errorCode: null }) : null);
+    }),
     sweep: vi.fn(() => Promise.resolve([])),
-    latestLexicon: vi.fn(() => Promise.resolve(lists.at(-1) ?? null)),
-    lexiconBySha: vi.fn((sha: string) => Promise.resolve(lists.find((list) => list.sha256 === sha) ?? null)),
+    currentLexicon: vi.fn(() => Promise.resolve(lists.at(-1) ?? null)),
     saveLexicon: vi.fn((meta: { language: string; name: string; sha256: string }, built: BuiltLexicon) => {
+      const current = lists.at(-1);
+      if (current?.sha256 === meta.sha256) return Promise.resolve({ lexicon: current, imported: false });
       const lexicon = { id: lists.length + 1, ...meta, formCount: built.forms.size, lemmaCount: built.lemmas.size, importedAt: new Date() };
-      lists.push(lexicon);
+      lists.splice(0, lists.length, lexicon);
       saved.push(built);
       return Promise.resolve({ lexicon, imported: true });
     }),
@@ -94,78 +108,130 @@ async function setup(fileText: string | null) {
   return { ...memory, service, changes, measuring, lexiconPath };
 }
 
-describe('BookLevelsService', () => {
-  it('imports a word list it has not seen, once, and tells the Jobs page of every move', async () => {
-    const { service, runs, saved, changes, measuring } = await setup([HEADER, row('maison', 'maison', 12), row('maisons', 'maison', 3)].join('\n'));
+const FILE = [HEADER, row('maison', 'maison', 12), row('maisons', 'maison', 3)].join('\n');
 
-    await service.request('manual', 7);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('BookLevelsService', () => {
+  it('imports a new file, counts the rows stored, and never measures in an import', async () => {
+    const { service, runs, saved, changes, measuring } = await setup(FILE);
+
+    await service.request('import', 'manual', 7);
     await service.drain();
 
-    expect(runs[0]).toMatchObject({ status: 'completed', lexiconId: 1, lexiconImported: true, errorCode: null });
-    expect(measuring.run).toHaveBeenCalledWith(1, 1, expect.any(Function));
+    expect(runs[0]).toMatchObject({ kind: 'import', status: 'completed', lexiconId: 1, formsImported: 2, lemmasImported: 1, errorCode: null });
     expect(saved[0]!.forms.get('maisons')).toBe('maison');
+    expect(measuring.run).not.toHaveBeenCalled();
     expect(changes.notify).toHaveBeenCalledWith({ type: 'book-levels', ownerId: null, state: true });
 
-    await service.request('manual', 7);
+    await service.request('import', 'manual', 7);
     await service.drain();
-    expect(runs[1]).toMatchObject({ status: 'completed', lexiconId: 1, lexiconImported: false });
+    expect(runs[1]).toMatchObject({ status: 'completed', lexiconId: 1, formsImported: 0, lemmasImported: 0 });
     expect(saved).toHaveLength(1);
   });
 
-  it('waits on the owner when there is no file and no word list, and runs again when asked', async () => {
-    const { service, runs, lexiconPath } = await setup(null);
-
-    await service.request('manual', 7);
+  it('fails an import with no file and leaves the imported list as it is', async () => {
+    const { service, runs, lists, lexiconPath } = await setup(FILE);
+    await service.request('import', 'manual', 7);
     await service.drain();
-    expect(runs[0]).toMatchObject({ status: 'needs-you', errorCode: 'lexicon-missing' });
+    await unlink(lexiconPath);
 
-    await writeFile(lexiconPath, [HEADER, row('chat', 'chat', 50)].join('\n'));
-    await service.request('retry', 7);
+    await service.request('import', 'manual', 7);
     await service.drain();
-    expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ status: 'completed', lexiconImported: true });
+
+    expect(runs[1]).toMatchObject({ kind: 'import', status: 'failed', errorCode: 'lexicon-missing' });
+    expect(lists.map((list) => list.id)).toEqual([1]);
   });
 
-  it('goes on with the word list already imported when the file is away', async () => {
-    const { service, runs, lists } = await setup(null);
-    lists.push({ id: 4, language: 'fr', name: 'Lexique 3.83', sha256: 'a'.repeat(64), formCount: 1, lemmaCount: 1, importedAt: new Date() });
+  it('fails a file that is not Lexique, and one with no usable row, without storing anything', async () => {
+    const other = await setup(['word\tcount', 'chat\t3'].join('\n'));
+    await other.service.request('import', 'manual', 7);
+    await other.service.drain();
+    expect(other.runs[0]).toMatchObject({ status: 'failed', errorCode: 'lexicon-invalid' });
 
-    await service.request('manual', null);
-    await service.drain();
-
-    expect(runs[0]).toMatchObject({ status: 'completed', lexiconId: 4, lexiconImported: false });
+    const empty = await setup([HEADER, 'not\ta\tword\tlist'].join('\n'));
+    await empty.service.request('import', 'manual', 7);
+    await empty.service.drain();
+    expect(empty.runs[0]).toMatchObject({ status: 'failed', errorCode: 'lexicon-invalid' });
+    expect([...other.saved, ...empty.saved]).toHaveLength(0);
   });
 
-  it('fails a file with no usable row, with a reason the page can word', async () => {
-    const { service, runs, saved } = await setup([HEADER, 'not\ta\tword\tlist'].join('\n'));
+  it('fails an import whose read never ends, and goes on with the next run', async () => {
+    const { service, runs, lists } = await setup(FILE);
+    lists.push({ id: 3, language: 'fr', name: 'Lexique 3.83', sha256: 'a'.repeat(64), formCount: 1, lemmaCount: 1, importedAt: new Date() });
+    vi.mocked(readLexiconFile).mockReturnValueOnce(new Promise(() => undefined));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 
-    await service.request('manual', 7);
+    await service.request('import', 'manual', 7);
+    await service.request('measure', 'manual', 7);
+    const drained = service.drain();
+    // The file is stat'ed for real before the read starts: wait for the read, then let its deadline pass.
+    for (let turn = 0; turn < 100 && vi.mocked(readLexiconFile).mock.calls.length === 0; turn++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await vi.advanceTimersByTimeAsync(LEXICON_READ_DEADLINE_MS + 1);
+    await drained;
+
+    expect(runs[0]).toMatchObject({ kind: 'import', status: 'failed', errorCode: 'lexicon-unreadable' });
+    expect(runs[1]).toMatchObject({ kind: 'measure', status: 'completed', lexiconId: 3 });
+  });
+
+  it('measures with the imported list only: no file, or a changed one, changes nothing', async () => {
+    const { service, runs, lists, measuring, lexiconPath } = await setup(FILE);
+    await service.request('import', 'manual', 7);
     await service.drain();
 
-    expect(runs[0]).toMatchObject({ status: 'failed', errorCode: 'lexicon-invalid' });
-    expect(saved).toHaveLength(0);
+    await writeFile(lexiconPath, [HEADER, row('chien', 'chien', 30)].join('\n'));
+    await service.request('measure', 'manual', 7);
+    await service.drain();
+    await unlink(lexiconPath);
+    await service.request('measure', 'manual', 7);
+    await service.drain();
+
+    expect(runs.slice(1).map((run) => [run.kind, run.status, run.lexiconId])).toEqual([
+      ['measure', 'completed', 1],
+      ['measure', 'completed', 1],
+    ]);
+    expect(measuring.run.mock.calls.map((call) => (call as unknown[])[1])).toEqual([1, 1]);
+    expect(lists).toHaveLength(1);
+  });
+
+  it('lets a measure with no list wait on the owner, and starts it once a list is imported', async () => {
+    const { service, runs, measuring } = await setup(FILE);
+
+    await service.request('measure', 'manual', 7);
+    await service.drain();
+    expect(runs[0]).toMatchObject({ kind: 'measure', status: 'needs-you', errorCode: 'lexicon-not-imported' });
+
+    await service.request('import', 'manual', 7);
+    await service.drain();
+    expect(runs[1]).toMatchObject({ kind: 'import', status: 'completed' });
+    expect(runs[0]).toMatchObject({ status: 'completed', lexiconId: 1 });
+    expect(measuring.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a measure cancelled between books as cancelled', async () => {
+    const { service, runs, lists, measuring } = await setup(null);
+    lists.push({ id: 2, language: 'fr', name: 'Lexique 3.83', sha256: 'b'.repeat(64), formCount: 1, lemmaCount: 1, importedAt: new Date() });
+    measuring.run.mockResolvedValueOnce({ processed: 1, measured: 1, skipped: 0, failed: 0, cancelled: true });
+
+    await service.request('measure', 'manual', 7);
+    await service.drain();
+    expect(runs[0]).toMatchObject({ status: 'cancelled', lexiconId: 2 });
   });
 
   it('fails a run whose database write throws, as internal, and starts the next one', async () => {
     const { service, runs, repo } = await setup([HEADER, row('chien', 'chien', 9)].join('\n'));
     repo.saveLexicon.mockRejectedValueOnce(new Error('connection lost'));
 
-    await service.request('manual', 7);
+    await service.request('import', 'manual', 7);
     await service.drain();
     expect(runs[0]).toMatchObject({ status: 'failed', errorCode: 'internal' });
 
-    await service.request('retry', 7);
+    await service.request('import', 'retry', 7);
     await service.drain();
-    expect(runs[1]).toMatchObject({ status: 'completed', lexiconImported: true });
-  });
-
-  it('ends a run cancelled when the measuring stopped on a cancel', async () => {
-    const { service, runs, measuring } = await setup([HEADER, row('loup', 'loup', 9)].join('\n'));
-    measuring.run.mockResolvedValueOnce({ processed: 3, measured: 2, skipped: 1, failed: 0, cancelled: true });
-
-    await service.request('manual', 7);
-    await service.drain();
-
-    expect(runs[0]).toMatchObject({ status: 'cancelled', lexiconId: 1 });
+    expect(runs[1]).toMatchObject({ status: 'completed', formsImported: 1 });
   });
 });

@@ -13,6 +13,7 @@ import {
   lexicons,
   users,
   type BookLevelRun,
+  type BookLevelRunKind,
   type BookLevelRunTrigger,
   type Lexicon,
 } from '../../db/schema';
@@ -23,6 +24,10 @@ type Db = NodePgDatabase<typeof schema>;
 
 /** Serializes queueing and claiming runs across server instances. */
 const RUN_LOCK = 'book_level_runs';
+/** Serializes replacing a language's word list across server instances. */
+const LEXICON_LOCK = 'lexicons';
+/** Waiting imports go before waiting measures: in the claim and on the Jobs page alike. */
+const IMPORTS_FIRST = sql<number>`case when ${bookLevelRuns.kind} = 'import' then 0 else 1 end`;
 /** Rows per insert: three or four values each, well under Postgres' 65535 bind parameters. */
 const BATCH = 5000;
 
@@ -84,7 +89,8 @@ function stale(afterBookId: number, version: number, lexiconId: number): SQL {
 export interface RunEnding {
   errorCode?: string | null;
   lexiconId?: number | null;
-  lexiconImported?: boolean | null;
+  formsImported?: number | null;
+  lemmasImported?: number | null;
 }
 
 @Injectable()
@@ -153,36 +159,41 @@ export class BookLevelsRepository {
     const [row] = await this.db
       .update(bookLevelRuns)
       .set({ cancelRequestedAt: new Date() })
-      .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running'), isNull(bookLevelRuns.cancelRequestedAt)))
+      .where(
+        and(
+          eq(bookLevelRuns.id, id),
+          eq(bookLevelRuns.kind, 'measure'),
+          eq(bookLevelRuns.status, 'running'),
+          isNull(bookLevelRuns.cancelRequestedAt),
+        ),
+      )
       .returning();
     return row ?? null;
   }
 
-  async latestLexicon(): Promise<Lexicon | null> {
-    const [row] = await this.db.select().from(lexicons).orderBy(desc(lexicons.importedAt), desc(lexicons.id)).limit(1);
-    return row ?? null;
-  }
-
-  async lexiconBySha(sha256: string): Promise<Lexicon | null> {
-    const [row] = await this.db.select().from(lexicons).where(eq(lexicons.sha256, sha256));
+  /** The language's one word list, the one every measure reads. */
+  async currentLexicon(language: string): Promise<Lexicon | null> {
+    const [row] = await this.db.select().from(lexicons).where(eq(lexicons.language, language));
     return row ?? null;
   }
 
   /**
-   * Stores a word list in one transaction: all of it, or nothing. A file already stored (by an earlier run,
-   * or by another instance at the same moment) is not stored twice: `imported` is false and its row is returned.
+   * Stores a word list in place of the language's current one, in one transaction: all of it, or nothing, and
+   * the old list stays until the new one is complete. A file that is the current list already (stored by an
+   * earlier run, or by another instance at the same moment) is not stored again: `imported` is false.
+   * Measures made with the old list keep their numbers, lose its id, and so count as stale.
    */
   async saveLexicon(meta: { language: string; name: string; sha256: string }, built: BuiltLexicon): Promise<{ lexicon: Lexicon; imported: boolean }> {
     return await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${LEXICON_LOCK}))`);
+      const [current] = await tx.select().from(lexicons).where(eq(lexicons.language, meta.language));
+      if (current?.sha256 === meta.sha256) return { lexicon: current, imported: false };
+      if (current) await tx.delete(lexicons).where(eq(lexicons.id, current.id));
       const [created] = await tx
         .insert(lexicons)
         .values({ ...meta, formCount: built.forms.size, lemmaCount: built.lemmas.size })
-        .onConflictDoNothing({ target: lexicons.sha256 })
         .returning();
-      if (!created) {
-        const [existing] = await tx.select().from(lexicons).where(eq(lexicons.sha256, meta.sha256));
-        return { lexicon: existing!, imported: false };
-      }
+      if (!created) throw new Error('word list row not stored');
       const forms = [...built.forms].map(([form, lemma]) => ({ lexiconId: created.id, form, lemma }));
       for (let start = 0; start < forms.length; start += BATCH) await tx.insert(lexiconForms).values(forms.slice(start, start + BATCH));
       const lemmas = [...built.lemmas].map(([lemma, { freq, rank }]) => ({ lexiconId: created.id, lemma, freq, rank }));
@@ -192,39 +203,70 @@ export class BookLevelsRepository {
   }
 
   /**
-   * Asks for a run. A run already waiting is the answer; one waiting on the owner (word list missing) is
-   * queued again rather than doubled.
+   * Asks for a run of one kind. A run of that kind already waiting is the answer; one of that kind waiting
+   * on the owner is queued again rather than doubled. The other kind is never touched.
    */
-  async queue(trigger: BookLevelRunTrigger, requestedByUserId: number | null, retryOfRunId: number | null = null): Promise<BookLevelRun> {
+  async queue(
+    kind: BookLevelRunKind,
+    trigger: BookLevelRunTrigger,
+    requestedByUserId: number | null,
+    retryOfRunId: number | null = null,
+  ): Promise<BookLevelRun> {
     return await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${RUN_LOCK}))`);
-      const [queued] = await tx.select().from(bookLevelRuns).where(eq(bookLevelRuns.status, 'queued'));
+      const [queued] = await tx
+        .select()
+        .from(bookLevelRuns)
+        .where(and(eq(bookLevelRuns.kind, kind), eq(bookLevelRuns.status, 'queued')));
       if (queued) return queued;
       const [waiting] = await tx
         .update(bookLevelRuns)
         .set({ status: 'queued', errorCode: null, requestedByUserId, startedAt: null, heartbeatAt: null })
-        .where(eq(bookLevelRuns.status, 'needs-you'))
+        .where(and(eq(bookLevelRuns.kind, kind), eq(bookLevelRuns.status, 'needs-you')))
         .returning();
       if (waiting) return waiting;
-      const [created] = await tx.insert(bookLevelRuns).values({ trigger, status: 'queued', requestedByUserId, retryOfRunId }).returning();
+      const [created] = await tx.insert(bookLevelRuns).values({ kind, trigger, status: 'queued', requestedByUserId, retryOfRunId }).returning();
       return created!;
     });
   }
 
-  /** Moves the oldest waiting run to running, unless one already runs (here or on another instance). */
+  /**
+   * Moves one waiting run to running, unless one already runs (here or on another instance). An import goes
+   * first, so a measure asked for meanwhile measures with the list just imported.
+   */
   async claim(): Promise<BookLevelRun | null> {
     return await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${RUN_LOCK}))`);
       const [active] = await tx.select({ id: bookLevelRuns.id }).from(bookLevelRuns).where(eq(bookLevelRuns.status, 'running'));
       if (active) return null;
+      const [next] = await tx
+        .select({ id: bookLevelRuns.id, kind: bookLevelRuns.kind })
+        .from(bookLevelRuns)
+        .where(eq(bookLevelRuns.status, 'queued'))
+        .orderBy(IMPORTS_FIRST, bookLevelRuns.createdAt, bookLevelRuns.id)
+        .limit(1);
+      if (!next) return null;
       const now = new Date();
       const [claimed] = await tx
         .update(bookLevelRuns)
-        .set({ status: 'running', phase: 'lexicon', startedAt: now, heartbeatAt: now })
-        .where(eq(bookLevelRuns.status, 'queued'))
+        .set({ status: 'running', phase: next.kind === 'import' ? 'lexicon' : 'measuring', startedAt: now, heartbeatAt: now })
+        .where(and(eq(bookLevelRuns.id, next.id), eq(bookLevelRuns.status, 'queued')))
         .returning();
       return claimed ?? null;
     });
+  }
+
+  /**
+   * After a word list is imported, a measure that waited for one is queued again: the owner asked for it,
+   * and what it waited on is there now. Null when no measure waited for a list.
+   */
+  async requeueWaitingMeasure(): Promise<BookLevelRun | null> {
+    const [row] = await this.db
+      .update(bookLevelRuns)
+      .set({ status: 'queued', errorCode: null, startedAt: null, heartbeatAt: null })
+      .where(and(eq(bookLevelRuns.kind, 'measure'), eq(bookLevelRuns.status, 'needs-you'), eq(bookLevelRuns.errorCode, 'lexicon-not-imported')))
+      .returning();
+    return row ?? null;
   }
 
   async heartbeat(id: number): Promise<void> {
@@ -243,7 +285,8 @@ export class BookLevelsRepository {
         finishedAt: new Date(),
         errorCode: ending.errorCode ?? null,
         lexiconId: ending.lexiconId ?? null,
-        lexiconImported: ending.lexiconImported ?? null,
+        formsImported: ending.formsImported ?? null,
+        lemmasImported: ending.lemmasImported ?? null,
       })
       .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')))
       .returning();
@@ -251,14 +294,17 @@ export class BookLevelsRepository {
   }
 
   /**
-   * A running run that cannot go on without the owner waits, and asking again queues it. When another run is
-   * already queued, that one does the waiting instead: this run ends (`superseded`), so a waiting run and a
-   * queued one never stand side by side.
+   * A running run that cannot go on without the owner waits, and asking again queues it. When another run of
+   * its kind is already queued, that one does the waiting instead: this run ends (`superseded`), so a waiting
+   * run and a queued one of the same kind never stand side by side.
    */
-  async needsYou(id: number, errorCode: string): Promise<BookLevelRun | null> {
+  async needsYou(id: number, kind: BookLevelRunKind, errorCode: string): Promise<BookLevelRun | null> {
     return await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${RUN_LOCK}))`);
-      const [queued] = await tx.select({ id: bookLevelRuns.id }).from(bookLevelRuns).where(eq(bookLevelRuns.status, 'queued'));
+      const [queued] = await tx
+        .select({ id: bookLevelRuns.id })
+        .from(bookLevelRuns)
+        .where(and(eq(bookLevelRuns.kind, kind), eq(bookLevelRuns.status, 'queued')));
       const [row] = await tx
         .update(bookLevelRuns)
         .set(
@@ -272,7 +318,7 @@ export class BookLevelsRepository {
     });
   }
 
-  /** Only a run that has not started, or waits on the owner: the import itself is one transaction of seconds. */
+  /** A run that has not started, or waits on the owner; a running one is asked to stop through `requestCancel`. */
   async cancel(id: number): Promise<BookLevelRun | null> {
     const [row] = await this.db
       .update(bookLevelRuns)
@@ -305,8 +351,13 @@ export class BookLevelsRepository {
     return await this.db.select().from(bookLevelRuns).where(inArray(bookLevelRuns.id, ids));
   }
 
-  async latestRun(): Promise<BookLevelRun | null> {
-    const [row] = await this.db.select().from(bookLevelRuns).orderBy(desc(bookLevelRuns.createdAt), desc(bookLevelRuns.id)).limit(1);
+  async latestRun(kind: BookLevelRunKind): Promise<BookLevelRun | null> {
+    const [row] = await this.db
+      .select()
+      .from(bookLevelRuns)
+      .where(eq(bookLevelRuns.kind, kind))
+      .orderBy(desc(bookLevelRuns.createdAt), desc(bookLevelRuns.id))
+      .limit(1);
     return row ?? null;
   }
 
@@ -327,21 +378,31 @@ export class BookLevelsRepository {
     return query.view === 'queue' ? await this.queuePage(query) : await this.settledPage(query);
   }
 
-  /** The running run, then the waiting one, in the bands every type shares (0 running, 1 queued). */
+  /**
+   * The running run, then the waiting ones, in the bands every type shares (0 running, 1 queued); among the
+   * waiting, an import before a measure, the order they are claimed in.
+   */
   private async queuePage(query: BookLevelRunPageQuery): Promise<BookLevelRunPageRow[]> {
     const group = sql<number>`case when ${bookLevelRuns.status} = 'running' then 0 else 1 end`;
+    const rank = IMPORTS_FIRST;
     const at = sql`case when ${bookLevelRuns.status} = 'running' then coalesce(${bookLevelRuns.startedAt}, ${bookLevelRuns.createdAt}) else ${bookLevelRuns.createdAt} end`;
     const columns: KeysetColumns = {
       // A cast, not a bare 0: ORDER BY reads a bare integer as a column position.
       prefix: [
         { kind: 'number', expr: group },
-        { kind: 'number', expr: sql`0::int` },
+        { kind: 'number', expr: rank },
       ],
       suffix: [{ kind: 'time', expr: at }],
       id: { kind: 'number', expr: sql`${bookLevelRuns.id}` },
     };
     const rows = await this.db
-      .select({ run: bookLevelRuns, requesterName: users.name, group: sql<number>`${group}`.mapWith(Number), at: microseconds(at) })
+      .select({
+        run: bookLevelRuns,
+        requesterName: users.name,
+        group: sql<number>`${group}`.mapWith(Number),
+        rank: sql<number>`${rank}`.mapWith(Number),
+        at: microseconds(at),
+      })
       .from(bookLevelRuns)
       .leftJoin(users, eq(users.id, bookLevelRuns.requestedByUserId))
       .where(
@@ -352,10 +413,10 @@ export class BookLevelsRepository {
       )
       .orderBy(...keysetOrder(columns, 'queue'))
       .limit(query.limit);
-    return rows.map(({ run, requesterName, group: band, at: since }) => ({
+    return rows.map(({ run, requesterName, group: band, rank: order, at: since }) => ({
       ...run,
       requesterName,
-      key: { prefix: [band, 0], suffix: [since], id: run.id },
+      key: { prefix: [band, order], suffix: [since], id: run.id },
     }));
   }
 

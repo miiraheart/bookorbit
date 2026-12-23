@@ -189,7 +189,10 @@ export function jobOutcomeText(item: Pick<JobListItem, 'type' | 'kind' | 'status
     const failed = item.extra?.failed ?? 0
     const withFailures = failed > 0 ? typeKey(item.type, 'completedFailed') : null
     if (withFailures) return t(withFailures, { count: failed })
-    return t(codeKey(item.type, 'completedKinds', item.kind) ?? typeKey(item.type, 'completed') ?? 'aiArea.activity.status.completed')
+    // A kind that counts what it stored, such as a word list import, words its outcome with that count.
+    const kindKey = codeKey(item.type, 'completedKinds', item.kind)
+    if (kindKey) return t(kindKey, { count: item.extra?.imported ?? 0 })
+    return t(typeKey(item.type, 'completed') ?? 'aiArea.activity.status.completed')
   }
   if (item.status === 'cancelled') {
     if (item.type === 'read-along' && item.reason && READ_ALONG_CANCEL_REASONS.has(item.reason)) return t(jobErrorMessageKey(item.reason, te))

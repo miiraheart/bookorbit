@@ -424,14 +424,26 @@ export interface DiscoverSourceStatus {
   needsKey: boolean;
 }
 
-/** The French word list the reading levels are measured with, and the last run that measured with it. */
+/** The French word list the reading levels are measured with, its last import, and the last measure. */
 export interface BookLevelsWordList {
   lexicon: { name: string; formCount: number; lemmaCount: number; importedAt: string } | null;
-  lastRun: {
+  /** Where an import reads the file (LEXICON_PATH); only an import ever reads it. */
+  path: string;
+  /** Books the next measure would read; null with no list imported or while a measure runs. */
+  staleBooks: number | null;
+  lastImport: {
     id: number;
     status: "queued" | "running" | "needs-you" | "completed" | "failed" | "cancelled";
     errorCode: string | null;
-    imported: boolean | null;
+    /** Rows stored: 0 when the file held the list already stored; null until the import ends. */
+    formsImported: number | null;
+    lemmasImported: number | null;
+    finishedAt: string | null;
+  } | null;
+  lastMeasure: {
+    id: number;
+    status: "queued" | "running" | "needs-you" | "completed" | "failed" | "cancelled";
+    errorCode: string | null;
     /** Books whose last measure no longer held when the run began, and how they ended. */
     totalBooks: number;
     measuredBooks: number;

@@ -18741,23 +18741,32 @@
       "book-levels": {
         "label": "Reading levels",
         "title": "Reading levels",
+        "titles": {
+          "import": "French word list",
+          "measure": "Reading levels"
+        },
         "kinds": {
-          "manual": "Measuring reading levels",
-          "retry": "Measuring reading levels again"
+          "import": "Importing the French word list",
+          "measure": "Measuring reading levels"
         },
         "phases": {
-          "lexicon": "Reading the word list",
+          "lexicon": "Importing the word list",
           "measuring": "Measuring French books"
         },
         "progress": "{done} of {total} books",
         "completed": "Reading levels up to date.",
+        "completedKinds": {
+          "import": "{count, plural, =0 {The file holds the list already imported: nothing changed.} one {Imported # word form.} other {Imported # word forms.}}",
+          "measure": "Reading levels up to date."
+        },
         "completedFailed": "{count, plural, one {Measured, # book could not be read.} other {Measured, # books could not be read.}}",
         "cancelledAt": "Cancelled after {done} of {total} books.",
         "failedDefault": "The run stopped on an error.",
         "reasons": {
-          "lexicon-missing": "No French word list: put Lexique383.tsv in the configured place (by default the app data folder, lexicons), then retry.",
-          "lexicon-unreadable": "The word list file could not be read.",
-          "lexicon-invalid": "The word list file holds no usable row: is it Lexique 3.83?",
+          "lexicon-missing": "No word list file at the configured place (LEXICON_PATH, by default the app data folder, lexicons): put Lexique383.tsv there, then retry.",
+          "lexicon-unreadable": "The word list file could not be read in time.",
+          "lexicon-invalid": "The file is not Lexique 3.83: the list already imported is kept.",
+          "lexicon-not-imported": "No word list imported yet: import it in Settings, Discover. The measure starts once it is there.",
           "interrupted": "Stopped reporting: the server restarted during the run. Retry it.",
           "internal": "The run stopped on an error. Retry it."
         }
