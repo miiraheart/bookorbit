@@ -42,10 +42,13 @@ class RunError extends Error {
   }
 }
 
-function unreadableAfter<T>(work: Promise<T>, ms: number): Promise<T> {
+function unreadableAfter<T>(work: Promise<T>, ms: number, onLate: () => void): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new RunError('lexicon-unreadable')), ms);
+    timer = setTimeout(() => {
+      onLate();
+      reject(new RunError('lexicon-unreadable'));
+    }, ms);
     timer.unref?.();
   });
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
@@ -64,6 +67,11 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookLevelsService.name);
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
   private draining: Promise<void> | null = null;
+  /**
+   * A look for the file or its read that has not settled yet. A stat on a stalled mount cannot be stopped
+   * and holds a thread of the file system pool, so a new import fails at once rather than pile up another.
+   */
+  private unsettledRead: Promise<void> | null = null;
 
   constructor(
     private readonly repo: BookLevelsRepository,
@@ -201,11 +209,11 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
 
   private async importRun(run: BookLevelRun, startedAt: number): Promise<void> {
     const end = await this.importFile(this.config.lexiconPath);
-    await this.repo.finish(run.id, 'completed', { lexiconId: end.lexiconId, formsImported: end.forms, lemmasImported: end.lemmas });
+    const { requeued } = await this.repo.finishImport(run.id, { lexiconId: end.lexiconId, formsImported: end.forms, lemmasImported: end.lemmas });
     this.logger.log(
       `[book_levels.run] [end] runId=${run.id} kind=import durationMs=${Date.now() - startedAt} lexiconId=${end.lexiconId} forms=${end.forms} lemmas=${end.lemmas} - word list import ended`,
     );
-    if (await this.repo.requeueWaitingMeasure()) this.notify(true);
+    if (requeued) this.notify(true);
   }
 
   /** Measures with the last imported word list, read from the tables; the file is never looked at. */
@@ -221,7 +229,18 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
 
   /** Stores the file's word list in place of the current one; the current list's own file stores nothing. */
   private async importFile(path: string): Promise<ImportEnd> {
-    const read = await unreadableAfter(this.readFile(path), LEXICON_READ_DEADLINE_MS);
+    if (this.unsettledRead) throw new RunError('lexicon-unreadable');
+    const abort = new AbortController();
+    const reading = this.readFile(path, abort.signal);
+    const settled = reading.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.unsettledRead = settled;
+    void settled.then(() => {
+      if (this.unsettledRead === settled) this.unsettledRead = null;
+    });
+    const read = await unreadableAfter(reading, LEXICON_READ_DEADLINE_MS, () => abort.abort());
     if (!isLexiqueHeader(read.header) || read.lexicon.lemmas.size === 0) throw new RunError('lexicon-invalid');
     const saved = await this.repo.saveLexicon({ language: LEXICON_LANGUAGE, name: LEXICON_NAME, sha256: read.sha256 }, read.lexicon);
     const { lexicon, imported } = saved;
@@ -229,10 +248,10 @@ export class BookLevelsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Looks for the file and reads it: both wait on the drive, so both sit under the one deadline. */
-  private async readFile(path: string): Promise<Awaited<ReturnType<typeof readLexiconFile>>> {
+  private async readFile(path: string, signal: AbortSignal): Promise<Awaited<ReturnType<typeof readLexiconFile>>> {
     const info = await stat(path).catch(() => null);
     if (!info?.isFile()) throw new RunError('lexicon-missing');
-    return await readLexiconFile(path).catch(() => {
+    return await readLexiconFile(path, signal).catch(() => {
       throw new RunError('lexicon-unreadable');
     });
   }

@@ -74,7 +74,7 @@ export class LexiconBuilder {
  * Reads a word list file in one pass: its SHA-256 over the bytes as stored, and the list built from its
  * lines. Like Python's text mode, every line ending counts (\n, \r\n, \r) and bytes that are not UTF-8 are dropped.
  */
-export async function readLexiconFile(path: string): Promise<{ sha256: string; lexicon: BuiltLexicon; header: string[] }> {
+export async function readLexiconFile(path: string, signal?: AbortSignal): Promise<{ sha256: string; lexicon: BuiltLexicon; header: string[] }> {
   const hash = createHash('sha256');
   const decoder = new TextDecoder('utf-8');
   const builder = new LexiconBuilder();
@@ -98,7 +98,7 @@ export async function readLexiconFile(path: string): Promise<{ sha256: string; l
     pending = pending.slice(start);
     if (final && pending !== '') builder.add(pending);
   };
-  for await (const chunk of createReadStream(path)) {
+  for await (const chunk of createReadStream(path, { signal })) {
     hash.update(chunk as Buffer);
     take(decoder.decode(chunk as Buffer, { stream: true }), false);
   }

@@ -250,7 +250,13 @@ export class BookLevelsRepository {
       const now = new Date();
       const [claimed] = await tx
         .update(bookLevelRuns)
-        .set({ status: 'running', phase: next.kind === 'import' ? 'lexicon' : 'measuring', startedAt: now, heartbeatAt: now })
+        .set({
+          status: 'running',
+          phase: next.kind === 'import' ? 'lexicon' : 'measuring',
+          startedAt: now,
+          heartbeatAt: now,
+          cancelRequestedAt: null,
+        })
         .where(and(eq(bookLevelRuns.id, next.id), eq(bookLevelRuns.status, 'queued')))
         .returning();
       return claimed ?? null;
@@ -258,16 +264,33 @@ export class BookLevelsRepository {
   }
 
   /**
-   * After a word list is imported, a measure that waited for one is queued again: the owner asked for it,
-   * and what it waited on is there now. Null when no measure waited for a list.
+   * Ends a running import as completed and, in the same step under the run lock, queues again a measure that
+   * waited for a list: the owner asked for it, and what it waited on is there now. No moment shows the
+   * import done and the measure still waiting, and no request for a measure can slip in between.
    */
-  async requeueWaitingMeasure(): Promise<BookLevelRun | null> {
-    const [row] = await this.db
-      .update(bookLevelRuns)
-      .set({ status: 'queued', errorCode: null, startedAt: null, heartbeatAt: null })
-      .where(and(eq(bookLevelRuns.kind, 'measure'), eq(bookLevelRuns.status, 'needs-you'), eq(bookLevelRuns.errorCode, 'lexicon-not-imported')))
-      .returning();
-    return row ?? null;
+  async finishImport(id: number, ending: RunEnding): Promise<{ run: BookLevelRun | null; requeued: BookLevelRun | null }> {
+    return await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${RUN_LOCK}))`);
+      const [run] = await tx
+        .update(bookLevelRuns)
+        .set({
+          status: 'completed',
+          finishedAt: new Date(),
+          errorCode: null,
+          lexiconId: ending.lexiconId ?? null,
+          formsImported: ending.formsImported ?? null,
+          lemmasImported: ending.lemmasImported ?? null,
+        })
+        .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.kind, 'import'), eq(bookLevelRuns.status, 'running')))
+        .returning();
+      if (!run) return { run: null, requeued: null };
+      const [requeued] = await tx
+        .update(bookLevelRuns)
+        .set({ status: 'queued', errorCode: null, startedAt: null, heartbeatAt: null })
+        .where(and(eq(bookLevelRuns.kind, 'measure'), eq(bookLevelRuns.status, 'needs-you'), eq(bookLevelRuns.errorCode, 'lexicon-not-imported')))
+        .returning();
+      return { run, requeued: requeued ?? null };
+    });
   }
 
   async heartbeat(id: number): Promise<void> {
@@ -306,13 +329,16 @@ export class BookLevelsRepository {
         .select({ id: bookLevelRuns.id })
         .from(bookLevelRuns)
         .where(and(eq(bookLevelRuns.kind, kind), eq(bookLevelRuns.status, 'queued')));
+      const [self] = await tx.select({ cancelRequestedAt: bookLevelRuns.cancelRequestedAt }).from(bookLevelRuns).where(eq(bookLevelRuns.id, id));
+      // A cancel asked while it ran is honoured here, rather than left on a run that would stop at its next start.
+      const ending = self?.cancelRequestedAt
+        ? { status: 'cancelled' as const, finishedAt: new Date() }
+        : queued
+          ? { status: 'cancelled' as const, errorCode: 'superseded', finishedAt: new Date() }
+          : { status: 'needs-you' as const, errorCode, heartbeatAt: new Date() };
       const [row] = await tx
         .update(bookLevelRuns)
-        .set(
-          queued
-            ? { status: 'cancelled', errorCode: 'superseded', finishedAt: new Date() }
-            : { status: 'needs-you', errorCode, heartbeatAt: new Date() },
-        )
+        .set(ending)
         .where(and(eq(bookLevelRuns.id, id), eq(bookLevelRuns.status, 'running')))
         .returning();
       return row ?? null;
@@ -385,7 +411,8 @@ export class BookLevelsRepository {
    */
   private async queuePage(query: BookLevelRunPageQuery): Promise<BookLevelRunPageRow[]> {
     const group = sql<number>`case when ${bookLevelRuns.status} = 'running' then 0 else 1 end`;
-    const rank = IMPORTS_FIRST;
+    // Running rows rank 0 and waiting ones from 1, as in every source, so the merged Queue keeps its order.
+    const rank = sql<number>`case when ${bookLevelRuns.status} = 'running' then 0 when ${bookLevelRuns.kind} = 'import' then 1 else 2 end`;
     const at = sql`case when ${bookLevelRuns.status} = 'running' then coalesce(${bookLevelRuns.startedAt}, ${bookLevelRuns.createdAt}) else ${bookLevelRuns.createdAt} end`;
     const columns: KeysetColumns = {
       // A cast, not a bare 0: ORDER BY reads a bare integer as a column position.

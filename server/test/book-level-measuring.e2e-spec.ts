@@ -4,7 +4,7 @@
  * twice, a changed file is read again, and an imported level never replaces a measured one. The word list
  * is made up: Lexique rows never go in tests.
  */
-import { chmod, copyFile, mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -124,10 +124,12 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
     expect(await levelOf('english')).toBeUndefined();
   });
 
-  it('never reads the word list file: with it unreadable or changed, nothing is measured again', async () => {
-    await chmod(lexiconPath, 0o000);
+  it('never reads the word list file: with a folder in its place, or a changed file, nothing is measured again', async () => {
+    // A folder fails any read, whoever runs the test, root included.
+    await unlink(lexiconPath);
+    await mkdir(lexiconPath);
     expect(await runOnce()).toMatchObject({ status: 'completed', totalBooks: 0, processedBooks: 0 });
-    await chmod(lexiconPath, 0o644);
+    await rmdir(lexiconPath);
     await writeFile(lexiconPath, [HEADER, ['chat', 'x', 'chat', 'NOM', '', '', '0', '5', '0', '0'].join('\t')].join('\n'));
     const [list] = await ctx.db.select().from(schema.lexicons);
     expect(await runOnce()).toMatchObject({ status: 'completed', totalBooks: 0, lexiconId: list!.id });

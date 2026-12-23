@@ -181,6 +181,29 @@ describe('French word list import (e2e)', { timeout: 90_000 }, () => {
     await levels.drain();
   });
 
+  it('supersedes a run that must wait only when one of its own kind is queued', async () => {
+    await levels.drain();
+    await ctx.db.delete(schema.bookLevelRuns);
+    const measure = await repo.queue('measure', 'manual', userId);
+    expect((await repo.claim())?.id).toBe(measure.id);
+    const importRun = await repo.queue('import', 'manual', userId);
+    expect(await repo.needsYou(measure.id, 'measure', 'lexicon-not-imported')).toMatchObject({ status: 'needs-you' });
+
+    await ctx.db.delete(schema.bookLevelRuns).where(eq(schema.bookLevelRuns.id, importRun.id));
+    await ctx.db.update(schema.bookLevelRuns).set({ status: 'running' }).where(eq(schema.bookLevelRuns.id, measure.id));
+    const next = await repo.queue('measure', 'manual', userId);
+    expect(next.id).not.toBe(measure.id);
+    expect(await repo.needsYou(measure.id, 'measure', 'lexicon-not-imported')).toMatchObject({ status: 'cancelled', errorCode: 'superseded' });
+    await ctx.db.delete(schema.bookLevelRuns);
+  });
+
+  it('ends a measure that was asked to stop before it had to wait, instead of keeping the cancel for later', async () => {
+    const measure = await repo.queue('measure', 'manual', userId);
+    expect((await repo.claim())?.id).toBe(measure.id);
+    await repo.requestCancel(measure.id);
+    expect(await repo.needsYou(measure.id, 'measure', 'lexicon-not-imported')).toMatchObject({ status: 'cancelled', errorCode: null });
+  });
+
   it('lets an import run while a measure waits on the owner, and hands that measure the new list', async () => {
     await ctx.db.delete(schema.lexicons);
     const waiting = await run('measure');

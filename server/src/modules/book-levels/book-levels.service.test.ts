@@ -74,9 +74,20 @@ function memoryRepo() {
       const run = runs.find((candidate) => candidate.id === id && candidate.status === 'running');
       return Promise.resolve(run ? Object.assign(run, { status: 'needs-you' as const, errorCode }) : null);
     }),
-    requeueWaitingMeasure: vi.fn(() => {
-      const run = runs.find((candidate) => candidate.kind === 'measure' && candidate.status === 'needs-you');
-      return Promise.resolve(run ? Object.assign(run, { status: 'queued' as const, errorCode: null }) : null);
+    finishImport: vi.fn((id: number, ending: RunEnding) => {
+      const run = runs.find((candidate) => candidate.id === id && candidate.kind === 'import' && candidate.status === 'running');
+      if (!run) return Promise.resolve({ run: null, requeued: null });
+      Object.assign(run, {
+        status: 'completed' as const,
+        errorCode: null,
+        lexiconId: ending.lexiconId ?? null,
+        formsImported: ending.formsImported ?? null,
+        lemmasImported: ending.lemmasImported ?? null,
+      });
+      const waiting = runs.find(
+        (candidate) => candidate.kind === 'measure' && candidate.status === 'needs-you' && candidate.errorCode === 'lexicon-not-imported',
+      );
+      return Promise.resolve({ run, requeued: waiting ? Object.assign(waiting, { status: 'queued' as const, errorCode: null }) : null });
     }),
     sweep: vi.fn(() => Promise.resolve([])),
     currentLexicon: vi.fn(() => Promise.resolve(lists.at(-1) ?? null)),
@@ -176,6 +187,15 @@ describe('BookLevelsService', () => {
 
     expect(runs[0]).toMatchObject({ kind: 'import', status: 'failed', errorCode: 'lexicon-unreadable' });
     expect(runs[1]).toMatchObject({ kind: 'measure', status: 'completed', lexiconId: 3 });
+    const signal = (vi.mocked(readLexiconFile).mock.calls[0] as unknown[])[1] as AbortSignal;
+    expect(signal.aborted).toBe(true);
+
+    // The stalled read never settled: a retry fails at once instead of starting a second one.
+    const calls = vi.mocked(readLexiconFile).mock.calls.length;
+    await service.request('import', 'retry', 7);
+    await service.drain();
+    expect(runs[2]).toMatchObject({ kind: 'import', status: 'failed', errorCode: 'lexicon-unreadable' });
+    expect(vi.mocked(readLexiconFile).mock.calls.length).toBe(calls);
   });
 
   it('measures with the imported list only: no file, or a changed one, changes nothing', async () => {

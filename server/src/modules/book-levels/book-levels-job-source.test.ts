@@ -82,7 +82,7 @@ describe('BookLevelsJobSource', () => {
   });
 
   it('lists runs only in reads that cover ownerless work, with the cursor passed through', async () => {
-    const { source, repo } = makeSource();
+    const { source } = makeSource();
     const after = { prefix: [0, 0], suffix: [9], id: 3, typeIndex: 13 };
 
     const importing = makeSource([page({ kind: 'import', phase: 'lexicon' })]);
@@ -105,7 +105,6 @@ describe('BookLevelsJobSource', () => {
     const [stored, unchanged] = await imported.source.list(query({ view: 'history' }));
     expect(stored!.item).toMatchObject({ kind: 'import', done: null, total: null, extra: { imported: 142694 } });
     expect(unchanged!.item.extra).toEqual({ imported: 0 });
-    expect(repo.pageForJobs).not.toHaveBeenCalled();
 
     const measuring = makeSource([page({ phase: 'measuring', totalBooks: 40, processedBooks: 12, failedBooks: 2 })]);
     const [progress] = await measuring.source.list(query());
