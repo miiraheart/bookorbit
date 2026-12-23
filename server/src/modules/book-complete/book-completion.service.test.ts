@@ -80,7 +80,6 @@ function setup(
   const builds = {
     build: vi.fn(() => ({ id: 'job-1' })),
     hasReadAlongFrom: vi.fn(() => false),
-    staleReadAlongOf: vi.fn(() => null as number | null),
   };
   const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
   const books = {
@@ -323,15 +322,6 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
     expect(rows.get(1)!.reason).not.toBe('PAIR_CHANGED');
-  });
-
-  it('overwrites the read-along made from the replaced pair when building', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
-    builds.staleReadAlongOf.mockResolvedValueOnce(555);
-    rows.set(1, row({ state: 'pairing' }));
-    await service.advance(rows.get(1)!);
-    expect(builds.staleReadAlongOf).toHaveBeenCalledWith(20, 9001, USER);
-    expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001, replaceFileId: 555 }, USER);
   });
 
   it('carries on at once when a person links editions import pairing refused', async () => {

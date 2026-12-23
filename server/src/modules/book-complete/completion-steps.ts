@@ -120,7 +120,7 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   return followBuild(snapshot, ebookBookId, audiobookBookId, note);
 }
 
-/** A pair with no date is an old one, from before pairs were dated: it predates any ask. */
+/** A pair whose date cannot be read is taken as older than the ask, so it is replaced as before. */
 function pairedSinceAsked(snapshot: CompletionSnapshot): boolean {
   return snapshot.pairedAt !== null && snapshot.pairedAt.getTime() >= snapshot.askedAt.getTime();
 }

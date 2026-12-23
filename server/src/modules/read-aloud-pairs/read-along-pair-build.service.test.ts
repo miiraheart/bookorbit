@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { Permission, READ_ALOUD_LANGUAGE_REQUIRED_ERROR } from '@bookorbit/types';
+import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR } from '@bookorbit/types';
 
 import { ReadAlongPairBuildService } from './read-along-pair-build.service';
 
@@ -54,41 +54,5 @@ describe('ReadAlongPairBuildService', () => {
     const { service } = setup({});
     await expect(service.hasReadAlongFrom(20, 9001)).resolves.toBe(true);
     await expect(service.hasReadAlongFrom(20, 9002)).resolves.toBe(false);
-  });
-
-  describe('the read-along a new build overwrites', () => {
-    const MAY_REPLACE = { id: 7, isSuperuser: false, permissions: [Permission.LibraryDeleteBooks] } as never;
-    const MAY_NOT = { id: 7, isSuperuser: false, permissions: [] } as never;
-
-    function withOutputs(outputs: { fileId: number; epubFileId: number | null }[]) {
-      const files = { findReadAlongOutputs: vi.fn(() => Promise.resolve(outputs)) };
-      return new ReadAlongPairBuildService({} as never, {} as never, files as never);
-    }
-
-    it('is the only read-along when it was made from another EPUB, a pair since replaced', async () => {
-      await expect(withOutputs([{ fileId: 55, epubFileId: 8000 }]).staleReadAlongOf(20, 9001, MAY_REPLACE)).resolves.toBe(55);
-    });
-
-    it('is none when the person may not replace read-alongs, so a new one is added beside it', async () => {
-      await expect(withOutputs([{ fileId: 55, epubFileId: 8000 }]).staleReadAlongOf(20, 9001, MAY_NOT)).resolves.toBeNull();
-    });
-
-    it('is none when the read-along is from this EPUB, of unknown origin, or one of several', async () => {
-      await expect(withOutputs([{ fileId: 55, epubFileId: 9001 }]).staleReadAlongOf(20, 9001, MAY_REPLACE)).resolves.toBeNull();
-      await expect(withOutputs([{ fileId: 55, epubFileId: null }]).staleReadAlongOf(20, 9001, MAY_REPLACE)).resolves.toBeNull();
-      await expect(
-        withOutputs([
-          { fileId: 55, epubFileId: 8000 },
-          { fileId: 56, epubFileId: 8001 },
-        ]).staleReadAlongOf(20, 9001, MAY_REPLACE),
-      ).resolves.toBeNull();
-      await expect(withOutputs([]).staleReadAlongOf(20, 9001, MAY_REPLACE)).resolves.toBeNull();
-    });
-  });
-
-  it('passes the read-along to overwrite on to the read-aloud service', async () => {
-    const { service, readAloud } = setup({});
-    await service.build({ ...SOURCE, replaceFileId: 55 }, USER);
-    expect(readAloud.create).toHaveBeenCalledWith(20, { epubFileId: 9001, epubBookId: 10, replaceFileId: 55 }, USER);
   });
 });

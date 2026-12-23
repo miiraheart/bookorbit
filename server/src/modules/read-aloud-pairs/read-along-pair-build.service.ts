@@ -3,7 +3,6 @@ import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type ReadAloudJob } from '@bookorbi
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { canReplaceReadAlong } from '../read-aloud/read-aloud-presenter.service';
 import { ReadAloudService } from '../read-aloud/read-aloud.service';
 import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import { ReadAloudMatchIndexRepository } from './read-aloud-match-index.repository';
@@ -17,8 +16,6 @@ export interface PairBuildSource {
   audiobookBookId: number;
   ebookBookId: number;
   ebookFileId: number;
-  /** A read-along of the audiobook the new one overwrites. */
-  replaceFileId?: number;
 }
 
 /**
@@ -42,28 +39,11 @@ export class ReadAlongPairBuildService {
     return outputs.some((output) => output.epubFileId === ebookFileId);
   }
 
-  /**
-   * The read-along a new one from this EPUB should overwrite: the audiobook's only read-along, when it
-   * was made from another EPUB (a pair since replaced) and this person may replace read-alongs.
-   * Otherwise none, and a new read-along is added beside what is there.
-   */
-  async staleReadAlongOf(audiobookBookId: number, ebookFileId: number, user: RequestUser): Promise<number | null> {
-    if (!canReplaceReadAlong(user)) return null;
-    const outputs = await this.files.findReadAlongOutputs([audiobookBookId]);
-    const [only, ...others] = outputs;
-    return only && others.length === 0 && only.epubFileId !== null && only.epubFileId !== ebookFileId ? only.fileId : null;
-  }
-
   async build(source: PairBuildSource, user: RequestUser): Promise<ReadAloudJob> {
     const { defaultGranularity } = await this.preferences.getReadAloudPreferences(user.id);
     return this.readAloud.create(
       source.audiobookBookId,
-      {
-        epubFileId: source.ebookFileId,
-        epubBookId: source.ebookBookId,
-        ...(defaultGranularity ? { granularity: defaultGranularity } : {}),
-        ...(source.replaceFileId !== undefined ? { replaceFileId: source.replaceFileId } : {}),
-      },
+      { epubFileId: source.ebookFileId, epubBookId: source.ebookBookId, ...(defaultGranularity ? { granularity: defaultGranularity } : {}) },
       user,
     );
   }

@@ -376,7 +376,6 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
           return { id: job!.id };
         },
         hasReadAlongFrom: () => Promise.resolve(false),
-        staleReadAlongOf: () => Promise.resolve(null),
       } as never,
       {
         linkSameWorkAs: (shelfBookId: number, newBookId: number) => {
