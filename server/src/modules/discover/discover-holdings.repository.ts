@@ -75,7 +75,7 @@ export class DiscoverHoldingsRepository {
         ${pairsOf(sql`true`)},
         known as (
           select key from discover_title_matches where work_id is not null or checked_at > ${checkedSince}
-        )
+        ),
         due as (
           select item_key, library_key, min(t) as title, min(author) as author, min(best) as best from pairs
           where item_key not in (select key from known) or library_key not in (select key from known)
