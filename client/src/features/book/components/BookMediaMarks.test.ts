@@ -92,6 +92,13 @@ describe('BookMediaMarks', () => {
     expect(link.attributes('title')).toBe('Pair in Tools, Read-along')
   })
 
+  it('marks an EPUB with its narration built in as ready, as the grid card does', () => {
+    reset()
+    const narrated = { id: 7, files: [{ id: 1, format: 'epub', role: 'content', mediaOverlay: { available: true } }] } as unknown as BookCard
+    const mark = render(narrated).find('[data-testid="media-mark-read-along"]')
+    expect(mark.attributes('data-state')).toBe('ready')
+  })
+
   it('renders nothing for a record with no ebook, audiobook or state', () => {
     reset()
     expect(render(book(6, [])).find('[data-testid="book-media-marks"]').exists()).toBe(false)

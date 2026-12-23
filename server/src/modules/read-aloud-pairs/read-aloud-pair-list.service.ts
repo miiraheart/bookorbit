@@ -81,7 +81,7 @@ export class ReadAloudPairListService {
       if (row.readAlong) summary.readAlongReady += 1;
     }
     const filtered = evaluated
-      .map(({ audio, row }): ReadAlongRow => ({ ...row, canEdit: editableIds.has(audio.libraryId) }))
+      .map(({ audio, row }) => ({ ...row, canEdit: editableIds.has(audio.libraryId) }))
       .filter((row) => (!query.status || row.status === query.status) && (!query.tier || row.best?.tier === query.tier))
       .sort(
         (a, b) =>
@@ -91,7 +91,18 @@ export class ReadAloudPairListService {
       );
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 50;
-    return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, summary };
+    const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
+    // The page's audiobooks as library cards, in one query, so the Tools rows use the shared list row.
+    const cards = new Map(
+      (
+        await this.books.findCardsByIds(
+          user,
+          shown.map((row) => row.audiobook.bookId),
+        )
+      ).map((card) => [card.id, card]),
+    );
+    const items = shown.map((row): ReadAlongRow => ({ ...row, card: cards.get(row.audiobook.bookId) ?? null }));
+    return { items, total: filtered.length, summary };
   }
 
   async candidates(bookId: number, options: { q?: string; showDismissed?: boolean }, user: RequestUser): Promise<ReadAlongCandidatesResponse> {

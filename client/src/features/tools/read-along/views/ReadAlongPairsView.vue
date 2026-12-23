@@ -5,7 +5,13 @@ import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { AlertCircle, CheckCheck, FolderTree, Headphones, Loader2, Search } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import { Permission, type ReadAlongPairStatus, type ReadAlongRow as ReadAlongRowData, type UnpairEbookResponse } from '@bookorbit/types'
+import {
+  Permission,
+  type BookCard,
+  type ReadAlongPairStatus,
+  type ReadAlongRow as ReadAlongRowData,
+  type UnpairEbookResponse,
+} from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -13,6 +19,10 @@ import { Input } from '@/components/ui/input'
 import PaginationNav from '@/components/PaginationNav.vue'
 import { Select } from '@/components/ui/select'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import BookQuickView from '@/features/book/components/BookQuickView.vue'
+import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
+import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
+import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { errorMessage } from '@/lib/api-json'
 import { pairEbook, unpairEbook } from '@/features/read-along-pairs/api/read-along-pairs.api'
@@ -167,6 +177,43 @@ function handleSheetChanged(): void {
   void list.fetchList()
 }
 
+const quickViewBookId = ref<number | null>(null)
+const quickViewOpen = ref(false)
+const addToCollectionBookId = ref<number | null>(null)
+const addToCollectionOpen = ref(false)
+const {
+  pendingId: deleteBookId,
+  deleting: deletingBook,
+  editions: deleteEditions,
+  promptDelete,
+  cancelDelete,
+  confirmDelete,
+} = useDeleteBook(handleSheetChanged)
+
+function handleBookAction(book: BookCard, action: 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'): void {
+  if (action === 'quick-view') {
+    quickViewBookId.value = book.id
+    quickViewOpen.value = true
+  } else if (action === 'add-to-collection') {
+    addToCollectionBookId.value = book.id
+    addToCollectionOpen.value = true
+  } else if (action === 'delete') {
+    promptDelete(book.id, book)
+  }
+}
+
+function handleBookUpdate(book: BookCard): void {
+  list.items.value = list.items.value.map((row) => (row.card?.id === book.id ? { ...row, card: book } : row))
+}
+
+function handleQuickViewOpen(open: boolean): void {
+  quickViewOpen.value = open
+}
+
+function handleAddToCollectionOpen(open: boolean): void {
+  addToCollectionOpen.value = open
+}
+
 async function handleAskExact(): Promise<void> {
   try {
     exactCount.value = await list.countExact()
@@ -252,6 +299,8 @@ function handleCancelExact(): void {
         @choose="handleChoose"
         @unpair="handleUnpair"
         @create="handleCreate"
+        @book-action="handleBookAction"
+        @update:book="handleBookUpdate"
       />
     </ul>
 
@@ -269,6 +318,20 @@ function handleCancelExact(): void {
       :title="sheetTitle"
       @changed="handleSheetChanged"
       @regenerate="handleRegenerate"
+    />
+    <BookQuickView :book-id="quickViewBookId" :open="quickViewOpen" @update:open="handleQuickViewOpen" />
+    <AddToCollectionSheet
+      :open="addToCollectionOpen"
+      :selection-payload="{ bookIds: addToCollectionBookId ? [addToCollectionBookId] : [] }"
+      :selected-count="addToCollectionBookId ? 1 : 0"
+      @update:open="handleAddToCollectionOpen"
+    />
+    <DeleteBookDialog
+      :open="deleteBookId !== null"
+      :deleting="deletingBook"
+      :editions="deleteEditions"
+      @confirm="confirmDelete"
+      @cancel="cancelDelete"
     />
     <ReadAlongCreateLauncher :book-id="createBookId" :default-language="createLanguage" @done="handleCreateDone" />
     <ConfirmDialog

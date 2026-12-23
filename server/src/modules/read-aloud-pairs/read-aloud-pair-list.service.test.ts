@@ -35,7 +35,12 @@ function setup(options: { rows?: ReadAlongCorpusRow[]; editable?: number[]; outp
     findReadAlongOutputs: vi.fn(() => Promise.resolve(options.outputs ?? [])),
     findActiveJobIds: vi.fn(() => Promise.resolve(new Map([[2238, 'job-1']]))),
   };
-  const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
+  const books = {
+    verifyBookAccess: vi.fn(() => Promise.resolve(undefined)),
+    findCardsByIds: vi.fn((_user: unknown, ids: number[]) =>
+      Promise.resolve(ids.filter((id) => id !== 2600).map((id) => ({ id, title: `card ${id}` }))),
+    ),
+  };
   const libraries = { findEditableLibraryIds: vi.fn(() => Promise.resolve(options.editable ?? [14])) };
   const service = new ReadAloudPairListService(pairs.repo as never, index as never, files as never, books as never, libraries as never);
   return { service, pairs, index, files, books, libraries };
@@ -57,6 +62,18 @@ describe('ReadAloudPairListService.list', () => {
     expect(circe).toMatchObject({ best: { ebookBookId: 2614, tier: 'exact' }, candidateCount: 1, activeJobId: 'job-1', readAlong: null });
     expect(result.summary).toEqual({ paired: 1, needs_attention: 0, suggested: 2, ambiguous: 0, flagged: 1, none: 2, readAlongReady: 0 });
     expect(result.total).toBe(6);
+  });
+
+  it('gives each row on the page its audiobook as a library card, in one lookup, and null for one this user cannot read', async () => {
+    const { service, books } = setup();
+    const result = await service.list({}, EDITOR);
+    expect(books.findCardsByIds).toHaveBeenCalledTimes(1);
+    expect(books.findCardsByIds).toHaveBeenCalledWith(
+      EDITOR,
+      result.items.map((row) => row.audiobook.bookId),
+    );
+    expect(result.items.find((row) => row.audiobook.bookId === 2484)?.card).toMatchObject({ id: 2484 });
+    expect(result.items.find((row) => row.audiobook.bookId === 2600)?.card).toBeNull();
   });
 
   it('filters by status, tier, library and text, and pages after filtering', async () => {

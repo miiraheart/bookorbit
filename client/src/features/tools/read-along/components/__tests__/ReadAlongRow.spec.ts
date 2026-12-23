@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { BookCard } from '@bookorbit/types'
+import BookListRow from '@/features/book/components/BookListRow.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -19,7 +21,7 @@ async function mountRow(props: Parameters<typeof row>[0] = {}) {
     ],
   })
   await router.push('/')
-  const wrapper = mount(ReadAlongRow, { props: { row: row(props) }, global: { plugins: [router] } })
+  const wrapper = mount(ReadAlongRow, { props: { row: row(props) }, global: { plugins: [router], stubs: { BookListRow: true } } })
   await flushPromises()
   return wrapper
 }
@@ -100,6 +102,17 @@ describe('ReadAlongRow', () => {
     )
     expect(wrapper.find('[data-testid="read-along-paired-ebook"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="read-along-unpair"]').exists()).toBe(true)
+  })
+
+  it('shows the audiobook through the shared list row when the library card came with it, and passes its actions on', async () => {
+    const card = { id: 2238, title: 'Circe (Unabridged)' } as BookCard
+    const wrapper = await mountRow({ card })
+    const listRow = wrapper.findComponent(BookListRow)
+    expect(listRow.exists()).toBe(true)
+    expect(listRow.props('book')).toEqual(card)
+    listRow.vm.$emit('action', 'quick-view')
+    expect(wrapper.emitted('book-action')?.[0]).toEqual([card, 'quick-view'])
+    expect(wrapper.find('[data-testid="read-along-ready"]').exists()).toBe(false)
   })
 
   it('names an audiobook with no candidate', async () => {

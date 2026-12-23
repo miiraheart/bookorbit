@@ -2,15 +2,25 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AudioLines, BookOpenCheck, Headphones, Link2, Loader2, Sparkles } from '@lucide/vue'
-import type { ReadAlongRow } from '@bookorbit/types'
+import type { BookCard, ReadAlongRow } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { formatLanguageName } from '@/i18n/formatters'
 import { formatReadAloudDuration } from '@/features/read-aloud/lib/read-aloud'
+import BookListRow from '@/features/book/components/BookListRow.vue'
 import ReadAlongChip from '@/features/read-along-pairs/components/ReadAlongChip.vue'
 
+type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
+
 const props = defineProps<{ row: ReadAlongRow; busy?: boolean; creating?: boolean }>()
-const emit = defineEmits<{ pair: [row: ReadAlongRow]; choose: [row: ReadAlongRow]; unpair: [row: ReadAlongRow]; create: [row: ReadAlongRow] }>()
+const emit = defineEmits<{
+  pair: [row: ReadAlongRow]
+  choose: [row: ReadAlongRow]
+  unpair: [row: ReadAlongRow]
+  create: [row: ReadAlongRow]
+  'book-action': [book: BookCard, action: BookActionType]
+  'update:book': [book: BookCard]
+}>()
 
 const { t } = useI18n()
 
@@ -63,38 +73,49 @@ function handleUnpair(): void {
 function handleCreate(): void {
   emit('create', props.row)
 }
+
+function handleBookAction(action: BookActionType): void {
+  if (props.row.card) emit('book-action', props.row.card, action)
+}
+
+function handleBookUpdate(book: BookCard): void {
+  emit('update:book', book)
+}
 </script>
 
 <template>
   <li class="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0 md:flex-row md:items-center" :data-book-id="audiobook.bookId">
-    <div class="flex min-w-0 flex-1 items-start gap-2.5">
-      <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div class="min-w-0 space-y-1">
-        <RouterLink
-          :to="{ name: 'book-detail', params: { bookId: audiobook.bookId } }"
-          class="block truncate text-sm font-semibold hover:underline"
-          dir="auto"
-        >
-          {{ audiobook.title }}
-        </RouterLink>
-        <p class="truncate text-xs text-muted-foreground" dir="auto">{{ meta }}</p>
-        <div class="flex flex-wrap items-center gap-1">
-          <ReadAlongChip kind="status" :value="row.status" />
-          <ReadAlongChip v-if="!paired && best" kind="tier" :value="best.tier" />
-          <template v-if="!paired && best">
-            <ReadAlongChip v-for="flag in best.flags" :key="flag" kind="flag" :value="flag" />
-          </template>
-          <span
-            v-if="row.readAlong"
-            class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pill-success)]"
-            data-testid="read-along-ready"
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <BookListRow v-if="row.card" :book="row.card" @action="handleBookAction" @update:book="handleBookUpdate" />
+      <div v-else class="flex min-w-0 items-start gap-2.5">
+        <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div class="min-w-0 space-y-1">
+          <RouterLink
+            :to="{ name: 'book-detail', params: { bookId: audiobook.bookId } }"
+            class="block truncate text-sm font-semibold hover:underline"
+            dir="auto"
           >
-            <BookOpenCheck class="size-3.5" aria-hidden="true" />{{ t('tools.readAlong.row.ready') }}
-          </span>
-          <span v-if="row.readAlong?.stale" class="text-[11px] text-[var(--pill-warning)]" data-testid="read-along-stale">
-            {{ t('tools.readAlong.row.stale') }}
-          </span>
+            {{ audiobook.title }}
+          </RouterLink>
+          <p class="truncate text-xs text-muted-foreground" dir="auto">{{ meta }}</p>
         </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1">
+        <ReadAlongChip kind="status" :value="row.status" />
+        <ReadAlongChip v-if="!paired && best" kind="tier" :value="best.tier" />
+        <template v-if="!paired && best">
+          <ReadAlongChip v-for="flag in best.flags" :key="flag" kind="flag" :value="flag" />
+        </template>
+        <span
+          v-if="row.readAlong && !row.card"
+          class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pill-success)]"
+          data-testid="read-along-ready"
+        >
+          <BookOpenCheck class="size-3.5" aria-hidden="true" />{{ t('tools.readAlong.row.ready') }}
+        </span>
+        <span v-if="row.readAlong?.stale" class="text-[11px] text-[var(--pill-warning)]" data-testid="read-along-stale">
+          {{ t('tools.readAlong.row.stale') }}
+        </span>
       </div>
     </div>
 

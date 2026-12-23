@@ -1,4 +1,4 @@
-import type { DiscoverHoldings } from '@bookorbit/types';
+import { READ_ALONG_FORMAT_PRIORITY, type DiscoverHoldings } from '@bookorbit/types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -31,5 +31,6 @@ export function holdingsOf(formats: readonly string[]): DiscoverHoldings | null 
     formats: kept.map((format) => format.toUpperCase()),
     ebook: kept.some((format) => EBOOK.includes(format)),
     audiobook: kept.some((format) => AUDIO.includes(format)),
+    readAlong: formats.includes(READ_ALONG_FORMAT_PRIORITY),
   };
 }

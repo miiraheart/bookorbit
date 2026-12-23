@@ -24,9 +24,11 @@ const NOW = Date.parse('2026-12-11T03:30:00Z');
 
 describe('What the library holds of a book', () => {
   it('names the formats a reader picks between, and which medium is there', () => {
-    expect(holdingsOf(['epub', 'pdf', 'kepub', 'jpg', 'opf'])).toEqual({ formats: ['EPUB', 'PDF'], ebook: true, audiobook: false });
-    expect(holdingsOf(['m4b', 'cue', 'json'])).toEqual({ formats: ['M4B'], ebook: false, audiobook: true });
-    expect(holdingsOf(['epub', 'm4b'])).toEqual({ formats: ['EPUB', 'M4B'], ebook: true, audiobook: true });
+    expect(holdingsOf(['epub', 'pdf', 'kepub', 'jpg', 'opf'])).toEqual({ formats: ['EPUB', 'PDF'], ebook: true, audiobook: false, readAlong: false });
+    expect(holdingsOf(['m4b', 'cue', 'json'])).toEqual({ formats: ['M4B'], ebook: false, audiobook: true, readAlong: false });
+    expect(holdingsOf(['epub', 'm4b'])).toEqual({ formats: ['EPUB', 'M4B'], ebook: true, audiobook: true, readAlong: false });
+    // An EPUB with its narration built in reads along on its own: the card shows it as the library cards do.
+    expect(holdingsOf(['epub', 'epub:readalong'])).toEqual({ formats: ['EPUB'], ebook: true, audiobook: false, readAlong: true });
     expect(holdingsOf(['jpg', 'opf'])).toBeNull();
   });
 });

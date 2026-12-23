@@ -1,3 +1,4 @@
+import type { BookCard } from "./book";
 export type ReadAlongMatchTier = "exact" | "likely" | "maybe";
 
 export const READ_ALONG_MATCH_FLAGS = ["abridged", "summary", "omnibus_audio", "omnibus_epub", "part_of", "dramatized", "language_conflict"] as const;
@@ -68,6 +69,8 @@ export type ReadAlongRow = {
   pairHidden?: boolean;
   /** Whether this user may edit the audiobook's library, which pairing, changing and unpairing need. */
   canEdit: boolean;
+  /** The audiobook as the library shows it, for the shared list row; null if it is no longer readable for this user. */
+  card: BookCard | null;
 };
 
 export type ReadAlongListSummary = Record<ReadAlongPairStatus, number> & { readAlongReady: number };

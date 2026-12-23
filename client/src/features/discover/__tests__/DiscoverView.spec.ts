@@ -360,9 +360,9 @@ describe('DiscoverView', () => {
 
   it('says what the library holds of each book with an icon inside the cover, never a guess, and its formats as chips', async () => {
     const items = [
-      discoverItem('1001', { bookIds: [7], holdings: { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false } }),
-      discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true } }),
-      discoverItem('1003', { bookIds: [9], holdings: { formats: ['EPUB', 'M4B'], ebook: true, audiobook: true } }),
+      discoverItem('1001', { bookIds: [7], holdings: { formats: ['EPUB', 'PDF'], ebook: true, audiobook: false, readAlong: false } }),
+      discoverItem('1002', { bookIds: [8], holdings: { formats: ['M4B'], ebook: false, audiobook: true, readAlong: false } }),
+      discoverItem('1003', { bookIds: [9], holdings: { formats: ['EPUB', 'M4B'], ebook: true, audiobook: true, readAlong: true } }),
       discoverItem('1004'),
       discoverItem('1005', { checking: true }),
     ]
@@ -380,6 +380,9 @@ describe('DiscoverView', () => {
     expect(cards[0].findAll('[data-testid="card-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB+1'])
     expect(cards[2].findAll('[data-testid="card-format-chip"]').map((chip) => chip.text())).toEqual(['EPUB', 'M4B'])
     expect(cards[3].findAll('[data-testid="card-format-chip"]')).toHaveLength(0)
+    // A held copy that reads along shows the read-along mark, as the library cards do; the others do not.
+    expect(cards[2].find('[data-testid="card-read-along"]').exists()).toBe(true)
+    expect(cards[0].find('[data-testid="card-read-along"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="goodreads-remote-pill"]')).toHaveLength(0)
     expect(cards[3].find('[data-testid="discover-quick-hide"]').attributes('aria-label')).toBe('Not interested in this book')
     expect(wrapper.text()).not.toMatch(/maybe|may already/i)
