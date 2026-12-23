@@ -376,6 +376,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
           return { id: job!.id };
         },
         hasReadAlongFrom: () => Promise.resolve(false),
+        staleReadAlongOf: () => Promise.resolve(null),
       } as never,
       {
         linkSameWorkAs: (shelfBookId: number, newBookId: number) => {
@@ -388,6 +389,58 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     made.now = args.now;
     return made;
   }
+
+  it('replaces a pair the audiobook had with another ebook before it was asked, and keeps one made after', async () => {
+    const owner = await user('re-pair');
+    const where = await library();
+    const ebook = await book(where, [{ format: 'epub' }]);
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const other = await book(where, [{ format: 'epub' }]);
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const pairWith = (ebookBookId: number, pairedAt: Date) =>
+      pairs.update((store) => {
+        store.pairs[String(audio.bookId)] = {
+          ebookBookId,
+          ebookFileId: other.fileIds[0]!,
+          fileHash: 'old',
+          pairedAt: pairedAt.toISOString(),
+          pairedBy: owner,
+          source: 'manual',
+          language: 'en',
+        };
+      });
+    await pairWith(other.bookId, new Date('2026-01-01T00:00:00Z'));
+    const paired: number[] = [];
+    const service = completionService({
+      owner,
+      actor: requester(owner, [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud]),
+      ebook,
+      audio,
+      pairs,
+      paired,
+      linked: [],
+      now: () => new Date(),
+    });
+
+    const id = await service.start({
+      userId: owner,
+      title: 'Circe',
+      ebook: { requestId: null, bookId: ebook.bookId },
+      audiobook: { requestId: null, bookId: audio.bookId },
+    });
+    expect(paired).toEqual([audio.bookId]);
+    expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: ebook.bookId });
+    expect(await completions.findById(id)).toMatchObject({ state: 'pairing' });
+
+    await pairWith(other.bookId, new Date(Date.now() + 60_000));
+    await service.advance((await completions.findById(id))!);
+    expect(paired).toEqual([audio.bookId]);
+    expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: other.bookId });
+    expect(await completions.findById(id)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+    await pairs.update((store) => {
+      delete store.pairs[String(audio.bookId)];
+    });
+  });
 
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {
     const owner = await user('no-link');
