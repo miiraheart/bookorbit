@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Runs database cases (server/test/*.e2e-spec.ts) of one commit on a fresh, throwaway Postgres, migrations applied by
+# the commit's own e2e:db:prepare. For trying a change before a gate round; it is not a verdict: only bookorbit-gate
+# judges a commit.
+# Usage: bookorbit-e2e <commit> <spec...>      e.g. bookorbit-e2e 1a2b3c4 test/book-complete.e2e-spec.ts
+# The commit must be in the server's repository (push it there first). One run at a time, in the shared e2e worktree;
+# a caller that already holds its lock sets BOOKORBIT_E2E_LOCKED=1. For a red run, BASE_SPECS_FROM names a commit whose
+# copies of the files in BASE_FILES replace the commit's own for this run only. TAG names the run's log folder. The app
+# gets a data folder of its own, so no case is skipped for want of one. A spec file that passes no test (every test skipped, or none run) fails the run: a skip
+# never reads as a pass.
+set -u
+ARG="${1:?commit}"
+shift
+[ $# -ge 1 ] || { echo "usage: bookorbit-e2e <commit> <spec...>"; exit 2; }
+SPECS="$*"
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+REPO="$FORK_HOME/bookorbit"
+WT="$FORK_HOME/wt-pr29"
+SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
+TAG="${TAG:-${SHA:0:9}}"
+OUT="$FORK_HOME/gate-logs/$TAG-e2e"
+RUN="e2e-$TAG${BASE_SPECS_FROM:+-red}"
+LOG="$OUT/$RUN.log"
+DB="scratch-e2e-${TAG}-db"
+mkdir -p "$OUT"
+
+if [ "${BOOKORBIT_E2E_LOCKED:-0}" != 1 ]; then
+  exec 7>> "$FORK_HOME/wt-pr29.lock"
+  flock 7
+fi
+
+cd /tmp || exit 2
+git -C "$WT" checkout --quiet --detach "$SHA" || exit 1
+if [ -n "${BASE_SPECS_FROM:-}" ]; then
+  git -C "$WT" checkout --quiet "$BASE_SPECS_FROM" -- ${BASE_FILES:-} || exit 1
+  echo "RED: ${BASE_FILES:-} from $BASE_SPECS_FROM"
+fi
+echo "commit $(git -C "$WT" rev-parse --short HEAD), specs: $SPECS"
+docker run -d --rm --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
+trap 'docker stop "$DB" > /dev/null 2>&1' EXIT
+for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U bookorbit -q 2> /dev/null && break; sleep 2; done
+sleep 3
+docker exec "$DB" pg_isready -U bookorbit || exit 1
+
+docker run --rm --name "scratch-$TAG-e2e" -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e NODE_ENV=test -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+  -e E2E_DATABASE_URL=postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e \
+  -e JWT_SECRET=scanner-e2e-secret-1234 -e JWT_EXPIRES_IN=15m -e JWT_REFRESH_EXPIRES_IN=7d -e BOOKS_PATH=../local/data -e APP_URL=http://localhost:6263 \
+  -e APP_DATA_PATH=/tmp/bookorbit-e2e-data -e SPECS="$SPECS" -e REPORT="$OUT/$RUN.json" \
+  --network "container:$DB" -v "$WT:$WT" -v "$OUT:$OUT" -w "$WT" node:24 bash -c '
+    set -e
+    mkdir -p /tmp/cbin /tmp/bookorbit-e2e-data && corepack enable --install-directory /tmp/cbin && export PATH=/tmp/cbin:$PATH
+    (cd packages/types && npx tsc -p tsconfig.json)
+    (cd packages/plugin-api && npx tsc -p tsconfig.json)
+    pnpm run e2e:db:prepare
+    cd server && npx vitest run --config vitest.config.e2e.ts --reporter=default --reporter=json --outputFile.json="$REPORT" $SPECS
+  ' > "$LOG" 2>&1
+rc=$?
+grep -E "✓|×|Test Files|Tests |FAIL" "$LOG" | tail -30
+
+# Every spec file named must have passed at least one test; a file whose tests were all skipped did not run.
+verdict=$(node -e '
+  const fs = require("fs");
+  const [report, ...specs] = process.argv.slice(1);
+  if (!fs.existsSync(report)) { console.log("no test report"); process.exit(0); }
+  const results = JSON.parse(fs.readFileSync(report, "utf8")).testResults;
+  for (const spec of specs) {
+    const file = results.find((r) => r.name.endsWith("/server/" + spec) || r.name.endsWith("/" + spec));
+    const passed = file ? file.assertionResults.filter((a) => a.status === "passed").length : 0;
+    if (passed === 0) console.log(`${spec} passed no test (${file ? file.assertionResults.length + " skipped or failed" : "not run"})`);
+  }
+' "$OUT/$RUN.json" $SPECS)
+if [ -n "$verdict" ]; then
+  echo "$verdict" | sed 's/^/[FAIL] /'
+  [ "$rc" != 0 ] || rc=1
+fi
+echo "exit $rc, log $LOG"
+if [ -n "${BASE_SPECS_FROM:-}" ]; then git -C "$WT" checkout --quiet HEAD -- ${BASE_FILES:-}; fi
+git -C "$WT" status --short | head -5
+exit $rc
