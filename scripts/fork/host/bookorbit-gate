@@ -48,7 +48,7 @@ git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUS
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
 # shellcheck disable=SC2046
-git -C "$REPO" log --no-merges --format='%H%x1f%B%x1e' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
+git -C "$REPO" log -z --no-merges --format='%H%n%B' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
   { echo "cannot list the commits of $SHA"; exit 2; }
 git -C "$REPO" diff -U0 "$TRUSTED_SHA...$SHA" > "$CHANGE_DIFF" || { echo "cannot diff $SHA against $LIVE_BRANCH"; exit 2; }
 mkdir -p "$CHECKERS"

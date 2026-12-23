@@ -2,7 +2,8 @@
 // The fork's commit message rules, on the commits a change adds (the runner lists them; upstream commits and merges
 // are left out). Subject: `type: description`, a type from the rules file, at most 50 characters. No trailers
 // (Co-authored-by and the like), no em or en dash, no assistant, model or vendor name, anywhere in the message.
-// Usage: node scripts/fork/check-commits.mjs <file>   the file is `git log --format='%H%x1f%B%x1e'` output
+// Usage: node scripts/fork/check-commits.mjs <file>   the file is `git log -z --format='%H%n%B'` output: a commit
+// message cannot hold a NUL byte, so no message can cut a record short or run into the next one.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -35,21 +36,31 @@ function vendorWord(message) {
   return null;
 }
 const DASH = /[\u2013\u2014]/;
-const TRAILER = /^[A-Z][A-Za-z]*(-[A-Za-z]+)+: \S/;
+// Git reads the last paragraph of a message as trailers when its lines are `key: value` with a key of letters, digits
+// and hyphens, in any case. The subject is never one, so `fix: description` is not mistaken for a trailer.
+const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:\s*\S/;
+function trailerLine(lines) {
+  const body = lines.slice(1);
+  let start = body.length;
+  while (start > 0 && body[start - 1].trim()) start -= 1;
+  return body.slice(start).find((line) => TRAILER.test(line)) ?? null;
+}
 
 const records = readFileSync(process.argv[2], "utf8")
-  .split("\x1e")
+  .split("\0")
   .map((record) => record.replace(/^\n+/, ""))
   .filter((record) => record.trim());
 let failed = 0;
 for (const record of records) {
-  const [commit, message = ""] = record.split("\x1f");
+  const cut = record.indexOf("\n");
+  const commit = cut < 0 ? record : record.slice(0, cut);
+  const message = cut < 0 ? "" : record.slice(cut + 1);
   const lines = message.replace(/\n+$/, "").split("\n");
   const subject = lines[0] ?? "";
   const problems = [];
   if (!SUBJECT.test(subject)) problems.push(`subject is not "type: description" with a type of ${TYPES.join(", ")}`);
   if (subject.length > 50) problems.push(`subject is ${subject.length} characters, more than 50`);
-  if (lines.some((line) => TRAILER.test(line))) problems.push("has a trailer line (Co-authored-by and the like)");
+  if (trailerLine(lines)) problems.push(`has a trailer line (Co-authored-by and the like): "${trailerLine(lines)}"`);
   if (DASH.test(message)) problems.push("has an em or en dash");
   if (vendorWord(message)) problems.push("names an assistant, model or vendor");
   for (const problem of problems) console.log(`[FAIL] commit ${commit.slice(0, 9)} "${subject}": ${problem}`);
