@@ -79,7 +79,7 @@ export class StorygraphSyncService {
   /** The pass each account's worker is driving, by account. Every cleanup checks it still owns the slot. */
   private readonly passes = new Map<number, Pass>();
   /** A start in progress, so a second request made meanwhile joins it instead of starting a second pass. */
-  private readonly starting = new Map<number, Promise<number>>();
+  private readonly starting = new Map<number, { trigger: StorygraphSyncRunTrigger; run: Promise<number> }>();
 
   constructor(
     private readonly repo: StorygraphRepository,
@@ -101,11 +101,12 @@ export class StorygraphSyncService {
    */
   async resumePausedRuns(): Promise<void> {
     if (this.block.isBlocked()) return;
-    for (const userId of await this.runs.pausedUserIds()) {
+    for (const run of await this.runs.pausedRuns()) {
+      const userId = run.userId;
       const startedAt = Date.now();
       try {
         const user = await this.auth.findActingUser(userId);
-        if (!user || (await this.syncAll(user, 'retry')) === 0) await this.runs.cancelPaused(userId, 'not-connected');
+        if (!user || (await this.syncAll(user, 'retry')) === 0) await this.runs.cancelPaused(run, 'not-connected');
       } catch (err) {
         const errorClass = err instanceof Error ? err.constructor.name : 'Error';
         const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
@@ -270,10 +271,15 @@ export class StorygraphSyncService {
       return existing.runId;
     }
     const pending = this.starting.get(userId);
-    if (pending) return await pending;
-    const start = this.beginSync(userOrId, userId, trigger).finally(() => this.starting.delete(userId));
-    this.starting.set(userId, start);
-    return await start;
+    if (pending) {
+      const joined = await pending.run;
+      // A retry that found its paused run ended starts nothing; a manual or scheduled sync that joined it still owes one.
+      if (joined || pending.trigger !== 'retry' || trigger === 'retry') return joined;
+      return await this.syncAll(userOrId, trigger);
+    }
+    const run = this.beginSync(userOrId, userId, trigger).finally(() => this.starting.delete(userId));
+    this.starting.set(userId, { trigger, run });
+    return await run;
   }
 
   private async beginSync(userOrId: RequestUser | number, userId: number, trigger: StorygraphSyncRunTrigger): Promise<number> {
@@ -328,6 +334,9 @@ export class StorygraphSyncService {
   private async startRun(userId: number, trigger: StorygraphSyncRunTrigger, totalBooks: number): Promise<StorygraphSyncRun | null> {
     const started = await this.runs.start(userId, trigger, totalBooks);
     if (!started.joined) return started.run;
+    // A retry that meets a running row raced another start (or a cancel still ending its pass): that run is not
+    // its to end. A real leftover is failed by the sweep.
+    if (trigger === 'retry') return null;
     await this.runs.finish(started.run!, 'failed', 'interrupted');
     return (await this.runs.start(userId, trigger, totalBooks)).run;
   }
