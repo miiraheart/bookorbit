@@ -3,6 +3,15 @@ import { Logger } from '@nestjs/common';
 import * as schema from '../../db/schema';
 import { CleanupService } from './cleanup.service';
 
+const AUTH = { jwtRefreshExpiresIn: '7d' };
+
+function datesIn(value: unknown, seen = new WeakSet<object>()): Date[] {
+  if (value instanceof Date) return [value];
+  if (!value || typeof value !== 'object' || seen.has(value)) return [];
+  seen.add(value);
+  return Object.values(value).flatMap((child) => datesIn(child, seen));
+}
+
 function makeDb(options?: {
   refreshDeleteResult?: { rowCount?: number };
   resetDeleteResult?: { rowCount?: number };
@@ -62,7 +71,7 @@ describe('CleanupService', () => {
 
   it('runs cleanup on application bootstrap', async () => {
     const db = makeDb();
-    const service = new CleanupService(db as never);
+    const service = new CleanupService(db as never, AUTH as never);
     const cleanupSpy = vi.spyOn(service, 'cleanup').mockResolvedValue(undefined);
 
     await service.onApplicationBootstrap();
@@ -73,7 +82,7 @@ describe('CleanupService', () => {
   it('deletes expired or invalid auth state from all auth tables and logs completion', async () => {
     const db = makeDb();
     const logSpy = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    const service = new CleanupService(db as never);
+    const service = new CleanupService(db as never, AUTH as never);
 
     await service.cleanup();
 
@@ -92,10 +101,23 @@ describe('CleanupService', () => {
     );
   });
 
+  it('keeps ended sign-ins for one refresh window so a returning browser is told why', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T03:00:00Z') });
+    try {
+      const db = makeDb();
+      vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      await new CleanupService(db as never, AUTH as never).cleanup();
+      const cutoffs = datesIn(db.__refreshDeleteBuilder.where.mock.calls[0][0]).map((date) => date.toISOString());
+      expect(cutoffs).toEqual(['2026-12-16T03:00:00.000Z']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('skips cleanup when auth state tables are missing', async () => {
     const db = makeDb({ authStateTablesPresent: false });
     const logSpy = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    const service = new CleanupService(db as never);
+    const service = new CleanupService(db as never, AUTH as never);
 
     await service.cleanup();
 
@@ -109,7 +131,7 @@ describe('CleanupService', () => {
     const err = new Error('delete failed');
     db.__refreshDeleteBuilder.where.mockRejectedValue(err);
     const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    const service = new CleanupService(db as never);
+    const service = new CleanupService(db as never, AUTH as never);
 
     await expect(service.cleanup()).rejects.toThrow('delete failed');
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('[seed.cleanup_auth_state] [fail]'));

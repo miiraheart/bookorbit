@@ -107,6 +107,14 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...BASE_ENV, DISABLE_LOCAL_AUTH: 'maybe' })).toThrow('DISABLE_LOCAL_AUTH must be one of true/false/1/0/yes/no/on/off');
   });
 
+  it.each(['30d', '720h', ' 90d ', ''])('accepts session lifetime %j', (AUTH_SESSION_MAX_AGE) => {
+    expect(() => validateEnv({ ...BASE_ENV, AUTH_SESSION_MAX_AGE })).not.toThrow();
+  });
+
+  it.each(['30', 'forever', '-1d', '0d'])('rejects session lifetime %j, which would end or disable the limit by accident', (AUTH_SESSION_MAX_AGE) => {
+    expect(() => validateEnv({ ...BASE_ENV, AUTH_SESSION_MAX_AGE })).toThrow('AUTH_SESSION_MAX_AGE must be a positive duration such as 30d or 720h');
+  });
+
   it('accepts boolean-like values for SWAGGER_ENABLED', () => {
     for (const SWAGGER_ENABLED of ['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']) {
       expect(() =>
