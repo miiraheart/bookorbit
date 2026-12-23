@@ -11,7 +11,8 @@ import {
 } from './discover-fetcher';
 import { UserRateLimiter } from './discover-limits';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
-import { DISCOVER_ON_DEMAND, DISCOVER_PAUSE_MS } from './discover-sources.config';
+import { DiscoverSourceStops } from './discover-source-stops';
+import { DISCOVER_ON_DEMAND } from './discover-sources.config';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** The key the shared hourly ceiling counts under. */
@@ -40,7 +41,10 @@ export class DiscoverOnDemandService {
   private perUser: UserRateLimiter | null = null;
   private everyone: UserRateLimiter | null = null;
 
-  constructor(private readonly pace: DiscoverPace) {}
+  constructor(
+    private readonly pace: DiscoverPace,
+    private readonly stops: DiscoverSourceStops,
+  ) {}
 
   private limiters(): { perUser: UserRateLimiter; everyone: UserRateLimiter } {
     const now = () => this.fetchDeps.now();
@@ -61,7 +65,7 @@ export class DiscoverOnDemandService {
       return await work(fetcher);
     } catch (err) {
       if (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) {
-        this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+        await this.stops.pauseGoodreads(err, this.fetchDeps.now());
         this.logger.warn(`[discover.on_demand] [stop] - ${err.message}; Goodreads paused`);
         throw new ServiceUnavailableException('Goodreads asked for a pause; stored pages only for now');
       }

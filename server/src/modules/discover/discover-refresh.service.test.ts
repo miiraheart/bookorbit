@@ -212,9 +212,10 @@ describe('DiscoverRefreshService', () => {
   });
 
   it('pauses all of Goodreads for six hours after a challenge, and a paused night sends nothing', async () => {
-    const { service, pace } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
+    const { service, pace, stop } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
     await service.run(false);
     expect(pace.pausedUntil).toBe(NOW + 6_000 + 6 * HOUR);
+    expect(stop('goodreads')).toMatchObject({ code: 'challenge', until: new Date(NOW + 6_000 + 6 * HOUR), runId: 1 });
     const next = setup({ feeds: quietNight, pace });
     const status = await next.service.run(true);
     expect(next.paths).toEqual([]);

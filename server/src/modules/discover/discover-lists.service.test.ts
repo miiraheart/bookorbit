@@ -12,6 +12,7 @@ import { DiscoverPageCache } from './discover-page-cache';
 import { DAY, fixture, NOW, quietNight, setup as refreshSetup, storedList } from './discover-refresh.test-helpers';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverRepository, ReplaceFeedOptions } from './discover.repository';
+import { fakeStops } from './discover-source-stops.test-helpers';
 
 const user = (id: number) => ({ id }) as RequestUser;
 
@@ -41,7 +42,8 @@ function setup(
     },
   };
   const items = { prepare: () => Promise.resolve({ toItem: () => ({}), cards: [] }) };
-  const onDemand = new DiscoverOnDemandService(pace);
+  const stops = fakeStops(pace);
+  const onDemand = new DiscoverOnDemandService(pace, stops.stops);
   onDemand.fetchDeps = {
     now: () => clock,
     sleep: (ms) => {
@@ -74,6 +76,7 @@ function setup(
     replaced,
     stored: stored.get(Array.isArray(given) ? given[0].id : given.id)!,
     advance: (ms: number) => (clock += ms),
+    stop: stops.latest,
   };
 }
 
@@ -140,8 +143,9 @@ describe('DiscoverListsService', () => {
 
   it('a challenge met on demand also stops the nightly pass, through the shared pace', async () => {
     const pace = new DiscoverPace();
-    const { service } = setup({ ...list, pages: 0 }, () => ({ status: 202, body: '' }), pace);
+    const { service, stop } = setup({ ...list, pages: 0 }, () => ({ status: 202, body: '' }), pace);
     await expect(service.page(user(1), '1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(stop('goodreads')).toMatchObject({ code: 'challenge', runId: null });
     const nightly = refreshSetup({ feeds: quietNight, pace });
     const status = await nightly.service.run(false);
     expect(nightly.paths).toEqual([]);

@@ -18253,7 +18253,8 @@
           "noosfere": "Nouveautés nooSFere",
           "livraddict": "Lecteurs Livraddict",
           "paris": "Bibliothèques de Paris",
-          "hardcover": "Éditions françaises Hardcover"
+          "hardcover": "Éditions françaises Hardcover",
+          "goodreads": "Tout Goodreads"
         },
         "reasons": {
           "challenge": "En pause : le site a répondu par un contrôle anti-robot. Il est relu à partir de {time}.",

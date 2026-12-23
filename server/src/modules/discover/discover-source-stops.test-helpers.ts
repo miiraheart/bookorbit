@@ -3,11 +3,12 @@ import type { DiscoverStoppable } from '@bookorbit/types';
 
 import type { DiscoverSourceStop } from '../../db/schema';
 import type { JobChangesService } from '../jobs/job-changes.service';
+import { DiscoverPace } from './discover-pace';
 import { DiscoverSourceStops } from './discover-source-stops';
 import type { DiscoverSourceStopsRepository, NewDiscoverSourceStop } from './discover-source-stops.repository';
 
 /** The stops a test's passes write, kept in memory as the table would keep them, with the real service on top. */
-export function fakeStops() {
+export function fakeStops(pace: DiscoverPace = new DiscoverPace()) {
   const rows: DiscoverSourceStop[] = [];
   const repo = {
     insert: (stop: NewDiscoverSourceStop) => {
@@ -26,8 +27,8 @@ export function fakeStops() {
     },
   };
   const changes = { notify: vi.fn() };
-  const stops = new DiscoverSourceStops(repo as unknown as DiscoverSourceStopsRepository, changes as unknown as JobChangesService);
+  const stops = new DiscoverSourceStops(repo as unknown as DiscoverSourceStopsRepository, changes as unknown as JobChangesService, pace);
   /** The newest stop written for a source, whether it still runs or not. */
   const latest = (source: DiscoverStoppable) => [...rows].reverse().find((row) => row.source === source);
-  return { stops, repo, rows, changes, latest };
+  return { stops, repo, rows, changes, latest, pace };
 }

@@ -18774,7 +18774,8 @@
           "noosfere": "nooSFere new releases",
           "livraddict": "Livraddict readers",
           "paris": "Paris libraries",
-          "hardcover": "Hardcover French editions"
+          "hardcover": "Hardcover French editions",
+          "goodreads": "All of Goodreads"
         },
         "reasons": {
           "challenge": "Paused: the site answered with a bot check. It is read again from {time}.",

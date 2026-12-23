@@ -207,7 +207,7 @@ export function setup(
       });
     },
   };
-  const stopsFake = fakeStops();
+  const stopsFake = fakeStops(pace);
   const service = new DiscoverRefreshService(
     repo as unknown as DiscoverRepository,
     listsRepo as unknown as DiscoverListsRepository,

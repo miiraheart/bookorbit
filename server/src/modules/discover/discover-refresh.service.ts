@@ -34,7 +34,7 @@ import { localDate, planNight } from './discover-night-plan';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 import { DiscoverPageCache } from './discover-page-cache';
 import { chartFeedKey, datedFeedKey, fetchChartFeed, fetchDatedFeed } from './discover-source-feeds';
-import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_PAUSE_MS } from './discover-sources.config';
+import { CHART_FEEDS, DISCOVER_HISTORY } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 import { DiscoverPassTracker } from './discover-pass-tracker';
 import { DiscoverSourceStops } from './discover-source-stops';
@@ -44,7 +44,7 @@ function message(err: unknown): string {
 }
 
 /** A bot check or a run of refusals: Goodreads is paused for everyone. */
-function pausesGoodreads(err: unknown): boolean {
+function pausesGoodreads(err: unknown): err is DiscoverChallengeError | DiscoverThrottledError {
   return err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError;
 }
 
@@ -147,7 +147,7 @@ export class DiscoverRefreshService {
         await body(work);
       } catch (err) {
         if (!isStop(err)) throw err;
-        this.halt(err);
+        await this.halt(err);
       }
       const done = this.tracker.status();
       this.logger.log(
@@ -165,9 +165,9 @@ export class DiscoverRefreshService {
   }
 
   /** A site stopped the pass. Goodreads is paused at once, before any clean-up, so nothing else reaches it meanwhile. */
-  private halt(err: Error): void {
-    if (pausesGoodreads(err)) this.pace.pause(this.fetchDeps.now() + DISCOVER_PAUSE_MS);
+  private async halt(err: Error): Promise<void> {
     this.tracker.stopped(err);
+    if (pausesGoodreads(err)) await this.stops.pauseGoodreads(err, this.fetchDeps.now(), this.tracker.runId);
   }
 
   /** The nightly (or full) feeds, then the book checks and the clean-up. A stop is recorded at once and ends the reading, not the clean-up. */
@@ -209,7 +209,7 @@ export class DiscoverRefreshService {
         await this.feed(fetcher, prizeFeedKey(prize), () => fetchPrizeFeed(fetcher, prize, fromYear));
     } catch (err) {
       if (!isStop(err)) throw err;
-      this.halt(err);
+      await this.halt(err);
       stopped = true;
     }
     if (!stopped) {

@@ -347,8 +347,10 @@ export type DiscoverStopCode = (typeof DISCOVER_STOP_CODES)[number];
 
 /** The book checks after the nightly pass stop on their own, apart from every source. */
 export const DISCOVER_CHECKS_STOP = "checks";
-/** What can be stopped: a source, or the book checks. */
-export type DiscoverStoppable = DiscoverSourceKey | typeof DISCOVER_CHECKS_STOP;
+/** A bot check or lasting refusals from Goodreads pause every Goodreads request on the server. */
+export const DISCOVER_GOODREADS_PAUSE = "goodreads";
+/** What can be stopped: a source, the book checks, or all of Goodreads. */
+export type DiscoverStoppable = DiscoverSourceKey | typeof DISCOVER_CHECKS_STOP | typeof DISCOVER_GOODREADS_PAUSE;
 
 /** The admin's choice: every source once, highest priority first, and the ones turned off. */
 export interface DiscoverSourceSettings {

@@ -183,6 +183,7 @@ describe('job copy', () => {
     expect(jobTypeLabel('discover-source-pause')).toBe('Discover source pause')
     expect(jobSubjectLabel(job({ ...paused, kind: 'checks' }))).toBe('Discover book checks')
     expect(jobSubjectLabel(job(paused))).toBe('nooSFere new releases')
+    expect(jobSubjectLabel(job({ ...paused, kind: 'goodreads' }))).toBe('All of Goodreads')
     const reason = jobReasonText(job({ ...paused, extra: { resumesAt: '2026-12-25T03:30:00Z' } }))
     expect(reason).toMatch(/^Paused: the site answered with a bot check\. It is read again from .+\.$/)
     expect(reason).not.toContain('{time}')
