@@ -81,9 +81,11 @@ describe('job copy', () => {
     const imported = (count: number) => job({ type: 'book-levels', kind: 'import', status: 'completed', extra: { imported: count } })
     expect(jobOutcomeText(imported(142694))).toBe('Imported 142,694 word forms.')
     expect(jobOutcomeText(imported(0))).toBe('The file holds the list already imported: nothing changed.')
-    expect(jobSubjectLabel(job({ type: 'book-levels', kind: 'import', subject: { label: null, byline: null, image: null, url: null } }))).toBe(
-      'French word list',
-    )
+    expect(
+      jobSubjectLabel(
+        job({ type: 'book-levels', kind: 'import', status: 'completed', subject: { label: null, byline: null, image: null, url: null } }),
+      ),
+    ).toBe('French word list')
     expect(jobOutcomeText(job({ type: 'book-levels', kind: 'measure', status: 'completed', extra: null }))).toBe('Reading levels up to date.')
     expect(jobPhaseText(job({ type: 'book-levels', kind: 'import', status: 'running', phase: 'lexicon', done: null, total: null }))).toBe(
       'Importing the word list',

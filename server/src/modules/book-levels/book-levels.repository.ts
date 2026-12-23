@@ -42,7 +42,8 @@ export interface BookLevelRunPageQuery {
 }
 
 /** A book's file to measure: the one the measurer reads for the book, by format, and what it is now. */
-export interface MeasureCandidate {
+// A type, not an interface: `db.execute` row types need an index signature, which only a type alias gives.
+export type MeasureCandidate = {
   bookFileId: number;
   bookId: number;
   absolutePath: string;
@@ -50,7 +51,7 @@ export interface MeasureCandidate {
   fileMtime: Date | null;
   /** From the file's stored text, else the book's metadata; lowercased, null when neither says. */
   language: string | null;
-}
+};
 
 export interface RunCounts {
   processed: number;
