@@ -29,7 +29,10 @@ step "server lint"             server node ./node_modules/eslint/bin/eslint.js "
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
 # Ratchets: today's findings are written down in scripts/fork/baselines, only a new one fails (ratchet.mjs).
-step "unwired code (knip)"     . sh -c 'npx knip --reporter json > "$1/knip.json" 2> "$1/knip.err"; node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
+# knip exits 1 when it has findings and 2 or more when the analysis itself failed: only 0 and 1 reach the ratchet.
+step "unwired code (knip)"     . sh -c 'npx knip --reporter json > "$1/knip.json" 2> "$1/knip.err"; c=$?
+  [ "$c" -le 1 ] || { echo "[FAIL] knip did not finish (exit $c)"; cat "$1/knip.err"; exit 1; }
+  node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every

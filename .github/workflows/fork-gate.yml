@@ -38,7 +38,9 @@ jobs:
         run: |
           git fetch --quiet --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
           mkdir -p "$RUNNER_TEMP/baselines"
-          git archive "origin/$BASE_REF" scripts/fork/baselines 2> /dev/null | tar -x -C "$RUNNER_TEMP/baselines" --strip-components=3 || true
+          if [ -n "$(git ls-tree -r --name-only "origin/$BASE_REF" scripts/fork/baselines)" ]; then
+            git archive "origin/$BASE_REF" scripts/fork/baselines | tar -x -C "$RUNNER_TEMP/baselines" --strip-components=3
+          fi
 
       - name: Run the gate
         shell: bash
