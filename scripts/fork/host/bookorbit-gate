@@ -51,8 +51,14 @@ git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "
 git -C "$REPO" log -z --no-merges --format='%H%n%B' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
   { echo "cannot list the commits of $SHA"; exit 2; }
 git -C "$REPO" diff -U0 "$TRUSTED_SHA...$SHA" > "$CHANGE_DIFF" || { echo "cannot diff $SHA against $LIVE_BRANCH"; exit 2; }
+rm -rf -- "${CHECKERS:?}"
 mkdir -p "$CHECKERS"
-git -C "$REPO" archive "$TRUSTED_SHA" scripts/fork 2> /dev/null | tar -x -C "$CHECKERS" --strip-components=2 --wildcards '*/check-*.mjs' 2> /dev/null || :
+# Only a live branch without checkers leaves the folder empty: a failed read stops the gate.
+mapfile -t trusted_checkers < <(git -C "$REPO" ls-tree --name-only "$TRUSTED_SHA" scripts/fork/ | grep -E '/check-[^/]+\.mjs$')
+if [ "${#trusted_checkers[@]}" -gt 0 ]; then
+  git -C "$REPO" archive "$TRUSTED_SHA" "${trusted_checkers[@]}" | tar -x -C "$CHECKERS" --strip-components=2 \
+    || { echo "cannot read the checkers of $LIVE_BRANCH"; exit 2; }
+fi
 export COMMITS CHANGE_DIFF CHECKERS
 
 # The listed upstream failures this runner may skip or waive: those whose file in the judged commit is the file of

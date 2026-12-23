@@ -39,11 +39,13 @@ const DASH = /[\u2013\u2014]/;
 // Git reads the last paragraph of a message as trailers when its lines are `key: value` with a key of letters, digits
 // and hyphens, in any case. The subject is never one, so `fix: description` is not mistaken for a trailer.
 const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:\s*\S/;
+// The one line of that form a message may end on: the reason for a guard change (check-guard-changes.mjs).
+const GUARD = /^Guard: \S/;
 function trailerLine(lines) {
   const body = lines.slice(1);
   let start = body.length;
   while (start > 0 && body[start - 1].trim()) start -= 1;
-  return body.slice(start).find((line) => TRAILER.test(line)) ?? null;
+  return body.slice(start).find((line) => TRAILER.test(line) && !GUARD.test(line)) ?? null;
 }
 
 const records = readFileSync(process.argv[2], "utf8")
