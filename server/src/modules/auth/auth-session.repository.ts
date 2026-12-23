@@ -7,8 +7,10 @@ import * as schema from '../../db/schema';
 export type OidcSessionInput = Omit<typeof schema.oidcSessions.$inferInsert, 'userId' | 'sessionId' | 'expiresAt'>;
 
 type SessionRow = typeof schema.authSessions.$inferSelect;
+type Transaction = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
 type RefreshRow = typeof schema.refreshTokens.$inferSelect;
-type ExchangeResult = { session: SessionRow; refresh: RefreshRow; tokenIndex: number } | null;
+export const SESSION_MAX_AGE_REACHED = 'max_age_reached' as const;
+type ExchangeResult = { session: SessionRow; refresh: RefreshRow; tokenIndex: number } | typeof SESSION_MAX_AGE_REACHED | null;
 
 @Injectable()
 export class AuthSessionRepository {
@@ -47,7 +49,8 @@ export class AuthSessionRepository {
     return this.db.query.authSessions.findFirst({ where: eq(schema.authSessions.id, id) });
   }
 
-  async isActive(id: number, userId: number, tokenVersion: number, authenticationMethod: string) {
+  /** `startedAfter` is the oldest sign-in the session lifetime still allows. */
+  async isActive(id: number, userId: number, tokenVersion: number, authenticationMethod: string, startedAfter: Date) {
     const [row] = await this.db
       .select({ id: schema.authSessions.id })
       .from(schema.authSessions)
@@ -59,6 +62,7 @@ export class AuthSessionRepository {
           eq(schema.authSessions.authenticationMethod, authenticationMethod),
           isNull(schema.authSessions.revokedAt),
           gt(schema.authSessions.expiresAt, new Date()),
+          gt(schema.authSessions.createdAt, startedAfter),
         ),
       )
       .limit(1);
@@ -73,8 +77,9 @@ export class AuthSessionRepository {
     expiresAt: Date;
     now: Date;
     graceMs: number;
+    maxAgeMs: number;
   }): Promise<ExchangeResult> {
-    const { sessionId, userId, tokenVersion, tokenHashes, expiresAt, now, graceMs } = params;
+    const { sessionId, userId, tokenVersion, tokenHashes, now, graceMs, maxAgeMs } = params;
     return this.db.transaction(async (tx) => {
       // Account security changes lock the user first. Use the same order for issuance/rotation.
       const [user] = await tx
@@ -87,15 +92,17 @@ export class AuthSessionRepository {
         .from(schema.authSessions)
         .where(and(eq(schema.authSessions.id, sessionId), eq(schema.authSessions.userId, userId)))
         .for('update');
-      if (
-        !user?.active ||
-        user.tokenVersion !== tokenVersion ||
-        !session ||
-        session.tokenVersion !== tokenVersion ||
-        session.revokedAt ||
-        session.expiresAt <= now
-      )
-        return null;
+      if (!user?.active || user.tokenVersion !== tokenVersion || !session || session.tokenVersion !== tokenVersion) return null;
+      // Ahead of the expiry checks: past the deadline the stored expiries are already capped to it,
+      // and a browser coming back must still be told why it is signed out.
+      const deadline = new Date(session.createdAt.getTime() + maxAgeMs);
+      const endedIdle = session.expiresAt <= now && session.expiresAt < deadline;
+      if (deadline <= now && !endedIdle) {
+        if (!session.revokedAt) await this.revokeWithin(tx, sessionId, now);
+        return SESSION_MAX_AGE_REACHED;
+      }
+      if (session.revokedAt || session.expiresAt <= now) return null;
+      const expiresAt = params.expiresAt < deadline ? params.expiresAt : deadline;
 
       const rows = await tx
         .select()
@@ -115,6 +122,7 @@ export class AuthSessionRepository {
             userId,
             sessionId,
             tokenHash: tokenHashes[1],
+            createdAt: now,
             expiresAt,
             authenticationMethod: session.authenticationMethod,
           })
@@ -141,14 +149,18 @@ export class AuthSessionRepository {
         current = next;
       }
 
-      await tx.update(schema.authSessions).set({ revokedAt: now }).where(eq(schema.authSessions.id, sessionId));
-      await tx
-        .update(schema.refreshTokens)
-        .set({ revokedAt: now })
-        .where(and(eq(schema.refreshTokens.sessionId, sessionId), isNull(schema.refreshTokens.revokedAt)));
-      await tx.update(schema.oidcSessions).set({ revoked: true }).where(eq(schema.oidcSessions.sessionId, sessionId));
+      await this.revokeWithin(tx, sessionId, now);
       return null;
     });
+  }
+
+  private async revokeWithin(tx: Transaction, sessionId: number, now: Date) {
+    await tx.update(schema.authSessions).set({ revokedAt: now }).where(eq(schema.authSessions.id, sessionId));
+    await tx
+      .update(schema.refreshTokens)
+      .set({ revokedAt: now })
+      .where(and(eq(schema.refreshTokens.sessionId, sessionId), isNull(schema.refreshTokens.revokedAt)));
+    await tx.update(schema.oidcSessions).set({ revoked: true }).where(eq(schema.oidcSessions.sessionId, sessionId));
   }
 
   async revoke(id: number, userId: number) {
@@ -167,7 +179,7 @@ export class AuthSessionRepository {
     });
   }
 
-  async list(userId: number) {
+  async list(userId: number, startedAfter: Date) {
     return this.db
       .select({
         id: schema.authSessions.id,
@@ -184,6 +196,7 @@ export class AuthSessionRepository {
           eq(schema.authSessions.userId, userId),
           isNull(schema.authSessions.revokedAt),
           gt(schema.authSessions.expiresAt, new Date()),
+          gt(schema.authSessions.createdAt, startedAfter),
           eq(schema.authSessions.tokenVersion, schema.users.tokenVersion),
         ),
       )

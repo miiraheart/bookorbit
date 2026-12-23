@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { z } from 'zod';
 
 import { DEV_CLIENT_ORIGIN } from './dev-client-origin';
+import { parsePositiveDuration } from './duration';
 
 const BOOLEAN_ENV_VALUES = ['true', 'false', '1', '0', 'yes', 'no', 'on', 'off'];
 const TRUST_PROXY_BOOLEAN_VALUES = ['true', 'false', 'yes', 'no', 'on', 'off'];
@@ -63,6 +64,10 @@ const envSchema = z.object({
     ),
   JWT_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  AUTH_SESSION_MAX_AGE: z
+    .string()
+    .refine((value) => value.trim() === '' || parsePositiveDuration(value) !== null, 'AUTH_SESSION_MAX_AGE must be a positive duration such as 30d or 720h')
+    .optional(),
   SETUP_BOOTSTRAP_TOKEN: z.string().optional(),
   DISABLE_LOCAL_AUTH: booleanEnvFlag('DISABLE_LOCAL_AUTH'),
   APP_DATA_PATH: z.string().default('/data'),
