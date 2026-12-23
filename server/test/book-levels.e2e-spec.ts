@@ -43,6 +43,9 @@ describe('French word list import (e2e)', { timeout: 90_000 }, () => {
     repo = ctx.app.get(BookLevelsRepository);
     jobs = ctx.app.get(BookLevelsJobSource);
     userId = (await createUserAndLogin(ctx)).userId;
+    // The e2e database is shared by every spec: start from no runs and no word list.
+    await ctx.db.delete(schema.bookLevelRuns);
+    await ctx.db.delete(schema.lexicons);
   });
 
   afterAll(async () => {

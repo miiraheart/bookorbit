@@ -81,6 +81,9 @@ describe('Measuring reading levels (e2e)', { timeout: 120_000 }, () => {
     levels = ctx.app.get(BookLevelsService);
     repo = ctx.app.get(BookLevelsRepository);
     userId = (await createUserAndLogin(ctx)).userId;
+    // The e2e database is shared by every spec: start from no runs and no word list.
+    await ctx.db.delete(schema.bookLevelRuns);
+    await ctx.db.delete(schema.lexicons);
     library = await createLibraryWithFolder(ctx);
     await book('french', 'fr');
     await book('english', 'en');
