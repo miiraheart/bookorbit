@@ -9,6 +9,7 @@ import { BookReadService } from '../book/book-read.service';
 import { LibraryService } from '../library/library.service';
 import { UserBookStatusService } from '../user-book-status/user-book-status.service';
 import { AnnCandidate, CandidateMetadata, RecommendationRepository, TargetBookData } from './recommendation.repository';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
 /** What a book outside the library is known by, for finding library books like it. */
 export interface OutsideBookSource {
@@ -16,7 +17,6 @@ export interface OutsideBookSource {
   authors: string[];
   genres: string[];
 }
-import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
 const RECOMMENDATION_EVENT = 'book.recommendations';
 const SERIES_BOOKS_EVENT = 'book.series_books';
@@ -99,6 +99,9 @@ export class RecommendationService {
   async getSimilarToOutside(source: OutsideBookSource, user: RequestUser): Promise<BookRecommendation[]> {
     const startedAt = Date.now();
     if (source.genres.length === 0) return [];
+    this.logger.log(
+      `[${OUTSIDE_EVENT}] [start] userId=${user.id} genreCount=${source.genres.length} authorCount=${source.authors.length} - outside book lookup started`,
+    );
     try {
       const embedding = this.embedder.vectorFor({
         title: source.title,

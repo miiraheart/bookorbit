@@ -24,7 +24,7 @@ const props = withDefaults(
 )
 
 const { t } = useI18n()
-const { recommendations, loading, fetch, fetchOutside } = useRecommendations()
+const { recommendations, loading, fetch, fetchOutside, clear } = useRecommendations()
 
 const source = computed(() => {
   if (props.bookId !== null) return { kind: 'library' as const, key: `book:${props.bookId}`, bookId: props.bookId }
@@ -36,7 +36,7 @@ watch(
   () => source.value?.key ?? null,
   () => {
     const current = source.value
-    if (!current) return
+    if (!current) return clear()
     if (current.kind === 'library') void fetch(current.bookId)
     else void fetchOutside(current.book)
   },

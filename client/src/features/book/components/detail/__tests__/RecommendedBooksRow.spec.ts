@@ -53,4 +53,23 @@ describe('RecommendedBooksRow', () => {
     expect(mocks.api).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="recommended-books-row"]').exists()).toBe(false)
   })
+
+  it('cuts over-long values and drops empty ones before asking, as the server accepts them', async () => {
+    mountRow({ outside: { title: '  Iron Flame  ', authors: ['', 'Rebecca Yarros'], genres: ['x'.repeat(150), ' ', 'Fantasy'] } })
+    await flushPromises()
+    const url = new URL(mocks.api.mock.calls[0]![0], 'http://app')
+    expect(url.searchParams.get('title')).toBe('Iron Flame')
+    expect(url.searchParams.getAll('authors')).toEqual(['Rebecca Yarros'])
+    expect(url.searchParams.getAll('genres')).toEqual(['x'.repeat(100), 'Fantasy'])
+  })
+
+  it('shows nothing when the book is gone, even when an older answer arrives after', async () => {
+    let answer!: (value: Response) => void
+    mocks.api.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)))
+    const wrapper = mountRow({ bookId: 7 })
+    await wrapper.setProps({ bookId: null, outside: null })
+    answer(response(books))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="recommended-books-row"]').exists()).toBe(false)
+  })
 })

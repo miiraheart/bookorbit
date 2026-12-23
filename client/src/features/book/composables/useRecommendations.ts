@@ -10,6 +10,16 @@ export interface OutsideBook {
   genres: string[]
 }
 
+/** What `GET /similar-books` accepts, as its DTO sets it: longer values are cut, empty ones dropped. */
+const OUTSIDE_LIMITS = { title: 500, author: 200, authors: 10, genre: 100, genres: 30 } as const
+
+function tidy(values: readonly string[], length: number, count: number): string[] {
+  return values
+    .map((value) => value.trim().slice(0, length))
+    .filter(Boolean)
+    .slice(0, count)
+}
+
 /** Library books like a library book, or like a book outside the library. A newer ask wins over a slower answer. */
 export function useRecommendations() {
   const recommendations = ref<BookRecommendation[]>([])
@@ -23,7 +33,9 @@ export function useRecommendations() {
     try {
       const res = await api(url)
       if (!res.ok || mine !== generation) return
-      recommendations.value = await res.json()
+      const data = (await res.json()) as BookRecommendation[]
+      if (mine !== generation) return
+      recommendations.value = data
     } catch {
       // recommendations are non-critical, fail silently
     } finally {
@@ -35,18 +47,26 @@ export function useRecommendations() {
     return load(`/api/v1/books/${bookId}/recommendations`)
   }
 
+  /** Drops any answer still coming and shows nothing. */
+  function clear() {
+    generation += 1
+    recommendations.value = []
+    loading.value = false
+  }
+
   function fetchOutside(book: OutsideBook) {
-    if (book.genres.length === 0) {
-      generation += 1
-      recommendations.value = []
-      loading.value = false
+    const title = book.title.trim().slice(0, OUTSIDE_LIMITS.title)
+    const authors = tidy(book.authors, OUTSIDE_LIMITS.author, OUTSIDE_LIMITS.authors)
+    const genres = tidy(book.genres, OUTSIDE_LIMITS.genre, OUTSIDE_LIMITS.genres)
+    if (!title || genres.length === 0) {
+      clear()
       return Promise.resolve()
     }
-    const query = new URLSearchParams({ title: book.title })
-    for (const author of book.authors.slice(0, 10)) query.append('authors', author)
-    for (const genre of book.genres.slice(0, 30)) query.append('genres', genre)
+    const query = new URLSearchParams({ title })
+    for (const author of authors) query.append('authors', author)
+    for (const genre of genres) query.append('genres', genre)
     return load(`/api/v1/similar-books?${query}`)
   }
 
-  return { recommendations, loading, fetch, fetchOutside }
+  return { recommendations, loading, fetch, fetchOutside, clear }
 }
