@@ -14,6 +14,8 @@ shift
 [ $# -ge 1 ] || { echo "usage: bookorbit-e2e <commit> <spec...>"; exit 2; }
 SPECS="$*"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+# Mira's server budget: the whole run, its database and its checks, takes one of the two heavy slots (heavy.sh).
+[ -n "${FORK_HEAVY_SLOT:-}" ] || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$@"
 REPO="$FORK_HOME/bookorbit"
 WT="$FORK_HOME/wt-pr29"
 SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
@@ -36,13 +38,13 @@ if [ -n "${BASE_SPECS_FROM:-}" ]; then
   echo "RED: ${BASE_FILES:-} from $BASE_SPECS_FROM"
 fi
 echo "commit $(git -C "$WT" rev-parse --short HEAD), specs: $SPECS"
-docker run -d --rm --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
+docker run -d --rm --cpus=1 --memory=2g --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
 trap 'docker stop "$DB" > /dev/null 2>&1' EXIT
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U bookorbit -q 2> /dev/null && break; sleep 2; done
 sleep 3
 docker exec "$DB" pg_isready -U bookorbit || exit 1
 
-docker run --rm --name "scratch-$TAG-e2e" -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e NODE_ENV=test -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+docker run --rm $FORK_DOCKER_CAPS --name "scratch-$TAG-e2e" -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e NODE_ENV=test -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -e E2E_DATABASE_URL=postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e \
   -e JWT_SECRET=scanner-e2e-secret-1234 -e JWT_EXPIRES_IN=15m -e JWT_REFRESH_EXPIRES_IN=7d -e BOOKS_PATH=../local/data -e APP_URL=http://localhost:6263 \
   -e APP_DATA_PATH=/tmp/bookorbit-e2e-data -e SPECS="$SPECS" -e REPORT="$OUT/$RUN.json" \

@@ -95,7 +95,7 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
 # it is read here.
 IN_SLOT='
-docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+docker run --rm $FORK_DOCKER_CAPS --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -v "$1:$1" -v "$3:$3" -w "$1" node:24 \
   corepack pnpm install --frozen-lockfile --store-dir "$3" --package-import-method copy > "$8" 2>&1 || {
   tail -30 "$8"
@@ -103,7 +103,7 @@ docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_
   exit 1
 }
 echo "[PASS] install from the lockfile"
-docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
+docker run --rm $FORK_DOCKER_CAPS --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '

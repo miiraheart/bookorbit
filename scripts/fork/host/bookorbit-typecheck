@@ -13,6 +13,8 @@ ARG="${1:?commit}"
 SIDE="${2:-both}"
 case "$SIDE" in server | client | both) ;; *) echo "side must be server, client or both"; exit 2 ;; esac
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+# Mira's server budget: the run, its install and its checks, takes one of the two heavy slots (heavy.sh).
+[ -n "${FORK_HEAVY_SLOT:-}" ] || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$SIDE"
 REPO="$FORK_HOME/bookorbit"
 STORE="$FORK_HOME/pnpm-store"
 LOGS="$FORK_HOME/gate-logs/typecheck"
@@ -51,7 +53,7 @@ hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
 if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
   # One mount over the worktree and the store: two bind mounts are two filesystems to link(), and pnpm then falls back
   # to copying every package (2.3 GB a worktree) instead of hardlinking it.
-  docker run --rm --name "typecheck-install-$NAME" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+  docker run --rm $FORK_DOCKER_CAPS --name "typecheck-install-$NAME" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -v "$FORK_HOME:$FORK_HOME" -w "$WT" node:24 \
     corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$LOGS/$SHA.install.log" 2>&1 \
     || { tail -30 "$LOGS/$SHA.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
@@ -59,7 +61,7 @@ if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.loc
 fi
 
 echo "typecheck $(date -u +%FT%TZ) commit $SHA side $SIDE in $NAME" | tee "$LOG"
-docker run --rm --name "typecheck-$NAME" -u "$U" -e HOME=/tmp -e SIDE="$SIDE" -v "$WT:$WT" -w "$WT" node:24 bash -c '
+docker run --rm $FORK_DOCKER_CAPS --name "typecheck-$NAME" -u "$U" -e HOME=/tmp -e SIDE="$SIDE" -v "$WT:$WT" -w "$WT" node:24 bash -c '
   set -u
   (cd packages/types && npx tsc -p tsconfig.json) || { echo "[FAIL] shared types build"; exit 1; }
   (cd packages/plugin-api && npx tsc -p tsconfig.json) || { echo "[FAIL] plugin api build"; exit 1; }
