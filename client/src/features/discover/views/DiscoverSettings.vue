@@ -79,6 +79,12 @@ function move(index: number, by: -1 | 1): void {
   void save(next)
 }
 
+/** Until when a site's stop lasts, and why, in words. */
+function stoppedText(source: DiscoverSourceStatus): string {
+  const reason = source.stopCode ? dt(`sources.stopCodes.${source.stopCode}`) : ''
+  return dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil ?? '')), reason })
+}
+
 function stats(source: DiscoverSourceStatus): string {
   if (!source.available) return dt('sources.notConnected')
   if (source.needsKey) return dt('sources.needsKey')
@@ -131,7 +137,7 @@ function handleRemoveGoogleKey() {
             </p>
             <p v-if="source.slow" class="text-xs text-muted-foreground" data-testid="discover-source-slow">{{ dt('sources.slow') }}</p>
             <p v-if="source.stoppedUntil" class="text-xs text-warning" data-testid="discover-source-stopped">
-              {{ dt('sources.stopped', { date: formatDateTime(new Date(source.stoppedUntil)), reason: source.stopReason ?? '' }) }}
+              {{ stoppedText(source) }}
             </p>
             <form
               v-if="source.key === 'google-books' && source.needsKey"

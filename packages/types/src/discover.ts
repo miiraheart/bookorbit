@@ -341,6 +341,15 @@ export const DISCOVER_SOURCE_KEYS = [
 
 export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
 
+/** What a site did that stopped a source: a bot check, or refusing requests through the retries. */
+export const DISCOVER_STOP_CODES = ["challenge", "throttled"] as const;
+export type DiscoverStopCode = (typeof DISCOVER_STOP_CODES)[number];
+
+/** The book checks after the nightly pass stop on their own, apart from every source. */
+export const DISCOVER_CHECKS_STOP = "checks";
+/** What can be stopped: a source, or the book checks. */
+export type DiscoverStoppable = DiscoverSourceKey | typeof DISCOVER_CHECKS_STOP;
+
 /** The admin's choice: every source once, highest priority first, and the ones turned off. */
 export interface DiscoverSourceSettings {
   order: DiscoverSourceKey[];
@@ -370,7 +379,7 @@ export interface DiscoverSourceStatus {
   slow: boolean;
   /** A challenge or throttle stopped it for a day: until when, and why. */
   stoppedUntil: string | null;
-  stopReason: string | null;
+  stopCode: DiscoverStopCode | null;
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
 }

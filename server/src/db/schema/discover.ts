@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverStopCode, DiscoverStoppable } from '@bookorbit/types';
 
 import { users } from './auth';
 
@@ -167,3 +167,28 @@ export const discoverRefreshRuns = pgTable(
 );
 
 export type DiscoverRefreshRun = typeof discoverRefreshRuns.$inferSelect;
+
+/**
+ * A source (or the book checks) a site stopped with a bot check or lasting refusals: not asked again until `until`.
+ * One row per stop, kept after it ends, so the Jobs page shows the ones still running and each names the pass that
+ * met it. `detail` is the site's own message, for logs only; the page words `code`.
+ */
+export const discoverSourceStops = pgTable(
+  'discover_source_stops',
+  {
+    id: serial('id').primaryKey(),
+    source: varchar('source', { length: 30 }).$type<DiscoverStoppable>().notNull(),
+    code: varchar('code', { length: 20 }).$type<DiscoverStopCode>().notNull(),
+    detail: text('detail'),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull().defaultNow(),
+    until: timestamp('until', { withTimezone: true }).notNull(),
+    runId: integer('run_id').references(() => discoverRefreshRuns.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('discover_source_stops_source_until_idx').on(t.source, t.until),
+    index('discover_source_stops_run_idx').on(t.runId),
+    check('discover_source_stops_code_chk', sql`${t.code} in ('challenge', 'throttled')`),
+  ],
+);
+
+export type DiscoverSourceStop = typeof discoverSourceStops.$inferSelect;

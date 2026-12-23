@@ -16,8 +16,8 @@ function nextNightlyStart(from: number): number {
 describe('Book checks stop: storage failures and timing', () => {
   it('skips the checks when their stop cannot be read, and the pass still prunes and cleans up', async () => {
     const t = setup({ feeds: quietNight, pairs: PAIRS });
-    const sources = t.french.sources;
-    t.french.sources = (keys) => (keys.includes('stop:checks') ? Promise.reject(new Error('db gone')) : sources(keys));
+    const active = t.stops.stops.active.bind(t.stops.stops);
+    t.stops.stops.active = (source, now) => (source === 'checks' ? Promise.reject(new Error('db gone')) : active(source, now));
 
     const status = await t.service.run(false);
 
@@ -29,7 +29,7 @@ describe('Book checks stop: storage failures and timing', () => {
 
   it('lets the pass finish when the stop after a bot check cannot be written', async () => {
     const t = setup({ feeds: quietNight, pairs: PAIRS, override: (path) => (isCheck(path) ? { status: 202, body: '' } : null) });
-    t.french.saveSource = () => Promise.reject(new Error('db gone'));
+    t.stops.repo.insert = () => Promise.reject(new Error('db gone'));
 
     const status = await t.service.run(false);
 
@@ -57,8 +57,8 @@ describe('Book checks stop: storage failures and timing', () => {
     await t.service.run(false);
 
     const failedAt = t.service.fetchDeps.now();
-    const stop = t.stored.get('stop:checks') as { until: string };
-    expect(Date.parse(stop.until)).toBeGreaterThan(failedAt);
-    expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(failedAt));
+    const until = t.stop('checks')!.until.getTime();
+    expect(until).toBeGreaterThan(failedAt);
+    expect(until).toBeLessThanOrEqual(nextNightlyStart(failedAt));
   });
 });

@@ -120,10 +120,15 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
   if (item.type === 'story-guide' && item.reason === 'quota') return quotaReasonText(item)
   if (item.type === 'story-guide' && item.reason && AI_REASONS.has(item.reason)) return t(`aiArea.activity.reasons.${item.reason}`)
   const key = reasonKey(item.type, item.reason)
-  if (key) return t(key)
+  if (key) return t(key, { time: resumeTime(item.extra?.resumesAt) })
   if (item.status === 'needs-you') return t('jobsArea.reasons.needsYou')
   if (item.status === 'paused') return item.reason === 'user' ? t('aiArea.activity.reasons.user') : t('aiArea.activity.reasons.pausedOther')
   return t(typeKey(item.type, 'failedDefault') ?? 'aiArea.activity.reasons.error')
+}
+
+/** When a paused row picks up again by itself, for reasons that say so; without a time still ahead, the next run. */
+function resumeTime(value: string | undefined): string {
+  return quotaResetTime(value) ?? t('jobsArea.resumeSoon')
 }
 
 /** A build waiting on a used-up quota says when it picks up again, when the provider said. */

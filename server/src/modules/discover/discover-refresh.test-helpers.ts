@@ -22,6 +22,7 @@ import type { DiscoverRefreshRunsService } from './discover-refresh-runs.service
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import { fakeStops } from './discover-source-stops.test-helpers';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
 import type { DiscoverRepository, ReplaceFeedOptions, StoredDiscoverFeed } from './discover.repository';
@@ -206,6 +207,7 @@ export function setup(
       });
     },
   };
+  const stopsFake = fakeStops();
   const service = new DiscoverRefreshService(
     repo as unknown as DiscoverRepository,
     listsRepo as unknown as DiscoverListsRepository,
@@ -223,6 +225,7 @@ export function setup(
       googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
     } as unknown as DiscoverSourcesRepository,
     new DiscoverPassTracker(runsService as unknown as DiscoverRefreshRunsService),
+    stopsFake.stops,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -256,6 +259,9 @@ export function setup(
     clock: () => clock,
     runs,
     runsService,
+    /** The stops the passes wrote, and the newest one for a source. */
+    stops: stopsFake,
+    stop: stopsFake.latest,
   };
 }
 

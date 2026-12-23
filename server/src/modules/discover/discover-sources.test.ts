@@ -10,8 +10,8 @@ import type { ShelfInput } from './discover-shelf-input';
 import { buildShelves } from './discover-shelves';
 import { defaultShelfOrder, normalizeSources, sourceOf, sourceRules } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
-import type { DiscoverFrenchRepository } from './discover-french.repository';
 import { DiscoverSourcesService } from './discover-sources.service';
+import { fakeStops } from './discover-source-stops.test-helpers';
 import { buildTaste } from './discover-taste';
 import type { DiscoverRepository } from './discover.repository';
 
@@ -114,17 +114,16 @@ describe('Discover sources', () => {
           },
         ]),
     } as unknown as DiscoverRepository;
-    const stopsCache = {
-      sources: (keys: readonly string[]) =>
-        Promise.resolve(
-          new Map(
-            keys
-              .filter((key) => key === 'stop:noosfere')
-              .map((key) => [key, { until: '2099-01-01T00:00:00.000Z', reason: 'bot challenge on www.noosfere.org' }]),
-          ),
-        ),
-    } as unknown as DiscoverFrenchRepository;
-    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopsCache);
+    const stopped = fakeStops();
+    await stopped.repo.insert({
+      source: 'noosfere',
+      code: 'challenge',
+      detail: 'bot challenge on www.noosfere.org',
+      stoppedAt: new Date('2026-12-11T03:00:00Z'),
+      until: new Date('2099-01-01T00:00:00Z'),
+      runId: null,
+    });
+    const service = new DiscoverSourcesService(sources, repo, new DiscoverPageCache(), stopped.stops);
     const status = await service.status();
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({
       enabled: true,
@@ -141,7 +140,7 @@ describe('Discover sources', () => {
     expect(status.find((source) => source.key === 'noosfere')).toMatchObject({
       slow: true,
       stoppedUntil: '2099-01-01T00:00:00.000Z',
-      stopReason: 'bot challenge on www.noosfere.org',
+      stopCode: 'challenge',
     });
     expect(status.find((source) => source.key === 'apple-fr')).toMatchObject({ slow: false, stoppedUntil: null, needsKey: false });
     expect(status.find((source) => source.key === 'google-books')).toMatchObject({ needsKey: true, requestsPerNight: 9 });

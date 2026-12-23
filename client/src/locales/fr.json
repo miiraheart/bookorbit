@@ -18056,7 +18056,8 @@
       "chapter-edit-requester": "Seule la personne qui l'a lancée peut la relancer.",
       "request-download-driver": "Seule la personne qui traite cette demande peut la modifier.",
       "metadata-config": "Seules les personnes qui gèrent les paramètres des métadonnées peuvent la modifier.",
-      "bulk-run-continue-later": "Elle pourra continuer une fois que le serveur aura fini de vérifier ses bibliothèques."
+      "bulk-run-continue-later": "Elle pourra continuer une fois que le serveur aura fini de vérifier ses bibliothèques.",
+      "resumes-itself": "Elle reprend d’elle-même ; redemander au site maintenant ne ferait que prolonger son refus."
     },
     "types": {
       "story-guide": {
@@ -18236,6 +18237,28 @@
           "crashed": "Arrêtée sur une erreur ; les listes non atteintes gardent les livres de la veille.",
           "interrupted": "Terminée sans résultat : le serveur a redémarré pendant l’actualisation, ou sa fin n’a pas pu être enregistrée."
         }
+      },
+      "discover-source-pause": {
+        "label": "Pause d’une source de Découvrir",
+        "title": "Source de Découvrir en pause",
+        "titles": {
+          "checks": "Vérifications des livres de Découvrir",
+          "google-books": "Nouveautés françaises Google Books",
+          "goodreads-charts": "Classements Goodreads",
+          "goodreads-genres": "Genres Goodreads",
+          "goodreads-lists": "Listes publiques Goodreads",
+          "goodreads-prizes": "Prix Goodreads et Choice Awards",
+          "wikipedia-prizes": "Prix français depuis Wikipédia",
+          "apple-fr": "Meilleures ventes Apple Books France",
+          "noosfere": "Nouveautés nooSFere",
+          "livraddict": "Lecteurs Livraddict",
+          "paris": "Bibliothèques de Paris",
+          "hardcover": "Éditions françaises Hardcover"
+        },
+        "reasons": {
+          "challenge": "En pause : le site a répondu par un contrôle anti-robot. Il est relu à partir de {time}.",
+          "throttled": "En pause : le site refusait les requêtes. Il est relu à partir de {time}."
+        }
       }
     },
     "reasons": {
@@ -18264,7 +18287,8 @@
       "cancelled": "Action groupée annulée après {processed} sur {total}.",
       "cancelFailed": "Impossible d'annuler l'action groupée.",
       "tooMany": "{count, plural, one {Vous avez déjà # action groupée en attente ou en cours. Attendez qu'elle se termine, ou annulez-la dans Tâches.} other {Vous avez déjà # actions groupées en attente ou en cours. Attendez que l'une se termine, ou annulez-en une dans Tâches.} many {Vous avez déjà # actions groupées en attente ou en cours. Attendez que l'une se termine, ou annulez-en une dans Tâches.}}"
-    }
+    },
+    "resumeSoon": "la prochaine exécution"
   },
   "titles": {
     "dashboard": "Tableau de bord",

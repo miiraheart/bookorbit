@@ -2169,6 +2169,25 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-source-stops-repository": {
+    id: "discover-source-stops-repository",
+    name: "Discover Source Stops",
+    timeout: 30,
+    lane: "full",
+    description:
+      "Discover source stops on Postgres: the stop still running per source, the count and the Jobs queue page of running stops in the paused band, cursor paging, and a stop that ran out leaving them",
+    vitestTarget: "test/discover-source-stops-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-source-stops-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/src/modules/jobs/**",
+      "server/test/discover-source-stops-repository.e2e-spec.ts",
+      ...SHARED_TYPES_PATHS,
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",

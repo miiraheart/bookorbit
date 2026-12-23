@@ -207,6 +207,10 @@ export const FR: DiscoverMessages = {
     keyRemove: 'La retirer',
     slow: 'Lu doucement l’après-midi, quelques pages à 30 s d’intervalle, jamais pendant la passe de nuit.',
     stopped: 'Arrêté jusqu’au {date} : {reason}',
+    stopCodes: {
+      challenge: 'le site a répondu par un contrôle anti-robot',
+      throttled: 'le site refusait les requêtes',
+    },
     title: 'Sources',
     hint: 'Ce que Découvrir lit. Une source coupée n’est plus lue et ses livres quittent toutes les étagères. Les sources du haut passent en premier sur les étagères et dans les étagères qui mêlent plusieurs sources.',
     names: {

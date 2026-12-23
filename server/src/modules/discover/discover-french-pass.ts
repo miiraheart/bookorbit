@@ -13,8 +13,11 @@ import { NOOSFERE_FEED_KEY } from './discover-noosfere.config';
 import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY, READER_LISTS } from './discover-reader-lists.config';
 import { fetchLivraddictFeed, fetchParisFeed } from './discover-reader-feeds';
 import { fetchNoosfereFeed, type SourceCache } from './discover-noosfere-feeds';
-import { sourceStop, stopSource } from './discover-source-stops';
+import type { DiscoverSourceStops } from './discover-source-stops';
 import type { TitleMatcher } from './discover-title-matcher';
+
+/** What the French pass needs to skip a stopped source and to stop one. */
+export type SourceStopper = Pick<DiscoverSourceStops, 'active' | 'stop'>;
 
 type LoadFeed = (feedKey: string, load: () => Promise<FeedResult>, snapshotDate?: string) => Promise<boolean>;
 
@@ -30,8 +33,10 @@ export class DiscoverFrenchPass {
     private readonly fetcher: DiscoverFetcher,
     private readonly matcher: TitleMatcher,
     private readonly cache: SourceCache,
+    private readonly stops: SourceStopper,
     private readonly feed: LoadFeed,
     private readonly now: () => number = () => Date.now(),
+    private readonly runId: number | null = null,
   ) {}
 
   /** Every night: Apple Books France top charts, the whole store and one per genre, kept as nightly snapshots. */
@@ -94,16 +99,16 @@ export class DiscoverFrenchPass {
    */
   private async source(name: DiscoverSourceKey, run: () => Promise<void>): Promise<void> {
     const now = this.now();
-    const stop = await sourceStop(this.cache, name, now);
+    const stop = await this.stops.active(name, now);
     if (stop) {
-      this.logger.log(`[discover.refresh] [source-skip] source=${name} until=${stop.until} - ${stop.reason}`);
+      this.logger.log(`[discover.refresh] [source-skip] source=${name} until=${stop.until} code=${stop.code} - source still stopped`);
       return;
     }
     try {
       await run();
     } catch (err) {
       if (!isOtherSiteStop(err)) throw err;
-      await stopSource(this.cache, name, now, err.message);
+      await this.stops.stop(name, err, now, undefined, this.runId);
       this.logger.warn(`[discover.refresh] [source-stop] source=${name} requests=${this.fetcher.requests} - ${err.message}`);
     }
   }

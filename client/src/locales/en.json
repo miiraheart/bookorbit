@@ -18569,7 +18569,8 @@
       "chapter-edit-requester": "Only the person who started it can try it again.",
       "request-download-driver": "Only the person handling this request can change it.",
       "metadata-config": "Only people who manage metadata settings can change it.",
-      "bulk-run-continue-later": "This can continue once the server finishes checking its libraries."
+      "bulk-run-continue-later": "This can continue once the server finishes checking its libraries.",
+      "resumes-itself": "It picks up again by itself; asking the site again now would only keep it refusing."
     },
     "types": {
       "story-guide": {
@@ -18757,6 +18758,28 @@
           "crashed": "Stopped on an error; the lists not reached keep yesterday's books.",
           "interrupted": "Ended without a result: the server restarted during the refresh, or its end could not be saved."
         }
+      },
+      "discover-source-pause": {
+        "label": "Discover source pause",
+        "title": "Discover source paused",
+        "titles": {
+          "checks": "Discover book checks",
+          "google-books": "Google Books French new releases",
+          "goodreads-charts": "Goodreads charts",
+          "goodreads-genres": "Goodreads genres",
+          "goodreads-lists": "Goodreads public lists",
+          "goodreads-prizes": "Goodreads prizes and Choice Awards",
+          "wikipedia-prizes": "French prizes from Wikipedia",
+          "apple-fr": "Apple Books France best sellers",
+          "noosfere": "nooSFere new releases",
+          "livraddict": "Livraddict readers",
+          "paris": "Paris libraries",
+          "hardcover": "Hardcover French editions"
+        },
+        "reasons": {
+          "challenge": "Paused: the site answered with a bot check. It is read again from {time}.",
+          "throttled": "Paused: the site kept refusing requests. It is read again from {time}."
+        }
       }
     },
     "reasons": {
@@ -18787,7 +18810,8 @@
       "cancelled": "Bulk action cancelled after {processed} of {total}.",
       "cancelFailed": "Could not cancel the bulk action.",
       "tooMany": "{count, plural, one {You already have # bulk action waiting or running. Wait for it to finish, or cancel it in Jobs.} other {You already have # bulk actions waiting or running. Wait for one to finish, or cancel one in Jobs.}}"
-    }
+    },
+    "resumeSoon": "the next run"
   },
   "titles": {
     "dashboard": "Dashboard",

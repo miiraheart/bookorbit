@@ -37,6 +37,7 @@ import { chartFeedKey, datedFeedKey, fetchChartFeed, fetchDatedFeed } from './di
 import { CHART_FEEDS, DISCOVER_HISTORY, DISCOVER_PAUSE_MS } from './discover-sources.config';
 import { DiscoverRepository } from './discover.repository';
 import { DiscoverPassTracker } from './discover-pass-tracker';
+import { DiscoverSourceStops } from './discover-source-stops';
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -73,6 +74,7 @@ export class DiscoverRefreshService {
     private readonly holdings: DiscoverHoldingsRepository,
     private readonly sources: DiscoverSourcesRepository,
     private readonly tracker: DiscoverPassTracker,
+    private readonly stops: DiscoverSourceStops,
   ) {}
 
   status(): DiscoverRefreshStatus {
@@ -211,7 +213,16 @@ export class DiscoverRefreshService {
       stopped = true;
     }
     if (!stopped) {
-      const run = { fetchDeps: deps, politeness: this.politeness, pace: this.pace, holdings: this.holdings, store: this.french, logger: this.logger };
+      const run = {
+        fetchDeps: deps,
+        politeness: this.politeness,
+        pace: this.pace,
+        holdings: this.holdings,
+        store: this.french,
+        stops: this.stops,
+        runId: this.tracker.runId,
+        logger: this.logger,
+      };
       work.checks = await checkBooks(run);
     }
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
@@ -234,8 +245,10 @@ export class DiscoverRefreshService {
       fetcher,
       new TitleMatcher(fetcher, this.french, now, lookups),
       this.french,
+      this.stops,
       (key, load, date) => this.feed(fetcher, key, load, date),
       now,
+      this.tracker.runId,
     );
   }
 

@@ -61,11 +61,11 @@ describe('Discover pass outcomes', () => {
 
   it('ends a pass whose lists were all read as completed when only the book checks stop', async () => {
     const afterLists = (_: string, call: number) => (call > nightlyPaths.length ? { status: 202, body: '' } : null);
-    const { service, runs, stored } = setup({ feeds: quietNight, pairs: PAIRS, override: afterLists });
+    const { service, runs, stop } = setup({ feeds: quietNight, pairs: PAIRS, override: afterLists });
     const status = await service.run(false);
     expect(status.feedsFailed).toBe(0);
     expect(status.stopReason).toBeNull();
-    expect(stored.get('stop:checks')).toMatchObject({ reason: expect.stringMatching(/bot challenge/) });
+    expect(stop('checks')).toMatchObject({ code: 'challenge', detail: expect.stringMatching(/bot challenge/) });
     expect(runs[0]!.ended).toMatchObject({ status: 'completed', failure: null });
   });
 

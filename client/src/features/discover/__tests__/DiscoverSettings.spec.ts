@@ -40,7 +40,7 @@ function sources(disabled: string[] = []): DiscoverSourceStatus[] {
     available: key !== 'hardcover',
     slow: key === 'noosfere' || key === 'livraddict',
     stoppedUntil: key === 'livraddict' ? AT : null,
-    stopReason: key === 'livraddict' ? 'bot challenge on www.livraddict.com/biblio/toplivres.php?g=Fantasy' : null,
+    stopCode: key === 'livraddict' ? ('challenge' as const) : null,
     needsKey: key === 'google-books',
   }))
 }
@@ -93,7 +93,7 @@ describe('Discover settings', () => {
     expect(wrapper.find('[data-testid="discover-source-hardcover"]').text()).toContain('Not connected yet')
     expect(wrapper.find('[data-testid="discover-source-noosfere"] [data-testid="discover-source-slow"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="discover-source-livraddict"] [data-testid="discover-source-stopped"]').text()).toContain(
-      'bot challenge on www.livraddict.com',
+      'the site answered with a bot check',
     )
     await apple.find('[role="switch"]').trigger('click')
     await flushPromises()

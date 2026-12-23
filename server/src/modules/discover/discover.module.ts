@@ -22,6 +22,9 @@ import { DiscoverPageService } from './discover-page.service';
 import { DiscoverPassTracker } from './discover-pass-tracker';
 import { DiscoverRefreshJobSource } from './discover-refresh-job-source';
 import { DiscoverRefreshRunsRepository } from './discover-refresh-runs.repository';
+import { DiscoverSourcePauseJobSource } from './discover-source-pause-job-source';
+import { DiscoverSourceStops } from './discover-source-stops';
+import { DiscoverSourceStopsRepository } from './discover-source-stops.repository';
 import { DiscoverRefreshRunsService } from './discover-refresh-runs.service';
 import { DiscoverRefreshJob } from './discover-refresh.job';
 import { DiscoverRefreshService } from './discover-refresh.service';
@@ -50,6 +53,9 @@ import { DiscoverService } from './discover.service';
     DiscoverRefreshService,
     DiscoverRefreshJob,
     DiscoverRefreshJobSource,
+    DiscoverSourceStopsRepository,
+    DiscoverSourceStops,
+    DiscoverSourcePauseJobSource,
     DiscoverOnDemandService,
     DiscoverItemsService,
     DiscoverPageService,

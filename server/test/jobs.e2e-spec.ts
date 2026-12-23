@@ -43,6 +43,7 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
   let outsider!: TestUserSession;
   let discoverRunning!: number;
   let discoverFailed!: number;
+  let checksStop!: number;
   let storygrapher!: TestUserSession;
   let otherStorygrapher!: TestUserSession;
   let storygraphRunning!: number;
@@ -208,6 +209,18 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
       .returning({ id: schema.discoverRefreshRuns.id });
     discoverRunning = runningPass!.id;
     discoverFailed = failedPass!.id;
+
+    const [stop] = await ctx.db
+      .insert(schema.discoverSourceStops)
+      .values({
+        source: 'checks',
+        code: 'challenge',
+        detail: 'bot challenge on /book/show/1',
+        until: new Date(now.getTime() + 18 * 60 * 60_000),
+        runId: discoverFailed,
+      })
+      .returning({ id: schema.discoverSourceStops.id });
+    checksStop = stop!.id;
 
     const [runningSync, pausedSync] = await ctx.db
       .insert(schema.storygraphSyncRuns)
@@ -451,6 +464,18 @@ describe('Jobs area (e2e)', { timeout: 180_000 }, () => {
 
     const editorQueue = await list(editor, 'queue');
     expect(editorQueue.body.items.some((item) => item.type === 'discover-refresh')).toBe(false);
+  });
+
+  it('shows a stopped Discover source as paused in the queue, with its code and when it resumes, to those who run Discover', async () => {
+    const queue = await list(metadataManager, 'queue', '&scope=everyone');
+    expect(queue.status).toBe(200);
+    const row = byId(queue.body.items).get(`discover-source-pause:${checksStop}`);
+    expect(row).toMatchObject({ status: 'paused', kind: 'checks', reason: 'challenge', actions: [], actionNote: 'resumes-itself' });
+    expect(Date.parse(row!.extra!.resumesAt!)).toBeGreaterThan(Date.now());
+    expect(JSON.stringify(row)).not.toContain('bot challenge on');
+
+    const editorQueue = await list(editor, 'queue');
+    expect(editorQueue.body.items.some((item) => item.type === 'discover-source-pause')).toBe(false);
   });
 
   it('lists StoryGraph syncs in the queue: a reader their own, a settings manager everyone’s', async () => {

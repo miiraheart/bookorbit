@@ -3,6 +3,7 @@ import {
   ArrowUpToLine,
   AudioLines,
   BookSearch,
+  CirclePause,
   Compass,
   Copy,
   Download,
@@ -55,6 +56,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
   'discover-refresh': Compass,
+  'discover-source-pause': CirclePause,
 }
 
 /** A type this page does not know yet still gets an icon. */

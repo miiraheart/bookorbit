@@ -2,8 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettings, type DiscoverSourceStatus } from '@bookorbit/types';
 
 import { DiscoverPageCache } from './discover-page-cache';
-import { DiscoverFrenchRepository } from './discover-french.repository';
-import { sourceStop } from './discover-source-stops';
+import { DiscoverSourceStops } from './discover-source-stops';
 import { AVAILABLE_SOURCES, SLOW_SOURCE_KEYS, SOURCE_REQUESTS, sourceOf } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRepository } from './discover.repository';
@@ -17,17 +16,16 @@ export class DiscoverSourcesService {
     private readonly sources: DiscoverSourcesRepository,
     private readonly repo: DiscoverRepository,
     private readonly cache: DiscoverPageCache,
-    private readonly stops: DiscoverFrenchRepository,
+    private readonly stops: DiscoverSourceStops,
   ) {}
 
   async status(): Promise<DiscoverSourceStatus[]> {
-    const [settings, feeds, stops, googleKey] = await Promise.all([
+    const [settings, feeds, stopped, googleKey] = await Promise.all([
       this.sources.settings(),
       this.repo.listFeeds(),
-      Promise.all(DISCOVER_SOURCE_KEYS.map(async (key) => [key, await sourceStop(this.stops, key, Date.now())] as const)),
+      this.stops.all(Date.now()),
       this.sources.googleBooksKey(),
     ]);
-    const stopped = new Map(stops);
     return settings.order.map((key, index) => {
       const own = feeds.filter((feed) => sourceOf(feed.feedKey) === key);
       const last = own.reduce<Date | null>(
@@ -47,7 +45,7 @@ export class DiscoverSourcesService {
         available: AVAILABLE_SOURCES.has(key),
         slow: SLOW_SOURCE_KEYS.has(key),
         stoppedUntil: stopped.get(key)?.until ?? null,
-        stopReason: stopped.get(key)?.reason ?? null,
+        stopCode: stopped.get(key)?.code ?? null,
         needsKey: key === 'google-books' && googleKey === null,
       };
     });

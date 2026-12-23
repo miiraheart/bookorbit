@@ -25,6 +25,7 @@ export const JOB_TYPES = [
   "story-guide-import",
   "storygraph-sync",
   "discover-refresh",
+  "discover-source-pause",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -102,6 +103,8 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Dollars an AI job was estimated to cost, shown beside `cost` to the same viewers. */
   estimate?: number;
+  /** When a paused row picks up again by itself. */
+  resumesAt?: string;
 }
 
 export interface JobListItem {

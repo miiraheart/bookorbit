@@ -280,10 +280,11 @@ describe('DiscoverRefreshService', () => {
     expect(first.paths.filter(checks)).toHaveLength(1);
     expect(status.stopReason).toBeNull();
     expect(first.pace.pausedUntil).toBe(0);
-    const stop = first.stored.get('stop:checks') as { until: string; reason: string };
-    expect(Date.parse(stop.until)).toBeGreaterThan(first.clock());
-    expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(NOW));
-    expect(stop.reason).toMatch(/bot challenge on \/book\/show\/1/);
+    const stop = first.stop('checks')!;
+    expect(stop.until.getTime()).toBeGreaterThan(first.clock());
+    expect(stop.until.getTime()).toBeLessThanOrEqual(nextNightlyStart(NOW));
+    expect(stop).toMatchObject({ code: 'challenge', runId: 1 });
+    expect(stop.detail).toMatch(/bot challenge on \/book\/show\/1/);
 
     first.paths.length = 0;
     await first.service.run(false);
@@ -310,8 +311,7 @@ describe('DiscoverRefreshService', () => {
 
     await t.service.run(false);
 
-    const stop = t.stored.get('stop:checks') as { until: string };
-    expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(NOW + 10 * HOUR));
+    expect(t.stop('checks')!.until.getTime()).toBeLessThanOrEqual(nextNightlyStart(NOW + 10 * HOUR));
   });
 
   it('skips a book a check cannot read and goes on: no stop, the pass ends as usual', async () => {
@@ -322,7 +322,7 @@ describe('DiscoverRefreshService', () => {
 
     expect(status.stopReason).toBeNull();
     expect(t.paths).toContain('/book/show/2');
-    expect(t.stored.get('stop:checks')).toBeUndefined();
+    expect(t.stop('checks')).toBeUndefined();
     expect(t.calls.prune).toBe(1);
   });
 
@@ -344,7 +344,7 @@ describe('DiscoverRefreshService', () => {
     const status = await t.service.run(false);
 
     expect(status.stopReason).toBeNull();
-    expect(t.stored.get('stop:checks')).toBeUndefined();
+    expect(t.stop('checks')).toBeUndefined();
     expect(t.pace.pausedUntil).toBe(pausedAt);
   });
 
@@ -435,11 +435,12 @@ describe('DiscoverRefreshService', () => {
     await first.service.slowPass();
     expect(first.paths.filter((path) => path.includes('noosfere.org'))).toHaveLength(1);
     expect(first.paths.some((path) => path.includes('livraddict.com'))).toBe(true);
-    const stop = first.stored.get('stop:noosfere') as { until: string; reason: string };
-    const left = Date.parse(stop.until) - first.clock();
+    const stop = first.stop('noosfere')!;
+    const left = stop.until.getTime() - first.clock();
     expect(left).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
     expect(left).toBeGreaterThan(23 * 60 * 60 * 1000);
-    expect(stop.reason).toMatch(/bot challenge on www\.noosfere\.org/);
+    expect(stop).toMatchObject({ code: 'challenge' });
+    expect(stop.detail).toMatch(/bot challenge on www\.noosfere\.org/);
     first.paths.length = 0;
     await first.service.slowPass();
     expect(first.paths.some((path) => path.includes('noosfere.org'))).toBe(false);

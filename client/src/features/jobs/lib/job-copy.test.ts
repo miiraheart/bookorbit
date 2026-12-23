@@ -176,6 +176,24 @@ describe('job copy', () => {
     expect(jobTypeIcon('discover-refresh')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('names a paused Discover source and says when it is read again, by itself', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-24T10:00:00Z'))
+    const paused = { type: 'discover-source-pause' as const, status: 'paused' as const, kind: 'noosfere', reason: 'challenge' }
+    expect(jobTypeLabel('discover-source-pause')).toBe('Discover source pause')
+    expect(jobSubjectLabel(job({ ...paused, kind: 'checks' }))).toBe('Discover book checks')
+    expect(jobSubjectLabel(job(paused))).toBe('nooSFere new releases')
+    const reason = jobReasonText(job({ ...paused, extra: { resumesAt: '2026-12-25T03:30:00Z' } }))
+    expect(reason).toMatch(/^Paused: the site answered with a bot check\. It is read again from .+\.$/)
+    expect(reason).not.toContain('{time}')
+    expect(jobReasonText(job({ ...paused, reason: 'throttled', extra: { resumesAt: '2026-12-24T09:00:00Z' } }))).toBe(
+      'Paused: the site kept refusing requests. It is read again from the next run.',
+    )
+    expect(jobNoteText('resumes-itself')).toContain('picks up again by itself')
+    expect(jobTypeIcon('discover-source-pause')).not.toBe(jobTypeIcon('time-machine'))
+    vi.useRealTimers()
+  })
+
   it('says the AI provider refused a story guide when the row carries its words', () => {
     const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'error' }
     expect(jobReasonText(job({ ...guide, extra: { providerMessage: 'Rate limit exceeded' } }))).toBe('The AI provider refused a request.')
