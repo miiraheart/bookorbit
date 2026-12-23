@@ -46,9 +46,15 @@ git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUS
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
 # shellcheck disable=SC2046
-git -C "$REPO" log --no-merges --format='%H%x1f%B%x1e' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
+git -C "$REPO" log -z --no-merges --format='%H%n%B' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
   { echo "cannot list the commits of $SHA"; exit 2; }
-export COMMITS
+# The checker comes from the live branch too, so a change cannot loosen the rule that judges its own messages.
+CHECK_COMMITS=""
+if git -C "$REPO" cat-file -e "$TRUSTED_SHA:scripts/fork/check-commits.mjs" 2> /dev/null; then
+  CHECK_COMMITS="$LOGS/$SHA.check-commits.mjs"
+  git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/check-commits.mjs" > "$CHECK_COMMITS" || { echo "cannot read check-commits.mjs of $LIVE_BRANCH"; exit 2; }
+fi
+export COMMITS CHECK_COMMITS
 
 # The listed upstream failures this runner may skip or waive: those whose file in the judged commit is the file of
 # the upstream release tag. The mode column says which; an entry with any other mode gets nothing.
@@ -111,7 +117,7 @@ docker run --rm --name "$4-install" -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_
 echo "[PASS] install from the lockfile"
 docker run --rm --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_OUT="$2" -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
-  -v "$COMMITS:/gate/commits:ro" -e FORK_GATE_COMMITS=/gate/commits \
+  -v "$COMMITS:/gate/commits:ro" -e FORK_GATE_COMMITS=/gate/commits ${CHECK_COMMITS:+-v "$CHECK_COMMITS:$1/scripts/fork/check-commits.mjs:ro"} \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
 {
