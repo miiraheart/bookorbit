@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { LoginErrorCode } from '@bookorbit/types'
+import { LoginErrorCode, SessionEndCode } from '@bookorbit/types'
 import LoginPage from '../LoginPage.vue'
 import { LoginError } from '../composables/useAuth'
 
@@ -80,6 +80,7 @@ beforeEach(() => {
   statusState.passwordLoginEnabled = true
   statusState.optionsFail = false
   routeState.query = {}
+  localStorage.clear()
   loginMock.mockResolvedValue(undefined)
 })
 
@@ -155,6 +156,21 @@ describe('LoginPage messages', () => {
     await flushPromises()
 
     expect(wrapper.find('[role="status"]').text()).toContain('Password updated')
+  })
+
+  it('explains a sign-in that reached its lifetime, with the server\'s number of days', async () => {
+    localStorage.setItem('bookorbit:session-end', JSON.stringify({ code: SessionEndCode.MAX_AGE_REACHED, days: 30 }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[role="status"]').text()).toBe('Your sign-in has ended: each sign-in lasts 30 days. Sign in again to continue.')
+  })
+
+  it('says nothing about a lifetime when no sign-in ended that way', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('each sign-in lasts')
   })
 
   it('reports a failed options load with a retry even when password sign-in is off', async () => {

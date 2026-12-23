@@ -6,11 +6,13 @@ import {
   getValidToken,
   NetworkError,
   onAuthRecovered,
+  readSessionEnd,
   refreshAccessToken,
   setAccessToken,
   setOnAuthFailure,
 } from '@/lib/api'
 import { setI18nLocale } from '@/i18n'
+import { SessionEndCode } from '@bookorbit/types'
 
 /** A token shaped like a real JWT, so the client can read `exp` out of it. Never verified here. */
 function signedToken(expiresInSeconds: number): string {
@@ -107,6 +109,44 @@ describe('api wrapper', () => {
     setOnAuthFailure(onFail)
     await expect(api('/api/v1/books/1')).rejects.toThrow('Session expired')
     expect(onFail).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a sign-in that reached its lifetime', () => {
+    const aged = () =>
+      new Response(JSON.stringify({ statusCode: 401, errorCode: SessionEndCode.MAX_AGE_REACHED, errorMeta: { days: 30 } }), { status: 401 })
+
+    beforeEach(() => localStorage.clear())
+
+    it('keeps the reason from a silent refresh through the bare refusal that follows it', async () => {
+      let refreshes = 0
+      globalThis.fetch = vi.fn<typeof fetch>((input: RequestInfo | URL) => {
+        if (!urlOf(input).endsWith('/api/v1/auth/refresh')) return Promise.resolve(new Response('', { status: 401 }))
+        refreshes++
+        return Promise.resolve(refreshes === 1 ? aged() : new Response('', { status: 401 }))
+      }) as never
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+
+      await expect(refreshAccessToken()).rejects.toThrow()
+      await expect(api('/api/v1/books/1')).rejects.toThrow('Session expired')
+      setAccessToken(null)
+
+      expect(onFail).toHaveBeenCalledTimes(1)
+      expect(readSessionEnd()).toEqual({ code: SessionEndCode.MAX_AGE_REACHED, days: 30 })
+    })
+
+    it('records nothing for an ordinary refusal', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 401 }))) as never
+      await expect(refreshAccessToken()).rejects.toThrow()
+      expect(readSessionEnd()).toBeNull()
+    })
+
+    it('forgets the reason once someone signs in again', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(aged())) as never
+      await expect(refreshAccessToken()).rejects.toThrow()
+      setAccessToken(signedToken(900))
+      expect(readSessionEnd()).toBeNull()
+    })
   })
 
   describe('server unavailable during a refresh', () => {
