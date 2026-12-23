@@ -77,7 +77,11 @@ function setup(
   const pairStore = {
     read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK } } : {} })),
   };
-  const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false), staleReadAlongOf: vi.fn(() => null as number | null) };
+  const builds = {
+    build: vi.fn(() => ({ id: 'job-1' })),
+    hasReadAlongFrom: vi.fn(() => false),
+    staleReadAlongOf: vi.fn(() => null as number | null),
+  };
   const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
@@ -290,7 +294,9 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(rows.get(1)!.reason).toBe('PAIR_REFUSED: No edit access');
     expect(log.mock.calls.map(([line]) => String(line))).toContainEqual(
-      expect.stringMatching(/^\[book_completion\.pair\] \[fail\] completionId=1 durationMs=\d+ errorClass=ForbiddenException error="No edit access" - /),
+      expect.stringMatching(
+        /^\[book_completion\.pair\] \[fail\] completionId=1 durationMs=\d+ errorClass=ForbiddenException error="No edit access" - /,
+      ),
     );
     log.mockRestore();
   });

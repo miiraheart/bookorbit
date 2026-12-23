@@ -197,7 +197,9 @@ describe('nextCompletionStep', () => {
     });
     // Two shelf books are linked first, then paired over the old pair.
     expect(
-      nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99, pairedAt: before })),
+      nextCompletionStep(
+        snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99, pairedAt: before }),
+      ),
     ).toEqual({ kind: 'link', ebookBookId: 10, audiobookBookId: 20 });
   });
 
@@ -215,7 +217,9 @@ describe('nextCompletionStep', () => {
     ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIR_CHANGED });
     // Never links two shelf books first only to stop on the pair after.
     expect(
-      nextCompletionStep(snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99, pairedAt: after })),
+      nextCompletionStep(
+        snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99, pairedAt: after }),
+      ),
     ).toMatchObject({ kind: 'settle', state: 'attention', reason: PAIR_CHANGED });
     // Changed back to this ebook, it carries on.
     expect(nextCompletionStep(snapshot({ ...landed, linked: true, pairedEbookBookId: 10, pairedAt: after }))).toMatchObject({ kind: 'build' });

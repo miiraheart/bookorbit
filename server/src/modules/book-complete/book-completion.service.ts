@@ -230,7 +230,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     try {
       const replaceFileId = await this.builds.staleReadAlongOf(step.audiobookBookId, epubFileId, user);
       const job = await this.builds.build(
-        { audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId, ...(replaceFileId !== null ? { replaceFileId } : {}) },
+        {
+          audiobookBookId: step.audiobookBookId,
+          ebookBookId: step.ebookBookId,
+          ebookFileId: epubFileId,
+          ...(replaceFileId !== null ? { replaceFileId } : {}),
+        },
         user,
       );
       await this.save(row, { ...ids, state: 'building', reason: step.note, readAlongJobId: job.id });
