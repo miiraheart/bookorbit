@@ -39,7 +39,9 @@ function handleDismiss(): void {
       <p class="text-foreground" dir="auto">
         <RouterLink :to="target" class="hover:underline" data-testid="read-along-relink-target">{{ message }}</RouterLink>
       </p>
-      <p v-if="proposal.toLibraryName" class="text-muted-foreground">{{ t('tools.readAlong.relink.library', { library: proposal.toLibraryName }) }}</p>
+      <p v-if="proposal.toLibraryName" class="text-muted-foreground">
+        {{ t('tools.readAlong.relink.library', { library: proposal.toLibraryName }) }}
+      </p>
     </div>
     <div v-if="canEdit" class="flex shrink-0 flex-wrap items-center gap-1.5">
       <Button size="sm" :disabled="busy" data-testid="read-along-relink-accept" @click="handleAccept">

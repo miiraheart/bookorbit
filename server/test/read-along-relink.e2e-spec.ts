@@ -144,7 +144,12 @@ describe('Read-along proposed pair moves (e2e)', { timeout: 60_000 }, () => {
     expect(await proposalOf(audio)).toMatchObject({ status: 'dismissed', toEbookBookId: second });
 
     await db.update(schema.readAlongRelinkProposals).set({ status: 'pending' }).where(eq(schema.readAlongRelinkProposals.audiobookBookId, audio));
-    const relink = new ReadAlongRelinkService(pairs, proposals, { invalidate: () => undefined } as never, { verifyBookAccess: () => Promise.resolve() } as never);
+    const relink = new ReadAlongRelinkService(
+      pairs,
+      proposals,
+      { invalidate: () => undefined } as never,
+      { verifyBookAccess: () => Promise.resolve() } as never,
+    );
     const user = { id: null } as never;
     const accepted = await relink.accept(audio, { toEbookBookId: second }, user);
     expect(accepted.pair).toMatchObject({ ebookBookId: second, ebookFileId: fileId, language: 'fr' });

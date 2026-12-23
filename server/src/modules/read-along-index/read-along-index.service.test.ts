@@ -8,7 +8,15 @@ import type { ReadAlongPairsStorage } from '../read-aloud-pairs/read-along-pairs
 import type { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import type { ReadAlongPairCheckCounts, ReadAlongPairCheckService } from '../read-aloud-pairs/read-along-pair-check.service';
 
-const COUNTS: ReadAlongPairCheckCounts = { checked: 3, refreshed: 1, proposed: 1, proposalsKept: 0, proposalsCleared: 0, lost: 1, changedMeanwhile: 0 };
+const COUNTS: ReadAlongPairCheckCounts = {
+  checked: 3,
+  refreshed: 1,
+  proposed: 1,
+  proposalsKept: 0,
+  proposalsCleared: 0,
+  lost: 1,
+  changedMeanwhile: 0,
+};
 
 const AT = '2026-12-01T10:00:00.000Z';
 
@@ -121,7 +129,9 @@ describe('ReadAlongIndexService', () => {
     expect(reports[1]).toMatchObject({ phase: 'pairs', pairs: { checked: 1 } });
     const lines = logs.log.join('\n');
     expect(lines).toContain('[read_along.pair_check] [start] runId=1');
-    expect(lines).toMatch(/\[read_along\.pair_check\] \[end\] runId=1 durationMs=\d+ checked=3 refreshed=1 proposed=1 proposalsKept=0 proposalsCleared=0 lost=1 changedMeanwhile=0/);
+    expect(lines).toMatch(
+      /\[read_along\.pair_check\] \[end\] runId=1 durationMs=\d+ checked=3 refreshed=1 proposed=1 proposalsKept=0 proposalsCleared=0 lost=1 changedMeanwhile=0/,
+    );
   });
 
   it('fails the run with its own reason when the pair check fails, and moves nothing', async () => {

@@ -37,7 +37,12 @@ export class ReadAlongRelinkProposalsRepository {
       return 'created';
     }
     const sameMove = current.fromEbookFileId === wanted.fromEbookFileId && current.toEbookBookId === wanted.toEbookBookId;
-    if (sameMove && current.toEbookFileId === wanted.toEbookFileId && current.reason === wanted.reason && current.ebookFileHash === wanted.ebookFileHash) {
+    if (
+      sameMove &&
+      current.toEbookFileId === wanted.toEbookFileId &&
+      current.reason === wanted.reason &&
+      current.ebookFileHash === wanted.ebookFileHash
+    ) {
       return 'kept';
     }
     await tx
@@ -61,7 +66,12 @@ export class ReadAlongRelinkProposalsRepository {
     const rows = await tx
       .delete(readAlongRelinkProposals)
       .where(
-        notExists(tx.select({ one: sql`1` }).from(readAlongPairs).where(eq(readAlongPairs.audiobookBookId, readAlongRelinkProposals.audiobookBookId))),
+        notExists(
+          tx
+            .select({ one: sql`1` })
+            .from(readAlongPairs)
+            .where(eq(readAlongPairs.audiobookBookId, readAlongRelinkProposals.audiobookBookId)),
+        ),
       )
       .returning({ id: readAlongRelinkProposals.audiobookBookId });
     return rows.length;

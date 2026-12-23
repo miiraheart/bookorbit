@@ -42,7 +42,9 @@ function setup(
 
 describe('proposed pair moves on pair writes', () => {
   it('drops the proposed move of an audiobook that is paired or unpaired by hand', async () => {
-    const { service, proposals } = setup({ pairs: { 2238: { ebookBookId: 2614, ebookFileId: 11728, fileHash: 'h', pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 1 } } });
+    const { service, proposals } = setup({
+      pairs: { 2238: { ebookBookId: 2614, ebookFileId: 11728, fileHash: 'h', pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 1 } },
+    });
     await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR);
     expect(proposals.deleteFor).toHaveBeenLastCalledWith([2238], undefined);
     await service.unpair(2238, EDITOR);

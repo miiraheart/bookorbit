@@ -33,7 +33,13 @@ const empirePair: ReadAlongPairEntry = {
 };
 
 function setup(
-  options: { rows?: ReadAlongCorpusRow[]; editable?: number[]; outputs?: ReadAlongOutputFile[]; hidden?: number[]; proposals?: ReadAlongRelinkProposalRow[] } = {},
+  options: {
+    rows?: ReadAlongCorpusRow[];
+    editable?: number[];
+    outputs?: ReadAlongOutputFile[];
+    hidden?: number[];
+    proposals?: ReadAlongRelinkProposalRow[];
+  } = {},
 ) {
   const rows = options.rows ?? ROWS;
   const store = emptyReadAlongPairsStore();
@@ -50,7 +56,14 @@ function setup(
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
   const libraries = { findEditableLibraryIds: vi.fn(() => Promise.resolve(options.editable ?? [14])) };
   const proposals = fakeProposalsRepository(options.proposals);
-  const service = new ReadAloudPairListService(pairs.repo as never, index as never, files as never, books as never, libraries as never, proposals as never);
+  const service = new ReadAloudPairListService(
+    pairs.repo as never,
+    index as never,
+    files as never,
+    books as never,
+    libraries as never,
+    proposals as never,
+  );
   return { service, pairs, index, files, books, libraries, proposals };
 }
 

@@ -20,7 +20,9 @@ export function useRelinkDecision() {
     try {
       if (accept) {
         await acceptRelink(proposal.audiobookBookId, proposal.toEbookBookId)
-        toast.success(t('tools.readAlong.toast.relinked', { title: proposal.toTitle ?? t('tools.readAlong.sheet.ebookNumber', { id: proposal.toEbookBookId }) }))
+        toast.success(
+          t('tools.readAlong.toast.relinked', { title: proposal.toTitle ?? t('tools.readAlong.sheet.ebookNumber', { id: proposal.toEbookBookId }) }),
+        )
       } else {
         await dismissRelink(proposal.audiobookBookId, proposal.toEbookBookId)
         toast.success(t('tools.readAlong.toast.relinkDismissed'))

@@ -155,7 +155,11 @@ describe('ReadAloudPairsRepository.inspectPairs', () => {
     const lost = { ...entry, ebookBookId: 2700, ebookFileId: 12000, fileHash: 'hash-gone' };
     selectResults.push([file({ id: 11728, bookId: 3757 }), file({ id: 12218, bookId: 2699 })]);
     executeResults.push(
-      [hashRow(11728, 3757, 17), { ...hashRow(31000, 2614, 16), file_hash: 'hash-refresh' }, { ...hashRow(32000, 2801, 16), file_hash: 'hash-other' }],
+      [
+        hashRow(11728, 3757, 17),
+        { ...hashRow(31000, 2614, 16), file_hash: 'hash-refresh' },
+        { ...hashRow(32000, 2801, 16), file_hash: 'hash-other' },
+      ],
       [origin(null, 3757), { id: 2616, library_id: 16, merged_into: null }, { id: 2700, library_id: 16, merged_into: null }],
     );
     const inspections = await repo.inspectPairs([

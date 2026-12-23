@@ -4,7 +4,13 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { ReadAlongRelinkProposalRow } from '../../db/schema';
 import type { BookService } from '../book/book.service';
 import type { ReadAlongMatchIndex } from './read-aloud-match-index';
-import { dismissReadAlongCandidate, emptyReadAlongPairsStore, setReadAlongPair, type ReadAlongPairEntry, type ReadAlongPairsStore } from './read-aloud-pairs-store';
+import {
+  dismissReadAlongCandidate,
+  emptyReadAlongPairsStore,
+  setReadAlongPair,
+  type ReadAlongPairEntry,
+  type ReadAlongPairsStore,
+} from './read-aloud-pairs-store';
 import type { ReadAloudPairsRepository, ReadAlongPairInspection } from './read-aloud-pairs.repository';
 import type { ReadAlongRelinkProposalsRepository } from './read-along-relink-proposals.repository';
 import { ReadAlongRelinkService } from './read-along-relink.service';
@@ -41,7 +47,12 @@ const relinkTo = (id: number, bookId: number): ReadAlongPairInspection => ({
 });
 
 function setup(
-  options: { row?: ReadAlongRelinkProposalRow | null; inspection?: ReadAlongPairInspection; pair?: ReadAlongPairEntry | null; outputs?: unknown[] } = {},
+  options: {
+    row?: ReadAlongRelinkProposalRow | null;
+    inspection?: ReadAlongPairInspection;
+    pair?: ReadAlongPairEntry | null;
+    outputs?: unknown[];
+  } = {},
 ) {
   const state = { store: emptyReadAlongPairsStore() as ReadAlongPairsStore, writes: 0 };
   if (options.pair !== null) setReadAlongPair(state.store, 10, options.pair ?? paired);
@@ -118,7 +129,10 @@ describe('ReadAlongRelinkService.accept', () => {
     await service.accept(10, { toEbookBookId: 3757 }, user);
     expect(books.verifyBookAccess).toHaveBeenCalledWith(2614, user);
 
-    const merged = setup({ row: proposal({ reason: 'same_file' }), inspection: { ...relinkTo(11728, 3757), reason: 'merged' } as ReadAlongPairInspection });
+    const merged = setup({
+      row: proposal({ reason: 'same_file' }),
+      inspection: { ...relinkTo(11728, 3757), reason: 'merged' } as ReadAlongPairInspection,
+    });
     await merged.service.accept(10, { toEbookBookId: 3757 }, user);
     expect(merged.books.verifyBookAccess).not.toHaveBeenCalledWith(2614, user);
   });

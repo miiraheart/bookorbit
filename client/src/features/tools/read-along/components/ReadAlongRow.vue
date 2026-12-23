@@ -84,83 +84,83 @@ function handleDismissRelink(proposal: ReadAlongRelinkProposal): void {
 <template>
   <li class="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0" :data-book-id="audiobook.bookId">
     <div class="flex flex-col gap-2 md:flex-row md:items-center">
-    <div class="flex min-w-0 flex-1 items-start gap-2.5">
-      <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div class="min-w-0 space-y-1">
-        <RouterLink
-          :to="{ name: 'book-detail', params: { bookId: audiobook.bookId } }"
-          class="block truncate text-sm font-semibold hover:underline"
-          dir="auto"
-        >
-          {{ audiobook.title }}
-        </RouterLink>
-        <p class="truncate text-xs text-muted-foreground" dir="auto">{{ meta }}</p>
-        <div class="flex flex-wrap items-center gap-1">
-          <ReadAlongChip kind="status" :value="row.status" />
-          <ReadAlongChip v-if="!paired && best" kind="tier" :value="best.tier" />
-          <template v-if="!paired && best">
-            <ReadAlongChip v-for="flag in best.flags" :key="flag" kind="flag" :value="flag" />
-          </template>
-          <span
-            v-if="row.readAlong"
-            class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pill-success)]"
-            data-testid="read-along-ready"
+      <div class="flex min-w-0 flex-1 items-start gap-2.5">
+        <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div class="min-w-0 space-y-1">
+          <RouterLink
+            :to="{ name: 'book-detail', params: { bookId: audiobook.bookId } }"
+            class="block truncate text-sm font-semibold hover:underline"
+            dir="auto"
           >
-            <BookOpenCheck class="size-3.5" aria-hidden="true" />{{ t('tools.readAlong.row.ready') }}
-          </span>
-          <span v-if="row.readAlong?.stale" class="text-[11px] text-[var(--pill-warning)]" data-testid="read-along-stale">
-            {{ t('tools.readAlong.row.stale') }}
-          </span>
+            {{ audiobook.title }}
+          </RouterLink>
+          <p class="truncate text-xs text-muted-foreground" dir="auto">{{ meta }}</p>
+          <div class="flex flex-wrap items-center gap-1">
+            <ReadAlongChip kind="status" :value="row.status" />
+            <ReadAlongChip v-if="!paired && best" kind="tier" :value="best.tier" />
+            <template v-if="!paired && best">
+              <ReadAlongChip v-for="flag in best.flags" :key="flag" kind="flag" :value="flag" />
+            </template>
+            <span
+              v-if="row.readAlong"
+              class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pill-success)]"
+              data-testid="read-along-ready"
+            >
+              <BookOpenCheck class="size-3.5" aria-hidden="true" />{{ t('tools.readAlong.row.ready') }}
+            </span>
+            <span v-if="row.readAlong?.stale" class="text-[11px] text-[var(--pill-warning)]" data-testid="read-along-stale">
+              {{ t('tools.readAlong.row.stale') }}
+            </span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="min-w-0 text-xs md:w-[30%]" data-testid="read-along-candidate">
-      <template v-if="!paired && bestLine">
-        <p class="truncate text-foreground" dir="auto">{{ bestLine }}</p>
-        <p class="truncate text-muted-foreground">
-          {{ best!.reasons.map((reason) => t(`tools.readAlong.reason.${reason}`)).join(' · ') }}
-          <template v-if="row.candidateCount > 1">· {{ t('tools.readAlong.row.moreCandidates', { count: row.candidateCount - 1 }) }}</template>
+      <div class="min-w-0 text-xs md:w-[30%]" data-testid="read-along-candidate">
+        <template v-if="!paired && bestLine">
+          <p class="truncate text-foreground" dir="auto">{{ bestLine }}</p>
+          <p class="truncate text-muted-foreground">
+            {{ best!.reasons.map((reason) => t(`tools.readAlong.reason.${reason}`)).join(' · ') }}
+            <template v-if="row.candidateCount > 1">· {{ t('tools.readAlong.row.moreCandidates', { count: row.candidateCount - 1 }) }}</template>
+          </p>
+        </template>
+        <p v-else-if="!row.pair && paired" class="truncate text-foreground" data-testid="read-along-paired-hidden">
+          {{ t('tools.readAlong.row.pairedWith', { title: t('tools.readAlong.sheet.hiddenEbook') }) }}
         </p>
-      </template>
-      <p v-else-if="!row.pair && paired" class="truncate text-foreground" data-testid="read-along-paired-hidden">
-        {{ t('tools.readAlong.row.pairedWith', { title: t('tools.readAlong.sheet.hiddenEbook') }) }}
-      </p>
-      <RouterLink
-        v-else-if="row.pair"
-        :to="{ name: 'book-detail', params: { bookId: row.pair.ebookBookId } }"
-        class="block truncate text-foreground hover:underline"
-        dir="auto"
-        data-testid="read-along-paired-ebook"
-        >{{ t('tools.readAlong.row.pairedWith', { title: pairedTitle }) }}</RouterLink
-      >
-      <p v-else class="text-muted-foreground">{{ t('tools.readAlong.row.noCandidate') }}</p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-1.5 md:justify-end">
-      <Button v-if="canQuickPair" size="sm" :disabled="busy" data-testid="read-along-pair" @click="handlePair">
-        <Link2 aria-hidden="true" />{{ t('tools.readAlong.actions.pair') }}
-      </Button>
-      <Button v-if="row.canEdit" size="sm" variant="outline" :disabled="busy" data-testid="read-along-choose" @click="handleChoose">
-        {{ paired || row.status === 'needs_attention' ? t('tools.readAlong.actions.change') : t('tools.readAlong.actions.choose') }}
-      </Button>
-      <Button v-if="row.canEdit && paired" size="sm" variant="ghost" :disabled="busy" data-testid="read-along-unpair" @click="handleUnpair">
-        {{ t('tools.readAlong.actions.unpair') }}
-      </Button>
-      <Button v-if="!row.activeJobId" size="sm" variant="ghost" :disabled="busy || creating" data-testid="read-along-create" @click="handleCreate">
-        <Loader2 v-if="creating" class="animate-spin" aria-hidden="true" />
-        <Sparkles v-else aria-hidden="true" />
-        {{ row.readAlong?.stale ? t('tools.readAlong.actions.regenerate') : t('tools.readAlong.actions.create') }}
-      </Button>
-      <Button v-else as-child size="sm" variant="ghost">
-        <RouterLink :to="filesLink" data-testid="read-along-job">{{ t('tools.readAlong.actions.viewJob') }}</RouterLink>
-      </Button>
-      <Button v-if="readerLink" as-child size="sm" variant="ghost">
-        <RouterLink :to="readerLink" data-testid="read-along-open"
-          ><Headphones aria-hidden="true" />{{ t('tools.readAlong.actions.open') }}</RouterLink
+        <RouterLink
+          v-else-if="row.pair"
+          :to="{ name: 'book-detail', params: { bookId: row.pair.ebookBookId } }"
+          class="block truncate text-foreground hover:underline"
+          dir="auto"
+          data-testid="read-along-paired-ebook"
+          >{{ t('tools.readAlong.row.pairedWith', { title: pairedTitle }) }}</RouterLink
         >
-      </Button>
-    </div>
+        <p v-else class="text-muted-foreground">{{ t('tools.readAlong.row.noCandidate') }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 md:justify-end">
+        <Button v-if="canQuickPair" size="sm" :disabled="busy" data-testid="read-along-pair" @click="handlePair">
+          <Link2 aria-hidden="true" />{{ t('tools.readAlong.actions.pair') }}
+        </Button>
+        <Button v-if="row.canEdit" size="sm" variant="outline" :disabled="busy" data-testid="read-along-choose" @click="handleChoose">
+          {{ paired || row.status === 'needs_attention' ? t('tools.readAlong.actions.change') : t('tools.readAlong.actions.choose') }}
+        </Button>
+        <Button v-if="row.canEdit && paired" size="sm" variant="ghost" :disabled="busy" data-testid="read-along-unpair" @click="handleUnpair">
+          {{ t('tools.readAlong.actions.unpair') }}
+        </Button>
+        <Button v-if="!row.activeJobId" size="sm" variant="ghost" :disabled="busy || creating" data-testid="read-along-create" @click="handleCreate">
+          <Loader2 v-if="creating" class="animate-spin" aria-hidden="true" />
+          <Sparkles v-else aria-hidden="true" />
+          {{ row.readAlong?.stale ? t('tools.readAlong.actions.regenerate') : t('tools.readAlong.actions.create') }}
+        </Button>
+        <Button v-else as-child size="sm" variant="ghost">
+          <RouterLink :to="filesLink" data-testid="read-along-job">{{ t('tools.readAlong.actions.viewJob') }}</RouterLink>
+        </Button>
+        <Button v-if="readerLink" as-child size="sm" variant="ghost">
+          <RouterLink :to="readerLink" data-testid="read-along-open"
+            ><Headphones aria-hidden="true" />{{ t('tools.readAlong.actions.open') }}</RouterLink
+          >
+        </Button>
+      </div>
     </div>
     <RelinkProposalNotice
       v-if="row.relink"

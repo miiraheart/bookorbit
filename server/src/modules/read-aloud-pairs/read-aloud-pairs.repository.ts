@@ -229,12 +229,25 @@ export class ReadAloudPairsRepository {
   ): Promise<Map<number, ReadAlongPairInspection>> {
     const inspections = new Map<number, ReadAlongPairInspection>();
     if (entries.length === 0) return inspections;
-    const files = new Map((await this.findFiles(entries.map(([, entry]) => entry.ebookFileId), runner)).map((file) => [file.id, file]));
+    const files = new Map(
+      (
+        await this.findFiles(
+          entries.map(([, entry]) => entry.ebookFileId),
+          runner,
+        )
+      ).map((file) => [file.id, file]),
+    );
     const stale = entries.filter(([, entry]) => !isPairableEpubFile(files.get(entry.ebookFileId), entry.ebookBookId));
     const hashed = stale.filter(([, entry]) => Boolean(entry.fileHash));
     const [hashRows, origins] = await Promise.all([
-      this.findEpubFilesByHash(hashed.map(([, entry]) => entry.fileHash!), runner),
-      this.findOrigins(hashed.map(([, entry]) => entry.ebookBookId), runner),
+      this.findEpubFilesByHash(
+        hashed.map(([, entry]) => entry.fileHash!),
+        runner,
+      ),
+      this.findOrigins(
+        hashed.map(([, entry]) => entry.ebookBookId),
+        runner,
+      ),
     ]);
     const staleIds = new Set(stale.map(([id]) => id));
     for (const [id, entry] of entries) {

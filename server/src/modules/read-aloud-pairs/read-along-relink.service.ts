@@ -38,13 +38,17 @@ export class ReadAlongRelinkService {
   async accept(bookId: number, dto: RelinkDecisionRequest, user: RequestUser): Promise<RelinkAcceptResponse> {
     const startedAt = Date.now();
     await this.verifyAccess(bookId, dto.toEbookBookId, user);
-    this.logger.log(`[read_along.relink_accept] [start] bookId=${bookId} toEbookBookId=${dto.toEbookBookId} userId=${user.id} - accepting a proposed pair move`);
+    this.logger.log(
+      `[read_along.relink_accept] [start] bookId=${bookId} toEbookBookId=${dto.toEbookBookId} userId=${user.id} - accepting a proposed pair move`,
+    );
     try {
       const { entry, from } = await this.pairs.update(async (store, tx) => {
         const [proposal] = await this.proposals.findFor([bookId], tx);
         const current = store.pairs[String(bookId)];
-        if (!proposal || proposal.status !== 'pending' || proposal.toEbookBookId !== dto.toEbookBookId || !current) throw new ConflictException(CHANGED);
-        if (current.ebookBookId !== proposal.fromEbookBookId || current.ebookFileId !== proposal.fromEbookFileId) throw new ConflictException(CHANGED);
+        if (!proposal || proposal.status !== 'pending' || proposal.toEbookBookId !== dto.toEbookBookId || !current)
+          throw new ConflictException(CHANGED);
+        if (current.ebookBookId !== proposal.fromEbookBookId || current.ebookFileId !== proposal.fromEbookFileId)
+          throw new ConflictException(CHANGED);
         const inspection = (await this.pairs.inspectPairs([[bookId, current]], tx)).get(bookId);
         if (inspection?.kind !== 'relink' || inspection.file.id !== proposal.toEbookFileId || inspection.file.bookId !== proposal.toEbookBookId) {
           throw new ConflictException(CHANGED);

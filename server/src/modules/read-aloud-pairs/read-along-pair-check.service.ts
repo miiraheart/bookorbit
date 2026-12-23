@@ -67,7 +67,14 @@ export class ReadAlongPairCheckService {
     counts: ReadAlongPairCheckCounts,
   ): Promise<void> {
     return this.pairs.update(async (current, tx) => {
-      const held = new Map((await this.proposals.findFor(batch.map(([id]) => id), tx)).map((row) => [row.audiobookBookId, row.status]));
+      const held = new Map(
+        (
+          await this.proposals.findFor(
+            batch.map(([id]) => id),
+            tx,
+          )
+        ).map((row) => [row.audiobookBookId, row.status]),
+      );
       const clear: number[] = [];
       for (const [id, seen] of batch) {
         const inspection = inspections.get(id);

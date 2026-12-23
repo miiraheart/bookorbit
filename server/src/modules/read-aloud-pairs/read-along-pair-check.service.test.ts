@@ -15,9 +15,20 @@ const entry = (ebookBookId: number, ebookFileId: number): ReadAlongPairEntry => 
   source: 'manual',
   language: 'fr',
 });
-const file = (id: number, bookId: number): ReadAlongPairFileRow => ({ id, bookId, format: 'epub', role: 'content', fileHash: 'h', mediaOverlayAvailable: false });
+const file = (id: number, bookId: number): ReadAlongPairFileRow => ({
+  id,
+  bookId,
+  format: 'epub',
+  role: 'content',
+  fileHash: 'h',
+  mediaOverlayAvailable: false,
+});
 
-function setup(pairs: Record<number, ReadAlongPairEntry>, inspect: (id: number) => ReadAlongPairInspection, held: Partial<ReadAlongRelinkProposalRow>[] = []) {
+function setup(
+  pairs: Record<number, ReadAlongPairEntry>,
+  inspect: (id: number) => ReadAlongPairInspection,
+  held: Partial<ReadAlongRelinkProposalRow>[] = [],
+) {
   const state = { store: emptyReadAlongPairsStore() as ReadAlongPairsStore, writes: 0 };
   for (const [id, value] of Object.entries(pairs)) setReadAlongPair(state.store, Number(id), value);
   const tx = { tx: true };
@@ -42,7 +53,10 @@ function setup(pairs: Record<number, ReadAlongPairEntry>, inspect: (id: number) 
     deleteFor: vi.fn((ids: readonly number[]) => Promise.resolve(ids.length)),
     deleteOrphans: vi.fn(() => Promise.resolve(2)),
   };
-  const service = new ReadAlongPairCheckService(repo as unknown as ReadAloudPairsRepository, proposals as unknown as ReadAlongRelinkProposalsRepository);
+  const service = new ReadAlongPairCheckService(
+    repo as unknown as ReadAloudPairsRepository,
+    proposals as unknown as ReadAlongRelinkProposalsRepository,
+  );
   return { service, state, repo, proposals, tx, before };
 }
 

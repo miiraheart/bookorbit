@@ -96,13 +96,11 @@ export class ReadAloudPairListService {
     const pageSize = query.pageSize ?? 50;
     const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
     const proposals = await this.proposalsById(shown.map(({ audio }) => audio.bookId));
-    const items = shown.map(
-      ({ audio, row, stored }): ReadAlongRow => ({
-        ...row,
-        canEdit: editableIds.has(audio.libraryId),
-        relink: relinkFor(view, proposals.get(audio.bookId), stored?.pair ?? null, stored?.state),
-      }),
-    );
+    const items = shown.map(({ audio, row, stored }): ReadAlongRow => ({
+      ...row,
+      canEdit: editableIds.has(audio.libraryId),
+      relink: relinkFor(view, proposals.get(audio.bookId), stored?.pair ?? null, stored?.state),
+    }));
     return { items, total: filtered.length, summary };
   }
 
