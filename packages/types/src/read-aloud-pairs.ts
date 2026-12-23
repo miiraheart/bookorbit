@@ -46,6 +46,30 @@ export type ReadAlongPair = {
   pairedBy: number | null;
 };
 
+/** Why a paired ebook's file is proposed in another record: that record was merged into it, or it holds the same file. */
+export type ReadAlongRelinkReason = "merged" | "same_file";
+
+export type ReadAlongRelinkStatus = "pending" | "dismissed";
+
+/**
+ * The paired ebook's file, found again in another book record. Nothing moves until a person
+ * accepts; until then the pair needs attention.
+ */
+export type ReadAlongRelinkProposal = {
+  audiobookBookId: number;
+  fromEbookBookId: number;
+  toEbookBookId: number;
+  toEbookFileId: number;
+  toTitle: string;
+  toLibraryName: string | null;
+  reason: ReadAlongRelinkReason;
+  createdAt: string;
+};
+
+export type RelinkDecisionRequest = { toEbookBookId: number };
+
+export type RelinkAcceptResponse = { pair: ReadAlongPair };
+
 export type ReadAlongPairStatus = "paired" | "needs_attention" | "suggested" | "ambiguous" | "flagged" | "none";
 
 export type ReadAlongRow = {
@@ -68,6 +92,8 @@ export type ReadAlongRow = {
   pairHidden?: boolean;
   /** Whether this user may edit the audiobook's library, which pairing, changing and unpairing need. */
   canEdit: boolean;
+  /** A pending move of the pair to another record holding its file, shown only when this user may open both ebooks. */
+  relink?: ReadAlongRelinkProposal | null;
 };
 
 export type ReadAlongListSummary = Record<ReadAlongPairStatus, number> & { readAlongReady: number };
@@ -93,6 +119,10 @@ export type ReadAlongCandidatesResponse = {
   /** The language the pair would store if Auto were chosen for its current ebook; null without a pair. */
   pairAutoLanguage: string | null;
   candidates: ReadAlongCandidate[];
+  /** A pending move of the pair to another record holding its file, shown only when this user may open both ebooks. */
+  relink: ReadAlongRelinkProposal | null;
+  /** Whether this user may edit the audiobook's library, which pairing and answering a proposed move need. */
+  canEdit: boolean;
   /** Ebook records dismissed for this audiobook. Their candidates are listed only when asked for. */
   dismissedEbookBookIds: number[];
   dismissed: ReadAlongCandidate[];

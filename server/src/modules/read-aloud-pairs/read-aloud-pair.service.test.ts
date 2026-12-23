@@ -3,7 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { buildReadAlongCorpus, ReadAlongIndexView } from './read-aloud-match-index';
 import type { ReadAlongBookFile, ReadAlongOutputFile } from './read-aloud-match-index.repository';
 import { ReadAloudPairService } from './read-aloud-pair.service';
-import { audioFile, CORPUS, DELETER, EDITOR, epubFile, fakePairsRepository } from './read-aloud-pairs.fixtures';
+import { audioFile, CORPUS, DELETER, EDITOR, epubFile, fakePairsRepository, fakeProposalsRepository } from './read-aloud-pairs.fixtures';
 import { emptyReadAlongPairsStore, type ReadAlongPairEntry } from './read-aloud-pairs-store';
 
 const circeEntry: ReadAlongPairEntry = {
@@ -35,9 +35,20 @@ function setup(
   };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
   const builds = { buildIfAutomatic: vi.fn(() => Promise.resolve()) };
-  const service = new ReadAloudPairService(pairs.repo as never, index as never, files as never, books as never, builds as never);
-  return { service, pairs, files, index, books, builds };
+  const proposals = fakeProposalsRepository();
+  const service = new ReadAloudPairService(pairs.repo as never, index as never, files as never, books as never, builds as never, proposals as never);
+  return { service, pairs, files, index, books, builds, proposals };
 }
+
+describe('proposed pair moves on pair writes', () => {
+  it('drops the proposed move of an audiobook that is paired or unpaired by hand', async () => {
+    const { service, proposals } = setup({ pairs: { 2238: { ebookBookId: 2614, ebookFileId: 11728, fileHash: 'h', pairedAt: '2026-11-26T10:00:00.000Z', pairedBy: 1 } } });
+    await service.pair(2238, { ebookBookId: 2712, ebookFileId: 27120 }, EDITOR);
+    expect(proposals.deleteFor).toHaveBeenLastCalledWith([2238], undefined);
+    await service.unpair(2238, EDITOR);
+    expect(proposals.deleteFor).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('ReadAloudPairService.pair', () => {
   it('offers a new pair to the automatic read-along build', async () => {

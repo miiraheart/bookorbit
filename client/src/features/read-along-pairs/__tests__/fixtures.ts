@@ -1,4 +1,4 @@
-import type { ReadAlongCandidate, ReadAlongCandidatesResponse, ReadAlongPair, ReadAlongRow } from '@bookorbit/types'
+import type { ReadAlongCandidate, ReadAlongCandidatesResponse, ReadAlongPair, ReadAlongRelinkProposal, ReadAlongRow } from '@bookorbit/types'
 
 export function candidate(overrides: Partial<ReadAlongCandidate> = {}): ReadAlongCandidate {
   return {
@@ -38,7 +38,17 @@ export function pair(overrides: Partial<ReadAlongPair> = {}): ReadAlongPair {
 }
 
 export function candidates(overrides: Partial<ReadAlongCandidatesResponse> = {}): ReadAlongCandidatesResponse {
-  return { pair: null, pairState: null, pairAutoLanguage: null, candidates: [candidate()], dismissedEbookBookIds: [], dismissed: [], ...overrides }
+  return {
+    pair: null,
+    pairState: null,
+    pairAutoLanguage: null,
+    candidates: [candidate()],
+    relink: null,
+    canEdit: true,
+    dismissedEbookBookIds: [],
+    dismissed: [],
+    ...overrides,
+  }
 }
 
 export function row(overrides: Partial<ReadAlongRow> = {}): ReadAlongRow {
@@ -58,6 +68,20 @@ export function row(overrides: Partial<ReadAlongRow> = {}): ReadAlongRow {
     readAlong: null,
     activeJobId: null,
     canEdit: true,
+    ...overrides,
+  }
+}
+
+export function relink(overrides: Partial<ReadAlongRelinkProposal> = {}): ReadAlongRelinkProposal {
+  return {
+    audiobookBookId: 2238,
+    fromEbookBookId: 2614,
+    toEbookBookId: 3757,
+    toEbookFileId: 40000,
+    toTitle: 'Circe',
+    toLibraryName: 'English ebooks',
+    reason: 'same_file',
+    createdAt: '2026-12-20T10:00:00.000Z',
     ...overrides,
   }
 }

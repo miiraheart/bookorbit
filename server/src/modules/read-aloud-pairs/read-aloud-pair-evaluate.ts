@@ -6,8 +6,8 @@ import { readAlongStatus } from './read-aloud-match-score';
 import { dismissedFor, suggestedFor } from './read-aloud-pairs-store';
 import type { ReadAloudPairsRepository, ResolvedReadAlongPair } from './read-aloud-pairs.repository';
 
-/** A row before it is read for one user: whether that user may edit it is added by the list. */
-export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: Omit<ReadAlongRow, 'canEdit'> };
+/** A row before it is read for one user: whether that user may edit it is added by the list. `stored` is the pair before it is hidden from the user. */
+export type EvaluatedReadAlong = { audio: ReadAlongIndexedAudio; row: Omit<ReadAlongRow, 'canEdit'>; stored?: ResolvedReadAlongPair };
 
 type EvaluatePairs = Pick<ReadAloudPairsRepository, 'read' | 'resolvePairs'>;
 type EvaluateFiles = Pick<ReadAloudMatchIndexRepository, 'findReadAlongOutputs' | 'findActiveJobIds'>;
@@ -40,6 +40,7 @@ export async function evaluateReadAlong(
     const pair = visiblePair(view, resolvedPair?.pair);
     return {
       audio: book,
+      stored: resolvedPair,
       row: {
         audiobook: {
           bookId: book.bookId,

@@ -21,6 +21,9 @@ import { evaluateReadAlong, visiblePair, type EvaluatedReadAlong } from './read-
 import { buildPairEntry, isPlainEpubContent, pairLanguage } from './read-aloud-pair.service';
 import { dismissedFor, setReadAlongPair, suggestedFor, type ReadAlongPairsStore } from './read-aloud-pairs-store';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
+import { ReadAlongRelinkProposalsRepository } from './read-along-relink-proposals.repository';
+import { relinkFor } from './read-along-relink-view';
+import type { ReadAlongRelinkProposalRow } from '../../db/schema';
 
 export type ListReadAlongQuery = {
   status?: ReadAlongPairStatus;
@@ -64,6 +67,7 @@ export class ReadAloudPairListService {
     private readonly files: ReadAloudMatchIndexRepository,
     private readonly books: BookService,
     private readonly libraries: LibraryService,
+    private readonly proposals: ReadAlongRelinkProposalsRepository,
   ) {}
 
   async list(query: ListReadAlongQuery, user: RequestUser): Promise<ReadAlongListResponse> {
@@ -81,25 +85,33 @@ export class ReadAloudPairListService {
       if (row.readAlong) summary.readAlongReady += 1;
     }
     const filtered = evaluated
-      .map(({ audio, row }): ReadAlongRow => ({ ...row, canEdit: editableIds.has(audio.libraryId) }))
-      .filter((row) => (!query.status || row.status === query.status) && (!query.tier || row.best?.tier === query.tier))
+      .filter(({ row }) => (!query.status || row.status === query.status) && (!query.tier || row.best?.tier === query.tier))
       .sort(
         (a, b) =>
-          STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
-          a.audiobook.title.localeCompare(b.audiobook.title) ||
-          a.audiobook.bookId - b.audiobook.bookId,
+          STATUS_ORDER[a.row.status] - STATUS_ORDER[b.row.status] ||
+          a.row.audiobook.title.localeCompare(b.row.audiobook.title) ||
+          a.row.audiobook.bookId - b.row.audiobook.bookId,
       );
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 50;
-    return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, summary };
+    const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
+    const proposals = await this.proposalsById(shown.map(({ audio }) => audio.bookId));
+    const items = shown.map(
+      ({ audio, row, stored }): ReadAlongRow => ({
+        ...row,
+        canEdit: editableIds.has(audio.libraryId),
+        relink: relinkFor(view, proposals.get(audio.bookId), stored?.pair ?? null, stored?.state),
+      }),
+    );
+    return { items, total: filtered.length, summary };
   }
 
   async candidates(bookId: number, options: { q?: string; showDismissed?: boolean }, user: RequestUser): Promise<ReadAlongCandidatesResponse> {
     await this.books.verifyBookAccess(bookId, user);
-    const view = await this.index.forUser(user);
+    const [view, editable] = await Promise.all([this.index.forUser(user), this.libraries.findEditableLibraryIds(user)]);
     const audio = view.findAudio(bookId);
     if (!audio) throw new BadRequestException('This book has no audiobook file');
-    const [store, [resolved]] = await Promise.all([this.pairs.read(), this.pairs.resolvePairs([bookId])]);
+    const [store, [resolved], proposals] = await Promise.all([this.pairs.read(), this.pairs.resolvePairs([bookId]), this.proposalsById([bookId])]);
     const dismissed = dismissedFor(store, bookId);
     const pair = visiblePair(view, resolved?.pair);
 
@@ -113,6 +125,8 @@ export class ReadAloudPairListService {
       pairState: resolved?.state ?? null,
       pairAutoLanguage: pair ? pairLanguage(view, bookId, pair.ebookBookId, null) : null,
       candidates,
+      relink: relinkFor(view, proposals.get(bookId), resolved?.pair ?? null, resolved?.state),
+      canEdit: editable.includes(audio.libraryId),
       dismissedEbookBookIds: dismissed.filter((id) => view.isVisible(id)),
       dismissed: options.showDismissed ? view.scoreDismissed(audio, dismissed) : [],
     };
@@ -177,6 +191,10 @@ export class ReadAloudPairListService {
         return { bookId: audio.bookId, title: audio.title, readAlongFileId: fromPair ? latest.fileId : null };
       }),
     };
+  }
+
+  private async proposalsById(audiobookBookIds: readonly number[]): Promise<Map<number, ReadAlongRelinkProposalRow>> {
+    return new Map((await this.proposals.findFor(audiobookBookIds)).map((row) => [row.audiobookBookId, row]));
   }
 
   private evaluate(view: ReadAlongIndexView, audio: readonly ReadAlongIndexedAudio[]): Promise<EvaluatedReadAlong[]> {

@@ -2,15 +2,23 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AudioLines, BookOpenCheck, Headphones, Link2, Loader2, Sparkles } from '@lucide/vue'
-import type { ReadAlongRow } from '@bookorbit/types'
+import type { ReadAlongRelinkProposal, ReadAlongRow } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { formatLanguageName } from '@/i18n/formatters'
 import { formatReadAloudDuration } from '@/features/read-aloud/lib/read-aloud'
 import ReadAlongChip from '@/features/read-along-pairs/components/ReadAlongChip.vue'
+import RelinkProposalNotice from '@/features/read-along-pairs/components/RelinkProposalNotice.vue'
 
 const props = defineProps<{ row: ReadAlongRow; busy?: boolean; creating?: boolean }>()
-const emit = defineEmits<{ pair: [row: ReadAlongRow]; choose: [row: ReadAlongRow]; unpair: [row: ReadAlongRow]; create: [row: ReadAlongRow] }>()
+const emit = defineEmits<{
+  pair: [row: ReadAlongRow]
+  choose: [row: ReadAlongRow]
+  unpair: [row: ReadAlongRow]
+  create: [row: ReadAlongRow]
+  acceptRelink: [proposal: ReadAlongRelinkProposal]
+  dismissRelink: [proposal: ReadAlongRelinkProposal]
+}>()
 
 const { t } = useI18n()
 
@@ -63,10 +71,19 @@ function handleUnpair(): void {
 function handleCreate(): void {
   emit('create', props.row)
 }
+
+function handleAcceptRelink(proposal: ReadAlongRelinkProposal): void {
+  emit('acceptRelink', proposal)
+}
+
+function handleDismissRelink(proposal: ReadAlongRelinkProposal): void {
+  emit('dismissRelink', proposal)
+}
 </script>
 
 <template>
-  <li class="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0 md:flex-row md:items-center" :data-book-id="audiobook.bookId">
+  <li class="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0" :data-book-id="audiobook.bookId">
+    <div class="flex flex-col gap-2 md:flex-row md:items-center">
     <div class="flex min-w-0 flex-1 items-start gap-2.5">
       <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div class="min-w-0 space-y-1">
@@ -144,5 +161,14 @@ function handleCreate(): void {
         >
       </Button>
     </div>
+    </div>
+    <RelinkProposalNotice
+      v-if="row.relink"
+      :proposal="row.relink"
+      :can-edit="row.canEdit"
+      :busy="busy"
+      @accept="handleAcceptRelink"
+      @dismiss="handleDismissRelink"
+    />
   </li>
 </template>

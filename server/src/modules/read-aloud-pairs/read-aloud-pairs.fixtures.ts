@@ -1,6 +1,7 @@
 import { Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import type { ReadAlongRelinkProposalRow } from '../../db/schema';
 import type { ReadAlongBookFile, ReadAlongCorpusRow } from './read-aloud-match-index.repository';
 import {
   emptyReadAlongPairsStore,
@@ -79,9 +80,16 @@ export function audioFile(id: number, bookId: number): ReadAlongBookFile {
   return { id, bookId, format: 'm4b', role: 'content', fileHash: `hash-${id}`, mediaOverlayAvailable: false };
 }
 
-/** The pairs repository over one in-memory store; resolvePairs reports every stored pair as ok. */
+/** The pairs repository over one in-memory store; resolvePairs reports every stored pair as ok, except those in `state.attention`. */
 export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlongPairsStore()) {
-  const state = { store: initial, writes: 0, actors: [] as (number | null)[], fates: new Map<number, AudiobookRecordFate>() };
+  const state = {
+    store: initial,
+    writes: 0,
+    actors: [] as (number | null)[],
+    fates: new Map<number, AudiobookRecordFate>(),
+    /** Audiobooks whose stored pair resolves as needing attention. */
+    attention: new Set<number>(),
+  };
   const clone = () => JSON.parse(JSON.stringify(state.store)) as ReadAlongPairsStore;
   return {
     state,
@@ -109,8 +117,42 @@ export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlon
         Promise.resolve(
           Object.entries(state.store.pairs)
             .filter(([id]) => !ids || ids.includes(Number(id)))
-            .map(([id, entry]) => ({ pair: toReadAlongPair(Number(id), entry), state: 'ok' as const, repaired: false })),
+            .map(([id, entry]) => ({
+              pair: toReadAlongPair(Number(id), entry),
+              state: state.attention.has(Number(id)) ? ('needs_attention' as const) : ('ok' as const),
+              repaired: false,
+            })),
         ),
     },
+  };
+}
+
+/** The proposed moves of pairs, in memory. */
+export function fakeProposalsRepository(rows: ReadAlongRelinkProposalRow[] = []) {
+  return {
+    rows,
+    findFor: vi.fn((ids: readonly number[]) => Promise.resolve(rows.filter((row) => ids.includes(row.audiobookBookId)))),
+    deleteFor: vi.fn((ids: readonly number[]) => Promise.resolve(ids.length)),
+    put: vi.fn(() => Promise.resolve('created' as const)),
+    dismiss: vi.fn(() => Promise.resolve(true)),
+    deleteOrphans: vi.fn(() => Promise.resolve(0)),
+  };
+}
+
+export function relinkProposalRow(overrides: Partial<ReadAlongRelinkProposalRow> = {}): ReadAlongRelinkProposalRow {
+  return {
+    audiobookBookId: 2254,
+    fromEbookBookId: 2699,
+    fromEbookFileId: 26990,
+    ebookFileHash: 'hash-26990',
+    toEbookBookId: 2614,
+    toEbookFileId: 11728,
+    reason: 'same_file',
+    status: 'pending',
+    runId: 1,
+    createdAt: new Date('2026-12-20T10:00:00.000Z'),
+    decidedBy: null,
+    decidedAt: null,
+    ...overrides,
   };
 }

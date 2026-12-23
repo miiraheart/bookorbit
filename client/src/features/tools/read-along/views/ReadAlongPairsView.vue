@@ -5,7 +5,13 @@ import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { AlertCircle, CheckCheck, FolderTree, Headphones, Loader2, Search } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import { Permission, type ReadAlongPairStatus, type ReadAlongRow as ReadAlongRowData, type UnpairEbookResponse } from '@bookorbit/types'
+import {
+  Permission,
+  type ReadAlongPairStatus,
+  type ReadAlongRelinkProposal,
+  type ReadAlongRow as ReadAlongRowData,
+  type UnpairEbookResponse,
+} from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -20,6 +26,7 @@ import PairEbookSheet from '@/features/read-along-pairs/components/PairEbookShee
 import ReadAlongCreateLauncher from '@/features/read-along-pairs/components/ReadAlongCreateLauncher.vue'
 import UnpairReadAlongOffer from '@/features/read-along-pairs/components/UnpairReadAlongOffer.vue'
 import { useReadAlongList } from '@/features/read-along-pairs/composables/useReadAlongList'
+import { useRelinkDecision } from '@/features/read-along-pairs/composables/useRelinkDecision'
 import ReadAlongRow from '../components/ReadAlongRow.vue'
 import ReadAlongSummaryBand from '../components/ReadAlongSummaryBand.vue'
 import ReadAlongAutoBuildToggle from '@/features/bulk-request/components/ReadAlongAutoBuildToggle.vue'
@@ -30,6 +37,7 @@ const router = useRouter()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const { libraries, fetchLibraries } = useLibraries()
 const list = useReadAlongList()
+const relink = useRelinkDecision()
 
 const canUseTool = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
 const sheetBookId = ref<number | null>(null)
@@ -163,6 +171,14 @@ function handleCreateDone(result: { created: boolean; note: string | null }): vo
   } else if (result.note) toast.info(result.note)
 }
 
+async function handleAcceptRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
+  if (await relink.accept(proposal)) await list.fetchList()
+}
+
+async function handleDismissRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
+  if (await relink.dismiss(proposal)) await list.fetchList()
+}
+
 function handleSheetChanged(): void {
   void list.fetchList()
 }
@@ -246,12 +262,14 @@ function handleCancelExact(): void {
         v-for="row in list.items.value"
         :key="row.audiobook.bookId"
         :row="row"
-        :busy="busyBookId === row.audiobook.bookId"
+        :busy="busyBookId === row.audiobook.bookId || relink.busyBookId.value === row.audiobook.bookId"
         :creating="createBookId === row.audiobook.bookId"
         @pair="handleQuickPair"
         @choose="handleChoose"
         @unpair="handleUnpair"
         @create="handleCreate"
+        @accept-relink="handleAcceptRelink"
+        @dismiss-relink="handleDismissRelink"
       />
     </ul>
 

@@ -27,6 +27,7 @@ import {
 } from './read-aloud-pairs-store';
 import { ReadAlongPairBuildService } from './read-along-pair-build.service';
 import { ReadAloudPairsRepository } from './read-aloud-pairs.repository';
+import { ReadAlongRelinkProposalsRepository } from './read-along-relink-proposals.repository';
 
 const QUARTZNET_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
 
@@ -85,6 +86,7 @@ export class ReadAloudPairService {
     private readonly files: ReadAloudMatchIndexRepository,
     private readonly books: BookService,
     private readonly builds: ReadAlongPairBuildService,
+    private readonly proposals: ReadAlongRelinkProposalsRepository,
   ) {}
 
   async pair(bookId: number, dto: PairEbookRequest, user: RequestUser): Promise<PairEbookResponse> {
@@ -109,7 +111,7 @@ export class ReadAloudPairService {
       language: pairLanguage(view, bookId, dto.ebookBookId, chosen),
     });
     let isNew = true;
-    await this.pairs.update((store) => {
+    await this.pairs.update(async (store, tx) => {
       const previous = store.pairs[String(bookId)];
       isNew = previous?.ebookBookId !== dto.ebookBookId;
       if (dto.dismissPrevious && previous && previous.ebookBookId !== dto.ebookBookId) {
@@ -117,6 +119,7 @@ export class ReadAloudPairService {
       }
       undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
       setReadAlongPair(store, bookId, entry);
+      await this.proposals.deleteFor([bookId], tx);
     }, user.id);
     this.index.invalidate();
     this.logger.log(
@@ -137,8 +140,9 @@ export class ReadAloudPairService {
   async unpair(bookId: number, user: RequestUser): Promise<UnpairEbookResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     // Visibility is read inside the write: if it fails, the pair stays and the unpair can be retried with its cleanup offer.
-    const { removed, shown } = await this.pairs.update(async (store) => {
+    const { removed, shown } = await this.pairs.update(async (store, tx) => {
       const entry = removeReadAlongPair(store, bookId);
+      await this.proposals.deleteFor([bookId], tx);
       return { removed: entry, shown: entry ? await this.index.visibleAmong(user, [entry.ebookBookId]) : new Set<number>() };
     });
     this.index.invalidate();

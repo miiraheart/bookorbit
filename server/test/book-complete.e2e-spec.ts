@@ -19,6 +19,7 @@ import { BookRequestBulkRepository } from '../src/modules/book-complete/book-req
 import { BookRequestBulkService } from '../src/modules/book-complete/book-request-bulk.service';
 import { ReadAloudPairsRepository } from '../src/modules/read-aloud-pairs/read-aloud-pairs.repository';
 import { READ_ALONG_IMPORT_REPORT_KEY, ReadAlongPairsStorage } from '../src/modules/read-aloud-pairs/read-along-pairs.storage';
+import { ReadAlongRelinkProposalsRepository } from '../src/modules/read-aloud-pairs/read-along-relink-proposals.repository';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -398,7 +399,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         .insert(schema.readAlongIndexRuns)
         .values({ trigger: 'boot', status: 'completed', report: { [READ_ALONG_IMPORT_REPORT_KEY]: {} }, finishedAt: new Date() });
     }
-    return new ReadAloudPairsRepository(db as never, storage);
+    return new ReadAloudPairsRepository(db as never, storage, new ReadAlongRelinkProposalsRepository(db as never));
   }
 
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {

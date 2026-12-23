@@ -9,6 +9,7 @@ import type {
   ReadAlongMatchTier,
   ReadAlongPairedAudiobooksResponse,
   ReadAlongPairStatus,
+  RelinkAcceptResponse,
   UnpairEbookResponse,
 } from '@bookorbit/types'
 
@@ -99,4 +100,14 @@ export function deleteReadAlongFile(fileId: number): Promise<void> {
 
 export function fetchReadAlongBookStates(): Promise<ReadAlongBookStatesResponse> {
   return apiJson('/api/v1/read-aloud/book-states', undefined, `${ERRORS}.list`)
+}
+
+/** Moves the pair to the record the index job found its file in. Refused with 409 when the proposal changed meanwhile. */
+export function acceptRelink(bookId: number, toEbookBookId: number): Promise<RelinkAcceptResponse> {
+  return afterPairWrite(apiJson(`/api/v1/books/${bookId}/read-aloud/relink/accept`, jsonBody('POST', { toEbookBookId }), `${ERRORS}.relink`))
+}
+
+/** Keeps the pair where it is; the index job does not propose that move again. */
+export function dismissRelink(bookId: number, toEbookBookId: number): Promise<void> {
+  return afterPairWrite(apiSend(`/api/v1/books/${bookId}/read-aloud/relink/dismiss`, jsonBody('POST', { toEbookBookId }), `${ERRORS}.relink`))
 }

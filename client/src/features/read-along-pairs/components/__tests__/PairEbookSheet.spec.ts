@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { ApiError } from '@/lib/api-json'
 import PairEbookSheet from '../PairEbookSheet.vue'
 import * as pairsApi from '../../api/read-along-pairs.api'
-import { candidate, candidates, pair } from '../../__tests__/fixtures'
+import { candidate, candidates, pair, relink } from '../../__tests__/fixtures'
 
 vi.mock('../../api/read-along-pairs.api', () => ({
   fetchCandidates: vi.fn<typeof pairsApi.fetchCandidates>(),
@@ -12,6 +12,8 @@ vi.mock('../../api/read-along-pairs.api', () => ({
   dismissCandidate: vi.fn<typeof pairsApi.dismissCandidate>(),
   undismissCandidate: vi.fn<typeof pairsApi.undismissCandidate>(),
   deleteReadAlongFile: vi.fn<typeof pairsApi.deleteReadAlongFile>(),
+  acceptRelink: vi.fn<typeof pairsApi.acceptRelink>(),
+  dismissRelink: vi.fn<typeof pairsApi.dismissRelink>(),
 }))
 
 const api = vi.mocked(pairsApi)
@@ -36,6 +38,7 @@ async function mountSheet(props: Record<string, unknown> = {}) {
         SheetTitle: passThrough,
         SheetDescription: passThrough,
         ConfirmDialog: confirmStub,
+        RouterLink: passThrough,
       },
     },
   })
@@ -51,6 +54,29 @@ describe('PairEbookSheet', () => {
     api.dismissCandidate.mockResolvedValue({ dismissedEbookBookIds: [2614] })
     api.undismissCandidate.mockResolvedValue({ dismissedEbookBookIds: [] })
     api.deleteReadAlongFile.mockResolvedValue()
+  })
+
+  it('shows a proposed move of the pair and accepts it, then reads the candidates again', async () => {
+    const proposal = relink()
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'needs_attention', relink: proposal }))
+    api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair({ ebookBookId: 3757, ebookFileId: 40000 }), pairState: 'ok' }))
+    api.acceptRelink.mockResolvedValue({ pair: pair({ ebookBookId: 3757, ebookFileId: 40000 }) })
+    const wrapper = await mountSheet()
+
+    expect(wrapper.get('[data-testid="read-along-relink"]').text()).toContain('Circe')
+    await wrapper.get('[data-testid="read-along-relink-accept"]').trigger('click')
+    await flushPromises()
+    expect(api.acceptRelink).toHaveBeenCalledWith(2238, 3757)
+    expect(api.fetchCandidates).toHaveBeenCalledTimes(2)
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="read-along-relink"]').exists()).toBe(false)
+  })
+
+  it('hides the answers from somebody who may not edit the audiobook library', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'needs_attention', relink: relink(), canEdit: false }))
+    const wrapper = await mountSheet()
+    expect(wrapper.find('[data-testid="read-along-relink"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="read-along-relink-accept"]').exists()).toBe(false)
   })
 
   it('lists the ranked candidates with their other copies and starts on the best one', async () => {

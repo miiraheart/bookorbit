@@ -16,7 +16,7 @@ import type {
 import { JobSourceRegistry } from '../jobs/job-source.registry';
 import type { ReadAlongIndexRunRow } from '../../db/schema';
 import { ReadAlongIndexRunsRepository, type ReadAlongIndexRunPageRow } from './read-along-index-runs.repository';
-import { ReadAlongIndexService } from './read-along-index.service';
+import { READ_ALONG_PHASE_REPORT_KEY, ReadAlongIndexService } from './read-along-index.service';
 
 export const READ_ALONG_INDEX_FAILED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -42,6 +42,11 @@ function statusOf(row: Pick<ReadAlongIndexRunRow, 'status'>): JobStatus {
     default:
       return 'failed';
   }
+}
+
+/** The step a running run is on, as its report names it; an older run names none and was importing. */
+function phaseOf(report: Record<string, unknown>): string {
+  return report[READ_ALONG_PHASE_REPORT_KEY] === 'pairs' ? 'pairs' : 'import';
 }
 
 function coversOwnerless(owner: JobOwnerFilter): boolean {
@@ -143,7 +148,7 @@ export class ReadAlongIndexJobSource implements JobSource<ReadAlongIndexJobRow>,
       shape: 'job',
       status,
       reason: status === 'failed' ? (run.errorCode ?? 'error') : null,
-      phase: status === 'running' ? 'import' : null,
+      phase: status === 'running' ? phaseOf(run.report) : null,
       done: null,
       total: null,
       percent: null,

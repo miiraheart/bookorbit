@@ -1,5 +1,5 @@
 import { IsBoolean, IsInt, IsOptional, IsPositive, Matches } from 'class-validator';
-import type { AcceptExactRequest, DismissCandidateRequest, PairEbookRequest } from '@bookorbit/types';
+import type { AcceptExactRequest, DismissCandidateRequest, PairEbookRequest, RelinkDecisionRequest } from '@bookorbit/types';
 
 export class PairEbookDto implements PairEbookRequest {
   @IsInt()
@@ -34,4 +34,10 @@ export class AcceptExactDto implements AcceptExactRequest {
   @IsOptional()
   @IsBoolean()
   dryRun?: boolean;
+}
+
+export class RelinkDecisionDto implements RelinkDecisionRequest {
+  @IsInt()
+  @IsPositive()
+  toEbookBookId!: number;
 }

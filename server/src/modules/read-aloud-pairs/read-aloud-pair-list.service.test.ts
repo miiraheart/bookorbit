@@ -3,7 +3,17 @@ import { BadRequestException } from '@nestjs/common';
 import { buildReadAlongCorpus, ReadAlongIndexView } from './read-aloud-match-index';
 import type { ReadAlongCorpusRow, ReadAlongOutputFile } from './read-aloud-match-index.repository';
 import { ReadAloudPairListService } from './read-aloud-pair-list.service';
-import { audioRow, CORPUS, EDITOR, epubFile, epubRow, fakePairsRepository } from './read-aloud-pairs.fixtures';
+import type { ReadAlongRelinkProposalRow } from '../../db/schema';
+import {
+  audioRow,
+  CORPUS,
+  EDITOR,
+  epubFile,
+  epubRow,
+  fakePairsRepository,
+  fakeProposalsRepository,
+  relinkProposalRow,
+} from './read-aloud-pairs.fixtures';
 import { emptyReadAlongPairsStore, type ReadAlongPairEntry, type ReadAlongPairsStore } from './read-aloud-pairs-store';
 
 const ROWS: ReadAlongCorpusRow[] = [
@@ -22,7 +32,9 @@ const empirePair: ReadAlongPairEntry = {
   pairedBy: 7,
 };
 
-function setup(options: { rows?: ReadAlongCorpusRow[]; editable?: number[]; outputs?: ReadAlongOutputFile[]; hidden?: number[] } = {}) {
+function setup(
+  options: { rows?: ReadAlongCorpusRow[]; editable?: number[]; outputs?: ReadAlongOutputFile[]; hidden?: number[]; proposals?: ReadAlongRelinkProposalRow[] } = {},
+) {
   const rows = options.rows ?? ROWS;
   const store = emptyReadAlongPairsStore();
   store.pairs['2254'] = empirePair;
@@ -37,9 +49,35 @@ function setup(options: { rows?: ReadAlongCorpusRow[]; editable?: number[]; outp
   };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve(undefined)) };
   const libraries = { findEditableLibraryIds: vi.fn(() => Promise.resolve(options.editable ?? [14])) };
-  const service = new ReadAloudPairListService(pairs.repo as never, index as never, files as never, books as never, libraries as never);
-  return { service, pairs, index, files, books, libraries };
+  const proposals = fakeProposalsRepository(options.proposals);
+  const service = new ReadAloudPairListService(pairs.repo as never, index as never, files as never, books as never, libraries as never, proposals as never);
+  return { service, pairs, index, files, books, libraries, proposals };
 }
+
+describe('proposed pair moves', () => {
+  it('shows a pending move on a row needing attention, only for the page shown and only with both ebooks open to the user', async () => {
+    const { service, pairs, proposals } = setup({ proposals: [relinkProposalRow()] });
+    pairs.state.attention.add(2254);
+    const result = await service.list({}, EDITOR);
+    const empire = result.items.find((row) => row.audiobook.bookId === 2254)!;
+    expect(empire).toMatchObject({ status: 'needs_attention', relink: { toEbookBookId: 2614, toEbookFileId: 11728, reason: 'same_file' } });
+    expect(empire.relink!.toTitle).toBeTruthy();
+    expect(result.items.filter((row) => row.relink)).toHaveLength(1);
+    expect(proposals.findFor).toHaveBeenCalledWith(result.items.map((row) => row.audiobook.bookId));
+
+    const hidden = setup({ proposals: [relinkProposalRow()], hidden: [2614] });
+    hidden.pairs.state.attention.add(2254);
+    const shown = await hidden.service.list({}, EDITOR);
+    expect(shown.items.find((row) => row.audiobook.bookId === 2254)!.relink).toBeNull();
+  });
+
+  it('gives the sheet the pending move and whether the user may answer it', async () => {
+    const { service, pairs } = setup({ proposals: [relinkProposalRow()], editable: [] });
+    pairs.state.attention.add(2254);
+    const result = await service.candidates(2254, {}, EDITOR);
+    expect(result).toMatchObject({ pairState: 'needs_attention', canEdit: false, relink: { toEbookBookId: 2614 } });
+  });
+});
 
 describe('ReadAloudPairListService.list', () => {
   it('returns every audiobook with its status, best candidate and job, sorted by what needs a decision', async () => {

@@ -1,6 +1,6 @@
 import { check, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { ReadAlongPairSource } from '@bookorbit/types';
+import type { ReadAlongPairSource, ReadAlongRelinkReason, ReadAlongRelinkStatus } from '@bookorbit/types';
 
 import { users } from './auth';
 
@@ -77,6 +77,35 @@ export const readAlongIndexRuns = pgTable(
   ],
 );
 
+/**
+ * A paired ebook's file found again in another book record. The pair is not moved: a person
+ * accepts the move or dismisses it. A dismissal holds for that file and that book only.
+ */
+export const readAlongRelinkProposals = pgTable(
+  'read_along_relink_proposals',
+  {
+    audiobookBookId: integer('audiobook_book_id').primaryKey(),
+    fromEbookBookId: integer('from_ebook_book_id').notNull(),
+    fromEbookFileId: integer('from_ebook_file_id').notNull(),
+    ebookFileHash: text('ebook_file_hash').notNull(),
+    toEbookBookId: integer('to_ebook_book_id').notNull(),
+    toEbookFileId: integer('to_ebook_file_id').notNull(),
+    reason: varchar('reason', { length: 16 }).$type<ReadAlongRelinkReason>().notNull(),
+    status: varchar('status', { length: 16 }).$type<ReadAlongRelinkStatus>().notNull().default('pending'),
+    runId: integer('run_id').references(() => readAlongIndexRuns.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: integer('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('read_along_relink_proposals_to_idx').on(t.toEbookBookId),
+    check('read_along_relink_proposals_reason_chk', sql`${t.reason} in ('merged', 'same_file')`),
+    check('read_along_relink_proposals_status_chk', sql`${t.status} in ('pending', 'dismissed')`),
+  ],
+);
+
 export type ReadAlongPairRow = typeof readAlongPairs.$inferSelect;
+export type ReadAlongRelinkProposalRow = typeof readAlongRelinkProposals.$inferSelect;
+export type NewReadAlongRelinkProposalRow = typeof readAlongRelinkProposals.$inferInsert;
 export type NewReadAlongPairRow = typeof readAlongPairs.$inferInsert;
 export type ReadAlongIndexRunRow = typeof readAlongIndexRuns.$inferSelect;

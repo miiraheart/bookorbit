@@ -17484,7 +17484,9 @@
         "paired": "{title} associé",
         "unpaired": "{title} dissocié",
         "created": "Lecture synchronisée lancée",
-        "acceptedExact": "{count, plural, one {# livre audio associé} other {# livres audio associés}}"
+        "acceptedExact": "{count, plural, one {# livre audio associé} other {# livres audio associés}}",
+        "relinked": "Association déplacée vers {title}",
+        "relinkDismissed": "Association laissée ainsi"
       },
       "errors": {
         "list": "La liste n'a pas pu être chargée.",
@@ -17493,12 +17495,21 @@
         "unpair": "L'association n'a pas pu être retirée.",
         "dismiss": "Ce livre numérique n'a pas pu être mis à jour.",
         "acceptExact": "Les correspondances exactes n'ont pas pu être associées.",
-        "deleteReadAlong": "La lecture synchronisée n'a pas pu être supprimée."
+        "deleteReadAlong": "La lecture synchronisée n'a pas pu être supprimée.",
+        "relink": "Le déplacement proposé n'a pas pu être enregistré."
       },
       "ebookMenu": {
         "heading": "Association au livre audio",
         "open": "Ouvrir le livre audio {title}",
         "readAlong": "Lecture synchronisée"
+      },
+      "relink": {
+        "title": "Son fichier est passé dans une autre fiche",
+        "merged": "Le livre numérique associé a été fusionné dans « {title} ». Déplacer l'association vers cette fiche ?",
+        "sameFile": "Le fichier du livre numérique associé se trouve maintenant dans « {title} ». Déplacer l'association vers cette fiche ?",
+        "library": "Bibliothèque : {library}",
+        "accept": "Déplacer l'association",
+        "dismiss": "Laisser ainsi"
       }
     },
     "chapterHealth": {
@@ -18242,7 +18253,8 @@
         "title": "Paires de lecture synchronisée",
         "running": "Mise à jour des paires de lecture synchronisée",
         "phases": {
-          "import": "Transfert des paires enregistrées vers leur nouveau stockage"
+          "import": "Transfert des paires enregistrées vers leur nouveau stockage",
+          "pairs": "Vérification des fichiers des associations"
         },
         "completed": "Paires de lecture synchronisée à jour.",
         "failedDefault": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé.",
@@ -18250,7 +18262,8 @@
           "interrupted": "Plus de nouvelles : le serveur a redémarré pendant l'exécution. « Réessayer » la relance.",
           "import-unbalanced": "Les comptes des paires enregistrées ne concordaient pas, aucune n'a été transférée. Les anciennes paires sont intactes.",
           "import-unreadable": "Les paires enregistrées n'ont pas pu être lues, aucune n'a été transférée. Les anciennes paires sont intactes.",
-          "error": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé."
+          "error": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé.",
+          "pairs-check": "La vérification des associations s'est arrêtée sur une erreur. Aucune association n'a été déplacée."
         }
       }
     },

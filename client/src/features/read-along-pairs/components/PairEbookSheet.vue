@@ -3,7 +3,7 @@ import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Link2, Loader2, Search, TriangleAlert } from '@lucide/vue'
-import { READ_ALOUD_QUARTZNET_LANGUAGES, type UnpairEbookResponse } from '@bookorbit/types'
+import { READ_ALOUD_QUARTZNET_LANGUAGES, type ReadAlongRelinkProposal, type UnpairEbookResponse } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,14 +11,17 @@ import { Select } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { formatLanguageName } from '@/i18n/formatters'
 import PairCandidateItem from './PairCandidateItem.vue'
+import RelinkProposalNotice from './RelinkProposalNotice.vue'
 import UnpairReadAlongOffer from './UnpairReadAlongOffer.vue'
 import { usePairCandidates, type PairTarget } from '../composables/usePairCandidates'
+import { useRelinkDecision } from '../composables/useRelinkDecision'
 
 const props = defineProps<{ open: boolean; bookId: number | null; title?: string | null; preselect?: PairTarget | null }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; changed: []; regenerate: [bookId: number] }>()
 
 const { t, locale } = useI18n()
 const candidates = usePairCandidates(toRef(props, 'bookId'))
+const relink = useRelinkDecision()
 
 const selected = ref<PairTarget | null>(null)
 const language = ref('')
@@ -133,6 +136,19 @@ async function handleUnpair(): Promise<void> {
   if (response.readAlongs.length > 0) unpaired.value = response
 }
 
+async function handleAcceptRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
+  if (!(await relink.accept(proposal))) return
+  emit('changed')
+  await candidates.load()
+  if (pair.value) selected.value = { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
+}
+
+async function handleDismissRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
+  if (!(await relink.dismiss(proposal))) return
+  emit('changed')
+  await candidates.load()
+}
+
 function handleUnpairDone(deleted: boolean): void {
   unpaired.value = null
   if (deleted) emit('changed')
@@ -177,6 +193,14 @@ function handleClose(): void {
             {{ t('tools.readAlong.actions.unpair') }}
           </Button>
         </div>
+        <RelinkProposalNotice
+          v-if="result?.relink"
+          :proposal="result.relink"
+          :can-edit="result.canEdit"
+          :busy="relink.busyBookId.value !== null"
+          @accept="handleAcceptRelink"
+          @dismiss="handleDismissRelink"
+        />
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
         <label class="relative block">

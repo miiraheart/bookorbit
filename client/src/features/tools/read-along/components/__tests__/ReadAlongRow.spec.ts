@@ -4,7 +4,7 @@ import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '@/i18n'
 import ReadAlongRow from '../ReadAlongRow.vue'
-import { candidate, pair, row } from '@/features/read-along-pairs/__tests__/fixtures'
+import { candidate, pair, relink, row } from '@/features/read-along-pairs/__tests__/fixtures'
 
 const t = i18n.global.t
 const Empty = defineComponent({ render: () => null })
@@ -25,6 +25,31 @@ async function mountRow(props: Parameters<typeof row>[0] = {}) {
 }
 
 describe('ReadAlongRow', () => {
+  it('shows a proposed move of the pair with its record, and passes the answer up', async () => {
+    const proposal = relink()
+    const wrapper = await mountRow({ status: 'needs_attention', pair: pair(), relink: proposal })
+    const notice = wrapper.get('[data-testid="read-along-relink"]')
+    expect(notice.text()).toContain(t('tools.readAlong.relink.sameFile', { title: 'Circe' }))
+    expect(notice.text()).toContain(t('tools.readAlong.relink.library', { library: 'English ebooks' }))
+
+    await wrapper.get('[data-testid="read-along-relink-accept"]').trigger('click')
+    await wrapper.get('[data-testid="read-along-relink-dismiss"]').trigger('click')
+    expect(wrapper.emitted('acceptRelink')?.[0]?.[0]).toEqual(proposal)
+    expect(wrapper.emitted('dismissRelink')?.[0]?.[0]).toEqual(proposal)
+  })
+
+  it('words a merge as one, and offers no answer to somebody who may not edit the audiobook library', async () => {
+    const wrapper = await mountRow({ status: 'needs_attention', pair: pair(), canEdit: false, relink: relink({ reason: 'merged' }) })
+    expect(wrapper.get('[data-testid="read-along-relink"]').text()).toContain(t('tools.readAlong.relink.merged', { title: 'Circe' }))
+    expect(wrapper.find('[data-testid="read-along-relink-accept"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="read-along-relink-dismiss"]').exists()).toBe(false)
+  })
+
+  it('shows no proposal when there is none', async () => {
+    const wrapper = await mountRow({ status: 'needs_attention', pair: pair(), relink: null })
+    expect(wrapper.find('[data-testid="read-along-relink"]').exists()).toBe(false)
+  })
+
   it('offers one-click Pair on a suggested match, with its tier, library and reasons', async () => {
     const wrapper = await mountRow()
 

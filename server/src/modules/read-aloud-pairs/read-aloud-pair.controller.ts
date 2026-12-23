@@ -6,10 +6,11 @@ import { ForbidPermission } from '../../common/decorators/forbid-permission.deco
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { ListReadAlongQueryDto, ReadAlongCandidatesQueryDto } from './dto/list-read-along.query.dto';
-import { AcceptExactDto, DismissCandidateDto, PairEbookDto } from './dto/pair-ebook.dto';
+import { AcceptExactDto, DismissCandidateDto, PairEbookDto, RelinkDecisionDto } from './dto/pair-ebook.dto';
 import { ReadAloudPairListService } from './read-aloud-pair-list.service';
 import { ReadAloudPairService } from './read-aloud-pair.service';
 import { ReadAlongBookStatesService } from './read-along-book-states.service';
+import { ReadAlongRelinkService } from './read-along-relink.service';
 
 /** Gated like generating a read-along; each book is checked for access in the services. */
 @Controller()
@@ -20,6 +21,7 @@ export class ReadAloudPairController {
     private readonly pairs: ReadAloudPairService,
     private readonly list: ReadAloudPairListService,
     private readonly states: ReadAlongBookStatesService,
+    private readonly relink: ReadAlongRelinkService,
   ) {}
 
   @Get('read-aloud/book-states')
@@ -69,5 +71,17 @@ export class ReadAloudPairController {
   @HttpCode(HttpStatus.OK)
   unpair(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser) {
     return this.pairs.unpair(bookId, user);
+  }
+
+  @Post('books/:bookId/read-aloud/relink/accept')
+  @HttpCode(HttpStatus.OK)
+  acceptRelink(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: RelinkDecisionDto, @CurrentUser() user: RequestUser) {
+    return this.relink.accept(bookId, dto, user);
+  }
+
+  @Post('books/:bookId/read-aloud/relink/dismiss')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  dismissRelink(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: RelinkDecisionDto, @CurrentUser() user: RequestUser) {
+    return this.relink.dismiss(bookId, dto, user);
   }
 }

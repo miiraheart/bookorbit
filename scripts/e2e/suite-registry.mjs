@@ -745,6 +745,24 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "read-along-relink": {
+    id: "read-along-relink",
+    name: "Read-along Proposed Pair Moves",
+    timeout: 30,
+    lane: "full",
+    description:
+      "The index job proposes instead of moving a pair whose file is now in another record, keeps a dismissal, writes a new id in the same record, and accepting moves the pair",
+    vitestTarget: "test/read-along-relink.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/read-along-relink-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/read-aloud-pairs/**",
+      "server/src/modules/read-along-index/**",
+      "server/test/read-along-relink.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-requests": {
     id: "book-requests",
     name: "Book Requests",

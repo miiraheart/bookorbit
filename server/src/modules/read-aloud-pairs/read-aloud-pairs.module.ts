@@ -13,6 +13,7 @@ import { ReadAloudPairsDataModule } from './read-aloud-pairs-data.module';
 import { ReadAlongBookStatesRepository } from './read-along-book-states.repository';
 import { ReadAlongBookStatesService } from './read-along-book-states.service';
 import { ReadAlongPairBuildService } from './read-along-pair-build.service';
+import { ReadAlongRelinkService } from './read-along-relink.service';
 
 @Module({
   imports: [ReadAloudPairsDataModule, BookModule, LibraryModule, ReadAloudModule, UserPreferencesModule],
@@ -25,6 +26,7 @@ import { ReadAlongPairBuildService } from './read-along-pair-build.service';
     ReadAlongBookStatesRepository,
     ReadAlongBookStatesService,
     ReadAlongPairBuildService,
+    ReadAlongRelinkService,
   ],
   exports: [ReadAloudPairService, ReadAlongPairBuildService],
 })

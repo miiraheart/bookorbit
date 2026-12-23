@@ -9,6 +9,8 @@ import {
   UnreadablePairsStoreError,
   type ReadAlongImportPlan,
 } from '../read-aloud-pairs/read-along-pairs.storage';
+import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
+import { ReadAlongPairCheckService } from '../read-aloud-pairs/read-along-pair-check.service';
 import { ReadAlongIndexRunsRepository, type ReadAlongIndexTrigger } from './read-along-index-runs.repository';
 
 /** A running run whose heartbeat is older than this died with its process. */
@@ -25,10 +27,17 @@ class ReadAlongIndexFailure extends Error {
   }
 }
 
+/** The report keys of the pair check step and of the digest the schedule compares. */
+export const READ_ALONG_PAIRS_REPORT_KEY = 'pairs';
+export const READ_ALONG_FINGERPRINT_REPORT_KEY = 'fingerprint';
+export const READ_ALONG_PHASE_REPORT_KEY = 'phase';
+
 /**
- * The read-along index job. For now it has one step: reading the old `read_aloud_pairs_v1` settings
- * row into the pair tables, once, with its count checked, the row itself left untouched. A run is
- * queued at boot until that import has completed; nothing reads the pairs before it has.
+ * The read-along index job. Its first step reads the old `read_aloud_pairs_v1` settings row into
+ * the pair tables, once, with its count checked, the row itself left untouched; nothing reads the
+ * pairs before that import has completed. Its second step checks every pair's file: a new id in
+ * the same ebook record is written, a file now only in another record becomes a proposal a person
+ * answers. A run is queued at boot and on the hour when the pairs' files changed since the last run.
  */
 @Injectable()
 export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -40,13 +49,27 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
     private readonly runs: ReadAlongIndexRunsRepository,
     private readonly storage: ReadAlongPairsStorage,
     private readonly changes: JobChangesService,
+    private readonly pairs: ReadAloudPairsRepository,
+    private readonly pairCheck: ReadAlongPairCheckService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     // One server runs the index; a run still marked running at boot died with the previous process.
     await this.failInterrupted(new Date());
-    if (!(await this.storage.isImported())) await this.request('boot', null);
+    if (!(await this.storage.isImported()) || (await this.pairsChanged())) await this.request('boot', null);
     else void this.kick();
+  }
+
+  /** Queues a run when the pairs' files or the proposals changed since the last completed run. */
+  @SystemCron('17 * * * *', { name: 'read-along-index-schedule' })
+  async schedule(): Promise<void> {
+    if (!(await this.storage.isImported())) return;
+    if (await this.pairsChanged()) await this.request('schedule', null);
+  }
+
+  private async pairsChanged(): Promise<boolean> {
+    const [fingerprint, last] = await Promise.all([this.pairs.pairCheckFingerprint(), this.runs.lastCompletedReport()]);
+    return last?.[READ_ALONG_FINGERPRINT_REPORT_KEY] !== fingerprint;
   }
 
   onModuleDestroy(): void {
@@ -95,10 +118,18 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
     const report: Record<string, unknown> = {};
     this.logger.log(`[read_along.index] [start] runId=${runId} - index run started`);
     try {
-      if (!(await this.storage.isImported())) report[READ_ALONG_IMPORT_REPORT_KEY] = await this.importLegacyRow(runId);
-      else report[READ_ALONG_IMPORT_REPORT_KEY] = { alreadyImported: true };
+      report[READ_ALONG_PHASE_REPORT_KEY] = 'import';
+      // The pairs open to every reader only once the run that imported them has completed, so the check waits for the next run.
+      const importing = !(await this.storage.isImported());
+      if (importing) report[READ_ALONG_IMPORT_REPORT_KEY] = await this.importLegacyRow(runId);
+      else {
+        report[READ_ALONG_IMPORT_REPORT_KEY] = { alreadyImported: true };
+        await this.checkPairs(runId, report);
+        report[READ_ALONG_FINGERPRINT_REPORT_KEY] = await this.pairs.pairCheckFingerprint();
+      }
       if (await this.runs.finish(runId, 'completed', report, null)) {
-        this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run completed`);
+        this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} importing=${importing} - index run completed`);
+        if (importing) await this.request('boot', null);
       } else {
         this.logger.warn(
           `[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run finished after it was marked failed; its work is kept, a retry records it`,
@@ -139,6 +170,30 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
       );
     }
     return { counts: plan.counts, written, unreadable: plan.unreadable };
+  }
+
+  private async checkPairs(runId: number, report: Record<string, unknown>): Promise<void> {
+    const startedAt = Date.now();
+    report[READ_ALONG_PHASE_REPORT_KEY] = 'pairs';
+    await this.runs.heartbeat(runId, { ...report });
+    this.notify(false);
+    this.logger.log(`[read_along.pair_check] [start] runId=${runId} - checking the files of the read-along pairs`);
+    try {
+      const counts = await this.pairCheck.run(runId, async (progress) => {
+        report[READ_ALONG_PAIRS_REPORT_KEY] = { ...progress };
+        await this.runs.heartbeat(runId, { ...report });
+        this.notify(false);
+      });
+      report[READ_ALONG_PAIRS_REPORT_KEY] = counts;
+      this.logger.log(
+        `[read_along.pair_check] [end] runId=${runId} durationMs=${Date.now() - startedAt} checked=${counts.checked} refreshed=${counts.refreshed} proposed=${counts.proposed} proposalsKept=${counts.proposalsKept} proposalsCleared=${counts.proposalsCleared} lost=${counts.lost} changedMeanwhile=${counts.changedMeanwhile} - read-along pair files checked`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `[read_along.pair_check] [fail] runId=${runId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'unknown'} error="${sanitizeLogValue((error instanceof Error ? error.message : String(error)).slice(0, 300))}" - read-along pair check failed`,
+      );
+      throw new ReadAlongIndexFailure('pairs-check', error instanceof Error ? error.message : String(error));
+    }
   }
 
   private notify(state: boolean): void {

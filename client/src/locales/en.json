@@ -18048,7 +18048,9 @@
         "paired": "Paired {title}",
         "unpaired": "Unpaired {title}",
         "created": "Read-along started",
-        "acceptedExact": "{count, plural, one {Paired # audiobook} other {Paired # audiobooks}}"
+        "acceptedExact": "{count, plural, one {Paired # audiobook} other {Paired # audiobooks}}",
+        "relinked": "Pair moved to {title}",
+        "relinkDismissed": "Pair kept as it is"
       },
       "errors": {
         "list": "The read-along list couldn't be loaded.",
@@ -18057,12 +18059,21 @@
         "unpair": "The pair couldn't be removed.",
         "dismiss": "That ebook couldn't be updated.",
         "acceptExact": "The exact matches couldn't be paired.",
-        "deleteReadAlong": "The read-along couldn't be deleted."
+        "deleteReadAlong": "The read-along couldn't be deleted.",
+        "relink": "The proposed move couldn't be saved."
       },
       "ebookMenu": {
         "heading": "Audiobook pairing",
         "open": "Open audiobook {title}",
         "readAlong": "Read along"
+      },
+      "relink": {
+        "title": "Its file moved to another record",
+        "merged": "The paired ebook was merged into \"{title}\". Move the pair there?",
+        "sameFile": "The paired ebook's file is now in \"{title}\". Move the pair there?",
+        "library": "Library: {library}",
+        "accept": "Move the pair",
+        "dismiss": "Keep it here"
       }
     }
   },
@@ -18763,7 +18774,8 @@
         "title": "Read-along pairs",
         "running": "Updating the read-along pairs",
         "phases": {
-          "import": "Moving the saved pairs to their new storage"
+          "import": "Moving the saved pairs to their new storage",
+          "pairs": "Checking the files of the pairs"
         },
         "completed": "Read-along pairs up to date.",
         "failedDefault": "The read-along index stopped on an error. The pairs are unchanged.",
@@ -18771,7 +18783,8 @@
           "interrupted": "Stopped reporting: the server restarted during the run. Retry runs it again.",
           "import-unbalanced": "The saved pairs did not add up, so none were moved. The old pairs are untouched.",
           "import-unreadable": "The saved pairs could not be read, so none were moved. The old pairs are untouched.",
-          "error": "The read-along index stopped on an error. The pairs are unchanged."
+          "error": "The read-along index stopped on an error. The pairs are unchanged.",
+          "pairs-check": "The pair check stopped on an error. No pair was moved."
         }
       }
     },

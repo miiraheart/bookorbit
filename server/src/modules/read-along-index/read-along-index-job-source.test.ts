@@ -59,6 +59,13 @@ describe('ReadAlongIndexJobSource', () => {
     expect(await source.list({ ...query, owner: { id: 1, ownerless: false } }, viewer(admin, true))).toEqual([]);
   });
 
+  it('names the pair check as the step of a running run that reached it', async () => {
+    const { source } = setup([run(1, 'running', { report: { phase: 'pairs' } }), run(2, 'running', { report: { phase: 'import' } })]);
+    const [checking, importing] = await source.list(query, viewer(admin, true));
+    expect(checking?.item.phase).toBe('pairs');
+    expect(importing?.item.phase).toBe('import');
+  });
+
   it('lists runs with their state, step and failure code, and counts them', async () => {
     const { source } = setup([run(1, 'running'), run(2, 'failed', { errorCode: 'import-unbalanced' })]);
     const [running, failed] = await source.list(query, viewer(admin, true));

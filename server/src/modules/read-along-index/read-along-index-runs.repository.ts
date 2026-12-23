@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { JobView } from '@bookorbit/types';
 
@@ -38,6 +38,17 @@ export class ReadAlongIndexRunsRepository {
       const [run] = await tx.insert(readAlongIndexRuns).values({ trigger, requestedBy }).returning();
       return { run: run!, created: true };
     });
+  }
+
+  /** The report of the newest completed run, or null before any run completed. */
+  async lastCompletedReport(): Promise<Record<string, unknown> | null> {
+    const [row] = await this.db
+      .select({ report: readAlongIndexRuns.report })
+      .from(readAlongIndexRuns)
+      .where(eq(readAlongIndexRuns.status, 'completed'))
+      .orderBy(desc(readAlongIndexRuns.finishedAt), desc(readAlongIndexRuns.id))
+      .limit(1);
+    return row?.report ?? null;
   }
 
   /** Takes the oldest queued run when no run is running. */

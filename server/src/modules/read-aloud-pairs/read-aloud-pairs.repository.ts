@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { ReadAlongPair } from '@bookorbit/types';
+import type { ReadAlongPair, ReadAlongRelinkReason } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -14,8 +14,10 @@ import {
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
 import { ReadAlongPairsStorage, type PairsTx } from './read-along-pairs.storage';
+import { ReadAlongRelinkProposalsRepository } from './read-along-relink-proposals.repository';
 
 type Db = NodePgDatabase<typeof schema>;
+type Runner = Pick<Db, 'select' | 'execute'>;
 
 function storeKeys(store: ReadAlongPairsStore): number[] {
   return [...new Set([...Object.keys(store.pairs), ...Object.keys(store.dismissed), ...Object.keys(store.suggested)].map(Number))];
@@ -34,7 +36,14 @@ export type ReadAlongPairFileRow = {
 /** Where a paired ebook record is now: its library, or the book it was merged into when it is gone. */
 export type ReadAlongPairOrigin = { libraryId: number | null; mergedInto: number | null };
 
+/** `repaired`: the file was found again in the same ebook record under a new id, and that id is the one shown. */
 export type ResolvedReadAlongPair = { pair: ReadAlongPair; state: 'ok' | 'needs_attention'; repaired: boolean };
+
+export type ReadAlongPairInspection =
+  | { kind: 'ok' }
+  | { kind: 'lost' }
+  | { kind: 'refresh'; file: ReadAlongPairFileRow }
+  | { kind: 'relink'; file: ReadAlongPairFileRow; reason: ReadAlongRelinkReason };
 
 const fileColumns = {
   id: schema.bookFiles.id,
@@ -83,6 +92,7 @@ export class ReadAloudPairsRepository {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly storage: ReadAlongPairsStorage,
+    private readonly proposals: ReadAlongRelinkProposalsRepository,
   ) {}
 
   read(): Promise<ReadAlongPairsStore> {
@@ -94,17 +104,17 @@ export class ReadAloudPairsRepository {
     return this.storage.update(apply, actorId);
   }
 
-  async findFiles(fileIds: readonly number[]): Promise<ReadAlongPairFileRow[]> {
+  async findFiles(fileIds: readonly number[], runner: Runner = this.db): Promise<ReadAlongPairFileRow[]> {
     if (fileIds.length === 0) return [];
-    return this.db
+    return runner
       .select(fileColumns)
       .from(schema.bookFiles)
       .where(inArray(schema.bookFiles.id, [...new Set(fileIds)]));
   }
 
-  private async findEpubFilesByHash(hashes: readonly string[]): Promise<ReadAlongPairFileRow[]> {
+  private async findEpubFilesByHash(hashes: readonly string[], runner: Runner): Promise<ReadAlongPairFileRow[]> {
     if (hashes.length === 0) return [];
-    const result = await this.db.execute<{
+    const result = await runner.execute<{
       id: number;
       book_id: number;
       format: string | null;
@@ -128,9 +138,9 @@ export class ReadAloudPairsRepository {
     }));
   }
 
-  private async findOrigins(bookIds: readonly number[]): Promise<Map<number, ReadAlongPairOrigin>> {
+  private async findOrigins(bookIds: readonly number[], runner: Runner): Promise<Map<number, ReadAlongPairOrigin>> {
     if (bookIds.length === 0) return new Map();
-    const result = await this.db.execute<{ id: number; library_id: number | null; merged_into: number | null }>(sql`
+    const result = await runner.execute<{ id: number; library_id: number | null; merged_into: number | null }>(sql`
       SELECT o.id, b.library_id, m.target_book_id AS merged_into
       FROM unnest(${sql.param([...new Set(bookIds)])}::int[]) AS o(id)
       LEFT JOIN books b ON b.id = o.id
@@ -156,8 +166,33 @@ export class ReadAloudPairsRepository {
           `[read_aloud.pairs_prune] [start] audiobookBookId=${pair.audiobookBookId} ebookBookId=${pair.ebookBookId} ebookFileId=${pair.ebookFileId} fileHash=${pair.fileHash ?? 'none'} pairedAt=${pair.pairedAt} pairedBy=${pair.pairedBy ?? 'none'} source=${pair.source ?? 'manual'} language=${pair.language ?? 'none'} - pair of a deleted audiobook being removed`,
         );
       }
+      // A proposed move belongs to the pair it was made for; the next index run proposes again for a pair that moved.
+      await this.proposals.deleteFor([...result.removed.map((pair) => pair.audiobookBookId), ...result.moved.map(([from]) => from)], tx);
       return result;
     });
+  }
+
+  /**
+   * A digest of what the index job's pair check reads: every stale pair with the pairable files
+   * that carry its hash, and every proposal. The schedule queues a run only when it changed since
+   * the last completed run, so pairs that stay as they are queue nothing.
+   */
+  async pairCheckFingerprint(): Promise<string> {
+    const result = await this.db.execute<{ fingerprint: string }>(sql`
+      SELECT md5(coalesce(string_agg(item, ',' ORDER BY item), '')) AS fingerprint FROM (
+        SELECT p.audiobook_book_id || ':' || p.ebook_book_id || ':' || p.ebook_file_id || ':' || coalesce((
+          SELECT string_agg(h.id || '@' || h.book_id, '/' ORDER BY h.id) FROM book_files h
+          WHERE h.file_hash = p.ebook_file_hash AND lower(h.format) = 'epub' AND h.role = 'content' AND NOT h.media_overlay_available
+        ), '') AS item
+        FROM read_along_pairs p LEFT JOIN book_files f ON f.id = p.ebook_file_id
+        WHERE f.id IS NULL OR f.book_id <> p.ebook_book_id OR lower(coalesce(f.format, '')) <> 'epub'
+          OR f.role <> 'content' OR f.media_overlay_available
+        UNION ALL
+        SELECT 'proposal:' || r.audiobook_book_id || ':' || r.from_ebook_file_id || ':' || r.to_ebook_file_id || ':' || r.status
+        FROM read_along_relink_proposals r
+      ) items
+    `);
+    return result.rows[0]?.fingerprint ?? '';
   }
 
   /** Whether each record is there, and where a merged one went and whether that book is there, read in one statement. */
@@ -183,9 +218,43 @@ export class ReadAloudPairsRepository {
   }
 
   /**
-   * Checks every stored pair against `book_files`. A pair whose file is gone or changed is moved to
-   * the file with the same hash (a rescan or merge gives the file a new id); one that cannot be
-   * found is reported as needing attention, never dropped.
+   * Where each pair's file is now. `refresh`: the same ebook record holds the file under a new id
+   * (a rescan). `relink`: only another record holds it (a merge, or the same file in another
+   * record of that library); a person decides that move. `lost`: nothing pairable has the hash.
+   * Reads only.
+   */
+  async inspectPairs(
+    entries: ReadonlyArray<readonly [number, ReadAlongPairEntry]>,
+    runner: Runner = this.db,
+  ): Promise<Map<number, ReadAlongPairInspection>> {
+    const inspections = new Map<number, ReadAlongPairInspection>();
+    if (entries.length === 0) return inspections;
+    const files = new Map((await this.findFiles(entries.map(([, entry]) => entry.ebookFileId), runner)).map((file) => [file.id, file]));
+    const stale = entries.filter(([, entry]) => !isPairableEpubFile(files.get(entry.ebookFileId), entry.ebookBookId));
+    const hashed = stale.filter(([, entry]) => Boolean(entry.fileHash));
+    const [hashRows, origins] = await Promise.all([
+      this.findEpubFilesByHash(hashed.map(([, entry]) => entry.fileHash!), runner),
+      this.findOrigins(hashed.map(([, entry]) => entry.ebookBookId), runner),
+    ]);
+    const staleIds = new Set(stale.map(([id]) => id));
+    for (const [id, entry] of entries) {
+      if (!staleIds.has(id)) {
+        inspections.set(id, { kind: 'ok' });
+        continue;
+      }
+      const origin = origins.get(entry.ebookBookId);
+      const found = pickFileByHash(hashRows, entry, id, origin);
+      if (!found) inspections.set(id, { kind: 'lost' });
+      else if (found.bookId === entry.ebookBookId) inspections.set(id, { kind: 'refresh', file: found });
+      else inspections.set(id, { kind: 'relink', file: found, reason: origin?.mergedInto === found.bookId ? 'merged' : 'same_file' });
+    }
+    return inspections;
+  }
+
+  /**
+   * Every stored pair, checked against `book_files`, without writing. A file found again in the
+   * same ebook record under a new id is used as is (the index job writes it); a pair whose file
+   * is gone, or now only in another record, needs attention and is never dropped.
    */
   async resolvePairs(audiobookBookIds?: readonly number[]): Promise<ResolvedReadAlongPair[]> {
     const store = await this.read();
@@ -193,47 +262,13 @@ export class ReadAloudPairsRepository {
     const entries = Object.entries(store.pairs)
       .map(([id, entry]) => [Number(id), entry] as const)
       .filter(([id]) => !wanted || wanted.has(id));
-    if (entries.length === 0) return [];
-
-    const files = new Map((await this.findFiles(entries.map(([, entry]) => entry.ebookFileId))).map((file) => [file.id, file]));
-    const stale = entries.filter(([, entry]) => !isPairableEpubFile(files.get(entry.ebookFileId), entry.ebookBookId));
-    const hashed = stale.filter(([, entry]) => Boolean(entry.fileHash));
-    const [hashRows, origins] = await Promise.all([
-      this.findEpubFilesByHash(hashed.map(([, entry]) => entry.fileHash!)),
-      this.findOrigins(hashed.map(([, entry]) => entry.ebookBookId)),
-    ]);
-
-    const repairs = new Map<number, ReadAlongPairFileRow>();
-    for (const [id, entry] of stale) {
-      const found = pickFileByHash(hashRows, entry, id, origins.get(entry.ebookBookId));
-      if (found) repairs.set(id, found);
-    }
-    const applied = repairs.size > 0 ? await this.applyRepairs(entries, repairs) : new Map<number, ReadAlongPairEntry>();
-
-    const staleIds = new Set(stale.map(([id]) => id));
+    const inspections = await this.inspectPairs(entries);
     return entries.map(([id, entry]) => {
-      const repaired = applied.get(id);
-      if (repaired) return { pair: toReadAlongPair(id, repaired), state: 'ok', repaired: true };
-      return { pair: toReadAlongPair(id, entry), state: staleIds.has(id) ? 'needs_attention' : 'ok', repaired: false };
-    });
-  }
-
-  private applyRepairs(
-    entries: ReadonlyArray<readonly [number, ReadAlongPairEntry]>,
-    repairs: ReadonlyMap<number, ReadAlongPairFileRow>,
-  ): Promise<Map<number, ReadAlongPairEntry>> {
-    const seen = new Map(entries);
-    return this.update((current) => {
-      const applied = new Map<number, ReadAlongPairEntry>();
-      for (const [id, file] of repairs) {
-        const before = seen.get(id);
-        const now = current.pairs[String(id)];
-        if (!before || !now || now.ebookFileId !== before.ebookFileId || now.ebookBookId !== before.ebookBookId) continue;
-        const next = { ...now, ebookBookId: file.bookId, ebookFileId: file.id };
-        current.pairs[String(id)] = next;
-        applied.set(id, next);
+      const inspection = inspections.get(id);
+      if (inspection?.kind === 'refresh') {
+        return { pair: toReadAlongPair(id, { ...entry, ebookFileId: inspection.file.id }), state: 'ok', repaired: true };
       }
-      return applied;
+      return { pair: toReadAlongPair(id, entry), state: inspection?.kind === 'ok' ? 'ok' : 'needs_attention', repaired: false };
     });
   }
 }
