@@ -2167,6 +2167,25 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "discover-refresh-runs-repository": {
+    id: "discover-refresh-runs-repository",
+    name: "Discover Refresh Runs",
+    timeout: 30,
+    lane: "full",
+    description:
+      "Discover refresh runs on Postgres: starting, reporting and ending a run once, failing a stalled run while sparing the live pass, and the Jobs page queue, Failed and History views for an admin's runs and the scheduled ones",
+    vitestTarget: "test/discover-refresh-runs-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-refresh-runs-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/src/modules/jobs/**",
+      "server/test/discover-refresh-runs-repository.e2e-spec.ts",
+      ...SHARED_TYPES_PATHS,
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "book-link-collapse": {
     id: "book-link-collapse",
     name: "Book Link Collapse",
