@@ -290,7 +290,7 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(rows.get(1)!.reason).toBe('PAIR_REFUSED: No edit access');
     expect(log.mock.calls.map(([line]) => String(line))).toContainEqual(
-      expect.stringMatching(/^\[book_completion\.pair\] \[fail\] completionId=1 .*errorClass=ForbiddenException error="No edit access" - /),
+      expect.stringMatching(/^\[book_completion\.pair\] \[fail\] completionId=1 durationMs=\d+ errorClass=ForbiddenException error="No edit access" - /),
     );
     log.mockRestore();
   });

@@ -220,7 +220,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         );
       } catch (error) {
         this.logger.log(
-          `[book_completion.pair] [fail] ${pairIds} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
+          `[book_completion.pair] [fail] completionId=${row.id} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
         );
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'PAIR_REFUSED', error) }, true);
       }
