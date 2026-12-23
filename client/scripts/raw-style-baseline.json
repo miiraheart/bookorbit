@@ -2,19 +2,38 @@
   "why": "Raw colours and one-off spacing and radius per file when the check came in, made by raw-style-baseline.mjs. A count only goes down; validate-styles.mjs fails on any other.",
   "files": {
     "assets/main.css": {
-      "colour color-mix(in oklch, var(--dot-color)": 4,
-      "colour color-mix(in oklch, var(--foreground)": 1,
-      "colour color-mix(in oklch, var(--primary)": 33,
-      "colour color-mix(in srgb, var(--provider-color)": 3,
-      "colour oklch(0.7 0.15 calc(var(--tint-h)": 9,
-      "colour oklch(0.7 0.15 var(--tint-h)": 4,
+      "colour color-mix(in oklch, var(--dot-color) 50%, transparent)": 4,
+      "colour color-mix(in oklch, var(--foreground) 6%, transparent)": 1,
+      "colour color-mix(in oklch, var(--primary) 10%, transparent)": 2,
+      "colour color-mix(in oklch, var(--primary) 15%, transparent)": 3,
+      "colour color-mix(in oklch, var(--primary) 20%, transparent)": 3,
+      "colour color-mix(in oklch, var(--primary) 3%, transparent)": 1,
+      "colour color-mix(in oklch, var(--primary) 34%, var(--shell-accent-line))": 1,
+      "colour color-mix(in oklch, var(--primary) 38%, transparent)": 3,
+      "colour color-mix(in oklch, var(--primary) 4%, transparent)": 2,
+      "colour color-mix(in oklch, var(--primary) 5%, transparent)": 8,
+      "colour color-mix(in oklch, var(--primary) 58%, var(--shell-accent-line))": 1,
+      "colour color-mix(in oklch, var(--primary) 6%, transparent)": 2,
+      "colour color-mix(in oklch, var(--primary) 72%, transparent)": 3,
+      "colour color-mix(in oklch, var(--primary) 8%, transparent)": 4,
+      "colour color-mix(in srgb, var(--provider-color) var(--provider-fill), transparent)": 1,
+      "colour color-mix(in srgb, var(--provider-color) var(--provider-ink), var(--provider-ink-base))": 1,
+      "colour color-mix(in srgb, var(--provider-color) var(--provider-ring), transparent)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 120) / 0.08)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 180) / 0.08)": 2,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 180) / 0.12)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 240) / 0.08)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 270) / 0.08)": 2,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 90) / 0.08)": 2,
+      "colour oklch(0.7 0.15 var(--tint-h) / 0.08)": 3,
+      "colour oklch(0.7 0.15 var(--tint-h) / 0.12)": 1,
       "colour rgba(0, 0, 255, 0.03)": 1,
       "colour rgba(0, 255, 0, 0.03)": 1,
       "colour rgba(255, 0, 0, 0.03)": 1,
       "colour rgba(255, 255, 255, 0.1)": 3
     },
     "components/GlassPresetPicker.vue": {
-      "colour color-mix(in oklch, var(--card)": 1,
+      "colour color-mix(in oklch, var(--card) ${preset.glassPanelOpacity}%, transparent)": 1,
       "radius rounded-[3px]": 1
     },
     "components/UserAvatar.vue": {
@@ -72,7 +91,7 @@
       "radius rounded-[3px]": 1
     },
     "features/achievements/components/AchievementDetailSheet.vue": {
-      "colour color-mix(in oklch, var(--glow)": 1,
+      "colour color-mix(in oklch, var(--glow) 34%, transparent)": 1,
       "radius rounded-[10px]": 1
     },
     "features/achievements/components/AchievementHintNote.vue": {
@@ -80,14 +99,14 @@
       "radius rounded-[3px]": 2
     },
     "features/achievements/components/AchievementMedal.vue": {
-      "colour color-mix(in oklch, var(--medal-shadow)": 1
+      "colour color-mix(in oklch, var(--medal-shadow) 80%, transparent)": 1
     },
     "features/achievements/components/AchievementMedalTile.vue": {
-      "colour color-mix(in oklch, var(--background)": 1
+      "colour color-mix(in oklch, var(--background) 60%, transparent)": 1
     },
     "features/achievements/components/AchievementShowcase.vue": {
-      "colour color-mix(in oklch, var(--ambient)": 1,
-      "colour color-mix(in oklch, var(--glow)": 1,
+      "colour color-mix(in oklch, var(--ambient) 10%, transparent)": 1,
+      "colour color-mix(in oklch, var(--glow) 34%, transparent)": 1,
       "radius rounded-[10px]": 1,
       "radius rounded-[14px]": 1
     },
@@ -193,21 +212,23 @@
       "radius rounded-[3px]": 1
     },
     "features/auth/components/AuthAppearanceToolbar.vue": {
-      "colour color-mix(in oklch, var(--border)": 2,
-      "colour color-mix(in oklch, var(--card)": 3
+      "colour color-mix(in oklch, var(--border) 55%, transparent)": 2,
+      "colour color-mix(in oklch, var(--card) 72%, transparent)": 1,
+      "colour color-mix(in oklch, var(--card) 80%, transparent)": 1,
+      "colour color-mix(in oklch, var(--card) 92%, transparent)": 1
     },
     "features/auth/components/AuthEndpaperPicker.vue": {
       "radius rounded-[5px]": 1
     },
     "features/auth/components/AuthField.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1,
+      "colour color-mix(in oklch, var(--foreground) 55%, transparent)": 1,
       "spacing -mt-[0.3125rem]": 1,
       "spacing gap-[0.3125rem]": 1
     },
     "features/auth/components/AuthPlate.vue": {
       "colour color-mix(in oklch, black 14%, transparent)": 1,
       "colour color-mix(in oklch, black 45%, transparent)": 1,
-      "colour color-mix(in oklch, var(--foreground)": 1,
+      "colour color-mix(in oklch, var(--foreground) 8%, transparent)": 1,
       "radius rounded-[3px]": 1,
       "spacing mb-[1.625rem]": 1,
       "spacing pb-[1.875rem]": 1,
@@ -243,7 +264,8 @@
       "spacing pl-[3.4rem]": 1
     },
     "features/book-dock/components/BookDockFileSheet.vue": {
-      "colour color-mix(in oklch, var(--primary)": 2,
+      "colour color-mix(in oklch, var(--primary) 45%, transparent)": 1,
+      "colour color-mix(in oklch, var(--primary) 65%, oklch(0.7 0.25 280))": 1,
       "colour oklch(0.7 0.25 280)": 1
     },
     "features/book-dock/components/BookDockSwitcher.vue": {
@@ -254,10 +276,13 @@
       "colour rgb(0 0 0 / 0.08)": 1
     },
     "features/book-requests/components/ReleasePickerPanel.vue": {
-      "colour color-mix(in_oklab,var(--destructive)": 4,
-      "colour color-mix(in_oklab,var(--muted)": 1,
-      "colour color-mix(in_oklab,var(--primary)": 4,
-      "colour color-mix(in_oklab,var(--warning)": 2,
+      "colour color-mix(in_oklab,var(--destructive)_35%,var(--border))": 2,
+      "colour color-mix(in_oklab,var(--destructive)_7%,var(--card))": 2,
+      "colour color-mix(in_oklab,var(--muted)_55%,var(--background))": 1,
+      "colour color-mix(in_oklab,var(--primary)_12%,var(--background))": 2,
+      "colour color-mix(in_oklab,var(--primary)_55%,var(--border))": 2,
+      "colour color-mix(in_oklab,var(--warning)_40%,var(--border))": 1,
+      "colour color-mix(in_oklab,var(--warning)_8%,var(--card))": 1,
       "radius rounded-[4px]": 2,
       "radius rounded-[calc(var(--radius)+2px)]": 2,
       "spacing gap-[3px]": 1,
@@ -267,8 +292,10 @@
       "spacing pb-[max(0.75rem,env(safe-area-inset-bottom))]": 1
     },
     "features/book-requests/components/RequestDetailPanel.vue": {
-      "colour color-mix(in_oklab,var(--background)": 1,
-      "colour color-mix(in_oklab,var(--primary)": 3,
+      "colour color-mix(in_oklab,var(--background)_82%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--primary)_14%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--primary)_65%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--primary)_9%,color-mix(in_oklab,var(--background)_82%,transparent))": 1,
       "radius rounded-[4px]": 1,
       "radius rounded-[calc(var(--radius)+4px)]": 1,
       "spacing gap-[3px]": 1,
@@ -287,10 +314,13 @@
       "spacing gap-[5px]": 1
     },
     "features/book-requests/components/RequestSelectionStrip.vue": {
-      "colour color-mix(in_oklab,var(--primary)": 1
+      "colour color-mix(in_oklab,var(--primary)_8%,var(--card))": 1
     },
     "features/book-requests/components/RequestStatusCard.vue": {
-      "colour color-mix(in_oklab,var(--tone)": 5,
+      "colour color-mix(in_oklab,var(--tone)_16%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--tone)_18%,var(--border))": 2,
+      "colour color-mix(in_oklab,var(--tone)_32%,var(--border))": 1,
+      "colour color-mix(in_oklab,var(--tone)_7%,var(--card))": 1,
       "radius rounded-[1px]": 1,
       "radius rounded-[inherit]": 2,
       "spacing mt-[3px]": 1,
@@ -299,11 +329,16 @@
       "spacing py-[5px]": 1
     },
     "features/book-requests/components/RequestUploadSection.vue": {
-      "colour color-mix(in_oklab,var(--destructive)": 1,
-      "colour color-mix(in_oklab,var(--info)": 1,
-      "colour color-mix(in_oklab,var(--muted)": 1,
-      "colour color-mix(in_oklab,var(--primary)": 1,
-      "colour color-mix(in_oklab,var(--tone)": 6,
+      "colour color-mix(in_oklab,var(--destructive)_6%,var(--card))": 1,
+      "colour color-mix(in_oklab,var(--info)_18%,var(--border))": 1,
+      "colour color-mix(in_oklab,var(--muted)_45%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--primary)_8%,var(--card))": 1,
+      "colour color-mix(in_oklab,var(--tone)_10%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--tone)_13%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--tone)_15%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--tone)_30%,var(--border))": 1,
+      "colour color-mix(in_oklab,var(--tone)_40%,transparent)": 1,
+      "colour color-mix(in_oklab,var(--tone)_5%,var(--card))": 1,
       "radius rounded-[5px]": 1,
       "spacing gap-[9px]": 2,
       "spacing ms-[26px]": 1,
@@ -315,8 +350,8 @@
     "features/book-requests/releaseScoreColor.ts": {
       "colour color-mix(in oklab, ${color} 10%, transparent)": 1,
       "colour color-mix(in oklab, ${color} 45%, transparent)": 1,
-      "colour color-mix(in oklab, var(--success)": 1,
-      "colour color-mix(in oklab, var(--warning)": 1
+      "colour color-mix(in oklab, var(--success) ${(clamped - 50) * 2}%, var(--warning))": 1,
+      "colour color-mix(in oklab, var(--warning) ${clamped * 2}%, var(--destructive))": 1
     },
     "features/book/components/BookCardFormatBadges.vue": {
       "radius rounded-[1px]": 1,
@@ -331,7 +366,7 @@
       "spacing py-[3px]": 1
     },
     "features/book/components/BookCardHoverPanel.vue": {
-      "colour color-mix(in_oklch,var(--primary-foreground)": 1,
+      "colour color-mix(in_oklch,var(--primary-foreground)_14%,transparent)": 1,
       "colour rgb(0 0 0 / 0)": 1,
       "colour rgb(0 0 0 / 0.14)": 1,
       "colour rgb(0 0 0 / 0.45)": 1,
@@ -379,7 +414,9 @@
       "radius rounded-[3px]": 1
     },
     "features/book/components/VirtualBookTable.vue": {
-      "colour color-mix(in oklch, oklch(0.696 0.17 162.48)": 2
+      "colour color-mix(in oklch, oklch(0.696 0.17 162.48) 20%, transparent)": 1,
+      "colour color-mix(in oklch, oklch(0.696 0.17 162.48) 8%, transparent)": 1,
+      "colour oklch(0.696 0.17 162.48)": 2
     },
     "features/book/components/detail/BookDetailHeader.vue": {
       "spacing pl-[max(0.75rem,env(safe-area-inset-left))]": 1,
@@ -391,7 +428,7 @@
       "spacing ps-[7px]": 1
     },
     "features/book/components/detail/chapters/ChapterListCard.vue": {
-      "colour color-mix(in oklab, var(--foreground)": 1,
+      "colour color-mix(in oklab, var(--foreground) 40%, transparent)": 1,
       "radius rounded-[10px]": 2,
       "radius rounded-[3px]": 1,
       "spacing ps-[9px]": 2,
@@ -402,16 +439,20 @@
       "spacing gap-[3px]": 1
     },
     "features/book/components/detail/chapters/ChapterTimeline.vue": {
-      "colour color-mix(in oklab, var(--destructive)": 1,
-      "colour color-mix(in oklab, var(--foreground)": 4,
-      "colour color-mix(in oklab, var(--primary)": 3,
-      "colour color-mix(in oklab, var(--warning)": 1,
+      "colour color-mix(in oklab, var(--destructive) 75%, transparent)": 1,
+      "colour color-mix(in oklab, var(--foreground) 13%, transparent)": 2,
+      "colour color-mix(in oklab, var(--foreground) 19%, transparent)": 1,
+      "colour color-mix(in oklab, var(--foreground) 22%, transparent)": 1,
+      "colour color-mix(in oklab, var(--primary) 50%, transparent)": 1,
+      "colour color-mix(in oklab, var(--primary) 72%, transparent)": 2,
+      "colour color-mix(in oklab, var(--warning) 70%, transparent)": 1,
       "radius rounded-[2px]": 1,
       "radius rounded-[3px]": 1,
       "spacing mt-[7px]": 1
     },
     "features/book/components/detail/chapters/ChapterWaveformStrip.vue": {
-      "colour color-mix(in oklab, var(--card)": 2,
+      "colour color-mix(in oklab, var(--card) 58%, transparent)": 1,
+      "colour color-mix(in oklab, var(--card) 72%, transparent)": 1,
       "spacing mt-[3px]": 1
     },
     "features/book/components/detail/details/BookReadingActivityCard.vue": {
@@ -420,11 +461,13 @@
       "spacing mt-[3px]": 2
     },
     "features/book/components/detail/details/BookTaxonomyPill.vue": {
-      "colour color-mix(in oklch, var(--chip-genre-fg)": 2,
-      "colour color-mix(in oklch, var(--chip-tag-fg)": 2
+      "colour color-mix(in oklch, var(--chip-genre-fg) 24%, transparent)": 1,
+      "colour color-mix(in oklch, var(--chip-genre-fg) 55%, transparent)": 1,
+      "colour color-mix(in oklch, var(--chip-tag-fg) 24%, transparent)": 1,
+      "colour color-mix(in oklch, var(--chip-tag-fg) 55%, transparent)": 1
     },
     "features/book/components/detail/files/FileDetailCard.vue": {
-      "colour color-mix(in oklch, ${formatColorVar(track.formatKey)": 1
+      "colour color-mix(in oklch, ${formatColorVar(track.formatKey)} 22%, transparent)": 1
     },
     "features/book/components/detail/files/FileFormatGlyph.vue": {
       "colour color-mix(in oklch, ${color} 22%, transparent)": 1,
@@ -433,11 +476,11 @@
       "spacing pb-[9px]": 1
     },
     "features/book/components/detail/files/FilesHeroBar.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1
+      "colour color-mix(in oklch, var(--foreground) 78%, var(--muted-foreground))": 1
     },
     "features/book/components/detail/files/WriteBackCard.vue": {
-      "colour color-mix(in oklch, ${formatColorVar(entry.format)": 1,
-      "colour color-mix(in oklch, ${formatColorVar(format)": 1
+      "colour color-mix(in oklch, ${formatColorVar(entry.format)} 16%, transparent)": 1,
+      "colour color-mix(in oklch, ${formatColorVar(format)} 16%, transparent)": 1
     },
     "features/book/components/detail/reading-log/ReadingLogBand.vue": {
       "radius rounded-[2px]": 1
@@ -453,7 +496,9 @@
       "spacing py-[6px]": 13
     },
     "features/book/components/detail/tabs/EditMetadataTab.vue": {
-      "colour color-mix(in oklch, var(--primary)": 3,
+      "colour color-mix(in oklch, var(--primary) 45%, transparent)": 1,
+      "colour color-mix(in oklch, var(--primary) 60%, transparent)": 1,
+      "colour color-mix(in oklch, var(--primary) 65%, oklch(0.7 0.25 280))": 1,
       "colour oklch(0.2 0.04 75)": 1,
       "colour oklch(0.7 0.25 280)": 1,
       "colour oklch(0.72 0.18 55 / 0.35)": 1,
@@ -552,16 +597,17 @@
       "spacing px-[9px]": 1
     },
     "features/book/composables/useTableCellHelpers.ts": {
-      "colour color-mix(in oklch, color-mix(in oklch, oklch(0.769 0.188 70.08)": 1,
-      "colour color-mix(in oklch, oklch(0.769 0.188 70.08)": 1,
-      "colour color-mix(in oklch, var(--primary)": 1
+      "colour color-mix(in oklch, color-mix(in oklch, oklch(0.769 0.188 70.08) 5%, var(--background)) 92%, var(--primary))": 1,
+      "colour color-mix(in oklch, oklch(0.769 0.188 70.08) 5%, var(--background))": 2,
+      "colour color-mix(in oklch, var(--primary) 8%, var(--background))": 1,
+      "colour oklch(0.769 0.188 70.08)": 2
     },
     "features/book/lib/book-cover.ts": {
-      "colour oklch(${accentL.toFixed(3)": 1,
-      "colour oklch(${baseL.toFixed(3)": 1,
-      "colour oklch(${toL.toFixed(3)": 1,
-      "colour oklch(0.9 ${tone === 'pastel' ? '0.012' : '0.020'} ${Math.round(hue)": 1,
-      "colour oklch(0.99 0.01 ${Math.round(hue)": 1
+      "colour oklch(${accentL.toFixed(3)} ${Math.max(0.02, baseC - (tone === 'pastel' ? 0.02 : 0.08)).toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(${baseL.toFixed(3)} ${baseC.toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(${toL.toFixed(3)} ${baseC.toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(0.9 ${tone === 'pastel' ? '0.012' : '0.020'} ${Math.round(hue)})": 1,
+      "colour oklch(0.99 0.01 ${Math.round(hue)})": 1
     },
     "features/book/lib/cover-fill-artwork.ts": {
       "colour rgba(0, 0, 0, 0.15)": 1
@@ -588,12 +634,12 @@
       "colour #ec4899": 1,
       "colour #f59e0b": 1,
       "colour #f97316": 1,
-      "colour color-mix(in oklch, ${tone} var(--format-chip-border)": 1,
-      "colour color-mix(in oklch, ${tone} var(--format-chip-fill)": 1,
-      "colour oklch(from ${color} var(--format-chip-fill-l, l)": 1
+      "colour color-mix(in oklch, ${tone} var(--format-chip-border), transparent)": 1,
+      "colour color-mix(in oklch, ${tone} var(--format-chip-fill), transparent)": 1,
+      "colour oklch(from ${color} var(--format-chip-fill-l, l) c h)": 1
     },
     "features/book/lib/placeholder/palette.ts": {
-      "colour oklch(${l.toFixed(3)": 1
+      "colour oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hue(h)})": 1
     },
     "features/book/lib/placeholder/styles/clothbound.ts": {
       "colour oklch(0.69 0.1 74)": 1,
@@ -605,7 +651,7 @@
       "radius rounded-[2px]": 4
     },
     "features/dashboard/components/DashboardWelcome.vue": {
-      "colour color-mix(in oklch, var(--primary)": 1
+      "colour color-mix(in oklch, var(--primary) 18%, transparent)": 1
     },
     "features/dashboard/components/widgets/ReadingRhythmWidget.vue": {
       "spacing gap-[3px]": 2
@@ -615,7 +661,7 @@
       "spacing p-[3cqi]": 1
     },
     "features/email/components/EmailAttentionBand.vue": {
-      "colour color-mix(in_oklch,var(--pill-warning)": 1,
+      "colour color-mix(in_oklch,var(--pill-warning)_6%,var(--card))": 1,
       "radius rounded-[7px]": 2,
       "spacing gap-[5px]": 1,
       "spacing px-[9px]": 3
@@ -743,10 +789,11 @@
       "radius rounded-[3px]": 1
     },
     "features/library/components/BookUploadModal.vue": {
-      "colour color-mix(in oklch, var(--primary)": 2
+      "colour color-mix(in oklch, var(--primary) 40%, var(--border))": 1,
+      "colour color-mix(in oklch, var(--primary) 8%, var(--card))": 1
     },
     "features/library/components/ExcludedLibrariesPicker.vue": {
-      "colour color-mix(in_oklch,var(--foreground)": 1,
+      "colour color-mix(in_oklch,var(--foreground)_30%,var(--border))": 1,
       "radius rounded-[10px]": 1,
       "radius rounded-[6px]": 1,
       "radius rounded-[7px]": 1,
@@ -761,7 +808,7 @@
       "colour color-mix(in oklch, ${color} 13%, transparent)": 1
     },
     "features/library/components/LibraryCreatorReading.vue": {
-      "colour color-mix(in oklch, var(--primary)": 4
+      "colour color-mix(in oklch, var(--primary) 45%, transparent)": 4
     },
     "features/library/components/LibraryCreatorScanner.vue": {
       "colour color-mix(in oklch, ${color} 13%, transparent)": 1,
@@ -826,7 +873,7 @@
     },
     "features/reader/comfort/lib/contrast.ts": {
       "colour #1a2b3c": 1,
-      "colour rgba(${r}, ${g}, ${b}, ${cssAlpha(alpha)": 1,
+      "colour rgba(${r}, ${g}, ${b}, ${cssAlpha(alpha)})": 1,
       "colour rgba(color: string, alpha: number)": 1
     },
     "features/reader/comfort/lib/narration-highlight.ts": {
@@ -842,7 +889,7 @@
       "colour rgba(color, total)": 1
     },
     "features/reader/epub/components/ReaderFooter.vue": {
-      "colour color-mix(in oklch, var(--primary)": 1
+      "colour color-mix(in oklch, var(--primary) 25%, transparent)": 1
     },
     "features/reader/epub/components/SelectionPopup.vue": {
       "colour #facc15": 1
@@ -964,20 +1011,23 @@
       "colour rgba(79, 195, 247, 0.3)": 1
     },
     "features/reader/pdf-v4/components/PdfDocumentViewport.vue": {
-      "colour color-mix(in_oklch,var(--primary)": 3
+      "colour color-mix(in_oklch,var(--primary)_30%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--primary)_35%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--primary)_55%,transparent)": 1
     },
     "features/reader/pdf-v4/composables/usePdfHighlights.ts": {
       "colour #facc15": 1
     },
     "features/reading-history/components/HistoryCoverTile.vue": {
-      "colour color-mix(in_oklch,var(--pill-info)": 1,
-      "colour color-mix(in_oklch,var(--pill-warning)": 1
+      "colour color-mix(in_oklch,var(--pill-info)_78%,black)": 1,
+      "colour color-mix(in_oklch,var(--pill-warning)_78%,black)": 1
     },
     "features/reading-history/components/HistoryList.vue": {
       "spacing -mb-[34px]": 1
     },
     "features/reading-history/components/HistoryRail.vue": {
-      "colour color-mix(in_oklch,var(--primary)": 3,
+      "colour color-mix(in_oklch,var(--primary)_30%,var(--card))": 1,
+      "colour color-mix(in_oklch,var(--primary)_45%,var(--card))": 2,
       "radius rounded-[2px]": 4,
       "radius rounded-t-[3px]": 3,
       "spacing gap-[3px]": 2
@@ -1027,13 +1077,17 @@
       "colour oklch(0.62 0.15 ${hue})": 1
     },
     "features/series/components/SeriesVolumeLegend.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1,
-      "colour color-mix(in oklch, var(--volume-missing)": 3,
+      "colour color-mix(in oklch, var(--foreground) 12%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 38%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 50%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 7%, transparent)": 1,
       "radius rounded-[2px]": 1
     },
     "features/series/components/SeriesVolumeTrack.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1,
-      "colour color-mix(in oklch, var(--volume-missing)": 3,
+      "colour color-mix(in oklch, var(--foreground) 8%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 38%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 50%, transparent)": 1,
+      "colour color-mix(in oklch, var(--volume-missing) 7%, transparent)": 1,
       "radius rounded-[2px]": 1
     },
     "features/series/composables/useCoverStack.ts": {
@@ -1054,7 +1108,7 @@
       "radius rounded-[14px]": 1
     },
     "features/settings/AppearanceLibraryVisibilitySettings.vue": {
-      "colour color-mix(in_oklch,var(--muted)": 2,
+      "colour color-mix(in_oklch,var(--muted)_70%,var(--background))": 2,
       "radius rounded-[6px]": 1,
       "radius rounded-[7px]": 2,
       "radius rounded-[8px]": 1,
@@ -1097,12 +1151,12 @@
       "spacing ps-[1.375rem]": 1
     },
     "features/settings/file-naming/components/ResolvedPathTree.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1,
-      "colour color-mix(in oklch, var(--pattern-fallback)": 1,
-      "colour color-mix(in oklch, var(--warning)": 1
+      "colour color-mix(in oklch, var(--foreground) 8%, transparent)": 1,
+      "colour color-mix(in oklch, var(--pattern-fallback) 14%, transparent)": 1,
+      "colour color-mix(in oklch, var(--warning) 14%, transparent)": 1
     },
     "features/settings/fonts/components/FontFamilyRow.vue": {
-      "colour color-mix(in_oklch,var(--success)": 1,
+      "colour color-mix(in_oklch,var(--success)_9%,transparent)": 1,
       "spacing py-[17px]": 1
     },
     "features/settings/fonts/components/FontLedgerHeader.vue": {
@@ -1121,7 +1175,8 @@
       "spacing ps-[15px]": 1
     },
     "features/settings/libraries/components/LibraryLedgerRow.vue": {
-      "colour color-mix(in oklch, var(--pill-success)": 3,
+      "colour color-mix(in oklch, var(--pill-success) 12%, var(--card))": 1,
+      "colour color-mix(in oklch, var(--pill-success) 45%, transparent)": 2,
       "spacing py-[15px]": 1
     },
     "features/settings/metadata-auto-fetch/components/AutoFetchConditionColumns.vue": {
@@ -1145,9 +1200,10 @@
       "spacing mt-[7px]": 1
     },
     "features/settings/metadata-auto-fetch/components/AutoFetchScoreHistogram.vue": {
-      "colour color-mix(in oklch, var(--destructive)": 1,
-      "colour color-mix(in oklch, var(--success)": 2,
-      "colour color-mix(in oklch, var(--warning)": 1,
+      "colour color-mix(in oklch, var(--destructive) 26%, transparent)": 1,
+      "colour color-mix(in oklch, var(--success) 20%, transparent)": 1,
+      "colour color-mix(in oklch, var(--success) 38%, transparent)": 1,
+      "colour color-mix(in oklch, var(--warning) 26%, transparent)": 1,
       "radius rounded-[4px]": 1,
       "radius rounded-[5px]": 1,
       "radius rounded-t-[2px]": 1
@@ -1171,7 +1227,7 @@
       "spacing ps-[2.875rem]": 1
     },
     "features/settings/metadata-preferences/components/ProviderChipList.vue": {
-      "colour color-mix(in oklch, var(--primary)": 1
+      "colour color-mix(in oklch, var(--primary) 55%, white)": 1
     },
     "features/settings/metadata-preferences/components/ProviderRow.vue": {
       "spacing pl-[2.875rem]": 1,
@@ -1182,38 +1238,41 @@
       "colour color-mix(in oklch, ${color} ${ring}%, transparent)": 1
     },
     "features/settings/metadata-score/components/ScoreCompositionBar.vue": {
-      "colour color-mix(in oklch, var(--primary)": 3,
-      "colour color-mix(in oklch, var(--success)": 1,
-      "colour color-mix(in oklch, var(--warning)": 1,
+      "colour color-mix(in oklch, var(--primary) 18%, var(--card))": 1,
+      "colour color-mix(in oklch, var(--primary) 34%, var(--card))": 1,
+      "colour color-mix(in oklch, var(--primary) 62%, var(--card))": 1,
+      "colour color-mix(in oklch, var(--success) 26%, var(--card))": 1,
+      "colour color-mix(in oklch, var(--warning) 26%, var(--card))": 1,
       "radius rounded-[3px]": 1
     },
     "features/settings/metadata-score/components/ScoreThresholdRail.vue": {
-      "colour color-mix(in oklch, var(--destructive)": 1,
-      "colour color-mix(in oklch, var(--success)": 2,
-      "colour color-mix(in oklch, var(--warning)": 1,
+      "colour color-mix(in oklch, var(--destructive) 26%, transparent)": 1,
+      "colour color-mix(in oklch, var(--success) 20%, transparent)": 1,
+      "colour color-mix(in oklch, var(--success) 38%, transparent)": 1,
+      "colour color-mix(in oklch, var(--warning) 26%, transparent)": 1,
       "spacing gap-[3px]": 1
     },
     "features/setup-overview/components/FlowCard.vue": {
       "colour color-mix(in oklch, ${hue} 14%, transparent)": 1,
       "colour color-mix(in oklch, ${hue} 20%, transparent)": 1,
-      "colour color-mix(in oklch, ${hue} 28%, var(--border)": 1,
+      "colour color-mix(in oklch, ${hue} 28%, var(--border))": 1,
       "colour color-mix(in oklch, ${hue} 7%, transparent)": 1
     },
     "features/setup-overview/components/FlowFan.vue": {
-      "colour color-mix(in oklch, ${LANDED_HUE} 16%, var(--card)": 1
+      "colour color-mix(in oklch, ${LANDED_HUE} 16%, var(--card))": 1
     },
     "features/setup-overview/components/FlowTrack.vue": {
-      "colour color-mix(in oklch, ${node.hue} 17%, var(--card)": 2,
-      "colour color-mix(in oklch, var(--warning)": 2
+      "colour color-mix(in oklch, ${node.hue} 17%, var(--card))": 2,
+      "colour color-mix(in oklch, var(--warning) 11%, var(--card))": 2
     },
     "features/setup-overview/components/SystemMap.vue": {
       "colour color-mix(in oklch, ${LANDED_HUE} 14%, transparent)": 1,
-      "colour color-mix(in oklch, ${LANDED_HUE} 15%, var(--card)": 1,
+      "colour color-mix(in oklch, ${LANDED_HUE} 15%, var(--card))": 1,
       "colour color-mix(in oklch, ${LANDED_HUE} 20%, transparent)": 1,
       "colour color-mix(in oklch, ${LANDED_HUE} 8%, transparent)": 1,
       "colour color-mix(in oklch, ${hue} 12%, transparent)": 1,
       "colour color-mix(in oklch, ${hue} 5%, transparent)": 1,
-      "colour color-mix(in oklch, var(--warning)": 1
+      "colour color-mix(in oklch, var(--warning) 11%, var(--card))": 1
     },
     "features/setup-overview/views/SetupOverviewView.vue": {
       "radius rounded-[14px]": 1
@@ -1223,11 +1282,11 @@
     },
     "features/statistics/components/ChartCard.vue": {
       "colour color-mix(in oklch, ${color} 15%, transparent)": 1,
-      "colour oklch(from var(--primary)": 1
+      "colour oklch(from var(--primary) l c calc(h + ${offset}))": 1
     },
     "features/statistics/components/StatisticsSummaryCard.vue": {
       "colour color-mix(in oklch, ${color} 15%, transparent)": 1,
-      "colour oklch(from var(--primary)": 1
+      "colour oklch(from var(--primary) l c calc(h + ${offset}))": 1
     },
     "features/statistics/components/library/AcquisitionLagScatterChart.vue": {
       "colour #22c55e": 1,
@@ -1304,10 +1363,12 @@
       "spacing ps-[34px]": 1
     },
     "features/story-guide/components/imports/ImportedGuidesGroup.vue": {
-      "colour color-mix(in_oklch,var(--group)": 2
+      "colour color-mix(in_oklch,var(--group)_18%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--group)_9%,var(--card))": 1
     },
     "features/story-guide/components/imports/ImportedGuidesProgress.vue": {
-      "colour color-mix(in_oklch,var(--pill-info)": 2,
+      "colour color-mix(in_oklch,var(--pill-info)_45%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--pill-info)_8%,var(--card))": 1,
       "spacing py-[11px]": 1
     },
     "features/story-guide/components/imports/ImportedGuidesQueue.vue": {
@@ -1318,8 +1379,11 @@
       "spacing px-[18px]": 2
     },
     "features/story-guide/components/sharing/StoryGuideCompare.vue": {
-      "colour color-mix(in oklch, var(--guide)": 4,
-      "colour color-mix(in_oklch,var(--pill-success)": 1,
+      "colour color-mix(in oklch, var(--guide) 15%, transparent)": 1,
+      "colour color-mix(in oklch, var(--guide) 38%, transparent)": 1,
+      "colour color-mix(in oklch, var(--guide) 6%, transparent)": 1,
+      "colour color-mix(in oklch, var(--guide) 7%, transparent)": 1,
+      "colour color-mix(in_oklch,var(--pill-success)_15%,transparent)": 1,
       "radius rounded-[10px]": 1,
       "radius rounded-[7px]": 1,
       "radius rounded-[9px]": 1,
@@ -1343,9 +1407,9 @@
       "spacing px-[18px]": 2
     },
     "features/story-guide/components/sharing/StoryGuideImportDialog.vue": {
-      "colour color-mix(in_oklch,var(--pill-info)": 1,
-      "colour color-mix(in_oklch,var(--pill-source-red)": 1,
-      "colour color-mix(in_oklch,var(--pill-warning)": 1,
+      "colour color-mix(in_oklch,var(--pill-info)_15%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--pill-source-red)_15%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--pill-warning)_15%,transparent)": 1,
       "radius rounded-[10px]": 2,
       "spacing gap-[11px]": 2,
       "spacing gap-[13px]": 1,
@@ -1361,7 +1425,7 @@
       "spacing px-[18px]": 1
     },
     "features/story-guide/components/sharing/StoryGuideImportFit.vue": {
-      "colour color-mix(in_oklch,var(--pill-success)": 2,
+      "colour color-mix(in_oklch,var(--pill-success)_72%,transparent)": 2,
       "radius rounded-[5px]": 1,
       "spacing gap-[3px]": 1,
       "spacing gap-[7px]": 2,
@@ -1374,7 +1438,8 @@
       "spacing py-[11px]": 1
     },
     "features/taxonomy/components/TaxonomyChip.vue": {
-      "colour color-mix(in oklch, var(--primary)": 2
+      "colour color-mix(in oklch, var(--primary) 55%, var(--border))": 1,
+      "colour color-mix(in oklch, var(--primary) 8%, var(--card))": 1
     },
     "features/taxonomy/components/TaxonomyHighlight.vue": {
       "radius rounded-[2px]": 1
@@ -1404,11 +1469,11 @@
       "colour color-mix(in oklch, ${color.value} 34%, transparent)": 1
     },
     "features/tools/book-duplicates/components/DuplicateCopyCard.vue": {
-      "colour color-mix(in_oklch,var(--pill-warning)": 2
+      "colour color-mix(in_oklch,var(--pill-warning)_15%,transparent)": 2
     },
     "features/tools/book-duplicates/components/DuplicateFieldValue.vue": {
       "colour color-mix(in oklch, ${color} 13%, transparent)": 1,
-      "colour color-mix(in_oklch,var(--pill-warning)": 2,
+      "colour color-mix(in_oklch,var(--pill-warning)_15%,transparent)": 2,
       "radius rounded-[5px]": 1
     },
     "features/tools/book-duplicates/components/DuplicateLedgerRow.vue": {
@@ -1420,7 +1485,8 @@
       "radius rounded-[3px]": 1
     },
     "features/tools/book-duplicates/components/DuplicateReviewSheet.vue": {
-      "colour color-mix(in_oklch,var(--pill-warning)": 2
+      "colour color-mix(in_oklch,var(--pill-warning)_12%,transparent)": 1,
+      "colour color-mix(in_oklch,var(--pill-warning)_40%,transparent)": 1
     },
     "features/tools/bulk-rename/components/BulkRenameDetail.vue": {
       "radius rounded-[3px]": 1
@@ -1444,24 +1510,24 @@
       "colour color-mix(in oklch, ${color} 14%, transparent)": 2
     },
     "features/tools/entity-manager/components/EntityDataGrid.vue": {
-      "colour color-mix(in oklch, var(--foreground)": 1
+      "colour color-mix(in oklch, var(--foreground) 45%, transparent)": 1
     },
     "features/tts/composables/useFoliateTts.ts": {
       "colour #4fc3f7": 1
     },
     "features/whats-new/WhatsNewDialog.vue": {
-      "colour color-mix(in oklch, var(--primary)": 1
+      "colour color-mix(in oklch, var(--primary) 14%, transparent)": 1
     },
     "lib/css-color.ts": {
       "colour oklch()": 1,
       "colour oklch(L C H [/ A])": 1,
       "colour rgba(${r}, ${g}, ${b}, ${oklch.alpha})": 1,
-      "colour rgba(${r}, ${g}, ${b}, ${parseAlpha(alphaRaw)": 1
+      "colour rgba(${r}, ${g}, ${b}, ${parseAlpha(alphaRaw)})": 1
     },
     "lib/heatmap-palette.ts": {
       "colour #000000": 1,
       "colour color-mix(in srgb, ${color} ${pct}%, transparent)": 1,
-      "colour rgb(${clampChannel(color.r)": 1,
+      "colour rgb(${clampChannel(color.r)}, ${clampChannel(color.g)}, ${clampChannel(color.b)})": 1,
       "colour rgb(100, 116, 139)": 1,
       "colour rgb(15, 23, 42)": 1,
       "colour rgb(163, 172, 189)": 1,
@@ -1470,10 +1536,10 @@
       "colour rgb(255, 255, 255)": 1,
       "colour rgb(30, 41, 59)": 1,
       "colour rgb(52, 64, 84)": 1,
-      "colour rgba(${clampChannel(color.r)": 1
+      "colour rgba(${clampChannel(color.r)}, ${clampChannel(color.g)}, ${clampChannel(color.b)}, ${alpha})": 1
     },
     "lib/metadata-score-color.ts": {
-      "colour color-mix(in oklch, var(${upper.token})": 1
+      "colour color-mix(in oklch, var(${upper.token}) ${weight.toFixed(2)}%, var(${lower.token}))": 1
     },
     "lib/provider-colors.ts": {
       "colour #00d8d1": 1,
