@@ -66,7 +66,10 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   AUTH_SESSION_MAX_AGE: z
     .string()
-    .refine((value) => value.trim() === '' || parsePositiveDuration(value) !== null, 'AUTH_SESSION_MAX_AGE must be a positive duration such as 30d or 720h')
+    .refine(
+      (value) => value.trim() === '' || parsePositiveDuration(value) !== null,
+      'AUTH_SESSION_MAX_AGE must be a positive duration such as 30d or 720h',
+    )
     .optional(),
   SETUP_BOOTSTRAP_TOKEN: z.string().optional(),
   DISABLE_LOCAL_AUTH: booleanEnvFlag('DISABLE_LOCAL_AUTH'),

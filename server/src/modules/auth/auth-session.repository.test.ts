@@ -7,7 +7,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-09-12T12:00:00Z');
 const expiresAt = new Date(now.getTime() + 60_000);
 const maxAgeMs = 30 * DAY;
-const session = { id: 7, userId: 2, tokenVersion: 3, authenticationMethod: 'password', clientKind: 'native', revokedAt: null, createdAt: new Date(now.getTime() - DAY), expiresAt };
+const session = {
+  id: 7,
+  userId: 2,
+  tokenVersion: 3,
+  authenticationMethod: 'password',
+  clientKind: 'native',
+  revokedAt: null,
+  createdAt: new Date(now.getTime() - DAY),
+  expiresAt,
+};
 const token = {
   id: 10,
   sessionId: 7,

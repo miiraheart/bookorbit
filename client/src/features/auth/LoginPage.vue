@@ -26,7 +26,7 @@ const route = useRoute()
 const justRegistered = computed(() => route.query.registered === '1')
 const justReset = computed(() => route.query.reset === '1')
 const sessionEnd = readSessionEnd()
-const sessionEndNotice = computed(() => (sessionEnd ? t('auth.login.sessionMaxAgeNotice', { days: sessionEnd.days }, sessionEnd.days) : null))
+const sessionEndNotice = computed(() => (sessionEnd ? t('auth.login.sessionMaxAgeNotice', { days: sessionEnd.days }) : null))
 
 const username = ref('')
 const password = ref('')

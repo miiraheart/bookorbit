@@ -6987,7 +6987,7 @@
       "signUp": "Sign up",
       "registeredNotice": "Account created. Sign in to continue. An administrator needs to grant permissions before you can access the library.",
       "resetNotice": "Password updated. Sign in with your new password.",
-      "sessionMaxAgeNotice": "Your sign-in has ended: each sign-in lasts {days} day. Sign in again to continue. | Your sign-in has ended: each sign-in lasts {days} days. Sign in again to continue.",
+      "sessionMaxAgeNotice": "Your sign-in has ended: each sign-in lasts {days, plural, one {# day} other {# days}}. Sign in again to continue.",
       "errors": {
         "invalidCredentials": "Invalid username or password",
         "tooManyAttempts": "Too many login attempts. Please wait a minute and try again.",

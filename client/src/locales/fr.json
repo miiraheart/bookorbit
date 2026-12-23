@@ -6834,7 +6834,7 @@
       "signUp": "Inscrivez-vous",
       "registeredNotice": "Compte créé. Connectez-vous pour continuer. Un administrateur doit vous accorder les permissions nécessaires avant de pouvoir accéder à la bibliothèque.",
       "resetNotice": "Mot de passe mis à jour. Connectez-vous avec votre nouveau mot de passe.",
-      "sessionMaxAgeNotice": "Votre session a pris fin : chaque connexion dure {days} jour. Connectez-vous à nouveau pour continuer. | Votre session a pris fin : chaque connexion dure {days} jours. Connectez-vous à nouveau pour continuer.",
+      "sessionMaxAgeNotice": "Votre session a pris fin : chaque connexion dure {days, plural, one {# jour} other {# jours}}. Connectez-vous à nouveau pour continuer.",
       "errors": {
         "invalidCredentials": "Nom d'utilisateur ou mot de passe invalide",
         "tooManyAttempts": "Trop de tentatives de connexion. Veuillez patienter une minute et réessayer.",

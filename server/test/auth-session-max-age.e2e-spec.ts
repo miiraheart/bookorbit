@@ -27,6 +27,11 @@ function cookieLine(headers: Record<string, string | string[] | undefined>, name
   return setCookieLines(headers).find((line) => line.startsWith(`${name}=`));
 }
 
+/** An error body minus the fields that differ on every request. */
+function withoutRequestFields(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([key]) => !['path', 'requestId', 'timestamp'].includes(key)));
+}
+
 function cookieValue(headers: Record<string, string | string[] | undefined>, name: string): string | null {
   const line = cookieLine(headers, name);
   return line ? line.split(';', 1)[0].slice(name.length + 1) : null;
@@ -151,9 +156,8 @@ describe('Absolute session lifetime (e2e)', () => {
     const expired = await nativeRefresh('b'.repeat(64));
     expect(aged.statusCode).toBe(401);
     expect(expired.statusCode).toBe(401);
-    const { path: _agedPath, requestId: _agedId, timestamp: _agedAt, ...agedBody } = aged.json<Record<string, unknown>>();
-    const { path: _expiredPath, requestId: _expiredId, timestamp: _expiredAt, ...expiredBody } = expired.json<Record<string, unknown>>();
-    expect(agedBody).toEqual(expiredBody);
+    const agedBody = withoutRequestFields(aged.json());
+    expect(agedBody).toEqual(withoutRequestFields(expired.json()));
     expect(agedBody).not.toHaveProperty('errorCode');
     expect(setCookieLines(aged.headers)).toEqual([]);
   });
@@ -161,7 +165,10 @@ describe('Absolute session lifetime (e2e)', () => {
   it('ends a sign-in from before the limit existed at its 30th day, though its stored expiry is later', async () => {
     const first = await nativeLogin();
     const createdAt = new Date(Date.now() - 31 * DAY);
-    await db.update(schema.authSessions).set({ createdAt, expiresAt: new Date(Date.now() + 5 * DAY) }).where(eq(schema.authSessions.id, first.sessionId));
+    await db
+      .update(schema.authSessions)
+      .set({ createdAt, expiresAt: new Date(Date.now() + 5 * DAY) })
+      .where(eq(schema.authSessions.id, first.sessionId));
     await db.update(schema.refreshTokens).set({ createdAt }).where(eq(schema.refreshTokens.sessionId, first.sessionId));
 
     const me = await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { authorization: `Bearer ${first.accessToken}` } });

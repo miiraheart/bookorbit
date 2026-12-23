@@ -127,7 +127,7 @@ describe('api wrapper', () => {
       const onFail = vi.fn<() => void>()
       setOnAuthFailure(onFail)
 
-      await expect(refreshAccessToken()).rejects.toThrow()
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
       await expect(api('/api/v1/books/1')).rejects.toThrow('Session expired')
       setAccessToken(null)
 
@@ -137,13 +137,13 @@ describe('api wrapper', () => {
 
     it('records nothing for an ordinary refusal', async () => {
       globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 401 }))) as never
-      await expect(refreshAccessToken()).rejects.toThrow()
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
       expect(readSessionEnd()).toBeNull()
     })
 
     it('forgets the reason once someone signs in again', async () => {
       globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(aged())) as never
-      await expect(refreshAccessToken()).rejects.toThrow()
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
       setAccessToken(signedToken(900))
       expect(readSessionEnd()).toBeNull()
     })
