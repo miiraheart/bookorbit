@@ -57,9 +57,12 @@ for p in prs:
     migrations = []
     for f in added:
         sql = git("show", f"{head}:{f}", ok=(0, 128)).stdout
-        tables = sorted(set(re.findall(r'(?:CREATE TABLE|ALTER TABLE|CREATE (?:UNIQUE )?INDEX "[^"]+" ON)\s+(?:IF NOT EXISTS\s+)?"([a-z_0-9]+)"', sql)))
+        tables = sorted(set(re.findall(
+            r'(?:CREATE TABLE(?: IF NOT EXISTS)?|ALTER TABLE(?: ONLY)?|CREATE (?:UNIQUE )?INDEX(?: CONCURRENTLY)?(?: IF NOT EXISTS)? "[^"]+" ON(?: ONLY)?|INSERT INTO|UPDATE|DELETE FROM)\s+(?:"public"\.)?"([a-z_0-9]+)"', sql)))
         blob = git("rev-parse", f"{head}:{f}").stdout.strip()
-        migrations.append({"file": f.split("/")[-1], "blob": blob, "tables": tables})
+        # A file the live branch already has came in through another merge: the pull request takes live's copy.
+        on_live = git("cat-file", "-e", f"{LIVE}:{f}", ok=(0, 128)).returncode == 0
+        migrations.append({"file": f.split("/")[-1], "blob": blob, "tables": tables, "on_live": on_live})
     mt = git("merge-tree", "--write-tree", "--name-only", "--no-messages", LIVE, head, ok=(0, 1))
     conflicts = [l for l in mt.stdout.split("\n")[1:] if l.strip()] if mt.returncode == 1 else []
     behind = int(git("rev-list", "--count", f"{head}..{LIVE}").stdout)
@@ -78,11 +81,13 @@ for a in facts:
         if git("merge-base", "--is-ancestor", f"refs/remotes/pr/{b}", f"refs/remotes/pr/{a}", ok=(0, 1)).returncode == 0:
             stack.append(str(b))
     facts[a]["contains"] = sorted(stack)
-# pairwise conflicts among PRs that touch a common file (skip pairs where one contains the other)
+# pairwise conflicts among PRs that touch a common file (skip pairs where one contains the other, or is based on the
+# other's branch: a rebased parent is no longer an ancestor, but the child is still built on it)
 pairs = {}
 nums = sorted(facts)
+based_on = lambda x, y: not facts[y]["fork_head"] and facts[x]["base"] == facts[y]["branch"]
 for a, b in combinations(nums, 2):
-    if b in facts[a]["contains"] or a in facts[b]["contains"]:
+    if b in facts[a]["contains"] or a in facts[b]["contains"] or based_on(a, b) or based_on(b, a):
         continue
     common = (set(facts[a]["files"]) & set(facts[b]["files"]))
     if not common:

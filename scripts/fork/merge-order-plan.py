@@ -64,9 +64,12 @@ for k, files in P.items():
         mig_partners[b].add(a)
 
 
+LIVE_BRANCH = "audibox/3.12.0"
+
+
 def ready(n):
     s = ST.get(n, {})
-    return s.get("gate") == "SUCCESS" and not F[n]["draft"] and not F[n]["live_conflicts"]
+    return s.get("gate") == "SUCCESS" and not F[n]["draft"] and not F[n]["live_conflicts"] and F[n]["base"] == LIVE_BRANCH
 
 
 # order: topological by stack; within a level, ready first, then no migration before migration, then fewest code partners, then number
@@ -84,21 +87,32 @@ while remaining:
     remaining.discard(n)
 
 # migration numbers in that order (a PR containing another PR's migration keeps that one). A migration is the same one
-# in two pull requests only when its file and its content match; the same name with other SQL gets its own number.
+# in two pull requests when its content matches, whatever its file is called: it gets one number, and two pull requests
+# that are not stacked but carry it are duplicates, one of which must go. A file the live branch already has is not
+# numbered: the pull request merges the live branch in and takes live's copy.
 LIVE_MIGRATIONS = len(json.loads(subprocess.run(["git", "show", f"{d['live']}:server/src/db/migrations/meta/_journal.json"], capture_output=True, text=True, check=True).stdout)["entries"])
 next_no = LIVE_MIGRATIONS
 assign = {}
 claimed = {}
+stale_live = {}
+duplicates = []
 for n in order:
-    own = [m for m in F[n]["migrations"] if not any(m["file"] in [x["file"] for x in F[p]["migrations"]] for p in ancestors(n))]
+    inherited = {(x["file"], x.get("blob")) for p in ancestors(n) for x in F[p]["migrations"]}
+    own = [m for m in F[n]["migrations"] if not any(m["file"] == f or m.get("blob") == b for f, b in inherited)]
     news = []
     for m in own:
-        file, key = m["file"], (m["file"], m.get("blob"))
-        if key in claimed:  # same file through a sibling stack: already numbered
-            news.append((file, claimed[key]))
+        file, key = m["file"], m.get("blob") or m["file"]
+        if m.get("on_live"):
+            stale_live.setdefault(n, []).append(file)
+            continue
+        if key in claimed:  # same migration through a sibling stack, or a duplicate pull request: already numbered
+            first, number = claimed[key]
+            news.append((file, number))
+            if first not in ancestors(n) and n not in ancestors(first) and not (direct[n] & direct[first]):
+                duplicates.append((first, n, file))
             continue
         number = f"{next_no:04d}"
-        claimed[key] = number
+        claimed[key] = (n, number)
         news.append((file, number))
         next_no += 1
     assign[n] = news
@@ -118,11 +132,15 @@ for i, n in enumerate(order, 1):
     vp = VP.get(n, [])
     vpc = [x for x in vp if kind(x) == "code"]
     port = f"{len(vpc)} code" + (f", {len(vp) - len(vpc)} other" if len(vp) > len(vpc) else "") if vp else "clean"
-    gate = ST.get(n, {}).get("gate") or "none"
+    gate = ST.get(n, {}).get("gate") or ("pending: retarget to live" if f["base"] != LIVE_BRANCH else "none")
     title = f["title"].replace("|", "/")[:60]
     print(f"| {i} | #{n} | {title} | {stacked} | {gate} | {'yes' if f['draft'] else ''} | {mig} | {tables} | {lc or ''} | {cp or '-'} | {port} |")
 print()
 print("REGENERATE", " ".join(f"#{n}" for n in regen))
+print("MERGE LIVE IN FIRST (carry a migration live already has):", "; ".join(f"#{n} {', '.join(fs)}" for n, fs in stale_live.items()) or "none")
+print("DUPLICATE MIGRATIONS (same SQL in two pull requests not stacked, keep one):", "; ".join(f"#{a} and #{b} ({f})" for a, b, f in duplicates) or "none")
+if PORT in F and F[PORT]["migrations"]:
+    print(f"PORT #{PORT} is not numbered here: it regenerates its migrations once, on top of the last one merged before it")
 hot = collections.Counter(f for files in P.values() for f in files if kind(f) == "code")
 print("MOST CONFLICTING FILES", hot.most_common(15))
 print("PORT FIRST would conflict with", sum(1 for n in VP if VP[n]), "pull requests,", sum(1 for n in VP if any(kind(x) == "code" for x in VP[n])), "of them in code;", sum(1 for n in F if F[n]["migrations"] and n != PORT), "other pull requests add a migration")
