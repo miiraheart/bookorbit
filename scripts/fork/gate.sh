@@ -117,6 +117,7 @@ E2E_FILE_MINUTES=15
 database_cases() {
   [ -n "${FORK_GATE_DB_URL:-}" ] || { echo "error: no database. Set FORK_GATE_DB_URL to a throwaway Postgres (pgvector pg18) whose database name ends in _e2e"; return 1; }
   local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
+  rm -rf -- "${dir:?}"
   mkdir -p "$dir" "$dir/data"
   command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
   export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
@@ -136,18 +137,24 @@ database_cases() {
     (cd server && BOOKS_PATH="$dir/$name/books" APP_DATA_PATH="$dir/$name/data" TMPDIR="$dir/$name/tmp" \
       timeout -k 30 "${E2E_FILE_MINUTES}m" npx vitest run --config vitest.config.e2e.ts "$f" \
       --reporter=default --reporter=json --outputFile.json="$dir/$name.json") > "$dir/$name.log" 2>&1
-    [ "$?" != 124 ] || echo "[FAIL] $f: stopped after ${E2E_FILE_MINUTES} minutes"
+    code=$?
+    if [ "$code" = 124 ] || [ "$code" = 137 ]; then echo "[FAIL] $f: stopped after ${E2E_FILE_MINUTES} minutes"; ok=0; continue; fi
+    # Vitest prints these banners for a hook or suite error and for an error outside the run: no entry waives them.
+    if sed 's/\x1b\[[0-9;]*m//g' "$dir/$name.log" | grep -qE 'Failed Suites [0-9]|Unhandled Errors'; then
+      echo "[FAIL] $f: an error outside any test (a hook, a suite or the runner): see $dir/$name.log"; ok=0
+    fi
     # One line per failed test ("describe > test"), or "FILE <message>" for an error outside any test.
     node -e '
       const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
       for (const t of r.testResults) {
         const failed = t.assertionResults.filter((a) => a.status === "failed");
         for (const a of failed) console.log([...a.ancestorTitles, a.title].join(" > "));
-        if (t.status === "failed" && failed.length === 0) console.log("FILE " + (t.message || "failed").split("\n")[0]);
+        if (t.message || (t.status === "failed" && failed.length === 0)) console.log("FILE " + (t.message || "failed").split("\n")[0]);
         for (const a of t.assertionResults) require("fs").appendFileSync(process.argv[2], [...a.ancestorTitles, a.title].join(" > ") + "\n");
       }
       console.error(`counted ${r.numTotalTests} ran ${r.numPassedTests + r.numFailedTests}`);
     ' "$dir/$name.json" "$dir/$name.titles" > "$dir/$name.failed" 2> "$dir/$name.count" || { echo "[FAIL] $f: no test report (see $dir/$name.log)"; tail -5 "$dir/$name.log"; ok=0; continue; }
+    [ "$code" = 0 ] || [ -s "$dir/$name.failed" ] || { echo "[FAIL] $f: vitest exited $code with no failed test (see $dir/$name.log)"; ok=0; }
     total=$((total + $(sed -n 's/^counted \([0-9]*\) .*/\1/p' "$dir/$name.count")))
     [ "$(sed -n 's/.* ran //p' "$dir/$name.count")" -gt 0 ] || { echo "[FAIL] $f ran no test"; ok=0; }
     while IFS= read -r t; do

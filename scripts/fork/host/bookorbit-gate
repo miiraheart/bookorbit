@@ -52,7 +52,7 @@ DB_IMAGE="${BOOKORBIT_GATE_DB_IMAGE:-pgvector/pgvector@sha256:38681dc6eaf55308e2
 DB="gate-db-${SHA:0:9}"
 NET="gate-net-${SHA:0:9}"
 drop_database() {
-  docker rm -f -v "gate-${SHA:0:9}" "$DB" > /dev/null 2>&1
+  docker rm -f -v "gate-${SHA:0:9}" "gate-${SHA:0:9}-install" "$DB" > /dev/null 2>&1
   docker network rm "$NET" > /dev/null 2>&1
   return 0
 }
@@ -98,7 +98,17 @@ drop_snapshot
 [ ! -e "$SNAP" ] || { echo "cannot clear the old copy at $SNAP"; exit 2; }
 git -C "$REPO" worktree add --detach "$SNAP" "$SHA" > /dev/null 2>&1 || { echo "cannot check out $SHA into $SNAP"; exit 2; }
 trap 'drop_snapshot; drop_database' EXIT
-trap 'exit 130' INT TERM HUP
+# The slot runs in its own session, so a signal reaches heavy.sh, its bash and its docker clients together, and the
+# wait below returns at once instead of after the run.
+stop_slot() {
+  if [ -n "${slot:-}" ]; then
+    kill -TERM -- "-$slot" 2> /dev/null
+    for _ in $(seq 1 30); do kill -0 "$slot" 2> /dev/null || break; sleep 1; done
+    kill -KILL -- "-$slot" 2> /dev/null
+  fi
+  exit 130
+}
+trap stop_slot INT TERM HUP
 # Read now, before the judged code runs: afterwards git is only pointed at this folder, never at the copy's own .git
 # file, which the judged code could have rewritten.
 SNAP_GIT=$(git -C "$SNAP" rev-parse --absolute-git-dir) || { echo "cannot read the git folder of $SNAP"; exit 2; }
@@ -139,8 +149,11 @@ export DB NET DB_LIST DB_IMAGE
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST"
+  setsid "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
+  slot=$!
+  wait "$slot"
   code=$?
+  slot=""
   verdict=FAIL
   if [ "$code" = 0 ]; then
     if changed=$(snap_git status --porcelain --untracked-files=no) && [ -z "$changed" ] && [ "$(snap_git rev-parse HEAD)" = "$SHA" ]; then
