@@ -20,7 +20,11 @@ P = d["pairs"]
 VP = d.get("vs_port", {})
 PORT = d.get("port", "38")
 ST = {str(x["n"]): x for x in json.load(open(f"{S}/status.json"))}
-branch_to_pr = {f["branch"]: n for n, f in F.items()}
+# A head branch of a pull request from another repository is not a branch here, so nothing can be based on it.
+branch_to_pr = {f["branch"]: n for n, f in F.items() if not f.get("fork_head")}
+twins = sorted({tuple(sorted([n, *f["same_head"]], key=int)) for n, f in F.items() if f.get("same_head")})
+if twins:
+    sys.exit("open pull requests on the same commit, close or move one of each: " + "; ".join(" = ".join(f"#{n}" for n in t) for t in twins))
 
 
 def kind(f):
@@ -72,14 +76,15 @@ remaining = set(F) - {PORT}
 while remaining:
     avail = [n for n in remaining if direct[n] <= done | {PORT}]
     if not avail:
-        avail = list(remaining)
+        sys.exit("stack cycle, no order possible among: " + ", ".join(f"#{n} (on {', '.join('#' + p for p in sorted(direct[n] - done, key=int))})" for n in sorted(remaining, key=int)))
     avail.sort(key=lambda n: (not ready(n), bool(F[n]["migrations"]), len(code_partners[n]), int(n)))
     n = avail[0]
     order.append(n)
     done.add(n)
     remaining.discard(n)
 
-# migration numbers in that order (a PR containing another PR's migration keeps that one)
+# migration numbers in that order (a PR containing another PR's migration keeps that one). A migration is the same one
+# in two pull requests only when its file and its content match; the same name with other SQL gets its own number.
 LIVE_MIGRATIONS = len(json.loads(subprocess.run(["git", "show", f"{d['live']}:server/src/db/migrations/meta/_journal.json"], capture_output=True, text=True, check=True).stdout)["entries"])
 next_no = LIVE_MIGRATIONS
 assign = {}
@@ -88,12 +93,12 @@ for n in order:
     own = [m for m in F[n]["migrations"] if not any(m["file"] in [x["file"] for x in F[p]["migrations"]] for p in ancestors(n))]
     news = []
     for m in own:
-        file = m["file"]
-        if file in claimed:  # same file through a sibling stack: already numbered
-            news.append((file, claimed[file]))
+        file, key = m["file"], (m["file"], m.get("blob"))
+        if key in claimed:  # same file through a sibling stack: already numbered
+            news.append((file, claimed[key]))
             continue
         number = f"{next_no:04d}"
-        claimed[file] = number
+        claimed[key] = number
         news.append((file, number))
         next_no += 1
     assign[n] = news

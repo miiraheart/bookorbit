@@ -29,14 +29,20 @@ def git(*args, ok=(0,)):
 
 
 os.makedirs(OUT, exist_ok=True)
-subprocess.run(["git", "fetch", "-q", "origin", LIVE_BRANCH, "+refs/pull/*/head:refs/remotes/pr/*"], check=True)
+# One query, so each gate result belongs to the head commit read with it; then the fetched head must be that commit.
 gh = ["gh", "pr", "list", "-R", REPO, "--state", "open", "--limit", "500"]
-prs = json.loads(subprocess.run([*gh, "--json", "number,title,headRefName,headRefOid,isDraft,baseRefName"], capture_output=True, text=True, check=True).stdout)
+fields = "number,title,headRefName,headRefOid,isDraft,baseRefName,isCrossRepository,statusCheckRollup"
+prs = json.loads(subprocess.run([*gh, "--json", fields], capture_output=True, text=True, check=True).stdout)
+subprocess.run(["git", "fetch", "-q", "origin", LIVE_BRANCH, "+refs/pull/*/head:refs/remotes/pr/*"], check=True)
+status = []
+for p in prs:
+    fetched = git("rev-parse", "-q", "--verify", f"refs/remotes/pr/{p['number']}", ok=(0, 1)).stdout.strip()
+    gate = next((c.get("conclusion") for c in p.pop("statusCheckRollup") if c.get("name") == "Fork gate"), None)
+    if fetched != p["headRefOid"]:
+        gate = "HEAD MOVED, rerun"
+    status.append({"n": p["number"], "gate": gate})
 json.dump(prs, open(f"{OUT}/prs.json", "w"))
-status = json.loads(subprocess.run([*gh, "--json", "number,statusCheckRollup"], capture_output=True, text=True, check=True).stdout)
-json.dump([{"n": s["number"], "gate": next((c.get("conclusion") for c in s["statusCheckRollup"] if c.get("name") == "Fork gate"), None)} for s in status],
-          open(f"{OUT}/status.json", "w"))
-by_branch = {p["headRefName"]: p for p in prs}
+json.dump(status, open(f"{OUT}/status.json", "w"))
 live_sha = git("rev-parse", LIVE).stdout.strip()
 facts = {}
 for p in prs:
@@ -46,24 +52,28 @@ for p in prs:
         continue
     base = p["baseRefName"]
     base_ref = LIVE if base == "audibox/3.12.0" else f"origin/{base}"
-    files = git("diff", "--name-only", f"{LIVE}...{head}").stdout.split()
+    files = git("diff", "--name-only", "--no-renames", f"{LIVE}...{head}").stdout.split()
     added = git("diff", "--name-only", "--diff-filter=A", f"{LIVE}...{head}", "--", "server/src/db/migrations/*.sql").stdout.split()
     migrations = []
     for f in added:
         sql = git("show", f"{head}:{f}", ok=(0, 128)).stdout
         tables = sorted(set(re.findall(r'(?:CREATE TABLE|ALTER TABLE|CREATE (?:UNIQUE )?INDEX "[^"]+" ON)\s+(?:IF NOT EXISTS\s+)?"([a-z_0-9]+)"', sql)))
-        migrations.append({"file": f.split("/")[-1], "tables": tables})
+        blob = git("rev-parse", f"{head}:{f}").stdout.strip()
+        migrations.append({"file": f.split("/")[-1], "blob": blob, "tables": tables})
     mt = git("merge-tree", "--write-tree", "--name-only", "--no-messages", LIVE, head, ok=(0, 1))
     conflicts = [l for l in mt.stdout.split("\n")[1:] if l.strip()] if mt.returncode == 1 else []
     behind = int(git("rev-list", "--count", f"{head}..{LIVE}").stdout)
     ahead = int(git("rev-list", "--count", f"{LIVE}..{head}").stdout)
-    facts[str(n)] = {"title": p["title"], "branch": p["headRefName"], "base": base, "draft": p["isDraft"], "files": files,
+    facts[str(n)] = {"title": p["title"], "branch": p["headRefName"], "fork_head": p["isCrossRepository"],
+                "head": git("rev-parse", head).stdout.strip(), "base": base, "draft": p["isDraft"], "files": files,
                 "migrations": migrations, "live_conflicts": conflicts, "ahead": ahead, "behind": behind}
-# stacked-on: another open PR whose own commits (not in live) are all in this head
+# stacked-on: another open PR whose own commits (not in live) are all in this head. Two open PRs on the same commit
+# would contain each other; they are listed as twins instead, and the planner stops on them.
 for a in facts:
     stack = []
+    facts[a]["same_head"] = sorted(b for b in facts if b != a and facts[b]["head"] == facts[a]["head"])
     for b in facts:
-        if a == b or facts[b]["ahead"] == 0:
+        if a == b or facts[b]["ahead"] == 0 or b in facts[a]["same_head"]:
             continue
         if git("merge-base", "--is-ancestor", f"refs/remotes/pr/{b}", f"refs/remotes/pr/{a}", ok=(0, 1)).returncode == 0:
             stack.append(str(b))
