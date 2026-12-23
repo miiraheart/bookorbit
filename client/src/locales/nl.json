@@ -3985,7 +3985,6 @@
             "removeFailed": "Die plug-in kon niet worden verwijderd.",
             "confirmRemove": "De plug-in {label} verwijderen?",
             "replaces": "Dit vervangt de plug-in {type} die al is geïnstalleerd.",
-            "restartRequired": "Start BookOrbit opnieuw op zodat de plug-inwijziging van kracht wordt.",
             "confirmInstall": "Installeer plug-in",
             "configure": "Instellen",
             "notSetUp": "Nog niet ingesteld",

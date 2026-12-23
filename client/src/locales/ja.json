@@ -3904,7 +3904,6 @@
             "removeFailed": "そのプラグインを削除できませんでした。",
             "confirmRemove": "{label} プラグインを削除しますか？",
             "replaces": "既にインストールされている {type} プラグインを置き換えます。",
-            "restartRequired": "プラグインの変更を有効にするには BookOrbit を再起動します。",
             "confirmInstall": "プラグインをインストール",
             "configure": "設定",
             "notSetUp": "設定されていません",

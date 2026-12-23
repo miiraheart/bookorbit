@@ -3906,7 +3906,6 @@
             "removeFailed": "Tega vstavka ni bilo moč zbrisati.",
             "confirmRemove": "Zbriši {label} -Vstavek?",
             "replaces": "To nadomešča {type} vstavek je že nameščen.",
-            "restartRequired": "Znova zaženi BookOrbit za spremembo vstavka za začetek veljavnosti.",
             "confirmInstall": "Namesti vstavek",
             "configure": "Nastavi",
             "notSetUp": "Ni še nastavljeno",

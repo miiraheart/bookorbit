@@ -15,6 +15,7 @@ import {
   Merge,
   Pause,
   Play,
+  Plug,
   RefreshCw,
   RotateCcw,
   ScanSearch,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'indexer-plugin': Plug,
 }
 
 /** A type this page does not know yet still gets an icon. */

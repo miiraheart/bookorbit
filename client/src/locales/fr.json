@@ -4869,7 +4869,6 @@
             "removeFailed": "Ce plugin n'a pas pu être supprimé.",
             "confirmRemove": "Supprimer le plugin {label} ?",
             "replaces": "Cela remplace le plugin {type} déjà installé.",
-            "restartRequired": "Redémarrez BookOrbit pour que le changement de plugin prenne effet.",
             "confirmInstall": "Installer le plugin",
             "configure": "Configurer",
             "notSetUp": "Pas encore configuré",
@@ -4918,7 +4917,17 @@
             "credentialNone": "Aucun",
             "trustWarning": "Un plugin s'exécute à l'intérieur de BookOrbit, avec son accès à votre base de données, aux fichiers de votre bibliothèque et à votre clé de chiffrement. N'en installez un que depuis une source de confiance, et lisez-le d'abord.",
             "sectionTitle": "Plugin",
-            "removeUnusedWarning": "Le plugin sera définitivement supprimé du serveur."
+            "removeUnusedWarning": "Le plugin sera définitivement supprimé du serveur.",
+            "restoreVersion": "Restaurer la version {version}",
+            "restorePrevious": "Restaurer la version précédente",
+            "restoreAction": "Restaurer",
+            "confirmRestore": "Restaurer la version précédente de {label} ?",
+            "restoreWarning": "La version actuelle est conservée, vous pourrez y revenir. Les mises à jour automatiques de ce plugin sont désactivées, pour que la version restaurée reste en place.",
+            "restoreWarningVersions": "La version {to} remplace la version {from}. La version {from} est conservée, vous pourrez y revenir. Les mises à jour automatiques de ce plugin sont désactivées, pour que la version {to} reste en place.",
+            "restored": "{label} restauré",
+            "restoredVersion": "{label} {version} restauré",
+            "restoredAutoUpdateOff": "Les mises à jour automatiques de ce plugin sont désormais désactivées.",
+            "restoreFailed": "Impossible de restaurer la version précédente"
           },
           "posture": "BookOrbit ne fournit ni ne cautionne aucune source d'indexation. Chaque source ici est une source que vous avez configurée, et vous êtes responsable de ce que vous recherchez et téléchargez par son intermédiaire."
         },
@@ -6566,6 +6575,7 @@
       "RequestIndexerPluginInspect": "Inspecter un plugin d'indexeur",
       "RequestIndexerPluginInstall": "Installer un plugin d'indexeur",
       "RequestIndexerPluginRemove": "Supprimer un plugin d'indexeur",
+      "RequestIndexerPluginRestore": "Restaurer la version précédente d'un plugin d'indexeur",
       "MetadataHttpProviderCreate": "Fournisseur de métadonnées ajouté",
       "MetadataHttpProviderUpdate": "Fournisseur de métadonnées modifié",
       "MetadataHttpProviderDelete": "Fournisseur de métadonnées retiré",
@@ -18056,7 +18066,8 @@
       "chapter-edit-requester": "Seule la personne qui l'a lancée peut la relancer.",
       "request-download-driver": "Seule la personne qui traite cette demande peut la modifier.",
       "metadata-config": "Seules les personnes qui gèrent les paramètres des métadonnées peuvent la modifier.",
-      "bulk-run-continue-later": "Elle pourra continuer une fois que le serveur aura fini de vérifier ses bibliothèques."
+      "bulk-run-continue-later": "Elle pourra continuer une fois que le serveur aura fini de vérifier ses bibliothèques.",
+      "indexer-plugin-running": "Le remplacement d'un fichier de plugin ne peut pas être interrompu. Il se termine en quelques minutes."
     },
     "types": {
       "story-guide": {
@@ -18215,6 +18226,35 @@
           "interrupted": "A cessé de répondre : redémarrage du serveur ou synchronisation bloquée. Ses livres restent en attente et partent avec la prochaine synchronisation.",
           "crashed": "La synchronisation s’est arrêtée sur une erreur. Ses livres restent en attente.",
           "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
+        }
+      },
+      "indexer-plugin": {
+        "label": "Changement de plugin de recherche",
+        "title": "Changement de plugin de recherche",
+        "kinds": {
+          "install": "Installation du plugin",
+          "update": "Mise à jour du plugin",
+          "auto-update": "Mise à jour automatique du plugin",
+          "restore": "Remise en place de la version précédente"
+        },
+        "completedKinds": {
+          "install": "Installé. Le plugin est utilisé.",
+          "update": "Mis à jour. Le plugin est utilisé.",
+          "auto-update": "Mis à jour automatiquement. Le plugin est utilisé.",
+          "restore": "La version précédente est de nouveau utilisée."
+        },
+        "completed": "Terminé. Le plugin est utilisé.",
+        "failedDefault": "Le changement s'est arrêté sur une erreur. La version d'avant est toujours utilisée.",
+        "reasons": {
+          "interrupted": "Arrêté : le serveur a redémarré pendant le changement. La version d'avant est toujours utilisée.",
+          "load-failed": "Le nouveau fichier ne se charge pas, la version d'avant a été remise en place.",
+          "timed-out": "Le nouveau fichier a mis trop de temps à se charger, la version d'avant a été remise en place.",
+          "invalid-plugin": "Ce fichier n'est pas un plugin utilisable par ce serveur. Rien n'a été modifié.",
+          "fetch-failed": "La mise à jour publiée n'a pas pu être téléchargée ou sa signature n'est pas valide. Rien n'a été modifié.",
+          "check-failed": "La vérification automatique n'a pas pu joindre le serveur de mises à jour du plugin.",
+          "not-installed": "Le plugin n'est plus installé.",
+          "no-backup": "La version précédente conservée a changé ou n'existe plus. Rien n'a été modifié.",
+          "failed": "Le changement s'est arrêté sur une erreur. La version d'avant est toujours utilisée."
         }
       }
     },

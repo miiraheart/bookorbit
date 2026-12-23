@@ -4831,7 +4831,6 @@
             "removeFailed": "Det gick inte att ta bort tillägget.",
             "confirmRemove": "Vill du ta bort tillägget {label}?",
             "replaces": "Ersätter det installerade tillägget {type}.",
-            "restartRequired": "Starta om BookOrbit för att tillämpa ändringen av tillägget.",
             "confirmInstall": "Installera tillägg",
             "configure": "Konfigurera",
             "notSetUp": "Inte konfigurerat ännu",

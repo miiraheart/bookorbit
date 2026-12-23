@@ -3906,7 +3906,6 @@
             "removeFailed": "Acel plugin nu a putut fi șters.",
             "confirmRemove": "Ștergeți plugin-ul {label}?",
             "replaces": "Aceasta înlocuiește plugin-ul {type} deja instalat.",
-            "restartRequired": "Repornește BookOrbit pentru ca modificarea plugin-ului să aibă efect.",
             "confirmInstall": "Instalare plugin",
             "configure": "Configurare",
             "notSetUp": "Nu a fost configurat încă",

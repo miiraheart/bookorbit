@@ -687,6 +687,7 @@
     "src/features/settings/components/IndexerAccountSection.vue",
     "src/features/settings/components/ManagedSourceColorControl.vue",
     "src/features/settings/components/PluginDirectoryLink.vue",
+    "src/features/settings/components/PluginRestoreButton.vue",
     "src/features/settings/components/PluginUpdateControls.vue",
     "src/features/settings/components/PluginVersionBadge.vue",
     "src/features/settings/components/ReleaseProfileEditor.vue",

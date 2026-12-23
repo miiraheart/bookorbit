@@ -15,6 +15,7 @@ import PluginDirectoryLink from './components/PluginDirectoryLink.vue'
 import RequestSourceRow from './components/RequestSourceRow.vue'
 import PluginVersionBadge from './components/PluginVersionBadge.vue'
 import PluginUpdateControls from './components/PluginUpdateControls.vue'
+import PluginRestoreButton from './components/PluginRestoreButton.vue'
 import RequestSourcesEmpty from './components/RequestSourcesEmpty.vue'
 import IndexerAccountSection from './components/IndexerAccountSection.vue'
 import IndexerManagersPanel from './IndexerManagersPanel.vue'
@@ -25,6 +26,7 @@ import SettingsToggleField from './components/SettingsToggleField.vue'
 import SourceColorPicker from './components/SourceColorPicker.vue'
 import { isBuiltInAdapter, useIndexerDraft } from './composables/useIndexerDraft'
 import { useIndexerPlugins } from './composables/useIndexerPlugins'
+import { useIndexerPluginBackups } from './composables/useIndexerPluginBackups'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useIndexers } from '@/features/book-requests/composables/useIndexers'
@@ -167,6 +169,18 @@ const {
   handleSave,
 } = useIndexerDraft({ indexers, adapterFor, adapterLabel, save })
 
+const { restoring, pendingRestore, backupFor, backupForType, fetchBackups, askRestore, cancelRestore, confirmRestore } = useIndexerPluginBackups({
+  afterRestore: async () => {
+    await Promise.all([refreshIndexers({ silent: true, withAdapters: true }), fetchPluginUpdates(false)])
+  },
+})
+
+/** Whatever changes the installed plugins changes which earlier versions are kept, so both are read again together. */
+async function refreshIndexers(options?: { silent?: boolean; withAdapters?: boolean }) {
+  await fetchIndexers(options)
+  if (options?.withAdapters && canInstallPlugins.value) await fetchBackups()
+}
+
 /** Only while the editor is open: the record a closed sheet left behind is not being edited. */
 const editingType = computed(() => (editorOpen.value ? (draft.value?.adapterType ?? null) : null))
 
@@ -174,7 +188,6 @@ const {
   pluginInput,
   pluginReview,
   pluginBusy,
-  pluginRestartPending,
   checkingPluginUpdates,
   removingPlugin,
   pluginPendingRemoval,
@@ -219,15 +232,24 @@ const {
   checkSinglePluginUpdate,
   installLatestPluginUpdate,
   setPluginAutomaticUpdate,
-  fetchIndexers,
+  fetchIndexers: refreshIndexers,
   editingType,
   cancelEdit,
   startCreateFor,
 })
 
+const restoreDescription = computed(() => {
+  const backup = pendingRestore.value
+  if (!backup) return ''
+  const current = adapters.value.find((adapter) => adapter.type === backup.type && !adapter.builtIn)?.version
+  return backup.version && current
+    ? t('settings.system.requests.indexers.plugins.restoreWarningVersions', { from: current, to: backup.version })
+    : t('settings.system.requests.indexers.plugins.restoreWarning')
+})
+
 async function loadPanel() {
   await fetchIndexers()
-  if (canInstallPlugins.value) await fetchPluginUpdates(false)
+  if (canInstallPlugins.value) await Promise.all([fetchPluginUpdates(false), fetchBackups()])
 }
 
 onMounted(loadPanel)
@@ -403,10 +425,6 @@ function handleTestCurrent() {
     -->
     <p class="settings-hint settings-prose">{{ t('settings.system.requests.indexers.posture') }}</p>
 
-    <p v-if="pluginRestartPending" role="status" class="settings-hint text-primary">
-      {{ t('settings.system.requests.indexers.plugins.restartRequired') }}
-    </p>
-
     <!--
       A list of rows that are all switched off looks configured, and this page is where somebody
       comes to find out why nothing is being searched. Stated above the groups rather than on each
@@ -511,17 +529,26 @@ function handleTestCurrent() {
                   </p>
                 </div>
               </div>
-              <Button
-                v-if="canInstallPlugins"
-                size="sm"
-                variant="destructive-outline"
-                :disabled="pluginBusy || removingPlugin === row.failure.directory"
-                @click="askRemovePluginType(row.failure.directory, row.failure.directory)"
-              >
-                <Loader2 v-if="removingPlugin === row.failure.directory" class="animate-spin" aria-hidden="true" />
-                <Trash2 v-else :size="15" aria-hidden="true" />
-                {{ t('settings.system.requests.indexers.plugins.removeAction') }}
-              </Button>
+              <div v-if="canInstallPlugins" class="flex shrink-0 flex-wrap items-center gap-1.5">
+                <PluginRestoreButton
+                  v-if="backupFor(row.failure.directory)"
+                  labelled
+                  :backup="backupFor(row.failure.directory)!"
+                  :busy="pluginBusy"
+                  :restoring="restoring === row.failure.directory"
+                  @restore="askRestore"
+                />
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  :disabled="pluginBusy || removingPlugin === row.failure.directory"
+                  @click="askRemovePluginType(row.failure.directory, row.failure.directory)"
+                >
+                  <Loader2 v-if="removingPlugin === row.failure.directory" class="animate-spin" aria-hidden="true" />
+                  <Trash2 v-else :size="15" aria-hidden="true" />
+                  {{ t('settings.system.requests.indexers.plugins.removeAction') }}
+                </Button>
+              </div>
             </div>
 
             <!-- Installed, never filled in. The row it will become, with the step that gets it there. -->
@@ -566,6 +593,13 @@ function handleTestCurrent() {
 
                 <TooltipProvider v-if="canInstallPlugins" :delay-duration="0">
                   <span class="mx-0.5 h-5 w-px bg-border" aria-hidden="true"></span>
+                  <PluginRestoreButton
+                    v-if="backupForType(row.adapter.type)"
+                    :backup="backupForType(row.adapter.type)!"
+                    :busy="pluginBusy || removingPlugin === row.adapter.type"
+                    :restoring="restoring === backupForType(row.adapter.type)?.directory"
+                    @restore="askRestore"
+                  />
                   <Tooltip>
                     <TooltipTrigger as-child>
                       <Button
@@ -611,6 +645,8 @@ function handleTestCurrent() {
               :plugin-update-status="updateStatusFor(row.indexer.adapterType)"
               :manage-plugin="canInstallPlugins"
               :plugin-busy="pluginBusy || removingPlugin === row.indexer.adapterType"
+              :plugin-backup="canInstallPlugins ? backupForType(row.indexer.adapterType) : undefined"
+              :restoring-plugin="restoring === backupForType(row.indexer.adapterType)?.directory"
               @test="handleTest(row.indexer)"
               @edit="startEdit(row.indexer)"
               @toggle="handleToggleEnabled(row.indexer, $event)"
@@ -620,6 +656,7 @@ function handleTestCurrent() {
               @check-plugin-update="checkOnePluginUpdate(row.indexer.adapterType)"
               @install-plugin-update="installLatestUpdate(row.indexer.adapterType)"
               @automatic-plugin-update="setAutomaticUpdate(row.indexer.adapterType, $event)"
+              @restore-plugin="askRestore"
             />
           </li>
         </ul>
@@ -1159,6 +1196,16 @@ function handleTestCurrent() {
       :busy="removingPlugin !== null"
       @confirm="confirmRemovePlugin"
       @cancel="cancelRemovePlugin"
+    />
+
+    <ConfirmDialog
+      :open="pendingRestore !== null"
+      :title="t('settings.system.requests.indexers.plugins.confirmRestore', { label: pendingRestore?.label ?? '' })"
+      :description="restoreDescription"
+      :confirm-label="t('settings.system.requests.indexers.plugins.restoreAction')"
+      :busy="restoring !== null"
+      @confirm="confirmRestore"
+      @cancel="cancelRestore"
     />
 
     <!--

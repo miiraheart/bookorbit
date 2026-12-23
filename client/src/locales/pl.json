@@ -4786,7 +4786,6 @@
             "removeFailed": "Nie udało się usunąć wtyczki.",
             "confirmRemove": "Usunąć wtyczkę {label}?",
             "replaces": "Zastępuje już zainstalowaną wtyczkę typu {type}.",
-            "restartRequired": "Uruchom ponownie BookOrbit, aby zmiana wtyczki zaczęła działać.",
             "confirmInstall": "Zainstaluj wtyczkę",
             "configure": "Skonfiguruj",
             "notSetUp": "Jeszcze nie skonfigurowano",

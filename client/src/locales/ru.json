@@ -4792,7 +4792,6 @@
             "removeFailed": "Не удалось удалить плагин.",
             "confirmRemove": "Удалить плагин {label}?",
             "replaces": "Это заменит уже установленный плагин {type}.",
-            "restartRequired": "Перезапустите BookOrbit, чтобы изменения плагина вступили в силу.",
             "confirmInstall": "Установить плагин",
             "configure": "Настроить",
             "notSetUp": "Ещё не настроен",

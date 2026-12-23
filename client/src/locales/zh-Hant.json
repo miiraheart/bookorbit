@@ -3906,7 +3906,6 @@
             "removeFailed": "無法刪除該外掛。",
             "confirmRemove": "刪除 {label} 外掛?",
             "replaces": "這將替換已安裝的 {type} 外掛。",
-            "restartRequired": "外掛更改需重啟 BookOrbit 後才能生效。",
             "confirmInstall": "安裝外掛",
             "configure": "設定",
             "notSetUp": "尚未設定",

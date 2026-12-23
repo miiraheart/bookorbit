@@ -4913,7 +4913,6 @@
             "removeFailed": "That plugin could not be deleted.",
             "confirmRemove": "Delete the {label} plugin?",
             "replaces": "This replaces the {type} plugin already installed.",
-            "restartRequired": "Restart BookOrbit for the plugin change to take effect.",
             "confirmInstall": "Install plugin",
             "configure": "Set up",
             "notSetUp": "Not set up yet",
@@ -4972,7 +4971,17 @@
             "credentialNone": "None",
             "trustWarning": "A plugin runs inside BookOrbit with its access to your database, library files and encryption key. Install one only from a source you trust, and read it first.",
             "sectionTitle": "Plugin",
-            "removeUnusedWarning": "The plugin will be permanently deleted from the server."
+            "removeUnusedWarning": "The plugin will be permanently deleted from the server.",
+            "restoreVersion": "Restore version {version}",
+            "restorePrevious": "Restore the previous version",
+            "restoreAction": "Restore",
+            "confirmRestore": "Restore the previous version of {label}?",
+            "restoreWarning": "The version running now is kept, so you can switch back. Automatic updates for this plugin are turned off, so the restored version stays.",
+            "restoreWarningVersions": "Version {to} replaces version {from}. Version {from} is kept, so you can switch back. Automatic updates for this plugin are turned off, so version {to} stays.",
+            "restored": "{label} restored",
+            "restoredVersion": "{label} {version} restored",
+            "restoredAutoUpdateOff": "Automatic updates for this plugin are now off.",
+            "restoreFailed": "The previous version could not be restored"
           },
           "posture": "BookOrbit does not provide or endorse indexer sources. Every source here is one you configured, and you are responsible for what you search and download through it."
         },
@@ -6719,6 +6728,7 @@
       "RequestIndexerPluginInspect": "Indexer plugin inspected",
       "RequestIndexerPluginInstall": "Indexer plugin installed",
       "RequestIndexerPluginRemove": "Indexer plugin deleted",
+      "RequestIndexerPluginRestore": "Indexer plugin restored to its previous version",
       "MetadataHttpProviderCreate": "Metadata provider added",
       "MetadataHttpProviderUpdate": "Metadata provider updated",
       "MetadataHttpProviderDelete": "Metadata provider removed",
@@ -18569,7 +18579,8 @@
       "chapter-edit-requester": "Only the person who started it can try it again.",
       "request-download-driver": "Only the person handling this request can change it.",
       "metadata-config": "Only people who manage metadata settings can change it.",
-      "bulk-run-continue-later": "This can continue once the server finishes checking its libraries."
+      "bulk-run-continue-later": "This can continue once the server finishes checking its libraries.",
+      "indexer-plugin-running": "Replacing a plugin file cannot be stopped halfway. It ends within a few minutes."
     },
     "types": {
       "story-guide": {
@@ -18736,6 +18747,35 @@
           "interrupted": "Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.",
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
+        }
+      },
+      "indexer-plugin": {
+        "label": "Search plugin change",
+        "title": "Search plugin change",
+        "kinds": {
+          "install": "Installing the plugin",
+          "update": "Updating the plugin",
+          "auto-update": "Updating the plugin on its own",
+          "restore": "Putting the previous version back"
+        },
+        "completedKinds": {
+          "install": "Installed. The plugin is in use.",
+          "update": "Updated. The plugin is in use.",
+          "auto-update": "Updated on its own. The plugin is in use.",
+          "restore": "Previous version back in use."
+        },
+        "completed": "Done. The plugin is in use.",
+        "failedDefault": "The change stopped on an error. The version that ran before is still in use.",
+        "reasons": {
+          "interrupted": "Stopped: the server restarted during the change. The version that ran before is still in use.",
+          "load-failed": "The new file would not load, so the version that ran before was put back.",
+          "timed-out": "The new file took too long to load, so the version that ran before was put back.",
+          "invalid-plugin": "The file is not a plugin this server can use. Nothing was changed.",
+          "fetch-failed": "The published update could not be downloaded or did not pass its signature check. Nothing was changed.",
+          "check-failed": "The automatic update check could not reach the plugin's update server.",
+          "not-installed": "The plugin is no longer installed.",
+          "no-backup": "The kept earlier version changed or is gone. Nothing was changed.",
+          "failed": "The change stopped on an error. The version that ran before is still in use."
         }
       }
     },

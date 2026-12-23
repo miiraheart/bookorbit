@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import type {
@@ -77,14 +77,6 @@ export function useIndexerPlugins(options: IndexerPluginsOptions) {
   const remoteReview = ref<PluginUpdateReview | null>(null)
   const pluginError = ref<string | null>(null)
   const pluginBusy = ref(false)
-  /**
-   * A plugin is normally loaded into the running server the moment it is written, so this stays off.
-   * It is set only when the server reports the file landed but would not load there, which is the one
-   * case a restart can still fix.
-   */
-  const pluginRestartPending = ref(false)
-  /** Which plugin that was, so the notice can be retired once the restart has actually loaded it. */
-  let restartPendingType: string | null = null
   const removingPlugin = ref<string | null>(null)
   const checkingPluginUpdates = ref(false)
   /** The plugin whose Update entry opened the picker, so the file can be held to that type. */
@@ -392,43 +384,19 @@ export function useIndexerPlugins(options: IndexerPluginsOptions) {
         toast.error(error ?? t('settings.system.requests.indexers.plugins.installFailed'))
         return
       }
-      const { type, label, active, replaces } = inspection
+      const { type, label, replaces } = inspection
       toast.success(t('settings.system.requests.indexers.plugins.installed', { label }))
-      pluginRestartPending.value = !active
-      restartPendingType = active ? null : type
       cancelPluginInstall()
       // Silent, or the populated panel this was started from blanks into a spinner; with adapters,
       // because the plugin is exactly what changed the adapter list.
       await fetchIndexers({ silent: true, withAdapters: true })
       // A first install continues into the indexer it exists to enable. A replacement does not: the
       // indexers using it are already configured and are not waiting on anything.
-      if (active && !replaces) startCreateFor(type)
+      if (!replaces) startCreateFor(type)
     } finally {
       pluginBusy.value = false
     }
   }
-
-  /**
-   * "Restart BookOrbit to use it" is advice the page never took back: the restart happens in a
-   * terminal, and coming back to a tab that has been sitting open leaves the notice standing until
-   * the whole page is reloaded. Coming back to the tab is exactly the moment to ask again.
-   */
-  async function recheckPluginRestart() {
-    const type = restartPendingType
-    if (!pluginRestartPending.value || !type) return
-
-    await fetchIndexers({ silent: true, withAdapters: true })
-    if (!adapters.value.some((adapter) => adapter.type === type)) return
-    pluginRestartPending.value = false
-    restartPendingType = null
-  }
-
-  function handleWindowFocus() {
-    void recheckPluginRestart()
-  }
-
-  window.addEventListener('focus', handleWindowFocus)
-  onScopeDispose(() => window.removeEventListener('focus', handleWindowFocus))
 
   async function removeInstalledPlugin(type: string) {
     removingPlugin.value = type
@@ -451,7 +419,6 @@ export function useIndexerPlugins(options: IndexerPluginsOptions) {
     pluginReview,
     pluginError,
     pluginBusy,
-    pluginRestartPending,
     checkingPluginUpdates,
     removingPlugin,
     pluginPendingRemoval,

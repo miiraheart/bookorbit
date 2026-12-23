@@ -3904,7 +3904,6 @@
             "removeFailed": "Liitännäistä ei voitu poistaa.",
             "confirmRemove": "Poista {label} liitännäinen?",
             "replaces": "Tämä korvaa {type} liitännäinen on jo asennettu.",
-            "restartRequired": "Käynnistä BookOrbit uudelleen, jotta plugin muutos tulee voimaan.",
             "confirmInstall": "Asenna liitännäinen",
             "configure": "Määritä asetukset",
             "notSetUp": "Ei vielä määritetty",

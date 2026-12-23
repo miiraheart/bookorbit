@@ -4858,7 +4858,6 @@
             "removeFailed": "Ez a bővítmény nem törölhető.",
             "confirmRemove": "Törlöd ezt a bővítményt: {label}?",
             "replaces": "Ez lecseréli a már telepített {type} bővítményt.",
-            "restartRequired": "Indítsd újra a BookOrbitot, hogy a bővítménymódosítás érvénybe lépjen.",
             "confirmInstall": "Bővítmény telepítése",
             "configure": "Beállítás",
             "notSetUp": "Még nincs beállítva",

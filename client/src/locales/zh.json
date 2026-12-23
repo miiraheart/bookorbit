@@ -4108,7 +4108,6 @@
             "removeFailed": "无法删除该插件。",
             "confirmRemove": "删除 {label} 插件？",
             "replaces": "这将替换已安装的 {type} 插件。",
-            "restartRequired": "插件更改需重启 BookOrbit 后才能生效。",
             "confirmInstall": "安装插件",
             "configure": "设置",
             "notSetUp": "尚未设置",

@@ -4858,7 +4858,6 @@
             "removeFailed": "Dieses Plugin konnte nicht gelöscht werden.",
             "confirmRemove": "{label} Plugin löschen?",
             "replaces": "Dies ersetzt das bereits installierte {type} Plugin.",
-            "restartRequired": "Starte BookOrbit neu, damit die Plugin-Änderung wirksam wird.",
             "confirmInstall": "Plugin installieren",
             "configure": "Einrichten",
             "notSetUp": "Noch nicht eingerichtet",

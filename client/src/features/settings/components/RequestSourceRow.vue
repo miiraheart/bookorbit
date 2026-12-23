@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2, Pencil, Plug, Server, Trash2, TriangleAlert, Upload } from '@lucide/vue'
-import type { IndexerItem, PluginUpdateStatus } from '@bookorbit/types'
+import type { IndexerItem, IndexerPluginBackup, PluginUpdateStatus } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
@@ -11,6 +11,7 @@ import SearchHealth from '../SearchHealth.vue'
 import { sourceDotClass } from '@/features/book-requests/sourceColors'
 import PluginVersionBadge from './PluginVersionBadge.vue'
 import PluginUpdateControls from './PluginUpdateControls.vue'
+import PluginRestoreButton from './PluginRestoreButton.vue'
 
 /**
  * One configured source. The same row in both groups on the Requests page: a plugin and a Torznab
@@ -36,6 +37,9 @@ const props = defineProps<{
   managePlugin?: boolean
   /** True while this plugin's removal is in flight, so its own two controls go inert. */
   pluginBusy?: boolean
+  /** The version kept from before the plugin's last change, when there is one to go back to. */
+  pluginBackup?: IndexerPluginBackup
+  restoringPlugin?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -48,6 +52,7 @@ const emit = defineEmits<{
   checkPluginUpdate: []
   installPluginUpdate: []
   automaticPluginUpdate: [enabled: boolean]
+  restorePlugin: [backup: IndexerPluginBackup]
 }>()
 
 const { t } = useI18n()
@@ -90,6 +95,10 @@ function handleInstallPluginUpdate() {
 
 function handleAutomaticPluginUpdate(enabled: boolean) {
   emit('automaticPluginUpdate', enabled)
+}
+
+function handleRestorePlugin(backup: IndexerPluginBackup) {
+  emit('restorePlugin', backup)
 }
 </script>
 
@@ -207,6 +216,13 @@ function handleAutomaticPluginUpdate(enabled: boolean) {
           -->
           <template v-if="managePlugin">
             <span class="mx-0.5 h-5 w-px bg-border" aria-hidden="true"></span>
+            <PluginRestoreButton
+              v-if="pluginBackup"
+              :backup="pluginBackup"
+              :busy="pluginBusy"
+              :restoring="restoringPlugin"
+              @restore="handleRestorePlugin"
+            />
             <Tooltip v-if="available">
               <TooltipTrigger as-child>
                 <Button

@@ -204,9 +204,10 @@ async function mountPanel(
     managers?: IndexerManagerItem[]
     pluginFailures?: Array<{ directory: string; reason: string }>
     pluginUpdates?: unknown[]
+    backups?: unknown[]
   } = {},
 ) {
-  const { indexers = [], adapters = [descriptor(), OPEN_LIBRARY], managers = [], pluginFailures = [], pluginUpdates = [] } = options
+  const { indexers = [], adapters = [descriptor(), OPEN_LIBRARY], managers = [], pluginFailures = [], pluginUpdates = [], backups = [] } = options
   apiMock.mockImplementation((url: string) =>
     Promise.resolve(
       url === MANAGER_PATH
@@ -215,7 +216,9 @@ async function mountPanel(
           ? response({ adapters, pluginFailures })
           : url.endsWith('/plugins/updates')
             ? response({ updates: pluginUpdates })
-            : response({ indexers, encryptionConfigured: true }),
+            : url.endsWith('/plugins/backups')
+              ? response({ backups })
+              : response({ indexers, encryptionConfigured: true }),
     ),
   )
   const wrapper = mount(RequestIndexersPanel, {
@@ -326,7 +329,7 @@ describe('RequestIndexersPanel', () => {
       settingsFields: [],
       source: 'export default { type: "example-tracker" };\n',
       replaces: false,
-      active: true,
+      runId: 7,
     }
 
     /** The panel picks a file through a hidden input; this is what the browser would hand it. */
@@ -639,30 +642,95 @@ describe('RequestIndexersPanel', () => {
     })
 
     /**
-     * A plugin is loaded into the running server as it is written, so the usual install asks for
-     * nothing further. Telling every operator to restart trains them to ignore the one time it matters.
+     * A plugin is loaded into the running server as it is written, and one that will not load is
+     * rolled back by the server, so an install never leaves anything waiting on a restart.
      */
-    it('asks for no restart when the server loaded the plugin', async () => {
+    it('asks for no restart after an install', async () => {
       const wrapper = await mountPanel()
-      respondWith({ ...INSPECTION, active: true })
+      respondWith(INSPECTION)
       await chooseFile(wrapper)
 
       clickInSheet('Install plugin')
       await flushPromises()
 
+      expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('Example Tracker'))
       expect(wrapper.text()).not.toContain('Restart BookOrbit')
     })
 
-    /** The file landed but would not load here, which is the one case a restart can still fix. */
-    it('says a restart is needed when the server could not load it', async () => {
+    it('says why when the server rolled an install back', async () => {
       const wrapper = await mountPanel()
-      respondWith({ ...INSPECTION, active: false })
+      respondWith(INSPECTION)
       await chooseFile(wrapper)
+      respondWith({ message: 'The plugin did not load: broken on import' }, false)
 
       clickInSheet('Install plugin')
       await flushPromises()
 
-      expect(wrapper.text()).toContain('Restart BookOrbit')
+      expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining('did not load'))
+    })
+
+    /** The version kept from before the last change can be put back from the row of the plugin it belongs to. */
+    describe('restoring the kept version', () => {
+      const KEPT = { directory: 'demo-tracker', type: 'demo-tracker', label: 'Demo Tracker', version: '2.3.0', savedAt: '2026-12-24T09:00:00.000Z' }
+      const USING = indexer({ adapterType: 'demo-tracker', name: 'A tracker' })
+
+      function restoreQuestion(): HTMLElement {
+        const dialog = [...document.body.querySelectorAll('[role="dialog"]')].find((el) =>
+          (el.textContent ?? '').includes('Restore the previous version'),
+        )
+        if (dialog === undefined) throw new Error('no restore question is open')
+        return dialog as HTMLElement
+      }
+
+      it('offers no restore when nothing is kept', async () => {
+        const wrapper = await mountPanel({ adapters: [descriptor(), PLUGIN], indexers: [USING] })
+
+        expect(wrapper.findAll('button').some((button) => nameOf(button.element as HTMLButtonElement).includes('Restore'))).toBe(false)
+      })
+
+      it('puts the kept version back after asking, and says automatic updates are now off', async () => {
+        const wrapper = await mountPanel({ adapters: [descriptor(), PLUGIN], indexers: [USING], backups: [KEPT] })
+        const fallback = apiMock.getMockImplementation()!
+        apiMock.mockImplementation((url: string, init?: RequestInit) =>
+          url.endsWith('/plugins/backups/demo-tracker/restore') && init?.method === 'POST'
+            ? Promise.resolve(response({ runId: 4, type: 'demo-tracker', label: 'Demo Tracker', version: '2.3.0', autoUpdateTurnedOff: true }))
+            : fallback(url, init),
+        )
+
+        await clickInPanel(wrapper, 'Restore version 2.3.0')
+        expect(restoreQuestion().textContent).toContain('Version 2.3.0 replaces version 2.4.1')
+        const confirm = [...restoreQuestion().querySelectorAll('button')].find((button) => nameOf(button) === 'Restore')
+        confirm!.click()
+        await flushPromises()
+
+        expect(apiMock).toHaveBeenCalledWith(`${PATH}/plugins/backups/demo-tracker/restore`, { method: 'POST' })
+        expect(toastMock.success).toHaveBeenCalledWith('Demo Tracker 2.3.0 restored', {
+          description: 'Automatic updates for this plugin are now off.',
+        })
+      })
+
+      /** The plugin a restore is most needed for is one that no longer loads, so its broken row offers it too. */
+      it('offers restore on a plugin that would not load', async () => {
+        const wrapper = await mountPanel({
+          pluginFailures: [{ directory: 'demo-tracker', reason: 'it targets plugin API version 2' }],
+          backups: [KEPT],
+        })
+
+        const broken = wrapper.findAll('li').find((item) => item.text().includes('it targets plugin API version 2'))
+        expect(broken?.text()).toContain('Restore version 2.3.0')
+      })
+
+      it('keeps restore from someone who is not an administrator', async () => {
+        superuser.value = false
+        try {
+          const wrapper = await mountPanel({ adapters: [descriptor(), PLUGIN], indexers: [USING], backups: [KEPT] })
+
+          expect(wrapper.text()).not.toContain('Restore version')
+          expect(apiMock).not.toHaveBeenCalledWith(`${PATH}/plugins/backups`)
+        } finally {
+          superuser.value = true
+        }
+      })
     })
 
     it('installs nothing when the file is refused', async () => {
