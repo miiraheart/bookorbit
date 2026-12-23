@@ -103,7 +103,8 @@ export const EN = {
       LINK_SKIPPED_NO_ACCESS: 'Linking skipped: your account cannot edit one of these books or its linked editions. They were paired without it.',
       LINK_SKIPPED_NO_PERMISSION: 'Linking skipped: your account cannot edit book details. They were paired without it.',
       NO_PERMISSION_READ_ALONG: 'Paused: your account can no longer make read-alongs. It carries on from where it stopped if that right comes back.',
-      PAIRED_ELSEWHERE: 'Not paired: the audiobook is already paired with another ebook, and that pair is kept. Change the pair on the audiobook page if this ebook should be used instead.',
+      PAIR_CHANGED:
+        'Stopped: the audiobook was paired with another ebook after this was asked for, and that newer pair is kept. Pair it with this ebook again on the audiobook page to carry on.',
       NO_PLAIN_EPUB: 'The ebook has no plain EPUB to make a read-along from.',
       UNSUPPORTED_LANGUAGE: 'The read-along cannot be made in this book’s language.',
       LANGUAGE_REQUIRED:

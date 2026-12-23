@@ -27,11 +27,16 @@ import {
   nextCompletionStep,
   NO_PERMISSION_READ_ALONG,
   readAlongProgress,
+  PAIR_CHANGED,
   type CompletionSnapshot,
-  PAIRED_ELSEWHERE,
 } from './completion-steps';
 
 const TICK_MS = 60_000;
+
+function pairedAtOf(value: string): Date | null {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 function errorCodeOf(error: BadRequestException): string | null {
   const body = error.getResponse();
@@ -205,22 +210,33 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
 
     if (step.kind === 'pair') {
+      const pairIds = `completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} replacesEbookBookId=${step.replacesEbookBookId ?? 'none'}`;
+      this.logger.log(`[book_completion.pair] [start] ${pairIds} - pairing for read-along`);
       try {
         await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
         await this.save(row, { ...ids, state: 'pairing', reason: step.note });
         this.logger.log(
-          `[book_completion.pair] [end] completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} durationMs=${this.advanceMs(row)} - paired for read-along`,
+          `[book_completion.pair] [end] ${pairIds} durationMs=${this.advanceMs(row)} replaced=${step.replacesEbookBookId !== null} - paired for read-along`,
         );
       } catch (error) {
+        this.logger.log(
+          `[book_completion.pair] [fail] ${pairIds} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
+        );
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'PAIR_REFUSED', error) }, true);
       }
       return;
     }
 
     try {
-      const job = await this.builds.build({ audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
+      const replaceFileId = await this.builds.staleReadAlongOf(step.audiobookBookId, epubFileId, user);
+      const job = await this.builds.build(
+        { audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId, ...(replaceFileId !== null ? { replaceFileId } : {}) },
+        user,
+      );
       await this.save(row, { ...ids, state: 'building', reason: step.note, readAlongJobId: job.id });
-      this.logger.log(`[book_completion.build] [end] completionId=${row.id} jobId=${job.id} durationMs=${this.advanceMs(row)} - read-along queued`);
+      this.logger.log(
+        `[book_completion.build] [end] completionId=${row.id} jobId=${job.id} durationMs=${this.advanceMs(row)} replacesFileId=${replaceFileId ?? 'none'} - read-along queued`,
+      );
     } catch (error) {
       // Another job for the book (the automatic build, or one started by hand) is followed next pass.
       if (error instanceof ConflictException) return;
@@ -255,13 +271,17 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const job =
       audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
+    const pair = audiobookBookId !== null ? store?.pairs[String(audiobookBookId)] : undefined;
+    const pairedEbookBookId = await this.livePairedEbook(pair?.ebookBookId ?? null);
     return {
       ebookBookId: row.ebookBookId,
       audiobookBookId: row.audiobookBookId,
       ebookRequest,
       audiobookRequest,
       linked,
-      pairedEbookBookId: await this.livePairedEbook(store?.pairs[String(audiobookBookId ?? '')]?.ebookBookId ?? null),
+      pairedEbookBookId,
+      pairedAt: pairedEbookBookId !== null && pair ? pairedAtOf(pair.pairedAt) : null,
+      askedAt: row.createdAt,
       job,
       readAlongMade,
       epubFileId,
@@ -292,7 +312,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private refusedRecently(row: CompletionRow, now: Date): boolean {
     if (row.state !== 'attention') return false;
     const fromImport = row.reason?.startsWith('NOT_LINKED') && !LINK_REFUSALS_OF_THIS_SERVICE.has(row.reason);
-    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE' || row.reason === PAIRED_ELSEWHERE;
+    const everyPass = fromImport || row.reason === NO_PERMISSION_READ_ALONG || row.reason === 'USER_UNAVAILABLE' || row.reason === PAIR_CHANGED;
     return !everyPass && now.getTime() - row.updatedAt.getTime() < RETRY_REFUSED_MS;
   }
 

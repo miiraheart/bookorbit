@@ -10,6 +10,8 @@ import { BookCompletionService } from './book-completion.service';
 import type { RequestSnapshot } from './completion-steps';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
+const BEFORE_ASK = '2026-12-01T09:00:00Z';
+const AFTER_ASK = '2026-12-11T12:30:00Z';
 function person(permissions: Permission[]): RequestUser {
   return { id: 7, isSuperuser: false, permissions } as unknown as RequestUser;
 }
@@ -45,6 +47,7 @@ function setup(
     user?: RequestUser | null;
     visible?: number[];
     goneBooks?: number[];
+    pairedAt?: string;
   } = {},
 ) {
   const rows = new Map<number, CompletionRow>();
@@ -71,8 +74,10 @@ function setup(
   };
   const auth = { findActingUser: vi.fn(() => (state.user === undefined ? USER : state.user)) };
   const pairs = { pair: vi.fn(() => ({})) };
-  const pairStore = { read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired } } : {} })) };
-  const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false) };
+  const pairStore = {
+    read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK } } : {} })),
+  };
+  const builds = { build: vi.fn(() => ({ id: 'job-1' })), hasReadAlongFrom: vi.fn(() => false), staleReadAlongOf: vi.fn(() => null as number | null) };
   const links = { linkSameWorkAs: vi.fn(() => 'linked'), canLinkSameWorkAs: vi.fn(() => true) };
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
@@ -264,19 +269,63 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)!.state).toBe('ready');
   });
 
-  it('carries on at once when a person changes the pair it stopped on', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
-    rows.set(1, row({ state: 'attention', reason: 'PAIRED_ELSEWHERE', updatedAt: NOW }));
+  it('replaces the pair the audiobook had with another ebook when this was asked for, and logs it', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99 });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
+    expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: null });
+    const lines = log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('[book_completion.pair]'));
+    expect(lines[0]).toMatch(/^\[book_completion\.pair\] \[start\] completionId=1 audiobookBookId=20 ebookBookId=10 replacesEbookBookId=99 - /);
+    expect(lines[1]).toMatch(/^\[book_completion\.pair\] \[end\] completionId=1 .*replacesEbookBookId=99 durationMs=\d+ replaced=true - /);
+    log.mockRestore();
+  });
+
+  it('logs a refused pairing as failed, with its error', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99 });
+    pairs.pair.mockRejectedValueOnce(new ForbiddenException('No edit access'));
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)!.reason).toBe('PAIR_REFUSED: No edit access');
+    expect(log.mock.calls.map(([line]) => String(line))).toContainEqual(
+      expect.stringMatching(/^\[book_completion\.pair\] \[fail\] completionId=1 .*errorClass=ForbiddenException error="No edit access" - /),
+    );
+    log.mockRestore();
+  });
+
+  it('keeps a pair made with another ebook after this was asked for, and stops', async () => {
+    const { service, pairs, builds, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK });
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20 }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+  });
+
+  it('carries on at once when the pair it stopped on is changed back', async () => {
+    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10, pairedAt: AFTER_ASK });
+    rows.set(1, row({ state: 'attention', reason: 'PAIR_CHANGED', updatedAt: NOW }));
     await service.advance(rows.get(1)!);
     expect(builds.build).toHaveBeenCalled();
   });
 
-  it('pairs over a pair whose ebook is no longer on the shelf, which is no pair to keep', async () => {
-    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, goneBooks: [99] });
+  it('pairs over a newer pair whose ebook is no longer on the shelf, which is no pair to keep', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK, goneBooks: [99] });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
-    expect(rows.get(1)!.reason).not.toBe('PAIRED_ELSEWHERE');
+    expect(rows.get(1)!.reason).not.toBe('PAIR_CHANGED');
+  });
+
+  it('overwrites the read-along made from the replaced pair when building', async () => {
+    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    builds.staleReadAlongOf.mockResolvedValueOnce(555);
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.staleReadAlongOf).toHaveBeenCalledWith(20, 9001, USER);
+    expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001, replaceFileId: 555 }, USER);
   });
 
   it('carries on at once when a person links editions import pairing refused', async () => {
