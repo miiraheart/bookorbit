@@ -1,4 +1,4 @@
-import type { RefreshResponse } from '@bookorbit/types'
+import { SessionEndCode, type RefreshResponse } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 
 /**
@@ -12,6 +12,7 @@ const REFRESH_COOLDOWN_MS = 5_000
 
 const AUTH_PROXY_RELOAD_KEY = 'bookorbit:auth-proxy-reload-at'
 const AUTH_PROXY_RELOAD_WINDOW_MS = 15_000
+const SESSION_END_KEY = 'bookorbit:session-end'
 
 let _accessToken: string | null = null
 let _accessTokenExpiresAt: number | null = null
@@ -40,6 +41,7 @@ function readExpiry(token: string | null): number | null {
 }
 
 export function setAccessToken(token: string | null): void {
+  if (token) forgetSessionEnd()
   _accessToken = token
   _accessTokenExpiresAt = readExpiry(token)
   _sawAuthFailure = false
@@ -96,6 +98,47 @@ export function onAuthRecovered(listener: () => void): () => void {
 
 export function setOnAuthFailure(fn: () => void): void {
   _onAuthFailure = fn
+}
+
+export interface SessionEnd {
+  code: SessionEndCode
+  /** The sign-in lifetime the server enforces, in days. */
+  days: number
+}
+
+/**
+ * Why the server ended the sign-in, for the sign-in page to explain, until someone signs in again.
+ * Kept from the one refusal that carried it, which is often a silent background refresh: the server
+ * clears the cookies on that answer, so every later refusal, in this tab or another, is bare.
+ */
+export function readSessionEnd(): SessionEnd | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SESSION_END_KEY) ?? 'null') as Partial<SessionEnd> | null
+    if (stored?.code !== SessionEndCode.MAX_AGE_REACHED || typeof stored.days !== 'number') return null
+    return { code: stored.code, days: stored.days }
+  } catch {
+    return null
+  }
+}
+
+function forgetSessionEnd(): void {
+  try {
+    localStorage.removeItem(SESSION_END_KEY)
+  } catch {
+    // Storage can be unavailable (private mode, blocked); the notice is then simply not shown.
+  }
+}
+
+async function rememberSessionEnd(res: Response): Promise<void> {
+  const body = (await res.json().catch(() => null)) as { errorCode?: unknown; errorMeta?: { days?: unknown } } | null
+  if (body?.errorCode !== SessionEndCode.MAX_AGE_REACHED) return
+  const days = body.errorMeta?.days
+  const end: SessionEnd = { code: SessionEndCode.MAX_AGE_REACHED, days: typeof days === 'number' && days > 0 ? days : 30 }
+  try {
+    localStorage.setItem(SESSION_END_KEY, JSON.stringify(end))
+  } catch {
+    // As above: without storage the sign-in page shows no reason.
+  }
 }
 
 /**
@@ -181,6 +224,7 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
 async function attemptRefresh(): Promise<string> {
   const res = await rawFetch('/api/v1/auth/refresh', { method: 'POST' })
+  if (res.status === 401) await rememberSessionEnd(res)
   if (!res.ok) throw isServerUnavailableStatus(res.status) ? new NetworkError(`refresh answered ${res.status}`) : new Error('refresh failed')
   const data: RefreshResponse = await res.json()
   const recovered = _sawAuthFailure
