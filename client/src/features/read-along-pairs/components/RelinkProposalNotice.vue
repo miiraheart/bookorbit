@@ -11,8 +11,9 @@ const emit = defineEmits<{ accept: [proposal: ReadAlongRelinkProposal]; dismiss:
 
 const { t } = useI18n()
 
+const title = computed(() => props.proposal.toTitle ?? t('tools.readAlong.sheet.ebookNumber', { id: props.proposal.toEbookBookId }))
 const message = computed(() =>
-  t(props.proposal.reason === 'merged' ? 'tools.readAlong.relink.merged' : 'tools.readAlong.relink.sameFile', { title: props.proposal.toTitle }),
+  t(props.proposal.reason === 'merged' ? 'tools.readAlong.relink.merged' : 'tools.readAlong.relink.sameFile', { title: title.value }),
 )
 const target = computed(() => ({ name: 'book-detail', params: { bookId: props.proposal.toEbookBookId } }))
 

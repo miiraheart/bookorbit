@@ -137,14 +137,15 @@ async function handleUnpair(): Promise<void> {
 }
 
 async function handleAcceptRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
-  if (!(await relink.accept(proposal))) return
+  const outcome = await relink.accept(proposal)
+  if (outcome === 'failed') return
   emit('changed')
   await candidates.load()
   if (pair.value) selected.value = { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
 }
 
 async function handleDismissRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
-  if (!(await relink.dismiss(proposal))) return
+  if ((await relink.dismiss(proposal)) === 'failed') return
   emit('changed')
   await candidates.load()
 }

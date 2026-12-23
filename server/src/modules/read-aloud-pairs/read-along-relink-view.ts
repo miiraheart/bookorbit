@@ -18,14 +18,14 @@ export function relinkFor(
   if (!proposal || proposal.status !== 'pending' || !pair || pairState !== 'needs_attention') return null;
   if (pair.ebookBookId !== proposal.fromEbookBookId || pair.ebookFileId !== proposal.fromEbookFileId) return null;
   const target = view.findEbook(proposal.toEbookBookId);
-  if (!target || (proposal.reason !== 'merged' && !view.isVisible(pair.ebookBookId))) return null;
+  if (!view.isVisible(proposal.toEbookBookId) || (proposal.reason !== 'merged' && !view.isVisible(pair.ebookBookId))) return null;
   return {
     audiobookBookId: proposal.audiobookBookId,
     fromEbookBookId: proposal.fromEbookBookId,
     toEbookBookId: proposal.toEbookBookId,
     toEbookFileId: proposal.toEbookFileId,
-    toTitle: target.title,
-    toLibraryName: target.libraryName,
+    toTitle: target?.title ?? null,
+    toLibraryName: target?.libraryName ?? null,
     reason: proposal.reason,
     createdAt: proposal.createdAt.toISOString(),
   };

@@ -47,7 +47,13 @@ export class ReadAlongPairCheckService {
       .sort(([a], [b]) => a - b);
     for (let start = 0; start < entries.length; start += READ_ALONG_PAIR_CHECK_BATCH) {
       const batch = entries.slice(start, start + READ_ALONG_PAIR_CHECK_BATCH);
-      await this.checkBatch(runId, batch, await this.pairs.inspectPairs(batch), counts);
+      const inspections = await this.pairs.inspectPairs(batch);
+      const held = await this.proposals.findFor(batch.map(([id]) => id));
+      // A batch of sound pairs with no proposal writes nothing, so it does not take the pair lock.
+      if (held.length === 0 && [...inspections.values()].every((inspection) => inspection.kind === 'ok' || inspection.kind === 'lost')) {
+        counts.checked += batch.length;
+        counts.lost += [...inspections.values()].filter((inspection) => inspection.kind === 'lost').length;
+      } else await this.checkBatch(runId, batch, inspections, counts);
       await progress(counts);
     }
     counts.proposalsCleared += await this.pairs.update((_store, tx) => this.proposals.deleteOrphans(tx));
@@ -61,7 +67,7 @@ export class ReadAlongPairCheckService {
     counts: ReadAlongPairCheckCounts,
   ): Promise<void> {
     return this.pairs.update(async (current, tx) => {
-      const held = new Set((await this.proposals.findFor(batch.map(([id]) => id), tx)).map((row) => row.audiobookBookId));
+      const held = new Map((await this.proposals.findFor(batch.map(([id]) => id), tx)).map((row) => [row.audiobookBookId, row.status]));
       const clear: number[] = [];
       for (const [id, seen] of batch) {
         const inspection = inspections.get(id);
@@ -93,7 +99,8 @@ export class ReadAlongPairCheckService {
           } else counts.proposalsKept += 1;
           continue;
         }
-        if (held.has(id)) clear.push(id);
+        // A lost file may come back in the same record, so a dismissal outlives it; a sound pair needs no proposal at all.
+        if (held.has(id) && (inspection.kind !== 'lost' || held.get(id) === 'pending')) clear.push(id);
         if (inspection.kind === 'lost') counts.lost += 1;
         if (inspection.kind === 'refresh') {
           current.pairs[String(id)] = { ...now!, ebookFileId: inspection.file.id };

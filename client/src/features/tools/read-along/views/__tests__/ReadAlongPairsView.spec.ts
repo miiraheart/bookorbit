@@ -4,6 +4,7 @@ import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { Permission, type ReadAlongListResponse } from '@bookorbit/types'
 import * as pairsApi from '@/features/read-along-pairs/api/read-along-pairs.api'
+import { ApiError } from '@/lib/api-json'
 import { pair, relink, row } from '@/features/read-along-pairs/__tests__/fixtures'
 import ReadAlongPairsView from '../ReadAlongPairsView.vue'
 
@@ -84,14 +85,19 @@ describe('ReadAlongPairsView', () => {
     expect(api.listReadAlong).toHaveBeenCalledTimes(3)
   })
 
-  it('keeps the list as it is when the server refuses the answer', async () => {
+  it('keeps the list as it is when the answer fails, and reads it again when the proposal changed meanwhile', async () => {
     api.listReadAlong.mockResolvedValue(listOf([row({ status: 'needs_attention', pair: pair(), relink: relink() })]))
-    api.acceptRelink.mockRejectedValue(new Error('changed'))
+    api.acceptRelink.mockRejectedValueOnce(new Error('offline'))
+    api.acceptRelink.mockRejectedValueOnce(new ApiError('changed', 409, null, null))
     const { wrapper } = await mountView()
 
     await wrapper.get('[data-testid="read-along-relink-accept"]').trigger('click')
     await flushPromises()
     expect(api.listReadAlong).toHaveBeenCalledTimes(1)
+
+    await wrapper.get('[data-testid="read-along-relink-accept"]').trigger('click')
+    await flushPromises()
+    expect(api.listReadAlong).toHaveBeenCalledTimes(2)
   })
 
   it('lists audiobooks with the summary and filters by status', async () => {

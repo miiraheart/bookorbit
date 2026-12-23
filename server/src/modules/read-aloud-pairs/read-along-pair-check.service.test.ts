@@ -96,22 +96,28 @@ describe('ReadAlongPairCheckService', () => {
     expect(lines.join('\n')).not.toContain('relink_propose');
   });
 
-  it('clears the proposal of a pair that is fine again, was refreshed, or whose file is lost', async () => {
+  it('clears the proposal of a pair that is fine again or was refreshed, and a pending one whose file is lost, but keeps a dismissal', async () => {
     const kinds: Record<number, ReadAlongPairInspection> = {
       10: { kind: 'ok' },
       11: { kind: 'refresh', file: file(30001, 2615) },
       12: { kind: 'lost' },
       13: { kind: 'ok' },
+      14: { kind: 'lost' },
     };
     const { service, proposals, tx } = setup(
-      { 10: entry(2614, 1), 11: entry(2615, 2), 12: entry(2616, 3), 13: entry(2617, 4) },
+      { 10: entry(2614, 1), 11: entry(2615, 2), 12: entry(2616, 3), 13: entry(2617, 4), 14: entry(2618, 5) },
       (id) => kinds[id]!,
-      [{ audiobookBookId: 10 }, { audiobookBookId: 11 }, { audiobookBookId: 12 }],
+      [
+        { audiobookBookId: 10, status: 'dismissed' },
+        { audiobookBookId: 11, status: 'pending' },
+        { audiobookBookId: 12, status: 'dismissed' },
+        { audiobookBookId: 14, status: 'pending' },
+      ],
     );
     const counts = await service.run(7, () => Promise.resolve());
-    expect(proposals.deleteFor).toHaveBeenCalledWith([10, 11, 12], tx);
+    expect(proposals.deleteFor).toHaveBeenCalledWith([10, 11, 14], tx);
     expect(proposals.put).not.toHaveBeenCalled();
-    expect(counts).toMatchObject({ checked: 4, refreshed: 1, lost: 1, proposalsCleared: 5 });
+    expect(counts).toMatchObject({ checked: 5, refreshed: 1, lost: 2, proposalsCleared: 5 });
     expect(proposals.deleteOrphans).toHaveBeenCalledWith(tx);
   });
 
@@ -131,12 +137,13 @@ describe('ReadAlongPairCheckService', () => {
   it('works in batches under the lock, reporting progress after each', async () => {
     const pairs: Record<number, ReadAlongPairEntry> = {};
     for (let id = 1; id <= READ_ALONG_PAIR_CHECK_BATCH + 2; id += 1) pairs[id] = entry(5000 + id, 9000 + id);
-    const { service, repo } = setup(pairs, () => ({ kind: 'ok' }));
+    const { service, repo } = setup(pairs, (id) => (id === 1 ? { kind: 'refresh', file: file(77, 5001) } : { kind: 'ok' }));
     const progress = vi.fn(() => Promise.resolve());
     const counts = await service.run(7, progress);
     expect(repo.inspectPairs).toHaveBeenCalledTimes(2);
     expect(repo.inspectPairs.mock.calls[0]![0]).toHaveLength(READ_ALONG_PAIR_CHECK_BATCH);
-    expect(repo.update).toHaveBeenCalledTimes(3);
+    // The first batch has a file to write; the second has nothing and takes no lock; the last write clears orphans.
+    expect(repo.update).toHaveBeenCalledTimes(2);
     expect(progress).toHaveBeenCalledTimes(2);
     expect(counts.checked).toBe(READ_ALONG_PAIR_CHECK_BATCH + 2);
   });

@@ -124,8 +124,9 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
       if (importing) report[READ_ALONG_IMPORT_REPORT_KEY] = await this.importLegacyRow(runId);
       else {
         report[READ_ALONG_IMPORT_REPORT_KEY] = { alreadyImported: true };
-        await this.checkPairs(runId, report);
+        // Read before the check: a change that lands while it runs then differs from it, so the schedule runs again.
         report[READ_ALONG_FINGERPRINT_REPORT_KEY] = await this.pairs.pairCheckFingerprint();
+        await this.checkPairs(runId, report);
       }
       if (await this.runs.finish(runId, 'completed', report, null)) {
         this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} importing=${importing} - index run completed`);

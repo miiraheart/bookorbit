@@ -60,7 +60,8 @@ export type ReadAlongRelinkProposal = {
   fromEbookBookId: number;
   toEbookBookId: number;
   toEbookFileId: number;
-  toTitle: string;
+  /** Null when the proposed record is not an ebook the matcher lists, such as one that holds audio too. */
+  toTitle: string | null;
   toLibraryName: string | null;
   reason: ReadAlongRelinkReason;
   createdAt: string;

@@ -172,11 +172,11 @@ function handleCreateDone(result: { created: boolean; note: string | null }): vo
 }
 
 async function handleAcceptRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
-  if (await relink.accept(proposal)) await list.fetchList()
+  if ((await relink.accept(proposal)) !== 'failed') await list.fetchList()
 }
 
 async function handleDismissRelink(proposal: ReadAlongRelinkProposal): Promise<void> {
-  if (await relink.dismiss(proposal)) await list.fetchList()
+  if ((await relink.dismiss(proposal)) !== 'failed') await list.fetchList()
 }
 
 function handleSheetChanged(): void {

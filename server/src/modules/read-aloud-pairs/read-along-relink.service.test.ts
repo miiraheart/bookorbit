@@ -40,7 +40,9 @@ const relinkTo = (id: number, bookId: number): ReadAlongPairInspection => ({
   file: { id, bookId, format: 'epub', role: 'content', fileHash: 'hash-circe', mediaOverlayAvailable: false },
 });
 
-function setup(options: { row?: ReadAlongRelinkProposalRow | null; inspection?: ReadAlongPairInspection; pair?: ReadAlongPairEntry | null } = {}) {
+function setup(
+  options: { row?: ReadAlongRelinkProposalRow | null; inspection?: ReadAlongPairInspection; pair?: ReadAlongPairEntry | null; outputs?: unknown[] } = {},
+) {
   const state = { store: emptyReadAlongPairsStore() as ReadAlongPairsStore, writes: 0 };
   if (options.pair !== null) setReadAlongPair(state.store, 10, options.pair ?? paired);
   dismissReadAlongCandidate(state.store, 10, 3757);
@@ -62,13 +64,17 @@ function setup(options: { row?: ReadAlongRelinkProposalRow | null; inspection?: 
   };
   const index = { invalidate: vi.fn() };
   const books = { verifyBookAccess: vi.fn(() => Promise.resolve()) };
+  const files = { findReadAlongOutputs: vi.fn(() => Promise.resolve(options.outputs ?? [])) };
+  const builds = { buildIfAutomatic: vi.fn(() => Promise.resolve()) };
   const service = new ReadAlongRelinkService(
     pairs as unknown as ReadAloudPairsRepository,
     proposals as unknown as ReadAlongRelinkProposalsRepository,
     index as unknown as ReadAlongMatchIndex,
     books as unknown as BookService,
+    files as never,
+    builds as never,
   );
-  return { service, state, pairs, proposals, index, books, tx };
+  return { service, state, pairs, proposals, index, books, tx, builds };
 }
 
 beforeEach(() => {
@@ -89,6 +95,16 @@ describe('ReadAlongRelinkService.accept', () => {
     expect(index.invalidate).toHaveBeenCalled();
   });
 
+  it('offers the moved pair to the automatic read-along build when the audiobook has no read-along yet, like a new pair', async () => {
+    const fresh = setup();
+    await fresh.service.accept(10, { toEbookBookId: 3757 }, user);
+    expect(fresh.builds.buildIfAutomatic).toHaveBeenCalledWith({ audiobookBookId: 10, ebookBookId: 3757, ebookFileId: 11728 }, user);
+
+    const built = setup({ outputs: [{ fileId: 1 }] });
+    await built.service.accept(10, { toEbookBookId: 3757 }, user);
+    expect(built.builds.buildIfAutomatic).not.toHaveBeenCalled();
+  });
+
   it('checks editing the audiobook and opening the proposed ebook before reading the proposal', async () => {
     const { service, books, proposals } = setup();
     books.verifyBookAccess.mockRejectedValueOnce(new ForbiddenException());
@@ -102,7 +118,7 @@ describe('ReadAlongRelinkService.accept', () => {
     await service.accept(10, { toEbookBookId: 3757 }, user);
     expect(books.verifyBookAccess).toHaveBeenCalledWith(2614, user);
 
-    const merged = setup({ row: proposal({ reason: 'merged' }) });
+    const merged = setup({ row: proposal({ reason: 'same_file' }), inspection: { ...relinkTo(11728, 3757), reason: 'merged' } as ReadAlongPairInspection });
     await merged.service.accept(10, { toEbookBookId: 3757 }, user);
     expect(merged.books.verifyBookAccess).not.toHaveBeenCalledWith(2614, user);
   });

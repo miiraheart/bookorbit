@@ -65,6 +65,11 @@ describe('relinkFor', () => {
     expect(relinkFor(view([3757]), row(), pair, 'needs_attention')).toBeNull();
   });
 
+  it('shows a proposal to a record the matcher does not list as an ebook, without a title', () => {
+    const listed = { isVisible: () => true, findEbook: () => null } as unknown as ReadAlongIndexView;
+    expect(relinkFor(listed, row(), pair, 'needs_attention')).toMatchObject({ toEbookBookId: 3757, toTitle: null, toLibraryName: null });
+  });
+
   it('shows a merge proposal although the merged-away record can no longer be opened', () => {
     expect(relinkFor(view([3757]), row({ reason: 'merged', toEbookFileId: 11728 }), pair, 'needs_attention')).toMatchObject({ reason: 'merged' });
   });
