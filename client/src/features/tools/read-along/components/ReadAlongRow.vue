@@ -36,6 +36,13 @@ const meta = computed(() => {
   if (audiobook.value.language) parts.push(formatLanguageName(audiobook.value.language))
   return parts.filter(Boolean).join(' · ')
 })
+/** What the shared row does not say: which library holds the audiobook and how long it runs. */
+const cardMeta = computed(() => {
+  const parts: string[] = []
+  if (audiobook.value.libraryName) parts.push(audiobook.value.libraryName)
+  if (audiobook.value.durationSeconds) parts.push(formatReadAloudDuration(audiobook.value.durationSeconds, t))
+  return parts.join(' · ')
+})
 const bestLine = computed(() => {
   const candidate = best.value
   if (!candidate) return null
@@ -86,7 +93,10 @@ function handleBookUpdate(book: BookCard): void {
 <template>
   <li class="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0 md:flex-row md:items-center" :data-book-id="audiobook.bookId">
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <BookListRow v-if="row.card" :book="row.card" @action="handleBookAction" @update:book="handleBookUpdate" />
+      <template v-if="row.card">
+        <BookListRow :book="row.card" @action="handleBookAction" @update:book="handleBookUpdate" />
+        <p v-if="cardMeta" class="truncate px-1 text-xs text-muted-foreground" data-testid="read-along-card-meta">{{ cardMeta }}</p>
+      </template>
       <div v-else class="flex min-w-0 items-start gap-2.5">
         <AudioLines class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div class="min-w-0 space-y-1">
