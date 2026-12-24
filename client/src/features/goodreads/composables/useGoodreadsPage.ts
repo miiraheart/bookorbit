@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { refDebounced, useLocalStorage, useSessionStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
-import type { BookRequestMediaKind, GoodreadsOverview, GoodreadsRequestState, GoodreadsShelfRow, GoodreadsSort } from '@bookorbit/types'
+import type { BookRequestMediaKind, GoodreadsRequestState, GoodreadsShelfRow, GoodreadsSort } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { formatDate } from '@/i18n/formatters'
@@ -46,7 +46,7 @@ export function useGoodreadsPage() {
   const shelvesState = useGoodreadsShelves(source, shelf, sort, search, (append) => {
     toast.error(gt(append ? 'loadMoreFailed' : 'refreshFailed'))
   })
-  const { overview, rows, loadOverview, loadRows, patchRow } = shelvesState
+  const { overview, rows, loadOverview, setOverview, loadRows, patchRow } = shelvesState
   const retrying = ref(false)
 
   const canRequest = computed(() => hasPermission('book_request_access'))
@@ -104,6 +104,7 @@ export function useGoodreadsPage() {
     const before = [source.value, shelf.value]
     await loadOverview()
     await nextTick()
+    if (!overview.value) return
     const unchanged = source.value === before[0] && shelf.value === before[1]
     if (shelf.value && unchanged) await loadRows(false)
   }
@@ -257,10 +258,6 @@ export function useGoodreadsPage() {
     viewMode.value = value
   }
 
-  function setOverview(value: GoodreadsOverview) {
-    overview.value = value
-  }
-
   function openReadAlong(row: GoodreadsShelfRow | null) {
     readAlongRow.value = row
   }
@@ -269,7 +266,7 @@ export function useGoodreadsPage() {
     cancelConfirmOpen.value = value
   }
 
-  const sync = useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows })
+  const sync = useGoodreadsSync({ overview, sources, gt, loadOverview, setOverview, loadRows })
 
   return reactive({
     ...shelvesState,
@@ -319,7 +316,6 @@ export function useGoodreadsPage() {
     setSearchText,
     setSort,
     setViewMode,
-    setOverview,
     setCancelConfirmOpen,
     openReadAlong,
   })

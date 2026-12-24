@@ -168,6 +168,16 @@ describe('GoodreadsView', () => {
     expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
   })
 
+  it('does not read the remembered shelf behind the page error', async () => {
+    const first = await mountView()
+    first.unmount()
+    vi.mocked(fetchGoodreadsShelf).mockClear()
+    vi.mocked(fetchGoodreadsOverview).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-page-failed"]').exists()).toBe(true)
+    expect(fetchGoodreadsShelf).not.toHaveBeenCalled()
+  })
+
   it('reads the shelf once when the page opens', async () => {
     await mountView()
     expect(fetchGoodreadsShelf).toHaveBeenCalledTimes(1)

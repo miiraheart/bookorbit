@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { GOODREADS_CARD_CAP, type BookCard, type GoodreadsShelfPage, type GoodreadsShelfRow, type GoodreadsSort } from '@bookorbit/types'
+import {
+  GOODREADS_CARD_CAP,
+  type BookCard,
+  type GoodreadsOverview,
+  type GoodreadsShelfPage,
+  type GoodreadsShelfRow,
+  type GoodreadsSort,
+} from '@bookorbit/types'
 
 vi.mock('../../api/goodreads.api', () => ({
   fetchGoodreadsOverview: vi.fn<() => Promise<unknown>>(),
@@ -229,5 +236,22 @@ describe('useGoodreadsShelves load states', () => {
 
     expect(shelves.rowsError.value).toBe(false)
     expect(shelves.loading.value).toBe(true)
+  })
+})
+
+describe('useGoodreadsShelves overview', () => {
+  const overviewOf = (id: string) => ({ sources: [{ id }] }) as unknown as GoodreadsOverview
+
+  it('drops an overview read that a newer one, or a change just saved, has overtaken', async () => {
+    const shelves = setup()
+    let answer!: (value: GoodreadsOverview) => void
+    vi.mocked(fetchGoodreadsOverview).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const slow = shelves.loadOverview()
+    shelves.setOverview(overviewOf('saved'))
+    answer(overviewOf('old'))
+    await slow
+
+    expect(shelves.overview.value).toEqual(overviewOf('saved'))
+    expect(shelves.overviewError.value).toBe(false)
   })
 })

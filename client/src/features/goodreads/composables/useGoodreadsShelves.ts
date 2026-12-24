@@ -34,6 +34,7 @@ export function useGoodreadsShelves(
   /** Which source, shelf, sort and search the rows on screen belong to. */
   let rowsQuery: string | null = null
   let generation = 0
+  let overviewGeneration = 0
 
   /**
    * The cards as the library composables expect them. Writing a shorter list drops the missing
@@ -53,12 +54,20 @@ export function useGoodreadsShelves(
   })
 
   async function loadOverview(): Promise<void> {
+    const mine = ++overviewGeneration
     try {
-      overview.value = await fetchGoodreadsOverview()
-      overviewError.value = false
+      const next = await fetchGoodreadsOverview()
+      if (mine === overviewGeneration) setOverview(next)
     } catch {
-      overviewError.value = true
+      if (mine === overviewGeneration) overviewError.value = true
     }
+  }
+
+  /** Every new overview comes through here, so a slower read that started before it is dropped. */
+  function setOverview(value: GoodreadsOverview): void {
+    overviewGeneration++
+    overview.value = value
+    overviewError.value = false
   }
 
   function clearRows(): void {
@@ -123,5 +132,20 @@ export function useGoodreadsShelves(
 
   watch([source, shelf, sort, search], () => void loadRows(false))
 
-  return { overview, rows, total, cardsById, books, checkedIds, loading, overviewError, rowsError, loadOverview, loadRows, patchRow, isUnavailable }
+  return {
+    overview,
+    rows,
+    total,
+    cardsById,
+    books,
+    checkedIds,
+    loading,
+    overviewError,
+    rowsError,
+    loadOverview,
+    setOverview,
+    loadRows,
+    patchRow,
+    isUnavailable,
+  }
 }
