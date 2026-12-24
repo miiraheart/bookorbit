@@ -124,7 +124,9 @@ export function useGoodreadsPage() {
     await reload()
   })
 
+  /** Another source starts on its own first shelf; the source already shown keeps its shelf. */
   function handleSelectSource(id: string) {
+    if (id === source.value) return
     source.value = id
     shelf.value = null
   }
