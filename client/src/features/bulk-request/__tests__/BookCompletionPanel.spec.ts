@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { BookCompletion } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { fetchBookCompletions } from '../api/bulkRequest.api'
 import BookCompletionPanel from '../components/BookCompletionPanel.vue'
 
@@ -61,8 +62,10 @@ describe('BookCompletionPanel', () => {
     const retry = wrapper.get('[data-testid="book-completions-error"] button')
     await retry.trigger('click')
     expect(retry.attributes('disabled')).toBeDefined()
-    await retry.trigger('click')
-    await retry.trigger('click')
+    const panel = wrapper.getComponent(LoadErrorPanel)
+    panel.vm.$emit('retry')
+    panel.vm.$emit('retry')
+    await flushPromises()
     expect(fetchBookCompletions).toHaveBeenCalledTimes(2)
     answer([completion])
     await flushPromises()

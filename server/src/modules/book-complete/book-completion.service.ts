@@ -20,7 +20,7 @@ import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
-import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
+import { BookCompletionRepository, FOLLOWED_JOB_STATUSES, type CompletionRow } from './book-completion.repository';
 import {
   LINK_SKIPPED_NO_ACCESS,
   LINK_SKIPPED_NO_PERMISSION,
@@ -250,8 +250,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
-    const job =
+    const latest =
       audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
+    const job = latest ?? (await this.recordedJob(row));
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
     return {
       ebookBookId: row.ebookBookId,
@@ -272,6 +273,16 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       mayReadAlong: user === null || canGenerateReadAlong(user),
       now: this.now(),
     };
+  }
+
+  /**
+   * The job the row recorded, while it runs or after it ended well. A merge can leave it reading
+   * another plain EPUB than the one the snapshot finds, and it still proves this request.
+   */
+  private async recordedJob(row: CompletionRow): Promise<{ id: string; status: string } | null> {
+    if (row.readAlongJobId === null) return null;
+    const status = (await this.repository.findJobStatuses([row.readAlongJobId])).get(row.readAlongJobId);
+    return status !== undefined && FOLLOWED_JOB_STATUSES.includes(status) ? { id: row.readAlongJobId, status } : null;
   }
 
   /** Why this person cannot make the link now, decided every pass so a later reason never hides it. */

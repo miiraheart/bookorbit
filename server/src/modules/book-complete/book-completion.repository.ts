@@ -18,7 +18,7 @@ export type NewCompletionRow = typeof bookCompletions.$inferInsert;
  * followed past a month, so it reaches ready (or the job's own end) instead of being given up. The
  * uuid is read as text: the column holding it is text.
  */
-const FOLLOWED_JOB_STATUSES = [...READ_ALOUD_ACTIVE_JOB_STATUSES, 'completed', 'completed_with_warnings'];
+export const FOLLOWED_JOB_STATUSES: readonly string[] = [...READ_ALOUD_ACTIVE_JOB_STATUSES, 'completed', 'completed_with_warnings'];
 
 function jobFollowed(): SQL {
   return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id::text = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(

@@ -592,6 +592,27 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       const building = await completion(owner, source.bookId, kept.bookId, 'building');
       const reviewer = await user('merge-d2');
       const inReview = await completion(reviewer, source.bookId, kept.bookId, 'review');
+      const [job] = await db
+        .insert(schema.readAloudJobs)
+        .values({
+          bookId: kept.bookId,
+          requestedByUserId: owner,
+          status: 'processing',
+          input: {
+            epubFileId: source.fileIds[0]!,
+            audioFileIds: [kept.fileIds[0]!],
+            language: 'en',
+            granularity: 'sentence',
+            sourceBytes: 1,
+            replaceFileId: null,
+            sourceHashes: {},
+          },
+        })
+        .returning({ id: schema.readAloudJobs.id });
+      await db
+        .update(schema.bookCompletions)
+        .set({ readAlongJobId: job!.id })
+        .where(inArray(schema.bookCompletions.id, [building, inReview]));
 
       await merge(kept.bookId, source.bookId);
 
@@ -601,12 +622,14 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         audiobookBookId: kept.bookId,
         state: 'building',
         reason: null,
+        readAlongJobId: job!.id,
       });
       expect(rows.find((row) => row.id === inReview)).toMatchObject({
         ebookBookId: kept.bookId,
         audiobookBookId: kept.bookId,
         state: 'review',
         reason: null,
+        readAlongJobId: job!.id,
       });
     });
   });

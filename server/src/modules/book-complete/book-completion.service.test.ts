@@ -286,6 +286,16 @@ describe('BookCompletionService', () => {
     expect(noRight.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
   });
 
+  it('follows the job a row recorded when the plain EPUB found is another one, and never builds a second read-along', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true, job: { id: 'job-4', status: 'completed' } });
+    repository.findLatestJob.mockReturnValue(null);
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-4' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.findJobStatuses).toHaveBeenCalledWith(['job-4']);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-4' });
+  });
+
   it('still follows to ready a merged book whose read-along a person made by hand', async () => {
     const { service, rows } = setup({ requests: available, linked: true, job: { id: 'job-9', status: 'completed' } });
     rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
