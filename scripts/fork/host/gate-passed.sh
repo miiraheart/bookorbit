@@ -8,7 +8,7 @@
 # workflow and listed upstream failures are the live branch's own, since that run uses the commit's copies: a commit
 # that changed them is judged here by bookorbit-gate, which reads them from the live branch. A squash merge makes a
 # new commit: dispatch the gate on the live branch to cover it.
-GATE_TRUSTED_PATHS=(scripts/fork/gate.sh scripts/fork/known-upstream-failures.txt .github/workflows/fork-gate.yml .github/actions/setup-node-pnpm)
+GATE_TRUSTED_PATHS=(scripts/fork/gate.sh scripts/fork/known-upstream-failures.txt scripts/fork/known-database-failures.txt .github/workflows/fork-gate.yml .github/actions/setup-node-pnpm)
 
 gate_passed_here() {
   tail -1 "$LOGS/$1.log" 2> /dev/null | grep -q "^GATE PASS $1"

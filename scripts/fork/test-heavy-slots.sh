@@ -128,6 +128,9 @@ WEAKER=$(commit weaker)
 git -C "$REPO" checkout -q "$GOOD" -- scripts/fork/gate.sh
 echo 'one more waived' >> "$REPO/scripts/fork/known-upstream-failures.txt"
 WAIVED=$(commit waived)
+git -C "$REPO" checkout -q "$GOOD" -- scripts/fork/known-upstream-failures.txt
+echo 'one database case waived' > "$REPO/scripts/fork/known-database-failures.txt"
+DB_WAIVED=$(commit db-waived)
 cat > "$SCRATCH/bin/curl" << 'SHIM'
 #!/usr/bin/env bash
 case "$*" in *"head_sha=$GREEN_SHA&event=workflow_dispatch&status=success"*) printf '{"total_count":1,"workflow_runs":[{"head_sha":"%s","conclusion":"success","event":"workflow_dispatch"}]}' "$GREEN_SHA" ;; *) echo '{"total_count":0,"workflow_runs":[]}' ;; esac
@@ -140,6 +143,7 @@ check "a green dispatched run on GitHub on this commit counts" "$(passed "$GOOD"
 check "no green run on this commit: no pass" "$(passed "$GOOD" other)" "does not count"
 check "a commit that changed gate.sh: its own run does not count" "$(passed "$WEAKER" "$WEAKER")" "does not count"
 check "a commit that changed the listed upstream failures: its own run does not count" "$(passed "$WAIVED" "$WAIVED")" "does not count"
+check "a commit that changed the listed database failures: its own run does not count" "$(passed "$DB_WAIVED" "$DB_WAIVED")" "does not count"
 echo "GATE PASS $WEAKER" > "$LOGS/$WEAKER.log"
 check "a pass of bookorbit-gate on this server still counts" "$(passed "$WEAKER" other)" counts
 for cmd in bookorbit-build bookorbit-deploy; do
