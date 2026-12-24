@@ -14,10 +14,25 @@ describe('tap targets of at least 44 px', () => {
 
   it.each([
     ['components/ui/ToggleSwitch.vue', 1],
-    ['features/reader/comfort/components/HighlightColorPicker.vue', 2],
+    ['features/reader/comfort/components/HighlightColorPicker.vue', 3],
     ['features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue', 9],
   ])('uses it on the small controls of %s', (path, atLeast) => {
     expect((source(path).match(/\bhit-target\b/g) ?? []).length).toBeGreaterThanOrEqual(atLeast)
+  })
+
+  // A 32 px control grows 6 px on each side, so two neighbours need 12 px between them (gap-3) for
+  // their boxes not to overlap: in an overlap the later one takes the tap meant for the earlier one.
+  it.each([
+    ['features/reader/comfort/components/HighlightColorPicker.vue', 'role="group"'],
+    ['features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue', 'role="group"'],
+    ['features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue', 'px-3 py-2.5'],
+  ])('leaves room between neighbouring targets in %s (%s)', (path, marker) => {
+    const file = source(path)
+    const at = file.indexOf(marker)
+    const tag = file.slice(file.lastIndexOf('<', at), file.indexOf('>', at))
+    const gaps = [...tag.matchAll(/(?:^|\s)(?:max-sm:)?gap-(\d+)/g)].map((m) => Number(m[1]))
+    expect(gaps.length).toBeGreaterThan(0)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3)
   })
 
   it('does not clip the tappable box of the custom highlight colour', () => {

@@ -27,10 +27,10 @@ function handleThemeColor() {
 <template>
   <div>
     <p class="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{{ ct('readAlong.highlightColor') }}</p>
-    <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="ct('readAlong.highlightColor')">
+    <div class="flex flex-wrap items-center gap-3" role="group" :aria-label="ct('readAlong.highlightColor')">
       <button
         type="button"
-        class="h-8 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+        class="hit-target h-8 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
         :class="modelValue === null ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-foreground hover:bg-muted'"
         :aria-pressed="modelValue === null"
         @click="handleThemeColor"
