@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { TtsPosition } from '@bookorbit/types'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import type { SaveTtsPositionRequest, TtsPosition } from '@bookorbit/types'
 
-const api = vi.hoisted(() => vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() => Promise.resolve(new Response(null, { status: 204 }))))
+const api = vi.hoisted(() =>
+  vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() => Promise.resolve(new Response(null, { status: 204 }))),
+)
 vi.mock('@/lib/api', () => ({ api }))
 
 import { savePosition } from './tts.api'
@@ -16,9 +18,7 @@ describe('savePosition', () => {
   })
 
   it('does not take updatedAt in the request type', () => {
-    const typeOnly = () =>
-      // @ts-expect-error updatedAt is not part of SaveTtsPositionRequest: PUT /tts/position refuses it with 400
-      savePosition(12, { cfi: 'epubcfi(/6/4!/4/2)', chapterIndex: 3, updatedAt: '2026-12-18T10:00:00.000Z' })
-    expect(typeOnly).toBeTypeOf('function')
+    expectTypeOf<SaveTtsPositionRequest>().toEqualTypeOf<{ cfi: string; chapterIndex: number | null }>()
+    expectTypeOf(savePosition).parameter(1).toEqualTypeOf<SaveTtsPositionRequest>()
   })
 })
