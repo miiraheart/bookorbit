@@ -3,6 +3,8 @@
 # more of a line than the live branch's.
 # Usage: bash scripts/fork/test-ratchet.sh
 set -euo pipefail
+# The gate runs this with its own settings exported: the cases set the ones they need.
+unset FORK_GATE_TRUSTED_BASELINES FORK_GATE_OUT FORK_GATE_PART FORK_GATE_SKIP FORK_GATE_WAIVABLE FORK_GATE_DB_URL FORK_GATE_DB_LIST
 RATCHET="$(cd "$(dirname "$0")" && pwd)/ratchet.mjs"
 SCRATCH=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf -- "$SCRATCH"' EXIT
