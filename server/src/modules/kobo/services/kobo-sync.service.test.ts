@@ -1,5 +1,12 @@
+vi.mock('../../../common/utils/content-filter-sql.utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../common/utils/content-filter-sql.utils')>();
+  return { ...actual, buildContentFilterClauses: vi.fn(actual.buildContentFilterClauses) };
+});
+
 import { createHash } from 'crypto';
 import { sql } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { buildContentFilterClauses } from '../../../common/utils/content-filter-sql.utils';
 import * as schema from '../../../db/schema';
 import { encodeSyncToken } from './kobo-sync-token';
 import { KoboSyncService, SYNC_PAGE_SIZE, SYNC_PAGE_TIME_BUDGET_MS, type KoboSyncPageCommit } from './kobo-sync.service';
@@ -1327,6 +1334,27 @@ describe('KoboSyncService', () => {
     // Regardless of how many books the scope matched, the clause should only bind params for
     // the fixed set of eligibility conditions (status/format/library/userId), not one per book.
     expect(countSqlParams(where)).toBeLessThan(10);
+  });
+
+  it('keeps a book the content filters hide off the Kobo even when a synced smart scope matches it', async () => {
+    const db = makeDb({ select: [[{ id: 1 }]] });
+    db.query.collections.findMany.mockResolvedValue([]);
+    smartScopeService.findKoboSyncScopes.mockResolvedValue([
+      { id: 5, name: 'To Read', filter: { type: 'group', join: 'AND', rules: [] }, syncToKobo: true },
+    ]);
+    bookAccessService.getAccessibleLibraryIds.mockResolvedValue([1]);
+    const hideTag9 = { includeTagIds: [], includeGenreIds: [], excludeTagIds: [9], excludeGenreIds: [] };
+    contentFilterRepository.findByUserId.mockResolvedValue(hideTag9);
+    queryBuilder.buildWhere.mockReturnValue(sql`SCOPE_MATCH`);
+    vi.mocked(buildContentFilterClauses).mockReturnValueOnce([sql`HIDDEN_BY_CONTENT_FILTER`]);
+    const service = makeService(db);
+
+    const where = await (service as any).buildEligibleBooksWhereClause(9, new Map());
+    const rendered = new PgDialect().sqlToQuery(where).sql;
+
+    expect(buildContentFilterClauses).toHaveBeenCalledWith(hideTag9, db);
+    expect(rendered).toContain('SCOPE_MATCH');
+    expect(rendered).toMatch(/SCOPE_MATCH.*\) and HIDDEN_BY_CONTENT_FILTER\)$/s);
   });
 
   describe('reconcileSnapshot', () => {

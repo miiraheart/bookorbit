@@ -2,6 +2,7 @@ import { MetadataProviderKey, NotificationType } from '@bookorbit/types';
 
 import { BookMetadataFetchSessionService } from './book-metadata-fetch-session.service';
 import { BookMetadataFetchOrchestratorService } from './book-metadata-fetch-orchestrator.service';
+import { isBackgroundWork } from '../../common/provider-pace/pace-lane';
 
 function baseConfig(enabled = true, triggerOnImport = true) {
   return {
@@ -248,6 +249,28 @@ describe('BookMetadataFetchOrchestratorService', () => {
       sessionDone: 0,
       currentItemName: null,
     });
+  });
+
+  it('processOne asks the providers as background work, so a person searching is served first', async () => {
+    const { service, bookReadService, pipeline } = makeService();
+    bookReadService.findById.mockResolvedValue({
+      book: { books: { libraryId: 2, status: 'present' }, book_metadata: { title: 'Dune' } },
+      authorRows: [],
+      genreRows: [],
+      narratorRows: [],
+      communityRatingRows: [],
+    });
+    vi.spyOn(service as any, 'persistResolved').mockResolvedValue(0);
+    const lanes: boolean[] = [];
+    pipeline.runWithSources.mockImplementation(() => {
+      lanes.push(isBackgroundWork());
+      return Promise.resolve({ resolved: {}, providerIds: {}, cache: { servedProviders: [], outboundRequests: 0 } });
+    });
+
+    await (service as any).processOne(17, 'Dune');
+
+    expect(lanes).toEqual([true]);
+    expect(isBackgroundWork()).toBe(false);
   });
 
   it('processOne marks queue row as done when the book no longer exists', async () => {
