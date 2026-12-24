@@ -149,7 +149,7 @@ function makeFixture(audioDuration = 100, syncFiles: ReturnType<typeof makeFiles
       Promise.resolve({ status: 'exact', cfi: `epubcfi(${bookFileId}-${fragment})`, koreaderProgress: `/body/${bookFileId}/${fragment}` }),
     ),
     nearestFragmentForPosition: vi.fn().mockResolvedValue({ status: 'exact', fragment: 'second', chapterIndex: 0 }),
-    cfiToPercentage: vi.fn().mockResolvedValue(48.2),
+    cfiToPercentage: vi.fn().mockResolvedValue(null),
   };
   return {
     bookRepo,
@@ -288,7 +288,7 @@ describe('AudiobookEbookProgressSyncService', () => {
 
     expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
-      expect.objectContaining({ fileId: 30, percentage: 50, positionSeconds: 50, sourceUpdatedAt: SOURCE_TIME }),
+      expect.objectContaining({ fileId: 30, percentage: 75, positionSeconds: 50, sourceUpdatedAt: SOURCE_TIME }),
     );
     expect(positionConverter.nearestFragmentForPosition).toHaveBeenCalledWith(expect.objectContaining({ bookFileId: 20, sourceBookFileId: 30 }));
   });
@@ -547,7 +547,7 @@ describe('AudiobookEbookProgressSyncService', () => {
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
       expect.objectContaining({
         fileId: 20,
-        percentage: 50,
+        percentage: 75,
         positionSeconds: null,
         mediaOverlayFragment: null,
         mediaOverlaySectionIndex: null,
@@ -1041,8 +1041,75 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
     const fixture = makeFixture(audioDuration ?? 0, syncFiles);
     const percentageToPositions = vi.fn().mockResolvedValue({ status: 'repaired', cfi: 'epubcfi(/6/2!/4/2)', koreaderProgress: '/body/text' });
     Object.assign(fixture.positionConverter, { percentageToPositions });
+    fixture.positionConverter.cfiToPercentage.mockResolvedValue(48.2);
     return { ...fixture, percentageToPositions };
   }
+
+  describe('on a book read slower than its text runs', () => {
+    const READ_ALONG = 30;
+    const listen = {
+      userId: 7,
+      bookId: 5,
+      currentFileId: 10,
+      positionSeconds: 550,
+      percentage: 55,
+      writer: { writtenBy: 'session:9', seenAt: null },
+    };
+    const marker = { positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b', mediaOverlaySectionIndex: 0 };
+
+    it('copies the audiobook to the text as a share of the text', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service, bookRepo } = makeChosenFixture(1000);
+
+      await service.syncFromAudioProgress(listen as never);
+
+      const copies = bookRepo.upsertSyncedEpubProgressIfNewer.mock.calls.map(([copy]) => [copy.fileId, copy.percentage]);
+      expect(copies).toEqual([
+        [20, 48.2],
+        [READ_ALONG, 48.2],
+      ]);
+    });
+
+    it('keeps the figure of the audio at its end, which is what finishes a book', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service, bookRepo } = makeChosenFixture(1000);
+
+      await service.syncFromAudioProgress({ ...listen, positionSeconds: 1000, percentage: 100 } as never);
+
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer.mock.calls.every(([copy]) => copy.percentage >= 99.5)).toBe(true);
+    });
+
+    it('measures a narration by its sentence, or by its seconds without one', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service, positionConverter } = makeChosenFixture(1000);
+      const at = (place: object) => service.narrationTextPercentage({ bookId: 5, bookFileId: READ_ALONG, ...place });
+
+      await expect(at(marker)).resolves.toBe(48.2);
+      await expect(at({ positionSeconds: 150 })).resolves.toBe(48.2);
+      expect(positionConverter.fragmentToPositions).toHaveBeenLastCalledWith(expect.objectContaining({ fragment: 'b' }));
+      await expect(at({})).resolves.toBeNull();
+      await expect(service.narrationTextPercentage({ bookId: 5, bookFileId: 20, ...marker })).resolves.toBeNull();
+    });
+
+    it('lets an audiobook save past a row that still holds the share of the audio', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service, bookRepo } = makeChosenFixture(1000);
+      const stamp = new Date('2026-12-23T21:00:00.000Z');
+      bookRepo.findProgress.mockResolvedValue({
+        ...marker,
+        percentage: 55,
+        cfi: 'epubcfi(/6/2!/4/2)',
+        narrationPercentage: 55,
+        textWrittenBy: 'session:4',
+        narrationWrittenBy: 'session:4',
+        updatedAt: stamp,
+        textUpdatedAt: stamp,
+        narrationUpdatedAt: stamp,
+      });
+
+      await expect(service.syncFromAudioProgress(listen as never)).resolves.toBe(true);
+    });
+  });
 
   it('carries a place in the text to the narration, the other copies and the audiobook', async () => {
     mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
@@ -1065,7 +1132,7 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
             mediaOverlaySectionIndex: 0,
           },
         },
-        expect.objectContaining({ fileId: 20, percentage: 48.2, cfi: 'epubcfi(20-b)', narration: null }),
+        expect.objectContaining({ fileId: 20, percentage: 63.46, cfi: 'epubcfi(20-b)', narration: null }),
       ],
       audio: { currentFileId: 10, positionSeconds: 500, percentage: 50 },
       left: [],

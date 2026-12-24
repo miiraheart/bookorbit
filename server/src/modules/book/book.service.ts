@@ -129,7 +129,7 @@ import { selectEmbeddedCoverSources } from '../book-cover-store/cover-sources';
 import { CoverSlotReconciler } from '../metadata/cover-slot-reconciler.service';
 import { AudiobookChaptersService } from '../audiobook-chapters/audiobook-chapters.service';
 import { BookQueryBuilder } from './book-query-builder.service';
-import { AudiobookEbookProgressSyncService } from './audiobook-ebook-progress-sync.service';
+import { AudiobookEbookProgressSyncService, NARRATION_END_PERCENT } from './audiobook-ebook-progress-sync.service';
 import type { DeliveryArtifact } from './delivery-artifact.service';
 import { DeliverySelectionService } from './delivery-selection.service';
 import { AudiolessEpubService } from './audioless-epub.service';
@@ -163,10 +163,10 @@ import {
   progressRowMoved,
   progressStampsOf,
   progressWriterOf,
+  isStaleBackMove,
   refusesStaleBackMove,
   storedAudioPosition,
-  storedNarrationPosition,
-  storedTextPosition,
+  storedHalfPosition,
   UNKNOWN_WRITER,
   type ProgressWriter,
 } from '../../common/utils/progress-guard.utils';
@@ -2804,6 +2804,9 @@ export class BookService {
    * iOS store keeps its percentage forward-only beside the player, so a phone listening from the
    * start after a reset sent its old 85% with it, and every device showed 85%. A client's figure
    * within a few points stands, since its total for the narration can differ a little from ours.
+   *
+   * What is stored is the share of the text the sentence stands at. A phone counts the share of the
+   * audio and the web reader the share of the text, points apart on a book read at an uneven pace.
    */
   private async withNarrationPercentage(
     file: { id: number; bookId: number; mediaOverlayAvailable?: boolean | null; mediaOverlayDurationSeconds?: number | null },
@@ -2813,6 +2816,16 @@ export class BookService {
     const clock = await this.narrationClock(file, dto);
     if (!clock) return dto;
     const narrated = Math.min(100, Math.max(0, (clock.seconds / clock.totalSeconds) * 100));
+    if (narrated < NARRATION_END_PERCENT) {
+      const share = await this.audiobookEbookProgressSync?.narrationTextPercentage?.({
+        bookId: file.bookId,
+        bookFileId: file.id,
+        positionSeconds: dto.positionSeconds ?? null,
+        mediaOverlayFragment: dto.mediaOverlayFragment ?? null,
+        mediaOverlaySectionIndex: dto.mediaOverlaySectionIndex ?? null,
+      });
+      if (share != null) return { ...dto, percentage: share };
+    }
     return Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE ? { ...dto, percentage: narrated } : dto;
   }
 
@@ -2973,11 +2986,13 @@ export class BookService {
     startedAt: number,
   ): Promise<boolean> {
     const narration = dto.source === 'narration';
-    const stored = narration ? storedNarrationPosition(previous) : storedTextPosition(previous);
+    const half = narration ? 'narration' : 'text';
     const incoming = narration
       ? { percentage: dto.percentage, tolerance: backMoveTolerance(file.mediaOverlayDurationSeconds) }
       : { percentage: text.percentage, cfi: text.cfi, tolerance: backMoveTolerance(null) };
-    const half = narration ? 'narration' : 'text';
+    const recorded = storedHalfPosition(previous, half);
+    if (!isStaleBackMove(recorded, incoming, writer)) return false;
+    const stored = (await this.audiobookEbookProgressSync?.storedOnTextScale?.(file.bookId, previous, half)) ?? recorded;
     return refusesStaleBackMove(this.logger, stored, incoming, writer, {
       userId: previous.userId,
       bookId: file.bookId,

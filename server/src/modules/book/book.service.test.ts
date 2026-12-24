@@ -4001,6 +4001,78 @@ describe('BookService', () => {
         expect(narration).toEqual({ percentage: 74.2, updatedAt: expect.any(Date) });
       });
 
+      describe('on a book read slower than its text runs', () => {
+        const sentence = { positionSeconds: 670.5, mediaOverlayFragment: 'OPS/ch1.xhtml#s63', mediaOverlaySectionIndex: 0 };
+        const stamp = new Date('2026-12-24T17:00:00.000Z');
+
+        const slowSetup = (measured: number | null, stored: object | null) => {
+          const audiobookEbookProgressSync = {
+            narrationClockPosition: vi.fn().mockResolvedValue({ seconds: 670.5, totalSeconds: 1000 }),
+            narrationTextPercentage: vi.fn().mockResolvedValue(measured),
+            storedOnTextScale: vi.fn((_book: number, row: { percentage: number; textWrittenBy: string }) =>
+              Promise.resolve({ percentage: measured, writtenBy: row.textWrittenBy, stamp }),
+            ),
+            syncFromEbookProgress: vi.fn().mockResolvedValue(false),
+            advanceNarrationToText: vi.fn().mockResolvedValue(false),
+          };
+          const made = makeService({ audiobookEbookProgressSync });
+          const user = makeUser({ permissions: [], sessionId: 9 });
+          made.bookRepo.findFileById.mockResolvedValue(readAlongFile);
+          made.bookRepo.upsertProgress.mockResolvedValue(true);
+          made.bookRepo.findProgress.mockResolvedValue(stored);
+          made.libraryService.verifyAccess.mockResolvedValue(undefined);
+          made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+          const save = (percentage: number, source = 'narration') =>
+            made.service.saveProgress(user.id, 8, { percentage, source, ...sentence } as never, user);
+          return { ...made, save, audiobookEbookProgressSync };
+        };
+        const onAudioScale = {
+          userId: 1,
+          percentage: 67.05,
+          cfi: null,
+          narrationPercentage: 67.05,
+          textWrittenBy: 'session:4',
+          narrationWrittenBy: 'session:4',
+          updatedAt: stamp,
+          textUpdatedAt: stamp,
+          narrationUpdatedAt: stamp,
+        };
+
+        it('stores a narration as a share of the text, whichever share the client counts', async () => {
+          for (const sent of [67.05, 63.4]) {
+            const { save, bookRepo } = slowSetup(63.46, null);
+            await save(sent);
+            const [, , , , percentage, , , , , , , , , narration] = bookRepo.upsertProgress.mock.calls[0] as unknown[];
+            expect(percentage).toBe(63.46);
+            expect(narration).toEqual({ percentage: 63.46, updatedAt: expect.any(Date) });
+          }
+        });
+
+        it.each(['narration', 'text'])('lets a %s save past a row that still holds the share of the audio', async (source) => {
+          const { save, bookRepo } = slowSetup(63.46, onAudioScale);
+
+          await expect(save(63.45, source)).resolves.toBe(true);
+          expect(bookRepo.upsertProgress).toHaveBeenCalledOnce();
+        });
+
+        it('still refuses an old place, measured or not', async () => {
+          const { save, bookRepo, audiobookEbookProgressSync } = slowSetup(63.46, onAudioScale);
+          audiobookEbookProgressSync.narrationTextPercentage.mockResolvedValue(30);
+
+          await expect(save(30)).resolves.toBe(false);
+          await expect(save(30, 'text')).resolves.toBe(false);
+          expect(bookRepo.upsertProgress).not.toHaveBeenCalled();
+        });
+
+        it('keeps the end of the narration as the end of the book', async () => {
+          const { save, bookRepo, audiobookEbookProgressSync } = slowSetup(96, null);
+          audiobookEbookProgressSync.narrationClockPosition.mockResolvedValue({ seconds: 999, totalSeconds: 1000 });
+
+          await save(100);
+          expect((bookRepo.upsertProgress.mock.calls[0] as unknown[])[4]).toBe(100);
+        });
+      });
+
       it('keeps the client figure when its seconds run past the narration and the file cannot be read', async () => {
         const { service, bookRepo, user } = narrationSetup(0);
         bookRepo.findFileById.mockResolvedValue(readAlongFile);

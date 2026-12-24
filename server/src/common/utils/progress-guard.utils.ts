@@ -129,7 +129,7 @@ export async function refusesStaleBackMove(
   return true;
 }
 
-interface ReadingProgressRow {
+export interface ReadingProgressRow {
   percentage: number;
   cfi: string | null;
   narrationPercentage: number | null;
@@ -155,6 +155,10 @@ export function storedAudioPosition(row: { percentage: number; writtenBy: string
 /** The row's stamps, for a write that must land only on the row as it was read. */
 export function progressStampsOf(row: Pick<ReadingProgressRow, 'updatedAt' | 'textUpdatedAt' | 'narrationUpdatedAt'>) {
   return { updatedAt: row.updatedAt, textUpdatedAt: row.textUpdatedAt, narrationUpdatedAt: row.narrationUpdatedAt };
+}
+
+export function storedHalfPosition(row: ReadingProgressRow, half: 'text' | 'narration'): StoredPosition {
+  return half === 'text' ? storedTextPosition(row) : storedNarrationPosition(row);
 }
 
 /** Whether a refused compare-and-set lost a race (the row moved) rather than a judgement. */

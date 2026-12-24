@@ -18,14 +18,16 @@ import {
 import { BookRepository } from './book.repository';
 import {
   backMoveTolerance,
+  isStaleBackMove,
   progressRowMoved,
   progressStampsOf,
   refusesStaleBackMove,
   storedAudioPosition,
-  storedNarrationPosition,
-  storedTextPosition,
+  storedHalfPosition,
   UNKNOWN_WRITER,
+  type IncomingPosition,
   type ProgressWriter,
+  type StoredPosition,
 } from '../../common/utils/progress-guard.utils';
 
 const EVENT = 'book.audio_ebook_progress_sync';
@@ -78,6 +80,11 @@ export type AudioPosition = {
   positionSeconds: number;
   percentage: number;
 };
+
+/** From here on a narration is over, whatever text follows the last sentence read aloud. */
+export const NARRATION_END_PERCENT = 99.5;
+
+type StoredProgressRow = NonNullable<Awaited<ReturnType<BookRepository['findProgress']>>>;
 
 export interface ChosenTextPlace {
   fileId: number;
@@ -180,8 +187,7 @@ export class AudiobookEbookProgressSyncService {
       if (!syncSiblingEpubs) return audio !== null;
 
       let siblingSynced = false;
-      const textPercentage = audio ? null : this.clampPercentage(params.percentage);
-      for (const target of await this.resolveSiblingEpubTargets(position, textPercentage)) {
+      for (const target of await this.resolveSiblingEpubTargets(position, this.clampPercentage(params.percentage))) {
         const accepted = await this.copyToEpub(params.userId, params.bookId, target, sourceUpdatedAt, writer, 'ebook_to_sibling', startedAt);
         siblingSynced ||= accepted;
       }
@@ -332,7 +338,7 @@ export class AudiobookEbookProgressSyncService {
     const startedAt = Date.now();
     try {
       const resolution = await this.resolveProgress({ bookId, ...audio });
-      return await this.toChosenTexts(resolution?.targets ?? []);
+      return resolution?.targets.map((target) => this.toChosenText(target)) ?? [];
     } catch (error: unknown) {
       this.logChosenFail(bookId, audio.currentFileId, startedAt, error);
       return [];
@@ -380,29 +386,16 @@ export class AudiobookEbookProgressSyncService {
         siblingEpubFiles: syncFiles.files.filter((candidate) => candidate.id !== file.id && candidate.format?.toLowerCase() === 'epub'),
       };
       const audio = this.mapOverlayPositionToAudio(position);
-      const siblings = await this.resolveSiblingEpubTargets(position, audio ? null : text.percentage);
-      return { siblings: await this.toChosenTexts(siblings), audio };
+      const siblings = await this.resolveSiblingEpubTargets(position, text.percentage);
+      return { siblings: siblings.map((target) => this.toChosenText(target)), audio };
     } catch (error: unknown) {
       this.logChosenFail(bookId, file.id, startedAt, error);
       return nothing;
     }
   }
 
-  private async toChosenTexts(targets: EpubProgressResolution[]): Promise<ChosenTextPlace[]> {
-    const texts: ChosenTextPlace[] = [];
-    for (const target of targets) {
-      const percentage = await this.positionConverter.cfiToPercentage({ bookFileId: target.targetFile.id, cfi: target.cfi });
-      if (percentage !== null) texts.push(this.toChosenText(target, this.clampPercentage(percentage)));
-    }
-    return texts;
-  }
-
-  /**
-   * Readers save both the text and its narration as a percentage of the text. The share of the
-   * audio that was played is another number, and the next save would be judged against it.
-   */
-  private toChosenText(target: EpubProgressResolution, percentage: number): ChosenTextPlace {
-    const { positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex } = target;
+  private toChosenText(target: EpubProgressResolution): ChosenTextPlace {
+    const { positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex, percentage } = target;
     const marked = positionSeconds !== null && mediaOverlayFragment !== null && mediaOverlaySectionIndex !== null;
     return {
       fileId: target.targetFile.id,
@@ -462,14 +455,13 @@ export class AudiobookEbookProgressSyncService {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (stored) {
         const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
-        if (await refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
+        const storedText = await this.judgedPosition(bookId, stored, 'text', incoming, writer);
+        if (await refusesStaleBackMove(this.logger, storedText, incoming, writer, { ...context, half: 'text' })) return false;
         const narration = { percentage: target.percentage, tolerance };
         const movesNarration = target.positionSeconds != null;
-        if (
-          movesNarration &&
-          (await refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' }))
-        ) {
-          return false;
+        if (movesNarration) {
+          const storedNarration = await this.judgedPosition(bookId, stored, 'narration', narration, writer);
+          if (await refusesStaleBackMove(this.logger, storedNarration, narration, writer, { ...context, half: 'narration' })) return false;
         }
       }
       const copied = await this.bookRepo.upsertSyncedEpubProgressIfNewer({
@@ -560,7 +552,9 @@ export class AudiobookEbookProgressSyncService {
     const targets: EpubProgressResolution[] = [];
     for (const candidate of orderedTargets) {
       const resolved = await this.resolveFragmentPositions(candidate, item, overlaySourceFile.id);
-      if (resolved) targets.push(this.toEpubTarget(resolved, item, overlaySourceFile, overlaySeconds, percentage));
+      if (!resolved) continue;
+      const share = percentage >= NARRATION_END_PERCENT ? null : await this.textPercentageAt(candidate.id, resolved.cfi);
+      targets.push(this.toEpubTarget(resolved, item, overlaySourceFile, overlaySeconds, share ?? percentage));
     }
     if (targets.length === 0) return null;
 
@@ -640,16 +634,14 @@ export class AudiobookEbookProgressSyncService {
    * Where the position lands in every other EPUB of the book: the nearest narrated sentence,
    * located in each copy whose chapter text is identical.
    *
-   * Behind an audiobook the copies follow its timeline percentage. Without one, `textPercentage`
-   * is the source's own figure and is used as is: narration time drifts from text wherever the
-   * pace changes or a section goes unnarrated, and KOReader decides by percentage whether a
-   * pulled position is ahead of its own.
+   * `percentage` is the source's own share of the text and is used as is: narration time drifts
+   * from text wherever the pace changes or a section goes unnarrated, and KOReader decides by
+   * percentage whether a pulled position is ahead of its own.
    */
-  private async resolveSiblingEpubTargets(position: EbookOverlayPosition, textPercentage: number | null): Promise<EpubProgressResolution[]> {
+  private async resolveSiblingEpubTargets(position: EbookOverlayPosition, percentage: number): Promise<EpubProgressResolution[]> {
     const item = this.findItemBySeconds(position.playlist, position.overlaySeconds);
     if (!item?.textFragment) return [];
 
-    const percentage = textPercentage ?? this.clampPercentage((position.overlaySeconds / position.overlayDurationSeconds) * 100);
     const targets: EpubProgressResolution[] = [];
     for (const candidate of position.siblingEpubFiles) {
       const resolved = await this.resolveFragmentPositions(candidate, item, position.overlaySourceFile.id);
@@ -732,6 +724,70 @@ export class AudiobookEbookProgressSyncService {
       if (!this.isNonNegativeFinite(params.positionSeconds) && !params.mediaOverlayFragment) return null;
       const seconds = this.markerClockSeconds(playlist, playlist.durationSeconds, params);
       return { seconds, totalSeconds: playlist.durationSeconds };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * How far into the text a narration is, by the sentence it names or its seconds. Every position
+   * of an EPUB is stored as this share: a narrator's pace makes the share of the audio another
+   * number, by points, and one device's save then reads as a move back from another's.
+   */
+  async narrationTextPercentage(params: {
+    bookId: number;
+    bookFileId: number;
+    positionSeconds?: number | null;
+    mediaOverlayFragment?: string | null;
+    mediaOverlaySectionIndex?: number | null;
+  }): Promise<number | null> {
+    const clock = await this.narrationClockPosition(params);
+    if (!clock) return null;
+    try {
+      const file = (await this.bookRepo.findAudioEbookProgressSyncFiles(params.bookId))?.files.find(
+        (candidate) => candidate.id === params.bookFileId,
+      );
+      if (!file) return null;
+      const item = this.findItemBySeconds(await this.getPlaylist(file, params.bookId), clock.seconds);
+      const place = item && (await this.resolveFragmentPositions(file, item, file.id));
+      return place ? await this.textPercentageAt(file.id, place.cfi) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The stored half with its percentage measured again from the place it names. Rows saved as a
+   * share of the audio are ahead of the text they stand for, and would refuse every other device.
+   * A finished half keeps its figure, and so does one without a place to measure.
+   */
+  async storedOnTextScale(bookId: number, row: StoredProgressRow, half: 'text' | 'narration'): Promise<StoredPosition> {
+    const stored = storedHalfPosition(row, half);
+    if ((stored.percentage ?? 0) >= NARRATION_END_PERCENT) return stored;
+    const measured =
+      half === 'narration'
+        ? await this.narrationTextPercentage({ bookId, ...row })
+        : row.cfi
+          ? await this.textPercentageAt(row.bookFileId, row.cfi)
+          : null;
+    return measured === null ? stored : { ...stored, percentage: measured };
+  }
+
+  private async judgedPosition(
+    bookId: number,
+    row: StoredProgressRow,
+    half: 'text' | 'narration',
+    incoming: IncomingPosition,
+    writer: ProgressWriter,
+  ): Promise<StoredPosition> {
+    const stored = storedHalfPosition(row, half);
+    return isStaleBackMove(stored, incoming, writer) ? this.storedOnTextScale(bookId, row, half) : stored;
+  }
+
+  private async textPercentageAt(bookFileId: number, cfi: string): Promise<number | null> {
+    try {
+      const percentage = await this.positionConverter.cfiToPercentage({ bookFileId, cfi });
+      return percentage == null ? null : this.clampPercentage(percentage);
     } catch {
       return null;
     }

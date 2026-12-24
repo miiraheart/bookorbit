@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import { and, eq, sql } from 'drizzle-orm';
 import {
+  Permission,
   PROGRESS_SUPERSEDED_ERROR_CODE,
   type AudiobookManifest,
   type AudiobookPlaybackState,
@@ -73,7 +74,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     audioFileId = audio!.id;
     await ctx.db.update(schema.bookFiles).set({ mediaOverlayAvailable: true }).where(eq(schema.bookFiles.id, epub.bookFileId));
 
-    const reader = await createUserAndLogin(ctx);
+    const reader = await createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync] });
     userId = reader.userId;
     web = reader.accessToken;
     iphone = (await loginForToken(ctx.app, reader.username, reader.password))!;
@@ -184,8 +185,13 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     return putProgress(token, write);
   };
 
-  const putNarration = (token: string, percentage: number) =>
-    putProgress(token, { fileId: epub.bookFileId, kind: 'narration', percentage, narration: { seconds: percentage * 10 } });
+  const putNarration = (token: string, percentage: number, sentence = percentage) =>
+    putProgress(token, {
+      fileId: epub.bookFileId,
+      kind: 'narration',
+      percentage,
+      narration: { fragment: `OPS/ch1.xhtml#s${Math.floor(sentence)}`, sectionIndex: 0 },
+    });
 
   const putProgress = async (token: string, write: Record<string, unknown>) => {
     const response = await ctx.app.inject({
@@ -342,5 +348,77 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     expect(resent.json()).toMatchObject({ errorCode: PROGRESS_SUPERSEDED_ERROR_CODE });
 
     expectAtWebSession(await stored());
+  });
+
+  describe('one place counted two ways: 63 of the text, 67 of the audio', () => {
+    const SPOKEN_MS = 671_000;
+
+    beforeEach(async () => {
+      expect((await putPlayback(iphone, SPOKEN_MS, 8)).statusCode).toBe(200);
+    });
+
+    it('stores listening as a share of the text, so reading on from another sign-in lands', async () => {
+      const { text, audio } = await stored();
+      expect(audio.percentage).toBeCloseTo(67.1, 1);
+      expect(Math.abs(text.percentage - 63)).toBeLessThan(0.6);
+      expect(text.narrationPercentage).toBe(text.percentage);
+
+      expect(await putNarration(web, 63.45)).toBe('saved');
+      expect(await putText(web, 63.4)).toBe('saved');
+    });
+
+    it('lets listening go on from another sign-in after reading', async () => {
+      expect(await putNarration(web, 63.45)).toBe('saved');
+      const { audio } = await stored();
+
+      expect((await putPlayback(iphone, SPOKEN_MS + 2000, audio.revision)).statusCode).toBe(200);
+    });
+
+    it('stores the narration of an app that counts the audio as a share of the text', async () => {
+      expect(await putNarration(iphone, 67.05, 63)).toBe('saved');
+
+      expect(Math.abs((await stored()).text.narrationPercentage! - 63)).toBeLessThan(0.6);
+      expect(await putNarration(web, 63.45)).toBe('saved');
+    });
+
+    it('is not held up by a row stored as a share of the audio, and still refuses an old place', async () => {
+      await ctx.db
+        .update(schema.readingProgress)
+        .set({ percentage: 67.05, narrationPercentage: 67.05 })
+        .where(eq(schema.readingProgress.userId, userId));
+
+      expect(await putNarration(web, 30)).toBe('superseded');
+      expect(await putText(web, 30)).toBe('superseded');
+      expect(await putNarration(web, 63.45)).toBe('saved');
+      expect(await putText(web, 63.4)).toBe('saved');
+      expect(Math.abs((await stored()).text.narrationPercentage! - 63)).toBeLessThan(0.6);
+    });
+
+    it('gives KOReader the share of the text, and takes its next page', async () => {
+      const headers = { 'x-auth-user': `scale-${userId}`, 'x-auth-key': 'KoreaderScale123' };
+      const credentials = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/koreader/credentials',
+        headers: authHeader(web),
+        payload: { username: headers['x-auth-user'], password: headers['x-auth-key'] },
+      });
+      expect(credentials.statusCode, credentials.body).toBeLessThan(300);
+      const [file] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, epub.bookFileId));
+      const url = '/api/v1/koreader/syncs/progress';
+
+      const pulled = await ctx.app.inject({ method: 'GET', url: `${url}/${file!.fileHash}`, headers });
+      expect(pulled.statusCode, pulled.body).toBe(200);
+      const { percentage, progress } = pulled.json<{ percentage: number; progress: string }>();
+      expect(Math.abs(percentage - 0.63)).toBeLessThan(0.006);
+
+      const pushed = await ctx.app.inject({
+        method: 'PUT',
+        url,
+        headers,
+        payload: { document: file!.fileHash, percentage: 0.64, progress, device: 'Kindle', device_id: 'scale-kindle' },
+      });
+      expect(pushed.statusCode, pushed.body).toBe(200);
+      expect(await putNarration(web, 64.45)).toBe('saved');
+    });
   });
 });
