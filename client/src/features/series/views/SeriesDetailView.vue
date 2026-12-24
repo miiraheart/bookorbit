@@ -66,9 +66,9 @@ const { coverUrl } = useCoverVersions()
 const { portraitCoverSize, gridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 
-const bulkSelection = useBulkSelection()
 const bulkPageItems = computed(() => books.value.map(libraryBookPayload))
 const canBulkRequest = useCanRequestBooks()
+const bulkSelection = useBulkSelection(canBulkRequest)
 
 function isBulkSelected(bookId: number): boolean {
   return bulkSelection.isSelected(`book-${bookId}`)

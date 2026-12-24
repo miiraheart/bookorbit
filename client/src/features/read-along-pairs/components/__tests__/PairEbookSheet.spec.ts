@@ -372,11 +372,14 @@ describe('PairEbookSheet', () => {
     const wrapper = await mountSheet()
     expect(wrapper.get('[data-testid="pair-load-error"]').text()).toContain('Server error')
 
-    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok' }))
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok' }))
     await wrapper.get('[data-testid="pair-load-error"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="pair-load-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    await wrapper.get('[data-testid="pair-language"]').setValue('de')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
   })
 
   it('shows no edit control before it knows the person may change the pair', async () => {

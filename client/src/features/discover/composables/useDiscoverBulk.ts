@@ -1,5 +1,6 @@
 import { inject, provide, type InjectionKey } from 'vue'
 import type { BulkRequestItemPayload, DiscoverItem } from '@bookorbit/types'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 import { useBulkSelection, type BulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 
@@ -12,7 +13,7 @@ const DISCOVER_BULK: InjectionKey<DiscoverBulk> = Symbol('discover-bulk')
 
 /** Select mode for a Discover page: every card under it can be picked for a bulk request. */
 export function provideDiscoverBulk(): DiscoverBulk {
-  const selection = useBulkSelection()
+  const selection = useBulkSelection(useCanRequestBooks())
   const { payloadFor } = useGoodreadsBulkPayloads()
   const bulk = { selection, payloadFor }
   provide(DISCOVER_BULK, bulk)
