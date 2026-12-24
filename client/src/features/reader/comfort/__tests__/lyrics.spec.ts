@@ -95,6 +95,18 @@ describe('sentences of a book narrated word by word that tags none', () => {
     ).toEqual(['c', 'd'])
   })
 
+  it('groups the words a partly tagged chapter leaves untagged, such as its heading', () => {
+    const doc = chapterDoc(
+      `<h1><span id="a">Part</span> <span id="b">one</span></h1><p><span id="s1"><span id="c">You</span> <span id="d">know</span>.</span></p>`,
+    )
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ text: `${HREF}#${id}`, sentence: 'ab'.includes(id) ? null : `${HREF}#s1` }))
+    expect(
+      sentenceGroupsIn(doc, items)
+        .get(doc.getElementById('a')!)
+        ?.map((el) => el.id),
+    ).toEqual(['a', 'b'])
+  })
+
   it('names no group in a book narrated sentence by sentence', () => {
     const doc = chapterDoc(`<p><span id="s1">A whole sentence narrated at once.</span> <span id="s2">Another one here.</span></p>`)
     const groups = sentenceGroupsIn(doc, [

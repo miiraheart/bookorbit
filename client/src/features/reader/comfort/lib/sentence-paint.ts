@@ -16,16 +16,28 @@ const LAYER_KEY = 'bo-read-along-sentence'
 const SVG = 'http://www.w3.org/2000/svg'
 /** What is printed against the first word of a sentence (an opening quote or dash) and after its last one. */
 const OPENING = /(?:[“”„"'‘‚«»‹([¿¡][\u00A0\u202F]?|[–—-][\u00A0\u202F ]?)+$/u
-const ENDING = /^[^\p{L}\p{N}]*/u
+const ENDING = /^(?:\s*[.,;:!?…)\]}»”’›]|[^\p{L}\p{N}\s“„‚‘«‹([¿¡])*/u
+const LOOKAROUND = 16
+/** How far below the text box the browser draws an underline offset by 0.2em, in em. */
+const UNDERLINE_DROP = 0.1
+/** A box this many times the usual height is a drop cap or a picture, which would join the lines beside it into one. */
+const TALL = 1.5
 /** Boxes this close touch: a larger gap on the same line is another column or page. */
 const TOUCHING_PX = 2
 
+/** The text right beside a word in its block, up to a line break: enough of it for any run of quotes, dashes and marks. */
 function textBeside(el: Element, block: Element, forward: boolean): Text[] {
-  const walker = el.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  const walker = el.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   walker.currentNode = el
+  const step = () => (forward ? walker.nextNode() : walker.previousNode())
   const nodes: Text[] = []
-  for (let node = forward ? walker.nextNode() : walker.previousNode(); node; node = forward ? walker.nextNode() : walker.previousNode()) {
-    if (!el.contains(node)) nodes.push(node as Text)
+  let length = 0
+  for (let node = step(); node && length < LOOKAROUND; node = step()) {
+    if (el.contains(node)) continue
+    if (node.nodeName.toLowerCase() === 'br') break
+    if (node.nodeType !== Node.TEXT_NODE) continue
+    nodes.push(node as Text)
+    length += (node as Text).length
   }
   return nodes
 }
@@ -57,7 +69,7 @@ export function printedRange(words: Element[]): Range {
   const start = opening ? placeAt(before, opening, false) : null
   if (start) range.setStart(start.node, start.offset)
   const after = textBeside(last, blockOf(last) ?? last, true)
-  const ending = ENDING.exec(after.map((node) => node.data).join(''))![0].trimEnd().length
+  const ending = ENDING.exec(after.map((node) => node.data).join(''))![0].length
   const end = ending ? placeAt(after, ending, true) : null
   if (end) range.setEnd(end.node, end.offset)
   return range
@@ -82,7 +94,9 @@ export function lineBoxes(rects: Iterable<Box>, vertical: boolean): Box[] {
   const boxes = Array.from(rects, ({ left, top, right, bottom }) => ({ left, top, right, bottom }))
     .filter((box) => box.right > box.left && box.bottom > box.top)
     .sort((a, b) => a[from] - b[from])
+  const usual = boxes.map((box) => box[far] - box[near]).sort((a, b) => a - b)[Math.floor(boxes.length / 2)] ?? 0
   for (const box of boxes) {
+    if (box[far] - box[near] > usual * TALL) continue
     const line = lines.find((other) => {
       const shared = Math.min(other[far], box[far]) - Math.max(other[near], box[near])
       return shared > Math.min(other[far] - other[near], box[far] - box[near]) / 2 && box[from] - other[to] <= TOUCHING_PX
@@ -104,7 +118,7 @@ function shape(name: 'rect' | 'line', attributes: Record<string, string | number
 }
 
 /** Draws the lines of a sentence as the same style draws a sentence the book tags (narration-highlight.ts). */
-function drawLines(kind: 'underline' | 'outline' | 'dotted', color: string, boxes: Box[], writingMode: string, em: number): Element {
+function drawLines(kind: NonNullable<SentenceMark['line']>['kind'], color: string, boxes: Box[], writingMode: string, em: number): Element {
   const group = document.createElementNS(SVG, 'g')
   group.setAttribute('fill', 'none')
   group.setAttribute('stroke', color)
@@ -124,13 +138,16 @@ function drawLines(kind: 'underline' | 'outline' | 'dotted', color: string, boxe
       continue
     }
     const width = (kind === 'dotted' ? 0.08 : 0.14) * em
+    const out = kind === 'underline' ? UNDERLINE_DROP * em : 0
+    // An underline is on the left of vertical text whichever way its lines run; a block end is not.
+    const onRight = kind === 'dotted' && writingMode.endsWith('-lr')
     const [x1, y1, x2, y2] =
       writingMode === 'horizontal-tb'
-        ? [left, bottom, right, bottom]
-        : writingMode.endsWith('-lr')
+        ? [left, bottom + out, right, bottom + out]
+        : onRight
           ? [right, top, right, bottom]
-          : [left, top, left, bottom]
-    const dots = kind === 'dotted' ? { 'stroke-dasharray': `${width} ${width}` } : {}
+          : [left - out, top, left - out, bottom]
+    const dots: Record<string, string> = kind === 'dotted' ? { 'stroke-dasharray': `${width} ${width}` } : {}
     group.append(shape('line', { x1, y1, x2, y2, 'stroke-width': width, ...dots }))
   }
   return group
@@ -158,24 +175,23 @@ export function createSentencePaint(options: { mark: () => SentenceMark | null; 
     const view = doc?.defaultView as HighlightWindow | null | undefined
     const mark = options.mark()
     if (!doc || !view || !mark || !words.every((word) => word.isConnected)) return
+    const highlights = view.CSS?.highlights
+    const layer = mark.line && options.layerOf(doc)
+    if ((mark.rule && (!highlights || !view.Highlight)) || (mark.line && !layer)) return
     const range = printedRange(words)
-    if (mark.kind === 'fill' || mark.kind === 'bold') {
-      const highlights = view.CSS?.highlights
-      if (!highlights || !view.Highlight) return
-      highlights.set(READ_ALONG_SENTENCE_CLASS, new view.Highlight(...(mark.kind === 'bold' ? betweenWords(range, words) : [range])))
-      if (mark.kind === 'bold') return
-    } else {
-      const layer = options.layerOf(doc)
-      if (!layer) return
-      const { kind, color } = mark
+    if (mark.rule) highlights!.set(READ_ALONG_SENTENCE_CLASS, new view.Highlight!(...(mark.rule === 'weight' ? betweenWords(range, words) : [range])))
+    if (mark.line) {
+      const { kind, color } = mark.line
       const word = words[0]!
       const draw = (rects: Iterable<Box>) => {
         const { writingMode, fontSize } = view.getComputedStyle(word)
         const mode = writingMode || 'horizontal-tb'
         return drawLines(kind, color, lineBoxes(rects, mode !== 'horizontal-tb'), mode, Number.parseFloat(fontSize) || 16)
       }
-      layer.add(LAYER_KEY, range, draw, { decorative: true })
+      layer!.add(LAYER_KEY, range, draw, { decorative: true })
     }
+    // The words keep their own weight, which a highlight cannot give them.
+    if (mark.rule === 'weight') return
     for (const each of words) each.setAttribute(SENTENCE_PAINTED_ATTRIBUTE, '')
   }
 
@@ -185,7 +201,9 @@ export function createSentencePaint(options: { mark: () => SentenceMark | null; 
       words = next
       paint()
     },
-    hide() {
+    /** With a sentence named, only when it is still the one lit. */
+    hide(only: Element[] = words) {
+      if (only !== words) return
       erase()
       words = []
     },

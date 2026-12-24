@@ -33,7 +33,7 @@ export function usePrintedSentence(options: PrintedSentenceOptions) {
   })
   const sentenceOf = (el: Element, sectionIndex: number): PrintedSentence | null => {
     const words = groupOf(el, sectionIndex)
-    return words && { words, show: () => paint.show(words), hide: paint.hide }
+    return words && { words, show: () => paint.show(words), hide: () => paint.hide(words) }
   }
 
   function leave(view: unknown) {
@@ -43,7 +43,10 @@ export function usePrintedSentence(options: PrintedSentenceOptions) {
   watch(
     options.foliateView,
     (view, previous) => {
-      if (previous !== view) leave(previous)
+      if (previous !== view) {
+        leave(previous)
+        paint.hide()
+      }
       if (view) (view as SentenceView).mediaOverlaySentenceOf = sentenceOf
     },
     { immediate: true },

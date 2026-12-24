@@ -48,16 +48,19 @@ interface Tints {
   strongOnSoft: string
 }
 
-/** How a printed sentence is painted in one piece. The fill and the weight are rules of the chapter's own style. */
-export type SentenceMark = { kind: 'fill' | 'bold' } | { kind: 'underline' | 'outline' | 'dotted'; color: string }
+/** How a printed sentence is painted in one piece: with a rule of the chapter's own style (its fill or its weight), a drawn line, or both. */
+export interface SentenceMark {
+  rule: 'fill' | 'weight' | null
+  line: { kind: 'underline' | 'outline' | 'dotted'; color: string } | null
+}
 
 export function sentenceMark(input: NarrationHighlightInput): SentenceMark | null {
   const { readAlongHighlightUnit: unit, readAlongHighlightStyle: style } = input.comfort
   if (unit === 'word') return null
-  if (style === 'filled') return { kind: 'fill' }
+  if (style === 'filled') return { rule: 'fill', line: null }
   const { color } = tints(input)
-  if (unit === 'sentence-word') return { kind: 'dotted', color }
-  return style === 'bold' ? { kind: 'bold' } : { kind: style, color }
+  if (unit === 'sentence-word') return { rule: null, line: { kind: 'dotted', color } }
+  return style === 'bold' ? { rule: 'weight', line: null } : { rule: null, line: { kind: style, color } }
 }
 
 /** The sentence and the word-on-sentence shares that together make `total`, in the byte steps a page paints alpha with. */
