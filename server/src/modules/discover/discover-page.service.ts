@@ -30,6 +30,7 @@ import { historyNeeds } from './discover-chart-shelves';
 import { DiscoverPageCache, type SharedTabInput } from './discover-page-cache';
 import type { ShelfDraft, ShelfInput, ShelfPick } from './discover-shelf-input';
 import { buildShelves, tabLists } from './discover-shelves';
+import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 import { listFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { buildTaste, isRead } from './discover-taste';
@@ -70,6 +71,14 @@ const GRID_ORDER: Record<DiscoverGridSort, (a: DiscoverItem, b: DiscoverItem) =>
   ratings: (a, b) => (b.ratingsCount ?? 0) - (a.ratingsCount ?? 0),
   newest: (a, b) => (b.publishedYear ?? 0) - (a.publishedYear ?? 0) || b.firstSeenAt.localeCompare(a.firstSeenAt),
 };
+
+/**
+ * The reader lists of a tab: Paris library reservations on All, the Livraddict top of a genre on that genre.
+ * They are stored with the public lists (shelf `list`) but are not Goodreads lists, so the list catalogue never names them.
+ */
+function readerListKeys(tab: DiscoverTabKey): string[] {
+  return tab === 'all' ? [PARIS_FEED_KEY] : [livraddictFeedKey(tab)];
+}
 
 /** A tab's shelves and its "See all" grids. Reads only what the nightly refresh stored. */
 @Injectable()
@@ -115,7 +124,7 @@ export class DiscoverPageService {
         .map((list) => listFeedKey(list.id));
       const [base, listed, history] = await Promise.all([
         this.repo.entries({ shelves: NON_LIST_SHELVES, ...(tab === 'all' ? {} : { tabs: [tab, 'all'] }) }),
-        this.repo.entries({ feedKeys: listKeys }),
+        this.repo.entries({ feedKeys: [...listKeys, ...readerListKeys(tab)] }),
         this.history.load(historyNeeds(tab, today), DISCOVER_SHELF_LIMITS.grid),
       ]);
       const entries = [...base, ...listed];

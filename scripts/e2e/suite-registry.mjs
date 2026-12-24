@@ -630,6 +630,25 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "storygraph-sync-runs-repository": {
+    id: "storygraph-sync-runs-repository",
+    name: "StoryGraph Sync Runs Repository",
+    timeout: 30,
+    lane: "full",
+    description:
+      "StoryGraph sync runs on Postgres: one running run per account, pausing and resuming the same run, cancelling runs left by a restart, failing a stalled run, Jobs page views per account and the server-wide bot check row",
+    vitestTarget: "test/storygraph-sync-runs-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/storygraph-sync-runs-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/storygraph/**",
+      "server/src/modules/jobs/**",
+      "server/test/storygraph-sync-runs-repository.e2e-spec.ts",
+      ...SHARED_TYPES_PATHS,
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "dashboard-continue-listening": {
     id: "dashboard-continue-listening",
     name: "Dashboard Continue Listening",
@@ -2128,6 +2147,25 @@ export const E2E_SUITES = Object.freeze({
     changedPaths: [
       "server/src/modules/discover/**",
       "server/test/discover-holdings-repository.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
+  "discover-refresh-runs-repository": {
+    id: "discover-refresh-runs-repository",
+    name: "Discover Refresh Runs",
+    timeout: 30,
+    lane: "full",
+    description:
+      "Discover refresh runs on Postgres: starting, reporting and ending a run once, failing a stalled run while sparing the live pass, and the Jobs page queue, Failed and History views for an admin's runs and the scheduled ones",
+    vitestTarget: "test/discover-refresh-runs-repository.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/discover-refresh-runs-repository-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/discover/**",
+      "server/src/modules/jobs/**",
+      "server/test/discover-refresh-runs-repository.e2e-spec.ts",
+      ...SHARED_TYPES_PATHS,
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },

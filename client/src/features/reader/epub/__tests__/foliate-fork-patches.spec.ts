@@ -22,6 +22,17 @@ const PATCHES: Patch[] = [
   { file: 'epub.js', marker: 'moves still in flight, counted per playback id', anchors: ['#pending = new Map()'] },
   { file: 'epub.js', marker: 'a pause asked for while a move was still looking', anchors: ['#pauseHeld = false'] },
   { file: 'epub.js', marker: 'the move to repeat when Play is pressed after', anchors: ['#retry = null'] },
+  { file: 'epub.js', marker: 'skips wait for the move before them (a start or', anchors: ['#lastMove = Promise.resolve()', '#moveEpoch = 0'] },
+  {
+    file: 'epub.js',
+    marker: 'the SMIL `narrates` read last, reused when the tap',
+    anchors: ['#probed = null', 'if (this.#probed?.item === item) return this.#probed.entries'],
+  },
+  {
+    file: 'epub.js',
+    marker: 'the exact time the last skip aimed at, kept even when',
+    anchors: ['#aimed = null', 'this.#aimed = at === null ? null : { sectionIndex: this.#sectionIndex, audioIndex, at }'],
+  },
   { file: 'epub.js', marker: 'parsing is separate from assigning, so the next', anchors: ['async #parseSMIL(item) {'] },
   { file: 'epub.js', marker: 'only the `<seq>` a par sits in directly, nested', anchors: ['const sentenceOf = ($par) => {'] },
   { file: 'epub.js', marker: 'the SMIL of a section, read (or reused) without', anchors: ['async #sectionEntries(section, playbackId) {'] },
@@ -43,6 +54,7 @@ const PATCHES: Patch[] = [
     marker: 'starting is also how a running session moves',
     anchors: ['async start(sectionIndex, filter = () => true, playbackId = ++this.#playbackId)'],
   },
+  { file: 'epub.js', marker: 'puts narration at a place, paused, without loading', anchors: ['async cue(sectionIndex, filter = () => true) {'] },
   { file: 'epub.js', marker: 'a start that found no place leaves the session', anchors: ['#keepPlace() {'] },
   { file: 'epub.js', marker: 'false when there is nothing to play yet', anchors: ['resume() {'] },
   { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {'] },
@@ -53,6 +65,12 @@ const PATCHES: Patch[] = [
     marker: 'next steps a whole sentence when the overlay groups',
     anchors: ['next() {', "if (this.#reported === 'ended') return", 'while (sentence && this.#entries[a]?.items[i].sentence === sentence)'],
   },
+  {
+    file: 'epub.js',
+    marker: 'moves narration by seconds of its audio, from chapter',
+    anchors: ['seekBy(seconds) {', 'async #skip(seconds) {', 'await this.#play(audioIndex, itemIndex, playbackId, false, at)'],
+  },
+  { file: 'epub.js', marker: 'whether `filter` accepts a narrated item of this section', anchors: ['async narrates(sectionIndex, filter) {'] },
   { file: 'epub.js', marker: 'the default rate too, so the next file of the', anchors: ['this.#audio.defaultPlaybackRate = rate'] },
   {
     file: 'epubcfi.js',

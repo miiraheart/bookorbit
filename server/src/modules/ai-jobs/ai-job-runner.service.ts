@@ -206,6 +206,8 @@ export class AiJobRunner {
         units: ran,
         lanes,
         durationMs,
+        inputTokens: run.stepTokens(step.id)?.input ?? null,
+        outputTokens: run.stepTokens(step.id)?.output ?? null,
         jobId: run.row.id,
       });
     }
@@ -262,22 +264,23 @@ export class AiJobRunner {
       });
     } catch (error) {
       const spent = aiErrorSpent(error);
-      if (spent) await this.count(run, usage, spent);
+      if (spent) await this.count(run, step.id, usage, spent);
       throw error;
     }
     usage.model = result.model || usage.model;
-    await this.count(run, usage, result.usage);
+    await this.count(run, step.id, usage, result.usage);
     if (result.finish === 'refused' || result.finish === 'filtered') throw new AiUnitSkipped(result.finish);
     return result;
   }
 
   /** Adds what a request was billed to the unit, the job and the over-estimate cap. */
-  private async count(run: JobRun, usage: { tokens: number; costMicros: number | null }, spent: AiUsage): Promise<void> {
+  private async count(run: JobRun, stepId: string, usage: { tokens: number; costMicros: number | null }, spent: AiUsage): Promise<void> {
     const tokens = spent.input + spent.output + (spent.reasoning ?? 0);
     const costMicros = spent.cost == null ? null : Math.round(spent.cost * 1_000_000);
     usage.tokens += tokens;
     if (costMicros != null) usage.costMicros = (usage.costMicros ?? 0) + costMicros;
     run.spend(costMicros);
+    run.addStepTokens(stepId, spent);
     await this.jobs.addUsage(run.row.id, tokens, costMicros);
   }
 
@@ -306,6 +309,7 @@ class JobRun {
   readonly timings: AiStepTiming[] = [];
   private readonly ok = new Map<string, Map<string, unknown>>();
   private readonly left = new Map<string, Map<string, AiJobSkipReason>>();
+  private readonly tokens = new Map<string, { input: number; output: number } | null>();
   private lastStateCheck = 0;
   costMicros: number | null;
 
@@ -360,6 +364,20 @@ class JobRun {
       if (!this.left.has(stepId)) this.left.set(stepId, new Map());
       this.left.get(stepId)!.set(unitId, value.reason);
     }
+  }
+
+  /**
+   * What this run's own requests of a step were billed, for the estimate to learn from; null once
+   * any of them came back without usage, which a provider that does not report it answers as zero.
+   */
+  stepTokens(stepId: string): { input: number; output: number } | null {
+    return this.tokens.has(stepId) ? this.tokens.get(stepId)! : { input: 0, output: 0 };
+  }
+
+  addStepTokens(stepId: string, spent: AiUsage): void {
+    const current = this.stepTokens(stepId);
+    const unreported = spent.input === 0 && spent.output === 0;
+    this.tokens.set(stepId, current === null || unreported ? null : { input: current.input + spent.input, output: current.output + spent.output });
   }
 
   spend(costMicros: number | null): void {
@@ -444,6 +462,7 @@ function validateUnits(step: AiStep, units: readonly AiUnit[]): void {
 function skipReasonOf(error: unknown): AiJobSkipReason | null {
   if (error instanceof AiUnitSkipped) return error.reason;
   const code = aiErrorCode(error);
+  if (code === 'reasoning-overrun') return 'too-long';
   return code === 'invalid-json' || code === 'too-long' ? code : null;
 }
 

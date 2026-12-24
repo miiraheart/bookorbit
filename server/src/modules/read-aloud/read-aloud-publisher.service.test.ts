@@ -51,6 +51,14 @@ describe('ReadAloudPublisher.publish', () => {
     expect(activity.record).toHaveBeenCalledWith(JOB_ID, 'warn', 'publishing', 'replace_not_permitted', expect.any(String));
   });
 
+  it('asks for edit access to the library at the moment the file is written, for a new file and a replacement', async () => {
+    const { publisher, files } = setup();
+    await publisher.publish(row, DELETER);
+    await publisher.publish(row, OWNER);
+    expect(files.replaceFile).toHaveBeenCalledWith(expect.objectContaining({ access: 'editor' }));
+    expect(files.addFile).toHaveBeenCalledWith(expect.objectContaining({ access: 'editor' }));
+  });
+
   it('adds a new file when the read-along chosen for replacement is gone', async () => {
     const { publisher, jobs, files, activity } = setup();
     jobs.findReadAlongFiles.mockResolvedValue([]);
