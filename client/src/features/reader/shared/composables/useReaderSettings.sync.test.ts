@@ -61,6 +61,33 @@ describe('settings saved on this device before accounts had their own copy', () 
     expect(server.pref).toEqual({ fontSize: 22 })
     expect(server.defaults.epub).toMatchObject({ lineHeight: 2 })
   })
+
+  it('are kept and sent up for an account that already syncs, when the server holds nothing', async () => {
+    localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify({ fontSize: 22 }))
+    localStorage.setItem('reader:default:epub', JSON.stringify({ lineHeight: 2 }))
+    signIn(12, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    await flushReaderSettingsSaves()
+    expect(epub(reader)).toMatchObject({ fontSize: 22, lineHeight: 2 })
+    expect(server.pref).toEqual({ fontSize: 22 })
+    expect(server.defaults.epub).toMatchObject({ lineHeight: 2 })
+  })
+
+  it('give way to what the server holds for an account that already syncs', async () => {
+    localStorage.setItem(`reader:book:${BOOK}`, JSON.stringify({ fontSize: 22 }))
+    localStorage.setItem('reader:default:epub', JSON.stringify({ lineHeight: 2 }))
+    signIn(13, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { pref: { fontSize: 18 }, defaults: { epub: { lineHeight: 1.6 } } })
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    await flushReaderSettingsSaves()
+    expect(epub(reader)).toMatchObject({ fontSize: 18, lineHeight: 1.6 })
+    expect(server.pref).toEqual({ fontSize: 18 })
+    expect(server.defaults.epub).toEqual({ lineHeight: 1.6 })
+    expect(writes(apiMock)).toEqual([])
+  })
 })
 
 describe('a book changed while sync was off', () => {
@@ -88,24 +115,42 @@ describe('a book changed while sync was off', () => {
 })
 
 describe('defaults changed while sync was off', () => {
-  it('keep those changes when the first save with sync on happens before the server could be read', async () => {
+  // A defaults copy holds every field, chosen or not, so before a read it sends only the change: sent whole,
+  // it would overwrite what another device set. The account's copy decides at the next read.
+  it('send only the change made with sync on before the server could be read, leaving what another device set', async () => {
     signIn(7, false)
     const offline = useReaderDefaultSettings<EpubReaderSettings>('epub')
     await offline.load()
     offline.update({ lineHeight: 2, fontSize: 20 })
 
     signIn(7, true)
-    const server = fakeReaderServer(apiMock, BOOK_PATH, { failReads: true })
+    const server = fakeReaderServer(apiMock, BOOK_PATH, { failReads: true, defaults: { epub: { themeName: 'ios-owned', lineFocus: true } } })
     const unreachable = useReaderDefaultSettings<EpubReaderSettings>('epub')
     await unreachable.load()
     unreachable.update({ fontSize: 24 })
     await flushReaderSettingsSaves()
+    expect(writes(apiMock).map((write) => write.body)).toEqual([{ set: { fontSize: 24 } }])
 
     server.failReads = false
     const reopened = useReaderDefaultSettings<EpubReaderSettings>('epub')
     await reopened.load()
-    expect(reopened.effective.value).toMatchObject({ lineHeight: 2, fontSize: 24 })
-    expect(server.defaults.epub).toMatchObject({ lineHeight: 2, fontSize: 24 })
+    await flushReaderSettingsSaves()
+    expect(server.defaults.epub).toEqual({ themeName: 'ios-owned', lineFocus: true, fontSize: 24 })
+    expect(reopened.effective.value).toMatchObject({ themeName: 'ios-owned', lineFocus: true, fontSize: 24 })
+  })
+
+  it('are all sent up once a read finds the account has no defaults yet', async () => {
+    signIn(7, false)
+    const offline = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    await offline.load()
+    offline.update({ lineHeight: 2, fontSize: 20 })
+
+    signIn(7, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const reopened = useReaderDefaultSettings<EpubReaderSettings>('epub')
+    await reopened.load()
+    await flushReaderSettingsSaves()
+    expect(server.defaults.epub).toMatchObject({ lineHeight: 2, fontSize: 20 })
   })
 })
 
@@ -298,5 +343,19 @@ describe('another tab saving while the reader reads the server', () => {
     await loading
     expect(epub(reader).fontSize).toBe(30)
     otherTab.resetReaderSettingsSavers()
+  })
+})
+
+describe('a change the server would refuse, merged with others', () => {
+  it('is left out of the save, so the changes merged with it still reach the server', async () => {
+    signIn(7, true)
+    const server = fakeReaderServer(apiMock, BOOK_PATH)
+    const reader = useReaderSettings(BOOK, 'epub')
+    await reader.load()
+    reader.updateBookSettings({ fontSize: 20 })
+    reader.updateBookSettings({ lineHeight: 'tall' } as never)
+    await flushReaderSettingsSaves()
+    expect(writes(apiMock).map((write) => write.body)).toEqual([{ set: { fontSize: 20 } }])
+    expect(server.pref).toEqual({ fontSize: 20 })
   })
 })

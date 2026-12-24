@@ -14,6 +14,9 @@ export const PENDING_SAVE_WAIT_MS = 3_000
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000]
 const MAX_RETRY_AFTER_MS = 10 * 60_000
 
+/** A save that has not answered by then is given up and tried again: a hung request would hold every later save. */
+export const REQUEST_TIMEOUT_MS = 30_000
+
 type SendResult = { kind: 'saved' } | { kind: 'rejected' } | { kind: 'retry'; afterMs: number | null }
 
 export interface ReaderSettingsSaver {
@@ -64,7 +67,24 @@ function patchBody(op: PatchOp) {
 // fields and keeps the layout fields on the device, and a full snapshot from this tab silently
 // reverted whatever it had just changed. PATCH merges field by field on the server, so two
 // clients editing different fields no longer race over the whole row.
-async function send(path: string, op: SaveOp, keepalive: boolean, signal: AbortSignal): Promise<SendResult> {
+/** `signal`, also aborted once `ms` have passed; `done` stops the clock. */
+function withTimeout(signal: AbortSignal, ms: number): { signal: AbortSignal; done: () => void } {
+  const timed = new AbortController()
+  const follow = () => timed.abort(signal.reason)
+  if (signal.aborted) follow()
+  else signal.addEventListener('abort', follow, { once: true })
+  const timer = setTimeout(() => timed.abort(new DOMException('The save took too long', 'TimeoutError')), ms)
+  return {
+    signal: timed.signal,
+    done: () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', follow)
+    },
+  }
+}
+
+async function send(path: string, op: SaveOp, keepalive: boolean, sessionSignal: AbortSignal): Promise<SendResult> {
+  const { signal, done } = withTimeout(sessionSignal, REQUEST_TIMEOUT_MS)
   let res: Response
   try {
     res =
@@ -79,6 +99,8 @@ async function send(path: string, op: SaveOp, keepalive: boolean, signal: AbortS
         : await api(path, { method: 'DELETE', keepalive, signal })
   } catch {
     return { kind: 'retry', afterMs: null }
+  } finally {
+    done()
   }
   if (res.ok || (op.kind === 'delete' && res.status === 404)) return { kind: 'saved' }
   if (res.status >= 500 || res.status === 408 || res.status === 429) return { kind: 'retry', afterMs: retryAfterMs(res) }
@@ -100,6 +122,9 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   let running: Promise<boolean> | null = null
   let failures = 0
   let revision = 0
+  // A change made after the running line last read the queue: it is stored, but no timer was set for it.
+  let changedWhileRunning = false
+  let retryArmed = false
 
   // Another tab of the same account may add to the stored queue at any time, so it is read again before every step.
   const shared = sharedQueue(storage, key, storage.savesKey(path))
@@ -112,7 +137,9 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   }
 
   function retryLater(afterMs: number | null) {
-    const delay = afterMs ?? RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]!
+    retryArmed = true
+    // A server asking for less than the backoff (0, or a date this clock already passed) would be asked again at once.
+    const delay = Math.max(afterMs ?? 0, RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]!)
     failures++
     schedule(delay)
   }
@@ -121,9 +148,14 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     let refused = false
     while (alive()) {
       const current = shared.read()
+      changedWhileRunning = false
       // An op stored as on its way and found here is from a tab that closed before the answer came: it is sent again.
       const op = current.inFlight ?? current.queue[0]
-      if (!op) return !refused
+      if (!op) {
+        // Only changes too old to send are left: they come off the device, or the key would stay forever.
+        if (storage.read(key) !== null) shared.write({ inFlight: null, queue: [] })
+        return !refused
+      }
       const marked = current.inFlight !== null || shared.write({ inFlight: op, queue: current.queue.slice(1) })
       const wasUnstored = !marked && current.stored === 0
       if (wasUnstored) {
@@ -155,8 +187,12 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
   function flush(keepalive: boolean): Promise<boolean> {
     if (!alive()) return Promise.resolve(false)
     clearTimeout(timer)
+    retryArmed = false
     running ??= exclusively(key, () => drain(keepalive)).finally(() => {
       running = null
+      // A lock lets the line go a moment after its last read; a change in between is sent now.
+      if (changedWhileRunning && !retryArmed) schedule(SAVE_DELAY_MS)
+      changedWhileRunning = false
     })
     return running
   }
@@ -170,7 +206,8 @@ function createSaver(storage: ReaderSettingsStorage, path: string) {
     if (!alive()) return
     revision++
     shared.add(op)
-    if (!running) schedule(delay)
+    if (running) changedWhileRunning = true
+    else schedule(delay)
   }
 
   return {

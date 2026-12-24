@@ -4,7 +4,7 @@ const apiMock = vi.hoisted(() => vi.fn<(path: string, init?: RequestInit) => Pro
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 
-import { SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
+import { REQUEST_TIMEOUT_MS, SAVE_DELAY_MS, flushReaderSettingsSaves, readerSettingsSaver, resetReaderSettingsSavers } from '../reader-settings-saver'
 import { mergePatches } from '../reader-settings-queue'
 import { readerSettingsStorage } from '../reader-settings-storage'
 import { readerSettingsScope } from '../reader-settings-scope'
@@ -217,6 +217,20 @@ describe('a change left unsent', () => {
     expect(apiMock).not.toHaveBeenCalled()
     expect(saver.pending()).toEqual([])
   })
+
+  it('takes its stored copy off the device once it is dropped as too old', async () => {
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const storage = readerSettingsStorage(3, true)
+    const saver = readerSettingsSaver(storage, PATH)
+    apiMock.mockRejectedValueOnce(failed())
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    expect(localStorage.getItem(storage.pendingKey(PATH))).not.toBeNull()
+
+    vi.setSystemTime(new Date('2026-12-02T10:00:01Z'))
+    await saver.flush()
+    expect(localStorage.getItem(storage.pendingKey(PATH))).toBeNull()
+  })
 })
 
 describe('when the server fails for a while', () => {
@@ -253,6 +267,101 @@ describe('when the server fails for a while', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['Retry-After: 0', '0'],
+    ['a Retry-After date already past', 'Thu, 01 Jan 1970 00:00:00 GMT'],
+  ])('never tries again sooner than the backoff on %s', async (_label, retryAfter) => {
+    apiMock.mockResolvedValue(json({}, 503, { 'Retry-After': retryAfter }))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    await saver.flush()
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up on a request that never answers and tries again, so later saves are not stuck behind it', async () => {
+    apiMock.mockImplementationOnce(
+      (_path, init) =>
+        new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')))),
+    )
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    void saver.flush()
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 5_000)
+    saver.patch({ fontSize: 30 })
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + 30_000)
+    expect(sentBodies().at(-1)).toEqual({ set: { fontSize: 30 } })
+    expect(saver.pending()).toEqual([])
+  })
+})
+
+describe('a reset made while a change is on its way', () => {
+  it('goes out after that change, so the server ends reset', async () => {
+    let answer!: () => void
+    apiMock.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve(json({})))))
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    const sending = saver.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    saver.remove()
+    answer()
+    await sending
+    await saver.flush()
+    expect(apiMock.mock.calls.map(([, init]) => init?.method)).toEqual(['PATCH', 'DELETE'])
+    expect(saver.pending()).toEqual([])
+  })
+
+  it('still goes out when that change fails, and the failed change is not sent after it', async () => {
+    let fail!: () => void
+    apiMock.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = () => reject(failed()))))
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    const sending = saver.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    saver.remove()
+    fail()
+    await sending
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(apiMock.mock.calls.map(([, init]) => init?.method)).toEqual(['PATCH', 'DELETE'])
+    expect(saver.pending()).toEqual([])
+  })
+})
+
+describe('a change made as a save line finishes, under a Web Lock', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks')
+  })
+
+  it('is still sent, though the lock lets the line go a moment after the last request', async () => {
+    let inGap: (() => void) | null = null
+    // Browsers resolve a lock request from their lock task queue, after the work inside it has settled.
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: async (_name: string, work: () => Promise<boolean>) => {
+          const result = await work()
+          inGap?.()
+          inGap = null
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          return result
+        },
+      },
+    })
+    apiMock.mockResolvedValue(json({}))
+    const saver = readerSettingsSaver(readerSettingsStorage(3, true), PATH)
+    saver.patch({ fontSize: 20 })
+    inGap = () => saver.patch({ fontSize: 30 })
+    void saver.flush()
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + 10)
+    expect(sentBodies()).toEqual([{ set: { fontSize: 20 } }, { set: { fontSize: 30 } }])
+    expect(saver.pending()).toEqual([])
   })
 })
 

@@ -72,13 +72,20 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
 
   /**
    * Keeps `value` on this device and, with sync on, queues `patch` and the keys to drop for the
-   * server. A copy the server has never seen is sent whole, or the row this change creates there
-   * would later replace it, and stays marked so until a server read merges it.
+   * server. A book's copy the server has never seen is sent whole, or the row this change creates
+   * there would later replace it. An unseen defaults copy holds every field, so only the change is
+   * sent: sent whole it would overwrite what another device set. Either stays marked unseen until a
+   * server read merges it. Only what the sanitizer keeps is queued, in the form it keeps it: one
+   * value the server refuses would make it refuse every change merged with it.
    */
   function change(value: T, patch: Record<string, unknown>, sync: boolean, unset: string[] = []) {
     const unseen = storage.isLocalOnly(key)
     store(value, !sync || unseen)
-    if (sync) saver.patch(unseen ? (value as Record<string, unknown>) : patch, unset)
+    if (!sync) return
+    const clean = (sanitize(value) ?? {}) as Record<string, unknown>
+    const sentWhole = unseen && localOnlyWins && !storage.serverWins(key)
+    const fields = sentWhole ? Object.keys(clean) : Object.keys(patch).filter((name) => Object.hasOwn(clean, name))
+    saver.patch(Object.fromEntries(fields.map((name) => [name, clean[name]])), unset)
   }
 
   function clear(sync: boolean) {
@@ -98,7 +105,7 @@ export function readerSettingsScope<T extends object>({ storage, key, path, sani
     if (saver.revision() !== since.revision) return local
     if (saver.saves() !== since.saves) return readLocal()
     const pending = saver.pending()
-    if (local !== null && storage.isLocalOnly(key) && (remote === null || localOnlyWins)) {
+    if (local !== null && storage.isLocalOnly(key) && (remote === null || (localOnlyWins && !storage.serverWins(key)))) {
       const merged = remote === null ? local : sanitize({ ...(applyPending(remote, pending) as object), ...local })
       saver.patch(local as Record<string, unknown>)
       store(merged, false)

@@ -3,8 +3,9 @@ import type { ReaderFormatGroup } from '@bookorbit/types'
 /**
  * Reader settings kept on this device, one namespace per account, so a shared browser never shows
  * one reader's settings to another. Keys written before the namespace existed are handed once to
- * the first account that opens the reader, then removed. When that account has sync off they are
- * marked as never seen by the server, so turning sync on sends them up instead of dropping them.
+ * the first account that opens the reader, then removed. They are marked as never seen by the
+ * server, so they are sent up instead of dropped. When that account already syncs, they may be older
+ * than what the server holds, so the server's copy wins when it has one.
  */
 const LEGACY_KEY = /^reader:(book|default):/
 const claimedBy = new Set<number>()
@@ -24,8 +25,15 @@ export interface ReaderSettingsStorage {
   remove: (key: string) => void
   /** True when the copy under `key` was written while sync was off, so the server has never seen it. */
   isLocalOnly: (key: string) => boolean
+  /** True for a never-seen copy the server's own copy overrides when it has one (old keys an account that syncs left). */
+  serverWins: (key: string) => boolean
+  /** Marks the copy as never seen, keeping a `serverWins` mark it already has, or clears the mark. */
   setLocalOnly: (key: string, localOnly: boolean) => void
 }
+
+/** The never-seen mark of a copy the server's own copy overrides. */
+const SERVER_WINS = 'server-wins'
+type LocalOnlyMark = true | typeof SERVER_WINS
 
 function safely(action: () => void): boolean {
   try {
@@ -51,10 +59,10 @@ function storedKeys(): string[] {
 }
 
 /** Copies an old value with its never-sent mark, both or neither, so a refused write is tried again on the next load. */
-function copyLegacy(scoped: string, value: string, localOnly: boolean): boolean {
+function copyLegacy(scoped: string, value: string, mark: LocalOnlyMark): boolean {
   const copied = safely(() => {
     localStorage.setItem(scoped, value)
-    if (localOnly) localStorage.setItem(localOnlyKey(scoped), 'true')
+    localStorage.setItem(localOnlyKey(scoped), JSON.stringify(mark))
   })
   if (!copied) safely(() => localStorage.removeItem(scoped))
   return copied
@@ -67,7 +75,7 @@ function claimLegacyKeys(userId: number, prefix: string, syncEnabled: boolean): 
     for (const key of storedKeys().filter((stored) => LEGACY_KEY.test(stored))) {
       const scoped = `${prefix}${key.slice('reader:'.length)}`
       const value = localStorage.getItem(key)
-      if (value !== null && localStorage.getItem(scoped) === null && !copyLegacy(scoped, value, !syncEnabled)) continue
+      if (value !== null && localStorage.getItem(scoped) === null && !copyLegacy(scoped, value, syncEnabled ? SERVER_WINS : true)) continue
       localStorage.removeItem(key)
     }
   })
@@ -96,8 +104,15 @@ export function readerSettingsStorage(userId: number | null, syncEnabled: boolea
     read,
     write: (key, value) => safely(() => localStorage.setItem(key, JSON.stringify(value))),
     remove: (key) => safely(() => localStorage.removeItem(key)),
-    isLocalOnly: (key) => read<boolean>(localOnlyKey(key)) === true,
+    isLocalOnly: (key) => {
+      const mark = read<unknown>(localOnlyKey(key))
+      return mark === true || mark === SERVER_WINS
+    },
+    serverWins: (key) => read<unknown>(localOnlyKey(key)) === SERVER_WINS,
     setLocalOnly: (key, localOnly) =>
-      safely(() => (localOnly ? localStorage.setItem(localOnlyKey(key), 'true') : localStorage.removeItem(localOnlyKey(key)))),
+      safely(() => {
+        if (!localOnly) localStorage.removeItem(localOnlyKey(key))
+        else if (read<unknown>(localOnlyKey(key)) !== SERVER_WINS) localStorage.setItem(localOnlyKey(key), 'true')
+      }),
   }
 }
