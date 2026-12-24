@@ -210,6 +210,8 @@ describe('the daily limit Hardcover names beside the one per minute', () => {
     ['"daily";r=0;t=1798000030', 30],
     ['"daily";r=0;t=1898000000', 60],
     ['"daily";r=0;t=86401', 60],
+    ['"daily";t=23777;r=0', 23_777],
+    ['"daily";r=0;w=86400;t=23777', 23_777],
     ['"daily";r=12;t=23777', 0],
     ['"daily";r=0', 0],
     ['"Free (JWT)";r=0;t=12', 0],

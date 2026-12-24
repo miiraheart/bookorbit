@@ -26,6 +26,14 @@ function rateLimitPolicies(headers: Headers): string[] {
   return (headers.get('RateLimit') ?? '').split(/,(?=\s*")/);
 }
 
+/** Requests left and the reset of one policy, in either draft form and in any order. */
+function requestsLeft(policy: string): { remaining: string | null; reset: string | null } {
+  return {
+    remaining: /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(policy)?.[1] ?? null,
+    reset: /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(policy)?.[1] ?? null,
+  };
+}
+
 function resetWaitMs(reset: string, nowMs: number): number {
   const seconds = Number(reset);
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
@@ -38,8 +46,8 @@ function resetWaitMs(reset: string, nowMs: number): number {
  */
 export function readDailyPauseSeconds(headers: Headers, nowMs: number = Date.now()): number {
   const daily = rateLimitPolicies(headers).find((policy) => DAILY_POLICY.test(policy)) ?? '';
-  const reset = /;\s*r=0\s*;\s*t=(\d+)/i.exec(daily)?.[1];
-  if (reset === undefined) return 0;
+  const { remaining, reset } = requestsLeft(daily);
+  if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
   const seconds = Math.ceil(resetWaitMs(reset, nowMs) / 1000);
   return seconds > DAY_SECONDS ? DEFAULT_PAUSE_SECONDS : seconds;
 }
@@ -53,11 +61,12 @@ export function readDailyPauseSeconds(headers: Headers, nowMs: number = Date.now
  * MAX_RATE_LIMIT_WAIT_MS, so a misread header cannot hold every call for days.
  */
 export function readRateLimitWait(headers: Headers, nowMs: number = Date.now()): number {
-  const value = rateLimitPolicies(headers)
+  const perMinute = rateLimitPolicies(headers)
     .filter((policy) => !DAILY_POLICY.test(policy))
     .join(',');
-  const remaining = /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Remaining');
-  const reset = /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Reset');
+  const left = requestsLeft(perMinute);
+  const remaining = left.remaining ?? headers.get('RateLimit-Remaining');
+  const reset = left.reset ?? headers.get('RateLimit-Reset');
   if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
   return Math.min(resetWaitMs(reset, nowMs), MAX_RATE_LIMIT_WAIT_MS);
 }
