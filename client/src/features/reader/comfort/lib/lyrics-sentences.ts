@@ -169,14 +169,15 @@ export function sentencePieces(doc: Document, items: NarratedItem[], maxWords = 
 }
 
 /**
- * For a chapter narrated word by word that tags no sentences: each narrated word's printed sentence,
- * as the words that make it up, so the highlight can light the sentence and not one word. Empty for
- * a chapter that tags its sentences or is narrated sentence by sentence.
+ * For a chapter narrated word by word: each narrated word's printed sentence, as the words that make it
+ * up, so the highlight can light the sentence and not one word. The overlay's own sentences are left
+ * out of it: the page asks only for a word whose sentence has no element of its own (none named, or a
+ * whole paragraph). Empty for a chapter narrated sentence by sentence.
  */
 export function sentenceGroupsIn(doc: Document, items: NarratedItem[]): Map<Element, Element[]> {
   const groups = new Map<Element, Element[]>()
-  if (items.some((item) => item.sentence)) return groups
-  for (const piece of sentencePieces(doc, items, Infinity)) {
+  const untagged = items.map(({ text }) => ({ text, sentence: null }))
+  for (const piece of sentencePieces(doc, untagged, Infinity)) {
     const words = piece.items.flatMap((item) => {
       const id = fragmentId(item.text)
       const el = id ? doc.getElementById(id) : null
@@ -189,7 +190,7 @@ export function sentenceGroupsIn(doc: Document, items: NarratedItem[]): Map<Elem
 }
 
 /**
- * What the page asks for each narrated word of a book that tags no sentences (view.js
+ * What the page asks for each narrated word whose sentence has no element of its own (view.js
  * `mediaOverlaySentenceOf`): the words of its printed sentence, worked out once per page document.
  */
 export function sentenceGroupHook(narrated: () => { sectionIndex: number; items: NarratedItem[] } | null) {

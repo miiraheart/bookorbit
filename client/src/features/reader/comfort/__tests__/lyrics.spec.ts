@@ -85,6 +85,16 @@ describe('sentences of a book narrated word by word that tags none', () => {
     expect(buildLyricsChapter(0, HREF, doc, items).lines).toHaveLength(2)
   })
 
+  it('groups by printed sentence when the overlay names a whole paragraph as the sentence', () => {
+    const doc = chapterDoc(`<p id="p"><span id="a">You</span> <span id="b">know</span>. <span id="c">Then</span> <span id="d">go</span>.</p>`)
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ text: `${HREF}#${id}`, sentence: `${HREF}#p` }))
+    expect(
+      sentenceGroupsIn(doc, items)
+        .get(doc.getElementById('d')!)
+        ?.map((el) => el.id),
+    ).toEqual(['c', 'd'])
+  })
+
   it('names no group in a book narrated sentence by sentence', () => {
     const doc = chapterDoc(`<p><span id="s1">A whole sentence narrated at once.</span> <span id="s2">Another one here.</span></p>`)
     const groups = sentenceGroupsIn(doc, [

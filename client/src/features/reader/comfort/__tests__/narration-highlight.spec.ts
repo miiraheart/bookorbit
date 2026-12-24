@@ -135,6 +135,27 @@ describe('narration highlight', () => {
     expect(bg('next')).toBe(CLEAR)
   })
 
+  it.each(['filled', 'underline', 'outline', 'bold'] as const)(
+    'lights no word on its own while the sentence is painted in one piece, %s',
+    (style) => {
+      const word = (id: string, spoken = '') =>
+        `<span id="${id}" class="bo-read-along-sentence ${spoken}" data-bo-sentence-group="g0" data-bo-sentence-painted="">word</span>`
+      const grouped = `<p>${word('g0')} ${word('g1', `${ACTIVE} bo-read-along-word`)}.</p>`
+      const drawn = (id: string) => {
+        const { backgroundColor, outlineStyle, textDecorationLine, borderBlockEndStyle } = getComputedStyle(document.getElementById(id)!)
+        return [backgroundColor, outlineStyle, textDecorationLine, borderBlockEndStyle].filter(
+          (value) => value && value !== 'none' && value !== CLEAR,
+        )
+      }
+      render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence', readAlongHighlightStyle: style })
+      expect(drawn('g1')).toEqual([])
+      expect(lit('g0')).toBe(false)
+      render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence-word', readAlongHighlightStyle: 'filled' })
+      expect(lit('g0')).toBe(false)
+      expect(lit('g1')).toBe(true)
+    },
+  )
+
   it('lights only the sentence in the sentence unit, never the word on its own', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
     expect(lit('s')).toBe(true)

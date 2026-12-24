@@ -7,6 +7,8 @@ import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 export const READ_ALONG_SENTENCE_CLASS = 'bo-read-along-sentence'
 /** Put by the marker on every word of a printed sentence, when the book tags no sentences (view.js `MediaOverlayMarks`). */
 export const SENTENCE_GROUP_ATTRIBUTE = 'data-bo-sentence-group'
+/** Put on those words while the sentence is painted in one piece (sentence-paint.ts), so none of them is lit on its own. */
+export const SENTENCE_PAINTED_ATTRIBUTE = 'data-bo-sentence-painted'
 /** Put on the spoken word when the book is narrated word by word. */
 export const READ_ALONG_WORD_CLASS = 'bo-read-along-word'
 
@@ -44,6 +46,18 @@ interface Tints {
   soft: string
   /** The word's own fill on top of the soft sentence, so the two together reach the strength and no further. */
   strongOnSoft: string
+}
+
+/** How a printed sentence is painted in one piece. The fill and the weight are rules of the chapter's own style. */
+export type SentenceMark = { kind: 'fill' | 'bold' } | { kind: 'underline' | 'outline' | 'dotted'; color: string }
+
+export function sentenceMark(input: NarrationHighlightInput): SentenceMark | null {
+  const { readAlongHighlightUnit: unit, readAlongHighlightStyle: style } = input.comfort
+  if (unit === 'word') return null
+  if (style === 'filled') return { kind: 'fill' }
+  const { color } = tints(input)
+  if (unit === 'sentence-word') return { kind: 'dotted', color }
+  return style === 'bold' ? { kind: 'bold' } : { kind: style, color }
 }
 
 /** The sentence and the word-on-sentence shares that together make `total`, in the byte steps a page paints alpha with. */
@@ -94,7 +108,8 @@ function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'
  */
 export function narrationHighlightCss(input: NarrationHighlightInput): string {
   const active = `.${CSS.escape(input.activeClass.trim() || '-epub-media-overlay-active')}`
-  const sentence = `.${READ_ALONG_SENTENCE_CLASS}`
+  const sentence = `:not([${SENTENCE_PAINTED_ATTRIBUTE}]).${READ_ALONG_SENTENCE_CLASS}`
+  const painted = `[${SENTENCE_PAINTED_ATTRIBUTE}]`
   const word = `.${READ_ALONG_WORD_CLASS}`
   const unit = input.comfort.readAlongHighlightUnit
   const style = input.comfort.readAlongHighlightStyle
@@ -104,7 +119,7 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
   const strong = unit === 'sentence' ? [at(sentence), at(`${active}:not(${word})`)] : [at(active)]
   const rules = [
     // Nothing inside a lit element may paint over it, whatever the book or the page theme set.
-    `${at(`:is(${active}, ${sentence}) :not(${word}):not(${active})`)} { background-color: transparent !important; }`,
+    `${at(`:is(${active}, .${READ_ALONG_SENTENCE_CLASS}) :not(${word}):not(${active})`)} { background-color: transparent !important; }`,
     `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
   ]
   if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
@@ -113,7 +128,7 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
   if (unit === 'sentence-word' && style === 'filled') {
     rules.push(
       `${at(`${sentence}:not(${active})`)} { background-color: ${t.soft} !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
-      `${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`,
+      `${at(`${painted}${active}`)}, ${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`,
     )
   } else if (unit === 'sentence-word') {
     rules.push(
@@ -128,6 +143,12 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     rules.push(
       `${at(`${word}:not(${sentence})`)} { background-color: transparent !important; text-decoration: none !important; outline: none !important; }`,
     )
+  }
+  if (unit !== 'word' && style === 'filled') {
+    rules.push(`::highlight(${READ_ALONG_SENTENCE_CLASS}) { background-color: ${unit === 'sentence' ? t.strong : t.soft}; }`)
+  } else if (unit === 'sentence' && style === 'bold') {
+    // The punctuation between the words, where no weight can be set and Chromium draws no stroke.
+    rules.push(`::highlight(${READ_ALONG_SENTENCE_CLASS}) { text-shadow: 0.02em 0 currentColor, -0.02em 0 currentColor; }`)
   }
   return rules.join('\n')
 }

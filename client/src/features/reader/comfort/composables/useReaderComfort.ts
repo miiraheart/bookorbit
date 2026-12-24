@@ -13,8 +13,9 @@ import { AVERAGE_CHARACTER_EM, columnsThatFit, minColumnWidth } from '../lib/fol
 import { inlineSizeForLine, measureLineWidth } from '../lib/line-length'
 import { comfortPreset, type ComfortPresetId } from '../lib/presets'
 import { useComfortI18n } from '../i18n'
-import { sentenceGroupHook } from '../lib/lyrics-sentences'
+import { sentenceMark, type NarrationHighlightInput } from '../lib/narration-highlight'
 import { useReadAlongFollow, type FollowView } from './useReadAlongFollow'
+import { usePrintedSentence } from './usePrintedSentence'
 import { useReaderDisplayBridge } from './useReaderDisplayBridge'
 import { useReadingAids } from './useReadingAids'
 import { useVoiceLead, type SpokenText } from './useVoiceLead'
@@ -131,17 +132,23 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     return (options.getRenderer()?.getContents?.() ?? []).flatMap((content) => (content.doc ? [content.doc] : []))
   }
 
-  const css = computed(() => {
+  const highlight = computed<NarrationHighlightInput>(() => {
     const mode = readerState.activeMode.value
-    return comfortCss({
+    return {
       comfort: activeComfort.value,
       activeClass: options.mediaActiveClass.value ?? MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
       themeHighlight: readerState.currentTheme.value.highlight ?? null,
       page: (options.pageColoured ?? options.shouldApplyStyles).value ? { fg: mode.fg, bg: mode.bg, link: mode.link } : null,
+    }
+  })
+  const css = computed(() =>
+    comfortCss({
+      ...highlight.value,
+      comfort: activeComfort.value,
       followRoom: following() ? height.value * 0.5 : null,
       largeText: !options.isFixedLayout.value && readerState.state.value.fontSize >= LARGE_TEXT_PX,
-    })
-  })
+    }),
+  )
 
   const chapterSections = new WeakMap<Document, number>()
   const voice = useVoiceLead({
@@ -174,21 +181,18 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     },
   })
 
-  const sentenceOf = sentenceGroupHook(() => options.narratedChapter?.() ?? null)
-  type SentenceGroupView = { mediaOverlaySentenceOf?: typeof sentenceOf | null }
-  watch(
-    options.foliateView,
-    (view, previous) => {
-      follow.install((view as FollowView | null) ?? null)
-      if (previous && previous !== view) (previous as SentenceGroupView).mediaOverlaySentenceOf = null
-      if (view) (view as SentenceGroupView).mediaOverlaySentenceOf = sentenceOf
-    },
-    { immediate: true },
-  )
+  const printedSentence = usePrintedSentence({
+    foliateView: options.foliateView,
+    getRenderer: options.getRenderer,
+    narratedChapter: () => options.narratedChapter?.() ?? null,
+    mark: () => sentenceMark(highlight.value),
+  })
+  watch(options.foliateView, (view) => follow.install((view as FollowView | null) ?? null), { immediate: true })
   watch(() => readerState.state.value, measureLine, { flush: 'post' })
   watch([css, activeComfort], () => {
     measureLine()
     aids.refresh()
+    printedSentence.refresh()
     requestAnimationFrame(() => follow.recentre())
   })
   watch(
@@ -301,8 +305,6 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     unregister?.()
     cancelAnimationFrame(measureFrame)
     follow.install(null)
-    const view = options.foliateView.value as SentenceGroupView | null
-    if (view) view.mediaOverlaySentenceOf = null
   })
 
   return {

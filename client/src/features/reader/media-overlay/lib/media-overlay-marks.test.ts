@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 // @ts-expect-error public Foliate asset has no TypeScript declarations.
 import { MediaOverlayMarks } from '../../../../../public/assets/foliate/view.js'
@@ -140,16 +140,20 @@ describe('MediaOverlayMarks', () => {
     )
     const marks = new MediaOverlayMarks(ACTIVE)
     const first = [doc.getElementById('w0')!, doc.getElementById('w1')!]
-    marks.mark(marks.begin(), doc.getElementById('w0')!, null, first)
-    marks.mark(marks.begin(), doc.getElementById('w1')!, null, first)
+    const printed = { words: first, show: vi.fn<() => void>(), hide: vi.fn<() => void>() }
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, printed)
+    marks.mark(marks.begin(), doc.getElementById('w1')!, null, printed)
     expect(marked(doc)).toEqual(['w0:bo-read-along-sentence', `w1:bo-read-along-sentence ${ACTIVE} bo-read-along-word`])
     expect(first.map((el) => el.getAttribute('data-bo-sentence-group'))).toEqual(['w0', 'w0'])
 
-    marks.mark(marks.begin(), doc.getElementById('w2')!, null, [doc.getElementById('w2')!])
+    marks.mark(marks.begin(), doc.getElementById('w2')!, null, { ...printed, words: [doc.getElementById('w2')!] })
+    // Painted once for its two words, and taken off with them.
+    expect(printed.show).toHaveBeenCalledTimes(1)
+    expect(printed.hide).toHaveBeenCalledTimes(1)
     // A one-word sentence is marked like a sentence-level item: one element, no group.
     expect(marked(doc)).toEqual([`w2:bo-read-along-sentence ${ACTIVE}`])
     expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
-    marks.mark(marks.begin(), doc.getElementById('w0')!, null, first)
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, printed)
     expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(2)
     marks.clear()
     expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
