@@ -52,7 +52,8 @@ function pairsOf(shownWhere: SQL): SQL {
     pairs as (
       select s.best, s.t, s.author, 'gr:' || s.gid as item_key, c.book_id,
         -- An ISBN names one edition exactly; a copy's Goodreads id is only found through a title search.
-        case when c.isbn13 is not null then 'isbn:' || c.isbn13 else 'gr:' || c.gid end as library_key
+        case when c.isbn13 is not null then 'isbn:' || c.isbn13 else 'gr:' || c.gid end as library_key,
+        case when c.isbn13 is not null and c.gid is not null then 'gr:' || c.gid end as library_other_key
       from shown s join copies c on c.t = s.t
       where c.gid is distinct from s.gid and ${shownWhere}
     )`;
@@ -101,7 +102,8 @@ export class DiscoverHoldingsRepository {
 
   /**
    * The books still being matched, each with the library copies of its title that wait for one side's work to be
-   * known. Every library is read here: the caller keeps only the copies its viewer may see.
+   * known. Every library is read here: the caller keeps only the copies its viewer may see. A copy with both an ISBN
+   * and a Goodreads id is settled by a work known for either, as `sameWork` owns it through either.
    */
   async checking(goodreadsIds: readonly string[]): Promise<Map<string, number[]>> {
     if (goodreadsIds.length === 0) return new Map();
@@ -111,7 +113,10 @@ export class DiscoverHoldingsRepository {
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
         select distinct substr(item_key, 4) as gid, book_id as "bookId" from pairs p
         where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
-           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+           or not exists (
+             select 1 from discover_title_matches d
+             where d.key in (p.library_key, p.library_other_key) and d.work_id is not null
+           )
         order by 1, 2
       `,
     );
