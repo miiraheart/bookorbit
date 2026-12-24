@@ -990,7 +990,7 @@ export class Paginator extends HTMLElement {
     const { scrollProp, size } = this
     if (element[scrollProp] === offset) {
       this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-      this.#afterScroll(reason)
+      this.#afterScroll(reason, false)
       return
     }
     // FIXME: vertical-rl only, not -lr
@@ -1001,9 +1001,10 @@ export class Paginator extends HTMLElement {
         this.#afterScroll(reason)
       })
     else {
+      const from = element[scrollProp]
       element[scrollProp] = offset
       this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-      this.#afterScroll(reason)
+      this.#afterScroll(reason, element[scrollProp] !== from)
     }
   }
   async #scrollToPage(page, reason, smooth) {
@@ -1051,12 +1052,14 @@ export class Paginator extends HTMLElement {
     const size = usesNegativePageScroll(this.#vertical, this.#rtl) ? -this.size : this.size
     return getVisibleRange(this.#view.document, this.start - size, this.end - size, this.#getRectMapper())
   }
-  #afterScroll(reason) {
+  #afterScroll(reason, moved = true) {
     const range = this.#getVisibleRange()
     this.#lastVisibleRange = range
     // don't set new anchor if relocation was to scroll to anchor
     if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor') this.#anchor = range
-    else this.#justAnchored = true
+    // BookOrbit: only a move sends the scroll event this waits for. Without one, the reader’s next scroll was
+    // taken for it and forgotten, and the next reflow went back to where the reader had been before.
+    else if (moved) this.#justAnchored = true
 
     const index = this.#index
     const detail = { reason, range, index }

@@ -220,6 +220,12 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     CFI = (await import(/* @vite-ignore */ path)) as typeof CFI
   })
 
+  function rangeIn(chapter: Document) {
+    const range = chapter.createRange()
+    range.selectNodeContents(chapter.querySelector('p')!)
+    return range
+  }
+
   function mountWithChapter(sectionOnScreen: number) {
     localStorage.clear()
     apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
@@ -251,13 +257,13 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     })
     Object.defineProperty(renderer, 'place', { get: () => place })
     const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
-      index: 2,
-      anchor: (doc: Document) => (doc === chapter && cfi !== 'after' ? CFI.toRange(doc, CFI.parse(cfi)) : null),
+      index: cfi.includes('|') ? Number(cfi.split('|')[0]) : 2,
+      anchor: (doc: Document) => (doc === chapter && cfi !== 'after' ? CFI.toRange(doc, CFI.parse(cfi.split('|').at(-1)!)) : null),
     }))
     // The place the view reports moves once the text changed, as the collapsed anchor would make it.
     const view = Object.assign(new EventTarget(), {
       resolveNavigation,
-      getCFI: (_index: number, range: Range) => CFI.fromRange(range),
+      getCFI: (index: number, range: Range) => `${index}|${CFI.fromRange(range)}`,
       redrawSearchResults: vi.fn<() => void>(),
     })
     Object.defineProperty(view, 'lastLocation', { get: () => ({ cfi: chapter.querySelector('b') ? 'after' : before }) })
@@ -337,8 +343,14 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     wrapper.unmount()
   })
 
-  it('leaves the view alone when another chapter is coming onto the screen', async () => {
-    const { api, wrapper, reanchor, goTo } = mountWithChapter(3)
+  it.each([
+    ['nothing', () => null],
+    ['a range', (chapter: Document) => rangeIn(chapter)],
+    ['an element', (chapter: Document) => chapter.querySelector('p')],
+  ] as const)('leaves the view alone when another chapter is coming onto the screen, with %s held in the old one', async (_label, placeIn) => {
+    const { api, wrapper, chapter, holdPlace, reanchor, goTo } = mountWithChapter(3)
+    const held = placeIn(chapter)
+    if (held) holdPlace(held)
     api.updateComfort({ bionicReading: true })
     await nextTick()
     expect(reanchor).not.toHaveBeenCalled()
