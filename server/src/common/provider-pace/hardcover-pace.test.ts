@@ -1,5 +1,5 @@
 import { ProviderThrottleError } from '../../modules/metadata-fetch/provider-throttle.error';
-import { HardcoverPace, readRateLimitWait } from './hardcover-pace';
+import { HardcoverPace, MAX_RATE_LIMIT_WAIT_MS, readRateLimitWait } from './hardcover-pace';
 import { runAsBackgroundWork } from './pace-lane';
 
 /** A clock that only moves when the pace sleeps, so spacing is exact and nothing really waits. */
@@ -158,6 +158,17 @@ describe('readRateLimitWait', () => {
     ['"default";r=4;t=15', 0],
   ])('reads %s', (value, wait) => {
     expect(readRateLimitWait(new Headers({ RateLimit: value }))).toBe(wait);
+  });
+
+  it('reads a reset given as a moment since 1970 as the time left until it, and one already past as no wait', () => {
+    const now = 1_798_000_000_000;
+    expect(readRateLimitWait(new Headers({ RateLimit: 'remaining=0, reset=1798000030' }), now)).toBe(30_000);
+    expect(readRateLimitWait(new Headers({ RateLimit: 'remaining=0, reset=1797999000' }), now)).toBe(0);
+  });
+
+  it('holds any wait to five minutes, so a misread header cannot hold every call for days', () => {
+    expect(readRateLimitWait(new Headers({ RateLimit: 'remaining=0, reset=86400' }))).toBe(MAX_RATE_LIMIT_WAIT_MS);
+    expect(readRateLimitWait(new Headers({ RateLimit: 'remaining=0, reset=1898000000' }), 1_798_000_000_000)).toBe(MAX_RATE_LIMIT_WAIT_MS);
   });
 
   it.each([null, '', 'nonsense', 'remaining=0'])('changes nothing for an unreadable header: %j', (value) => {

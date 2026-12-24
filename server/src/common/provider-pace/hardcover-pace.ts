@@ -6,10 +6,15 @@ import { sleep } from '../../modules/metadata-fetch/providers/provider-utils';
 import { isBackgroundWork } from './pace-lane';
 
 const DEFAULT_PAUSE_SECONDS = 60;
+/** Hardcover's limit is per minute: a longer reset is read as a misreading, held to this. */
+export const MAX_RATE_LIMIT_WAIT_MS = 5 * 60_000;
+/** A reset this large (September 2001 onwards) is a moment in seconds since 1970, never a count of seconds. */
+const EPOCH_SECONDS_FLOOR = 1_000_000_000;
 
 interface Waiter {
   background: boolean;
-  resolve: () => void;
+  /** Hands the caller the call that marks its request as started, which is when the next slot is counted from. */
+  resolve: (start: () => void) => void;
   reject: (error: unknown) => void;
   detach: () => void;
 }
@@ -18,14 +23,18 @@ interface Waiter {
  * How long the server says to wait before the next request: the reset of a `RateLimit` header that
  * has no requests left, in either draft form ("remaining=0, reset=20" or `"default";r=0;t=20`).
  * Zero when requests are left or the header cannot be read, which leaves the plain spacing in charge.
+ * A reset larger than the seconds since 1970 is a moment, not a wait; any wait is held to
+ * MAX_RATE_LIMIT_WAIT_MS, so a misread header cannot hold every call for days.
  */
-export function readRateLimitWait(headers: Headers): number {
+export function readRateLimitWait(headers: Headers, nowMs: number = Date.now()): number {
   const value = headers.get('RateLimit') ?? '';
   const remaining = /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Remaining');
   const reset = /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Reset');
   if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
   const seconds = Number(reset);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  const wait = seconds >= EPOCH_SECONDS_FLOOR ? seconds * 1000 - nowMs : seconds * 1000;
+  return Math.max(0, Math.min(wait, MAX_RATE_LIMIT_WAIT_MS));
 }
 
 function abortError(signal: AbortSignal | undefined): Error {
@@ -49,7 +58,8 @@ export class HardcoverPace {
   private pausedUntil = 0;
 
   async run<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    await this.turn(signal);
+    const start = await this.turn(signal);
+    start();
     try {
       return await work();
     } catch (err) {
@@ -60,7 +70,7 @@ export class HardcoverPace {
 
   /** Reads the server's own count of requests left, so the next call waits for its reset when none are. */
   observe(headers: Headers): void {
-    const wait = readRateLimitWait(headers);
+    const wait = readRateLimitWait(headers, this.now());
     if (wait > 0) this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + wait);
   }
 
@@ -73,12 +83,12 @@ export class HardcoverPace {
     return left > 0 ? new ProviderThrottleError(Math.ceil(left / 1000), 'Hardcover pause') : null;
   }
 
-  private turn(signal?: AbortSignal): Promise<void> {
+  private turn(signal?: AbortSignal): Promise<() => void> {
     const paused = this.pausedError();
     if (paused) return Promise.reject(paused);
     if (signal?.aborted) return Promise.reject(abortError(signal));
 
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<() => void>((resolve, reject) => {
       const onAbort = () => {
         const index = this.queue.indexOf(waiter);
         if (index >= 0) this.queue.splice(index, 1);
@@ -113,8 +123,14 @@ export class HardcoverPace {
           waiter.reject(paused);
           continue;
         }
-        this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT);
-        waiter.resolve();
+        // The next slot counts from when this request really starts, not from this hand-over: busy work between the
+        // two would otherwise let the next request follow at once.
+        await new Promise<void>((started) =>
+          waiter.resolve(() => {
+            this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT);
+            started();
+          }),
+        );
       }
     } finally {
       this.dispatching = false;
