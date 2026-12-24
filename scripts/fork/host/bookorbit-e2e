@@ -14,8 +14,21 @@ shift
 [ $# -ge 1 ] || { echo "usage: bookorbit-e2e <commit> <spec...>"; exit 2; }
 SPECS="$*"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
-# Mira's server budget: the whole run, its database and its checks, takes one of the two heavy slots (heavy.sh).
-[ -n "${FORK_HEAVY_SLOT:-}" ] || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$@"
+# The e2e worktree first, then a heavy slot: a run waiting for the worktree never sits on a slot, and every caller takes
+# the two in the same order (one that already holds the worktree sets BOOKORBIT_E2E_LOCKED=1).
+if [ "${BOOKORBIT_E2E_LOCKED:-0}" != 1 ]; then
+  exec 7>> "$FORK_HOME/wt-pr29.lock"
+  flock -n 7 || { echo "another e2e run holds the e2e worktree; waiting" >&2; flock 7; }
+  export BOOKORBIT_E2E_LOCKED=1
+fi
+# Mira's server budget: the whole run, its database and its checks, takes one of the two heavy slots (heavy.sh). Only a
+# lock this process really holds counts, never the variable alone.
+in_heavy_slot() {
+  local held
+  held=$(readlink -f "/proc/$$/fd/9" 2> /dev/null) && [ -n "$held" ] && [ -n "${FORK_HEAVY_SLOT:-}" ] &&
+    [ "$held" = "$(readlink -f "$FORK_HOME/$FORK_HEAVY_SLOT" 2> /dev/null)" ]
+}
+in_heavy_slot || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$@"
 REPO="$FORK_HOME/bookorbit"
 WT="$FORK_HOME/wt-pr29"
 SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
@@ -26,11 +39,6 @@ LOG="$OUT/$RUN.log"
 DB="scratch-e2e-${TAG}-db"
 mkdir -p "$OUT"
 
-if [ "${BOOKORBIT_E2E_LOCKED:-0}" != 1 ]; then
-  exec 7>> "$FORK_HOME/wt-pr29.lock"
-  flock 7
-fi
-
 cd /tmp || exit 2
 git -C "$WT" checkout --quiet --detach "$SHA" || exit 1
 if [ -n "${BASE_SPECS_FROM:-}" ]; then
@@ -38,7 +46,7 @@ if [ -n "${BASE_SPECS_FROM:-}" ]; then
   echo "RED: ${BASE_FILES:-} from $BASE_SPECS_FROM"
 fi
 echo "commit $(git -C "$WT" rev-parse --short HEAD), specs: $SPECS"
-docker run -d --rm --cpus=1 --memory=2g --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
+docker run -d --rm --label "$FORK_HEAVY_LABEL" --cpus=1 --memory=2g --memory-swap=2g --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
 trap 'docker stop "$DB" > /dev/null 2>&1' EXIT
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U bookorbit -q 2> /dev/null && break; sleep 2; done
 sleep 3

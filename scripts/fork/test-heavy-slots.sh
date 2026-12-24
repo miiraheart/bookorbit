@@ -14,11 +14,33 @@ check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; failures=$((failures + 1)); fi
 }
 
+# A stand-in docker: it answers which copies run (label filter only), records the copies started, and does nothing else.
+mkdir -p "$SCRATCH/bin"
+cat > "$SCRATCH/bin/docker" << 'SHIM'
+#!/usr/bin/env bash
+case "$*" in
+  "ps --filter label=fork.copy.owner --format {{.Label \"fork.copy.owner\"}}") cat "$COPIES_RUNNING" 2> /dev/null ;;
+  "run -d --name "*"--label fork.copy.owner="*) owner=${*#*--label fork.copy.owner=}; echo "${owner%% *}" >> "$COPIES_RUNNING" ;;
+  "inspect smoke312b-db") exit 0 ;;
+  "inspect "*-db* | "inspect "*-app*) exit 1 ;;
+  "network inspect"*) echo true ;;
+esac
+exit 0
+SHIM
+chmod +x "$SCRATCH/bin/docker"
+printf '#!/usr/bin/env bash\nprintf "Avail\\n100G\\n"\n' > "$SCRATCH/bin/df"
+chmod +x "$SCRATCH/bin/df"
+export PATH="$SCRATCH/bin:$PATH" COPIES_RUNNING="$SCRATCH/copies"
+
 caps=$("$HEAVY" bash -c 'echo "$FORK_DOCKER_CAPS"')
-check "the job is handed CPU and memory caps for its containers" "$(echo "$caps" | grep -cE -- '--cpus=[0-9.]+ .*--memory=[0-9]+[gm]')" 1
-check "the caps can be set by the caller" "$(FORK_CPUS=3 FORK_MEMORY=5g "$HEAVY" bash -c 'echo "$FORK_DOCKER_CAPS"' | grep -cE -- '--cpus=3 .*--memory=5g')" 1
-check "the job runs under nice 10" "$("$HEAVY" bash -c 'ps -o nice= -p $$ | tr -d " "')" "$(($(ps -o nice= -p $$ | tr -d ' ') + 10))"
-check "the job knows its slot" "$("$HEAVY" bash -c 'echo "${FORK_HEAVY_SLOT:-none}"' | grep -cE 'heavy2?\.lock')" 1
+check "the job is handed CPU and memory caps for its containers" "$(echo "$caps" | grep -cE -- '--cpus=[0-9.]+ --memory=[0-9]+g --memory-swap=[0-9]+g')" 1
+check "no swap beyond the memory cap" "$(echo "$caps" | grep -oE -- '--memory(-swap)?=[0-9]+g' | cut -d= -f2 | sort -u | wc -l | tr -d ' ')" 1
+check "the containers carry the slot's label" "$(echo "$caps" | grep -cE -- "--label fork.heavy.slot=$SCRATCH/heavy2?\.lock")" 1
+check "the caps can be set by the caller" "$(FORK_CPUS=3 FORK_MEMORY=5g "$HEAVY" bash -c 'echo "$FORK_DOCKER_CAPS"' | grep -cE -- '--cpus=3 --memory=5g')" 1
+check "a memory cap that is not whole gigabytes is refused" "$(FORK_MEMORY=512m "$HEAVY" true 2> /dev/null; echo $?)" 2
+here=$(ps -o nice= -p $$ | tr -d ' ')
+check "the job runs under nice 10" "$("$HEAVY" bash -c 'ps -o nice= -p $$ | tr -d " "')" "$((here + 10 > 19 ? 19 : here + 10))"
+check "the job knows its slot" "$("$HEAVY" bash -c 'echo "${FORK_HEAVY_SLOT:-none}"' | grep -cE '^heavy2?\.lock$')" 1
 check "the job's exit code comes back" "$("$HEAVY" bash -c 'exit 7'; echo $?)" 7
 
 # Two jobs hold both slots; a third waits, says so once, and starts only when one of them ends.
@@ -33,36 +55,57 @@ took=$(($(date +%s) - start))
 check "a third job waits while two run" "$([ "$took" -ge 2 ] && echo waited)" waited
 check "the third job ran once a slot was free" "$(cat "$SCRATCH/third" 2>/dev/null)" started
 check "the wait is said once" "$(echo "$waited" | grep -c 'heavy slots are busy')" 1
+check "the wait can be told to another file" "$("$HEAVY" bash -c 'sleep 3' & "$HEAVY" bash -c 'sleep 3' & sleep 1; HEAVY_NOTICE_FD=3 "$HEAVY" true 3>&1 2>/dev/null | grep -c 'heavy slots are busy'; wait)" 1
 wait "$first" "$second"
 
-# Every host command that starts heavy containers takes a slot and caps them.
-for cmd in bookorbit-gate bookorbit-e2e bookorbit-typecheck bookorbit-build; do
-  check "$cmd runs its heavy work in a heavy slot" "$(grep -c 'heavy.sh' "$HOST/$cmd" | awk '{print ($1 > 0) ? "yes" : "no"}')" yes
+# The wrappers go through a heavy slot with every argument, take the e2e worktree before the slot, and a slot named in
+# the environment alone, without its lock, does not let them skip it. A stand-in heavy.sh records how it was called.
+FH="$SCRATCH/fh"
+mkdir -p "$FH"
+printf '#!/usr/bin/env bash\nprintf "%%s|" "$@" > "%s/called"\n' "$FH" > "$FH/heavy.sh"
+chmod +x "$FH/heavy.sh"
+BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-typecheck" abc client
+check "typecheck runs in a heavy slot with its arguments" "$(cat "$FH/called")" "$(cd "$HOST" && pwd -P)/bookorbit-typecheck|abc|client|"
+BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-e2e" abc "test/a b.e2e-spec.ts" test/c.e2e-spec.ts 2> /dev/null
+check "e2e runs in a heavy slot with every spec intact" "$(cat "$FH/called")" "$(cd "$HOST" && pwd -P)/bookorbit-e2e|abc|test/a b.e2e-spec.ts|test/c.e2e-spec.ts|"
+flock "$FH/wt-pr29.lock" sleep 3 &
+holder=$!
+sleep 0.5
+: > "$FH/called"
+t0=$(date +%s)
+BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-e2e" abc t.e2e-spec.ts 2> /dev/null
+check "e2e takes the worktree before a heavy slot" "$([ $(($(date +%s) - t0)) -ge 2 ] && [ -s "$FH/called" ] && echo yes)" yes
+wait "$holder"
+: > "$FH/called"
+FORK_HEAVY_SLOT=heavy.lock FORK_DOCKER_CAPS= BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-typecheck" abc client
+check "a slot named without its lock does not skip heavy.sh" "$([ -s "$FH/called" ] && echo yes)" yes
+for cmd in bookorbit-gate bookorbit-build; do
+  check "$cmd runs its heavy work in a heavy slot" "$(grep -cE '^[^#]*"\$FORK_HOME/heavy\.sh"' "$HOST/$cmd")" 1
 done
 for cmd in bookorbit-gate bookorbit-e2e bookorbit-typecheck; do
-  uncapped=$(grep -n 'docker run ' "$HOST/$cmd" | grep -v 'FORK_DOCKER_CAPS' | grep -v -- '--cpus=' || true)
-  check "$cmd caps every container it runs" "${uncapped:-none}" none
+  uncapped=$(grep -nE '^[^#]*docker (run|create) ' "$HOST/$cmd" | grep -v 'FORK_DOCKER_CAPS' | grep -vE -- '--cpus=[0-9]+ --memory=([0-9]+)g --memory-swap=\1g' || true)
+  check "$cmd caps every container it runs, swap included" "${uncapped:-none}" none
 done
 
-# Copies of live: at most two on the server, one per helper, each capped. A stand-in docker answers which copies run.
-mkdir -p "$SCRATCH/bin"
-cat > "$SCRATCH/bin/docker" << 'SHIM'
-#!/usr/bin/env bash
-[ "$1" = ps ] && cat "$COPIES_RUNNING" 2> /dev/null
-exit 0
-SHIM
-chmod +x "$SCRATCH/bin/docker"
-export COPIES_RUNNING="$SCRATCH/copies"
+# Copies of live: at most two on the server, one per helper, each capped, and two starts at once cannot both pass.
 allowed() {
   printf '%s' "$1" > "$COPIES_RUNNING"
-  (PATH="$SCRATCH/bin:$PATH" BOOKORBIT_COPY_FUNCTIONS_ONLY=1 && . "$HOST/bookorbit-copy" && copy_allowed "$2" > /dev/null && echo allowed || echo refused)
+  (BOOKORBIT_COPY_FUNCTIONS_ONLY=1 && . "$HOST/bookorbit-copy" && copy_allowed "$2" > /dev/null && echo allowed || echo refused)
 }
 check "a first copy is allowed" "$(allowed '' alice)" allowed
 check "a helper's second copy is refused" "$(allowed $'alice\n' alice)" refused
 check "a second helper's copy is allowed" "$(allowed $'alice\n' bob)" allowed
 check "a third copy on the server is refused" "$(allowed $'alice\nbob\n' carol)" refused
-check "copies are capped at 2 CPUs and 3 GB" "$(grep -c -- '--cpus=2 --memory=3g' "$HOST/bookorbit-copy")" 1
-check "copy databases are capped" "$(grep -c -- '--cpus=1 --memory=2g' "$HOST/bookorbit-copy")" 1
+printf 'alice\n' > "$COPIES_RUNNING"
+mkdir -p "$SCRATCH/app/backups"
+for who in carol dave; do
+  (BOOKORBIT_FORK_HOME="$SCRATCH" BOOKORBIT_APP_HOME="$SCRATCH/app" BOOKORBIT_COPY_FUNCTIONS_ONLY=1 && . "$HOST/bookorbit-copy" && copy_start "$who" image src > "$SCRATCH/start-$who" 2>&1) &
+done
+wait
+check "of two starts at once beside one copy, exactly one is refused" "$(cat "$SCRATCH"/start-carol "$SCRATCH"/start-dave | grep -c 'REFUSED')" 1
+check "copies are capped at 2 CPUs and 3 GB, swap included" "$(grep -c -- '--cpus=2 --memory=3g --memory-swap=3g' "$HOST/bookorbit-copy")" 1
+check "copy databases are capped, swap included" "$(grep -c -- '--cpus=1 --memory=2g --memory-swap=2g' "$HOST/bookorbit-copy")" 1
+check "a copy never gets live's token secret" "$(grep -c 'JWT_SECRET|JWT_SECRET_FILE)=' "$HOST/bookorbit-copy")" 1
 
 # bookorbit-build takes a green GitHub Fork gate run on the exact commit instead of a second gate on the server, but only
 # a run started on the branch itself (it checks out exactly that commit) and only while the commit's gate.sh and
@@ -88,7 +131,7 @@ case "$*" in *"head_sha=$GREEN_SHA"*) printf '{"total_count":1,"workflow_runs":[
 SHIM
 chmod +x "$SCRATCH/bin/curl"
 github() {
-  (export GREEN_SHA="$2" PATH="$SCRATCH/bin:$PATH" BOOKORBIT_BUILD_FUNCTIONS_ONLY=1 BOOKORBIT_BUILD_NO_FETCH=1 REPO SHA="$1" && . "$HOST/bookorbit-build" x tag && github_gate_passed 2> /dev/null && echo counts || echo "does not count")
+  (export GREEN_SHA="$2" BOOKORBIT_BUILD_FUNCTIONS_ONLY=1 BOOKORBIT_BUILD_NO_FETCH=1 REPO SHA="$1" && . "$HOST/bookorbit-build" x tag && github_gate_passed 2> /dev/null && echo counts || echo "does not count")
 }
 check "a green run on GitHub on this commit counts for a build" "$(github "$GOOD" "$GOOD")" counts
 check "no green run on this commit: no build" "$(github "$GOOD" other)" "does not count"

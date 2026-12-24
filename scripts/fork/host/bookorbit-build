@@ -5,6 +5,8 @@
 # The image is built from the commit as git stores it, never from a folder that can be edited while the
 # build waits. It carries that commit (label fork.commit), which bookorbit-deploy checks.
 set -u
+# The heavy slot's waiting notice reaches the caller here, past the logs the run writes into.
+exec 3>&2
 ARG="${1:?worktree path or commit}"
 TAG="${2:?image tag}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
@@ -64,7 +66,7 @@ free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
 [ "${free:-0}" -ge 12 ] || { echo "only ${free}G free on /: clean up before building"; exit 4; }
 OUT="$LOGS/$SHA.build.log"
 FROM_COMMIT='git -C "$1" archive --format=tar "$2" | docker build --label "fork.commit=$2" --label "fork.branch=$3" -t "$4" -'
-"$FORK_HOME/heavy.sh" bash -o pipefail -c "$FROM_COMMIT" _ "$REPO" "$SHA" "$BRANCH" "bookorbit-custom:$TAG" > "$OUT" 2>&1
+HEAVY_NOTICE_FD=3 "$FORK_HOME/heavy.sh" bash -o pipefail -c "$FROM_COMMIT" _ "$REPO" "$SHA" "$BRANCH" "bookorbit-custom:$TAG" > "$OUT" 2>&1
 code=$?
 if [ "$code" != 0 ]; then tail -20 "$OUT"; echo "BUILD FAIL $SHA"; exit "$code"; fi
 ID=$(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}') || { echo "BUILD FAIL $SHA: no image after the build"; exit 5; }

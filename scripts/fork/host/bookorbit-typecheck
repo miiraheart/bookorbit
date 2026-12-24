@@ -13,8 +13,14 @@ ARG="${1:?commit}"
 SIDE="${2:-both}"
 case "$SIDE" in server | client | both) ;; *) echo "side must be server, client or both"; exit 2 ;; esac
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
-# Mira's server budget: the run, its install and its checks, takes one of the two heavy slots (heavy.sh).
-[ -n "${FORK_HEAVY_SLOT:-}" ] || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$SIDE"
+# Mira's server budget: the run, its install and its checks, takes one of the two heavy slots (heavy.sh). Only a lock
+# this process really holds counts, never the variable alone.
+in_heavy_slot() {
+  local held
+  held=$(readlink -f "/proc/$$/fd/9" 2> /dev/null) && [ -n "$held" ] && [ -n "${FORK_HEAVY_SLOT:-}" ] &&
+    [ "$held" = "$(readlink -f "$FORK_HOME/$FORK_HEAVY_SLOT" 2> /dev/null)" ]
+}
+in_heavy_slot || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$SIDE"
 REPO="$FORK_HOME/bookorbit"
 STORE="$FORK_HOME/pnpm-store"
 LOGS="$FORK_HOME/gate-logs/typecheck"

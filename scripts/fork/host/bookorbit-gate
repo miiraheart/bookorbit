@@ -13,6 +13,8 @@
 # skip or waive come from the live branch on GitHub, which only changes through a reviewed pull request. A change
 # to either takes effect once it is merged.
 set -u
+# The heavy slot's waiting notice reaches the caller here, past the logs the run writes into.
+exec 3>&2
 ARG="${1:?worktree path or commit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
@@ -111,7 +113,7 @@ docker run --rm $FORK_DOCKER_CAPS --name "$4" -u "$5" -e HOME=/tmp -e FORK_GATE_
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST"
+  HEAVY_NOTICE_FD=3 "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST"
   code=$?
   verdict=FAIL
   if [ "$code" = 0 ]; then
