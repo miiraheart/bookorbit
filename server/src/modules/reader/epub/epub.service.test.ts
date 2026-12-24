@@ -718,27 +718,31 @@ describe('EpubService', () => {
         { path: 'OPS/toc.ncx', content: NCX_XML },
       ]) as any;
     mockOpenFile.mockImplementation(() => Promise.resolve(archive()));
-    mockStat
-      .mockResolvedValueOnce({ mtimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 500, size: 11, ino: 1 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 500, size: 11, ino: 2 } as Awaited<ReturnType<typeof stat>>);
+    // The file on disk before each read: every stat, the cache check's and the one before caching, sees it.
+    const onDisk = [
+      { mtimeMs: 500, size: 10, ino: 1 },
+      { mtimeMs: 500, size: 10, ino: 1 },
+      { mtimeMs: 500, size: 11, ino: 1 },
+      { mtimeMs: 500, size: 11, ino: 2 },
+    ];
 
-    for (let read = 0; read < 4; read++) await service.getBookInfo(1, undefined, user);
+    for (const copy of onDisk) {
+      mockStat.mockResolvedValue(copy as Awaited<ReturnType<typeof stat>>);
+      await service.getBookInfo(1, undefined, user);
+    }
     expect(mockOpenFile).toHaveBeenCalledTimes(3);
   });
 
   it('reads a file again when it was rewritten in place with its size, mtime and inode kept', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
-    mockStat
-      .mockResolvedValueOnce({ mtimeMs: 500, ctimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 500, ctimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 500, ctimeMs: 900, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>);
+    // The file on disk at each moment: every stat, the cache check's and the one before caching, sees it.
+    mockStat.mockResolvedValue({ mtimeMs: 500, ctimeMs: 500, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>);
 
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-5', user);
     const opensForFirst = mockOpenFile.mock.calls.length;
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-5', user);
     expect(mockOpenFile.mock.calls.length).toBe(opensForFirst);
+    mockStat.mockResolvedValue({ mtimeMs: 500, ctimeMs: 900, size: 10, ino: 1 } as Awaited<ReturnType<typeof stat>>);
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-5', user);
     expect(mockOpenFile.mock.calls.length).toBe(opensForFirst * 2);
     expect(mockDataOffset).toHaveBeenCalledTimes(2);
@@ -751,6 +755,21 @@ describe('EpubService', () => {
     mockStat.mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(1)).mockResolvedValue(copy(2));
 
     await Promise.all([service.getBookInfo(1, undefined, user), service.getBookInfo(1, undefined, user)]);
+    const reads = mockOpenFile.mock.calls.length;
+    await service.getBookInfo(1, undefined, user);
+
+    expect(reads).toBe(2);
+    expect(mockOpenFile.mock.calls.length).toBe(reads);
+  });
+
+  // A request that opened the old copy just before a rename, arriving once the new copy is cached.
+  it('keeps a cached new copy when a late request still holds the old one', async () => {
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeEpubArchive() as any));
+    const copy = (ino: number) => ({ mtimeMs: 500, ctimeMs: 500, size: 10, ino }) as Awaited<ReturnType<typeof stat>>;
+    mockStat.mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(1)).mockResolvedValue(copy(2));
+
+    await service.getBookInfo(1, undefined, user);
+    await service.getBookInfo(1, undefined, user);
     const reads = mockOpenFile.mock.calls.length;
     await service.getBookInfo(1, undefined, user);
 
@@ -785,9 +804,8 @@ describe('EpubService', () => {
   it('uses cache when mtime is unchanged and reparses after mtime update', async () => {
     const titleOne = OPF_XML.replace('Reader Test', 'Title One');
     const titleTwo = OPF_XML.replace('Reader Test', 'Title Two');
-    mockStat
-      .mockResolvedValueOnce({ mtimeMs: 200 } as Awaited<ReturnType<typeof stat>>)
-      .mockResolvedValueOnce({ mtimeMs: 200 } as Awaited<ReturnType<typeof stat>>);
+    // The file on disk at each moment: every stat, the cache check's and the one before caching, sees it.
+    mockStat.mockResolvedValue({ mtimeMs: 200 } as Awaited<ReturnType<typeof stat>>);
     mockOpenFile.mockResolvedValueOnce(
       makeArchive([
         { path: 'META-INF/container.xml', content: CONTAINER_XML },
@@ -803,7 +821,7 @@ describe('EpubService', () => {
     expect(second.metadata['title']).toBe('Title One');
     expect(mockOpenFile).toHaveBeenCalledTimes(1);
 
-    mockStat.mockResolvedValueOnce({ mtimeMs: 300 } as Awaited<ReturnType<typeof stat>>);
+    mockStat.mockResolvedValue({ mtimeMs: 300 } as Awaited<ReturnType<typeof stat>>);
     mockOpenFile.mockResolvedValueOnce(
       makeArchive([
         { path: 'META-INF/container.xml', content: CONTAINER_XML },

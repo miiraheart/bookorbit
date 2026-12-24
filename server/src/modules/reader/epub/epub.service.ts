@@ -660,9 +660,8 @@ export class EpubService {
     const pending = loads.get(stamp);
     if (pending) return pending;
 
-    const startedFrom = cached;
     const entry = this.readCopy(epubPath, stamp).then(async (built) => {
-      if (await this.isCurrentCopy(epubPath, stamp, startedFrom)) {
+      if (await this.isCurrentCopy(epubPath, stamp)) {
         if (!this.cache.has(epubPath)) this.evict();
         this.cache.set(epubPath, built);
       }
@@ -680,13 +679,11 @@ export class EpubService {
   }
 
   /**
-   * Whether a copy just read may be cached. Uncontested, it may. When another copy of the path was read
-   * meanwhile, during a rename, the file on disk decides, so a late read of the old copy never replaces
-   * the new one.
+   * Whether a copy just read is the one the path names now. The parse reads the path, so a request that
+   * opened the old copy just before a rename would otherwise cache the new file's contents under the old
+   * copy's stamp, and the next request for the new copy would read it again. One stat per read of a copy.
    */
-  private async isCurrentCopy(epubPath: string, stamp: string, startedFrom: CacheEntry | undefined): Promise<boolean> {
-    const contested = (this.loading.get(epubPath)?.size ?? 0) > 1 || this.cache.get(epubPath) !== startedFrom;
-    if (!contested) return true;
+  private async isCurrentCopy(epubPath: string, stamp: string): Promise<boolean> {
     try {
       return copyStamp(await stat(epubPath)) === stamp;
     } catch {
