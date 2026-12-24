@@ -236,25 +236,28 @@ describe('switching bold word starts on in the middle of a chapter', () => {
       before.setEnd(range.startContainer, range.startOffset)
       return before.toString()
     }
-    const reanchor = vi.fn<(anchor: Range) => Promise<void>>(async () => {})
+    let place: Range | null = null
+    const reanchor = vi.fn<(anchor: Range) => Promise<void>>(async (anchor) => {
+      place = anchor
+    })
     const renderer = Object.assign(new EventTarget(), {
       setAttribute: () => {},
       removeAttribute: () => {},
       getContents: () => [{ index: sectionOnScreen, doc: chapter }],
       reanchor,
     })
+    Object.defineProperty(renderer, 'place', { get: () => place })
     const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
       index: 2,
-      anchor: (doc: Document) => (doc === chapter && cfi === before ? CFI.toRange(doc, CFI.parse(cfi)) : null),
+      anchor: (doc: Document) => (doc === chapter && cfi !== 'after' ? CFI.toRange(doc, CFI.parse(cfi)) : null),
     }))
     // The place the view reports moves once the text changed, as the collapsed anchor would make it.
     const view = Object.assign(new EventTarget(), {
-      get lastLocation() {
-        return { cfi: chapter.querySelector('b') ? 'after' : before }
-      },
       resolveNavigation,
+      getCFI: (_index: number, range: Range) => CFI.fromRange(range),
       redrawSearchResults: vi.fn<() => void>(),
     })
+    Object.defineProperty(view, 'lastLocation', { get: () => ({ cfi: chapter.querySelector('b') ? 'after' : before }) })
     const goTo = vi.fn<(target: string) => undefined>()
     const redrawAnnotations = vi.fn<() => void>()
     let api!: ReturnType<typeof useReaderComfort>
@@ -299,6 +302,18 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     expect(goTo).not.toHaveBeenCalled()
     expect(redrawAnnotations).toHaveBeenCalled()
     expect(view.redrawSearchResults).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('puts the same place back when the aid is switched off again, though the page now starts earlier', async () => {
+    const { api, wrapper, chapter, textBefore, reanchor } = mountWithChapter(2)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    api.updateComfort({ bionicReading: false })
+    await nextTick()
+    expect(chapter.querySelector('b')).toBeNull()
+    expect(reanchor).toHaveBeenCalledTimes(2)
+    expect(textBefore(reanchor.mock.calls[1]![0])).toBe('Several ')
     wrapper.unmount()
   })
 

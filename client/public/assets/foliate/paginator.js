@@ -1005,6 +1005,12 @@ export class Paginator extends HTMLElement {
   async scrollToAnchor(anchor, select) {
     return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')
   }
+  // BookOrbit: the place a reflow comes back to, when it is one in the chapter laid out. It is not always
+  // the first text of the page: after a reflow the page can start earlier, and the place stays the same.
+  get place() {
+    const range = this.#anchor
+    return range?.startContainer?.isConnected && range.startContainer.ownerDocument === this.#view?.document ? range : null
+  }
   // BookOrbit: the reader’s text aids replace text nodes, which collapses the anchor range. It is set
   // again where it was, with the reason of a reflow, so the move is not taken for the reader’s own.
   reanchor(anchor) {

@@ -164,12 +164,17 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     keepPlace: () => {
       type PlaceView = {
         lastLocation?: { cfi?: string } | null
+        getCFI?: (index: number, range: Range) => string
         resolveNavigation?: (cfi: string) => { index?: number; anchor?: (doc: Document) => Range | null } | undefined
       }
       const view = options.foliateView.value as PlaceView | null
-      const cfi = view?.lastLocation?.cfi
+      const renderer = options.getRenderer() as (FoliateRenderer & { place?: Range | null; reanchor?: (anchor: Range) => Promise<void> }) | null
+      // The renderer's own place first: once an aid moved the text, the page can start before it, and
+      // taking the start of the page each time would lose up to a page with every switch.
+      const place = renderer?.place
+      const index = place && renderer?.getContents?.().find((item) => item.doc === place.startContainer.ownerDocument)?.index
+      const cfi = (place && typeof index === 'number' && view?.getCFI?.(index, place)) || view?.lastLocation?.cfi
       return () => {
-        const renderer = options.getRenderer() as (FoliateRenderer & { reanchor?: (anchor: Range) => Promise<void> }) | null
         if (!cfi || !renderer?.reanchor) return
         const resolved = view?.resolveNavigation?.(cfi)
         // Another chapter coming onto the screen: the place belongs to the one leaving.
