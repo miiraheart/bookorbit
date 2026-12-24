@@ -10,7 +10,7 @@ import type { BookRequestService } from '../book-request/book-request.service';
 import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
-import { holdingsOf } from './discover-holdings';
+import { DISCOVER_OWNERSHIP, holdingsOf } from './discover-holdings';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import type { DiscoverListsRepository } from './discover-lists.repository';
@@ -177,10 +177,12 @@ describe('Ownership on the page', () => {
       alreadySubscribed: false,
     }) as BookRequestAvailability;
 
-  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: string[] = []) {
+  let holdingsOfLastSetup: { checking: ReturnType<typeof vi.fn> } | null = null;
+
+  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: Record<string, number[]> = {}) {
     const holdings = {
       sameWork: vi.fn(() => Promise.resolve(sameWork)),
-      checking: vi.fn(() => Promise.resolve(new Set(pending))),
+      checking: vi.fn(() => Promise.resolve(new Map(Object.entries(pending)))),
       withLinked: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, id === 6121 ? [6121, 4255] : [id]])))),
       formats: vi.fn(() =>
         Promise.resolve(
@@ -199,9 +201,11 @@ describe('Ownership on the page', () => {
       { checkAvailability: () => Promise.resolve(answers) } as unknown as BookRequestService,
       {
         findCardsByIds: (_: unknown, ids: number[]) => Promise.resolve(ids.filter((id) => visible.includes(id)).map((id) => ({ id }))),
+        visibleBookTitles: (ids: number[]) => Promise.resolve(new Map(ids.filter((id) => visible.includes(id)).map((id) => [id, null]))),
       } as unknown as BookService,
       holdings as unknown as DiscoverHoldingsRepository,
     );
+    holdingsOfLastSetup = holdings;
     return service;
   }
 
@@ -216,12 +220,46 @@ describe('Ownership on the page', () => {
   });
 
   it('never counts a title alike as ownership: while a copy of its title is matched it is checking, then not in library', async () => {
-    const pending = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255], ['2767052']);
+    const pending = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255], { '2767052': [4255] });
     const page = await pending.prepare(user, [hungerGames.item], 'all');
     expect(page.toItem(pick)).toMatchObject({ bookIds: [], holdings: null, checking: true });
     expect(page.cards).toEqual([]);
     const settled = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255]);
     expect((await settled.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ bookIds: [], checking: false });
+  });
+
+  it('asks for books still checking with misses settled for as long as the pass waits before asking again', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-24T12:00:00.000Z'));
+    try {
+      await setup([certain(null)], new Map(), []).prepare(user, [hungerGames.item], 'all');
+      expect(holdingsOfLastSetup!.checking).toHaveBeenCalledWith(
+        ['2767052'],
+        new Date(Date.parse('2026-12-24T12:00:00.000Z') - DISCOVER_OWNERSHIP.retryMissAfterMs),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says checking only for a copy this user can see: a copy in a library hidden from them is not shown as being matched', async () => {
+    const hidden = setup([certain(null), certain(null)], new Map(), [6121], { '2767052': [4255] });
+    expect((await hidden.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: false });
+    const mixed = setup([certain(null), certain(null)], new Map(), [6121], { '2767052': [4255, 6121] });
+    expect((await mixed.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
+  });
+
+  it('says checking when only a copy linked to the pending one is visible, as ownership will count it once settled', async () => {
+    const linked = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [6121] });
+    expect((await linked.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
+  });
+
+  it('asks which pending copies the requesting user may see', async () => {
+    const service = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [4255] });
+    const books = (service as unknown as { books: { visibleBookTitles: (ids: number[], who: unknown) => unknown } }).books;
+    const seen = vi.spyOn(books, 'visibleBookTitles');
+    await service.prepare(user, [hungerGames.item], 'all');
+    expect(seen).toHaveBeenCalledWith([4255], user);
   });
 
   it('keeps a copy the request module is certain of, and leaves out the copies this user cannot see', async () => {
