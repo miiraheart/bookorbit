@@ -27,7 +27,6 @@ describe('a reader’s own accent colour', () => {
           const paint = customAccentPaint({ h, c, l })
           for (const mode of ['light', 'dark'] as const) {
             const { primary, ink } = paint[mode]
-            if (!inSrgbGamut(primary)) failures.push(`${mode} ${h}/${c}/${l.toFixed(2)} out of gamut`)
             const ratio = contrastRatio(hex(primary), ACCENT_INK[ink])
             if (ratio < 4.5) failures.push(`${mode} ${h}/${c}/${l.toFixed(2)} ink ${ratio.toFixed(2)}`)
           }
@@ -56,11 +55,21 @@ describe('a reader’s own accent colour', () => {
     expect(Math.abs(midGrey.light.primary.l - 0.565)).toBeLessThan(0.03)
   })
 
-  it('keeps intensity inside the colours a screen can show, for the hue and brightness', () => {
-    expect(maxSrgbChroma(0.5, 180)).toBeGreaterThan(0.08)
-    expect(maxSrgbChroma(0.5, 180)).toBeLessThan(0.15)
-    expect(inSrgbGamut({ l: 0.5, c: maxSrgbChroma(0.5, 180), h: 180 })).toBe(true)
-    expect(customAccentPaint({ h: 180, c: 0.37, l: 0.5 }).light.primary.c).toBeLessThanOrEqual(maxSrgbChroma(0.5, 180) + 1e-9)
+  it('keeps the intensity she chose when the hue or the brightness move and come back', () => {
+    const teal = normalizedCustomAccent({ h: 180, c: 0.18, l: 0.52 })
+    expect(teal.c).toBe(0.18)
+    const moved = normalizedCustomAccent({ ...normalizedCustomAccent({ ...teal, h: 300 }), h: 180 })
+    expect(moved).toEqual(teal)
+    const brightened = normalizedCustomAccent({ ...normalizedCustomAccent({ ...teal, l: 0.9 }), l: 0.52 })
+    expect(brightened).toEqual(teal)
+    expect(normalizedCustomAccent({ h: 180, c: 0.5, l: 0.52 }).c).toBe(0.37)
+  })
+
+  it('paints a colour beyond what sRGB holds as the presets paint theirs, and greys only what a screen shows grey', () => {
+    expect(inSrgbGamut({ h: 180, c: 0.18, l: 0.52 })).toBe(false)
+    expect(customAccentPaint({ h: 180, c: 0.18, l: 0.52 }).light.primary).toEqual({ h: 180, c: 0.18, l: 0.52 })
+    expect(customAccentPaint({ h: 180, c: 0.18, l: 0.52 }).neutral).toBe(false)
+    expect(customAccentPaint({ h: 180, c: 0.37, l: 0.9 }).neutral).toBe(maxSrgbChroma(0.9, 180) < 0.03)
   })
 
   it('reads a typed colour back as the same colour', () => {

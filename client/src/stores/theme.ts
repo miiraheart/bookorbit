@@ -29,7 +29,7 @@ import {
   type Theme,
 } from '@bookorbit/types'
 import { readCssColor, toLegacyColor } from '@/lib/css-color'
-import { customAccentVariables, NEUTRAL_CHROMA, normalizedCustomAccent } from '@/lib/custom-accent'
+import { customAccentPaint, customAccentVariables, normalizedCustomAccent } from '@/lib/custom-accent'
 import { DEFAULT_ACCENT } from '@/lib/theme-accent-meta'
 import { getAppearanceControls, getThemeStyle, isAppShellPath } from '@/lib/theme-styles'
 import { storage } from '@/services/storage'
@@ -207,7 +207,7 @@ export const useThemeStore = defineStore('theme', () => {
     root.classList.add(`accent-${a}`)
     const variables = customAccentVariables(custom)
     for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value)
-    root.classList.toggle('accent-custom-neutral', a === 'custom' && custom.c < NEUTRAL_CHROMA)
+    root.classList.toggle('accent-custom-neutral', a === 'custom' && customAccentPaint(custom).neutral)
   }
 
   function applyRadius(r: Radius) {
@@ -310,7 +310,7 @@ export const useThemeStore = defineStore('theme', () => {
     (value) => {
       storage.set('customAccent', value)
       // theme-init.js paints these before the app loads, without working anything out itself.
-      storage.set('customAccentPaint', { ...customAccentVariables(value), neutral: value.c < NEUTRAL_CHROMA })
+      storage.set('customAccentPaint', { ...customAccentVariables(value), neutral: customAccentPaint(value).neutral })
     },
     { immediate: true },
   )

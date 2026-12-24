@@ -59,11 +59,14 @@ function clampToSrgb(color: OklchValue): OklchValue {
   return { ...color, c: Math.min(color.c, maxSrgbChroma(color.l, color.h)) }
 }
 
-/** Her colour as stored: inside the limits and inside sRGB, so every screen shows the same colour. */
+/**
+ * Her colour as stored: inside the limits, with the intensity she chose. A screen that cannot show it
+ * maps it, as it maps the presets; trimming it to sRGB here would lose it each time a slider moved.
+ */
 export function normalizedCustomAccent(color: OklchValue): CustomAccent {
   const l = Math.min(CUSTOM_ACCENT_LIMITS.l.max, Math.max(CUSTOM_ACCENT_LIMITS.l.min, color.l))
   const h = ((color.h % 360) + 360) % 360
-  const c = Math.max(0, Math.min(color.c, maxSrgbChroma(l, h)))
+  const c = Math.max(CUSTOM_ACCENT_LIMITS.c.min, Math.min(color.c, CUSTOM_ACCENT_LIMITS.c.max))
   return { h: round(h, 2), c: round(c), l: round(l) }
 }
 
@@ -80,10 +83,10 @@ function bestInk(color: OklchValue): { ink: AccentInk; ratio: number } {
 /** The dark-mode colour, derived as the presets derive theirs, always read with dark text. */
 export function darkAccentOf(color: OklchValue): OklchValue {
   let l = Math.max(DARK_MIN_L, DARK_L(color.l))
-  let dark = clampToSrgb({ l, c: color.c * DARK_C_SHARE, h: color.h })
+  let dark = { l, c: color.c * DARK_C_SHARE, h: color.h }
   while (inkRatio(dark, 'dark') < TEXT_CONTRAST && l < 0.98) {
     l += 0.01
-    dark = clampToSrgb({ l, c: color.c * DARK_C_SHARE, h: color.h })
+    dark = { l, c: color.c * DARK_C_SHARE, h: color.h }
   }
   return dark
 }
@@ -98,11 +101,13 @@ export interface CustomAccentPaint {
 }
 
 /**
- * What a reader's own colour paints in each mode. The text on it is whichever near-white or near-black
- * reads at 4.5:1; only when neither does, the brightness moves the smallest step that lets one read.
+ * What a reader's own colour paints in each mode: the colour as chosen, as the presets are painted.
+ * Contrast is measured on what an sRGB screen shows of it (`oklchToHex` clips as the browser does).
+ * The text on it is whichever near-white or near-black reads at 4.5:1; only when neither does, the
+ * brightness moves the smallest step that lets one read.
  */
 export function customAccentPaint(chosen: OklchValue): CustomAccentPaint {
-  const color = clampToSrgb(chosen)
+  const color = { l: chosen.l, c: chosen.c, h: chosen.h }
   let light = { primary: color, ink: bestInk(color).ink }
   let adjusted = false
   if (bestInk(color).ratio < TEXT_CONTRAST) {
@@ -110,7 +115,7 @@ export function customAccentPaint(chosen: OklchValue): CustomAccentPaint {
     for (let step = 0.005; step <= 0.6; step += 0.005) {
       const found = [color.l - step, color.l + step]
         .filter((l) => l > 0.05 && l < 0.99)
-        .map((l) => clampToSrgb({ ...color, l }))
+        .map((l) => ({ ...color, l }))
         .map((primary) => ({ primary, ...bestInk(primary) }))
         .find((candidate) => candidate.ratio >= TEXT_CONTRAST)
       if (found) {
@@ -123,7 +128,8 @@ export function customAccentPaint(chosen: OklchValue): CustomAccentPaint {
     light,
     dark: { primary: darkAccentOf(color), ink: 'dark' },
     adjusted,
-    neutral: color.c < NEUTRAL_CHROMA,
+    // Grey as a screen shows it: a vivid choice at a brightness where sRGB holds almost no colour is grey too.
+    neutral: clampToSrgb(color).c < NEUTRAL_CHROMA,
   }
 }
 
@@ -143,8 +149,7 @@ export function strengthenAccent(chosen: CustomAccent): CustomAccent {
   return candidate
 }
 
-export function customAccentHex(color: OklchValue): string {
-  const { l, c, h } = clampToSrgb(color)
+export function customAccentHex({ l, c, h }: OklchValue): string {
   return oklchToHex(l, c, h)
 }
 

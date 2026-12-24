@@ -11,7 +11,6 @@ import {
   customAccentPaint,
   fillContrast,
   hexToCustomAccent,
-  maxSrgbChroma,
   strengthenAccent,
   type AccentMode,
 } from '@/lib/custom-accent'
@@ -24,7 +23,6 @@ const id = useId()
 const color = computed(() => themeStore.customAccent)
 const paint = computed(() => customAccentPaint(color.value))
 const hex = computed(() => customAccentHex(color.value))
-const maxIntensity = computed(() => Number(maxSrgbChroma(color.value.l, color.value.h).toFixed(3)))
 const faint = computed(() => fillContrast(color.value, 'light') < 3)
 
 const typed = ref(hex.value)
@@ -115,7 +113,7 @@ const fieldClass =
         data-accent-control="intensity"
         class="w-full cursor-pointer accent-primary"
         min="0"
-        :max="maxIntensity"
+        :max="CUSTOM_ACCENT_LIMITS.c.max"
         step="0.005"
         :value="color.c"
         @input="handleIntensity"
