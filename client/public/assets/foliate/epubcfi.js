@@ -243,7 +243,9 @@ const indexChildNodes = (node, filter) => {
   return nodes
 }
 
-const partsToNode = (node, parts, filter) => {
+// BookOrbit: a start on the boundary of two text nodes of a chunk (bold word starts split a word from the
+// space before it) is put at the start of the next node: the end of the earlier one has no box to show.
+const partsToNode = (node, parts, filter, atStart = false) => {
   const { id } = parts[parts.length - 1]
   if (id) {
     const el = node.ownerDocument.getElementById(id)
@@ -264,8 +266,12 @@ const partsToNode = (node, parts, filter) => {
   let sum = 0
   for (const n of node) {
     const { length } = n.nodeValue
-    if (sum + length >= offset) return { node: n, offset: offset - sum }
+    if (atStart ? sum + length > offset : sum + length >= offset) return { node: n, offset: offset - sum }
     sum += length
+  }
+  if (atStart && node.length) {
+    const last = node[node.length - 1]
+    return { node: last, offset: last.nodeValue.length }
   }
 }
 
@@ -333,7 +339,7 @@ export const toRange = (doc, parts, filter = skipReaderInert) => {
   const endParts = collapse(parts, true)
 
   const root = doc.documentElement
-  const start = partsToNode(root, startParts[0], filter)
+  const start = partsToNode(root, startParts[0], filter, true)
   const end = partsToNode(root, endParts[0], filter)
 
   const range = doc.createRange()
@@ -342,7 +348,10 @@ export const toRange = (doc, parts, filter = skipReaderInert) => {
   else if (start.after) range.setStartAfter(start.node)
   else range.setStart(start.node, start.offset)
 
-  if (end.before) range.setEndBefore(end.node)
+  // BookOrbit: the end of a point resolves to the end of the earlier text node, which lies before its start:
+  // setting it would pull the start back there, so the point keeps its start.
+  if (!end.before && !end.after && range.comparePoint(end.node, end.offset) < 0) range.collapse(true)
+  else if (end.before) range.setEndBefore(end.node)
   else if (end.after) range.setEndAfter(end.node)
   else range.setEnd(end.node, end.offset)
   return range

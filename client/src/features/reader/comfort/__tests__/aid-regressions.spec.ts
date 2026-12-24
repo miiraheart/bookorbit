@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
@@ -212,26 +212,24 @@ describe('line length limit reaches the renderer', () => {
 })
 
 describe('switching bold word starts on in the middle of a chapter', () => {
+  let CFI: { fromRange: (range: Range) => string; toRange: (doc: Document, parts: unknown) => Range; parse: (cfi: string) => unknown }
+
+  beforeAll(async () => {
+    Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
+    const path = '../../../../../public/assets/foliate/epubcfi.js'
+    CFI = (await import(/* @vite-ignore */ path)) as typeof CFI
+  })
+
   function mountWithChapter(sectionOnScreen: number) {
     localStorage.clear()
     apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
     const chapter = document.implementation.createHTMLDocument('')
     chapter.body.innerHTML = '<p>Several words to embolden here</p>'
-    // The CFI read before the change, resolved the way foliate does: in the document as it is when asked.
-    const placeIn = (doc: Document) => {
-      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
-      let left = 'Several '.length
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const length = node.textContent?.length ?? 0
-        if (left < length) {
-          const range = doc.createRange()
-          range.setStart(node, left)
-          return range
-        }
-        left -= length
-      }
-      return null
-    }
+    // The place read before the change, as foliate saves it (a point at the start of a word) and resolves it.
+    const start = chapter.createRange()
+    start.setStart(chapter.body.firstChild!.firstChild!, 'Several '.length)
+    start.collapse(true)
+    const before = CFI.fromRange(start)
     const textBefore = (range: Range) => {
       const before = range.startContainer.ownerDocument!.createRange()
       before.setStart(range.startContainer.ownerDocument!.body, 0)
@@ -247,12 +245,12 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     })
     const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
       index: 2,
-      anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? placeIn(doc) : null),
+      anchor: (doc: Document) => (doc === chapter && cfi === before ? CFI.toRange(doc, CFI.parse(cfi)) : null),
     }))
     // The place the view reports moves once the text changed, as the collapsed anchor would make it.
     const view = Object.assign(new EventTarget(), {
       get lastLocation() {
-        return { cfi: chapter.querySelector('b') ? 'after' : 'before' }
+        return { cfi: chapter.querySelector('b') ? 'after' : before }
       },
       resolveNavigation,
       redrawSearchResults: vi.fn<() => void>(),
@@ -291,11 +289,13 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     api.updateComfort({ bionicReading: true })
     await nextTick()
     expect(chapter.querySelector('b')).not.toBeNull()
-    expect(resolveNavigation).toHaveBeenCalledWith('before')
+    expect(resolveNavigation).toHaveBeenCalledWith(expect.stringMatching(/^epubcfi\(/))
     expect(reanchor).toHaveBeenCalledTimes(1)
     const anchor = reanchor.mock.calls[0]![0]
     expect(anchor.startContainer.isConnected).toBe(true)
     expect(textBefore(anchor)).toBe('Several ')
+    // Inside the word, not at the end of the space before it: foliate shows a point at a node end as its whole paragraph.
+    expect(anchor.startOffset).toBeLessThan((anchor.startContainer as Text).length)
     expect(goTo).not.toHaveBeenCalled()
     expect(redrawAnnotations).toHaveBeenCalled()
     expect(view.redrawSearchResults).toHaveBeenCalled()

@@ -163,6 +163,22 @@ describe('bionic emphasis', () => {
     }
   })
 
+  it('puts a place at the start of a word inside that word with the emphasis on, not at the end of the space before it', () => {
+    const plain = chapter()
+    const atWord = textRange(plain, 'p1', 'Reading '.length, 'Reading '.length)
+    const cfi = CFI.fromRange(atWord)
+    const bionic = chapter()
+    applyBionic(bionic)
+    const place = CFI.toRange(bionic, CFI.parse(cfi))
+    expect(place.collapsed).toBe(true)
+    expect(place.startContainer.nodeType).toBe(Node.TEXT_NODE)
+    expect(place.startOffset).toBeLessThan((place.startContainer as Text).length)
+    expect((place.startContainer as Text).data.slice(place.startOffset)).toBe('i')
+    expect(place.startContainer.parentElement?.classList.contains(BIONIC_CLASS)).toBe(true)
+    const plainPlace = CFI.toRange(plain, CFI.parse(cfi))
+    expect((plainPlace.startContainer as Text).data.slice(plainPlace.startOffset)).toMatch(/^is/)
+  })
+
   it('keeps the place of a range that starts or ends on an emphasis wrapper itself, as the visible page range does', () => {
     const plain = chapter()
     const bionic = chapter()

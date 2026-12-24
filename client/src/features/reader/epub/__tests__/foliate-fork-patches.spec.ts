@@ -93,6 +93,16 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'epubcfi.js',
+    marker: 'a start on the boundary of two text nodes of a chunk',
+    anchors: ['const partsToNode = (node, parts, filter, atStart = false) => {', 'const start = partsToNode(root, startParts[0], filter, true)'],
+  },
+  {
+    file: 'epubcfi.js',
+    marker: 'the end of a point resolves to the end of the earlier text node',
+    anchors: ['range.comparePoint(end.node, end.offset) < 0) range.collapse(true)'],
+  },
+  {
+    file: 'epubcfi.js',
     marker: 'resolving a location skips reader wrappers',
     anchors: ['export const toRange = (doc, parts, filter = skipReaderInert) => {'],
   },
