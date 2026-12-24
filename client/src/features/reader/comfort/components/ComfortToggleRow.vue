@@ -23,6 +23,7 @@ function handleUpdate(value: boolean) {
     <ToggleSwitch
       :id="switchId"
       :model-value="modelValue"
+      tap-target
       :aria-labelledby="labelId"
       :aria-describedby="hint ? hintId : undefined"
       @update:model-value="handleUpdate"

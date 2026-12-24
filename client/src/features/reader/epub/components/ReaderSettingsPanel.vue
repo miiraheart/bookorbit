@@ -462,6 +462,7 @@ const stepperButtonClass =
             <p :id="toolbarPinHintId" class="mt-0.5 text-xs text-muted-foreground">{{ t('reader.settings.pinToolbarByDefaultHint') }}</p>
           </div>
           <ToggleSwitch
+            tap-target
             :model-value="toolbarPinnedByDefault"
             :aria-labelledby="toolbarPinLabelId"
             :aria-describedby="toolbarPinHintId"
@@ -783,6 +784,7 @@ const stepperButtonClass =
           <div class="flex items-center justify-between gap-3">
             <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
             <ToggleSwitch
+              tap-target
               :model-value="state.justify && !plainAlignmentHolds"
               :disabled="plainAlignmentHolds"
               :aria-labelledby="justifyLabelId"
@@ -793,6 +795,7 @@ const stepperButtonClass =
           <div class="flex items-center justify-between gap-3">
             <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
             <ToggleSwitch
+              tap-target
               :model-value="state.hyphenate && !plainAlignmentHolds"
               :disabled="plainAlignmentHolds"
               :aria-labelledby="hyphenationLabelId"

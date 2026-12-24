@@ -28,10 +28,16 @@ describe('ToggleSwitch', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[true]])
   })
 
-  it('takes a tap anywhere in a 44 px square around it, at the same drawn size', () => {
-    const control = mount(ToggleSwitch, { props: { modelValue: false } }).get('[role="switch"]')
+  it('takes a tap anywhere in a 44 px square around it where the layout asks for it, at the same drawn size', () => {
+    const control = mount(ToggleSwitch, { props: { modelValue: false, tapTarget: true } }).get('[role="switch"]')
     expect(control.classes()).toEqual(expect.arrayContaining(['h-5', 'w-9', 'hit-target']))
     expect(control.classes()).not.toContain('overflow-hidden')
+  })
+
+  it('keeps its drawn size as its tap area by default, so a close neighbour keeps its taps', () => {
+    const control = mount(ToggleSwitch, { props: { modelValue: false } }).get('[role="switch"]')
+    expect(control.classes()).toContain('relative')
+    expect(control.classes()).not.toContain('hit-target')
   })
 
   it('draws the off state as an outlined track with a visible thumb, and the on state filled', async () => {

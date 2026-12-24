@@ -35,6 +35,16 @@ describe('tap targets of at least 44 px', () => {
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3)
   })
 
+  it.each([
+    'features/reader/comfort/components/ComfortToggleRow.vue',
+    'features/reader/epub/components/ReaderSettingsPanel.vue',
+    'features/reader/cbz/components/CbzSettingsPanel.vue',
+  ])('gives every switch of the reader settings in %s the 44 px tap area', (path) => {
+    const switches = source(path).match(/<ToggleSwitch\b[^>]*>/g) ?? []
+    expect(switches.length).toBeGreaterThan(0)
+    for (const tag of switches) expect(tag).toContain('tap-target')
+  })
+
   it('does not clip the tappable box of the custom highlight colour', () => {
     const picker = source('features/reader/comfort/components/HighlightColorPicker.vue')
     const label = picker.slice(picker.indexOf('<label'), picker.indexOf('>', picker.indexOf('<label')))

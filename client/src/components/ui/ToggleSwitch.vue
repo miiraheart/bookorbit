@@ -1,5 +1,13 @@
 <script setup lang="ts">
-const props = defineProps<{ modelValue: boolean; disabled?: boolean }>()
+const props = defineProps<{
+  modelValue: boolean
+  disabled?: boolean
+  /**
+   * Takes taps in a 44 px square around the switch. Only where nothing is drawn within 12 px above or
+   * below it: closer, the square takes taps meant for that control.
+   */
+  tapTarget?: boolean
+}>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
 function handleToggle() {
@@ -12,7 +20,8 @@ function handleToggle() {
     type="button"
     role="switch"
     :aria-checked="modelValue"
-    class="hit-target inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0 focus:outline-hidden focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+    class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0 focus:outline-hidden focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+    :class="{ 'hit-target': tapTarget }"
     :disabled="disabled"
     @click="handleToggle"
   >
