@@ -7524,10 +7524,6 @@
           "colSource": "Πηγή",
           "colFormatMobile": "Fmt",
           "colFormat": "Μορφή",
-          "cancelDelete": "Ακύρωση διαγραφής",
-          "cancelDeleteAria": "Ακύρωση διαγραφής συνεδρίας",
-          "confirmDeleteTitle": "Κάντε κλικ ξανά για επιβεβαίωση διαγραφής",
-          "confirmDeleteAria": "Επιβεβαίωση διαγραφής συνεδρίας",
           "deleteAria": "Διαγραφή συνεδρίας",
           "loadMore": "Φόρτωση περισσότερων",
           "showing": "Προβολή {shown} του {total} sessions"

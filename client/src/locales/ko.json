@@ -6741,10 +6741,6 @@
           "colSource": "소스",
           "colFormatMobile": "포맷",
           "colFormat": "포맷",
-          "cancelDelete": "삭제 취소",
-          "cancelDeleteAria": "기록 삭제 취소",
-          "confirmDeleteTitle": "삭제하려면 다시 한 번 클릭하세요",
-          "confirmDeleteAria": "기록 삭제 확인",
           "deleteAria": "기록 삭제",
           "loadMore": "더 불러오기",
           "showing": "총 {total}개 기록 중 {shown}개 표시됨"

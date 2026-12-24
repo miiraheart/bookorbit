@@ -16,6 +16,7 @@ vi.mock('vue-sonner', () => ({ toast: mocks.toast }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => false }) }))
 
 import { i18n } from '@/i18n'
+import SessionDeleteDialog from '../../reading-log/SessionDeleteDialog.vue'
 import ReadingLogLedger from '../../reading-log/ReadingLogLedger.vue'
 import ReadingLogTab from '../ReadingLogTab.vue'
 
@@ -124,5 +125,65 @@ describe('ReadingLogTab continue from a session', () => {
     expect(wrapper.emitted('refetch')).toBeUndefined()
     expect(mocks.toast.error).toHaveBeenCalledOnce()
     expect(wrapper.findComponent(ReadingLogLedger).props('continuingId')).toBeNull()
+  })
+})
+
+describe('ReadingLogTab delete a session', () => {
+  const HOLDS = { holdsPosition: true, previous: { sessionId: 1289, endProgress: 63.46, endedAt: '2026-12-22T21:00:00.000Z' } }
+
+  function plainDeletes() {
+    return mocks.api.mock.calls.filter(([, init]) => init?.method === 'DELETE')
+  }
+
+  async function askToDelete(sessionId: number) {
+    const wrapper = await mountTab()
+    await wrapper.find(`button[data-session-id="${sessionId}"]`).trigger('click')
+    await flushPromises()
+    return { wrapper, dialog: wrapper.findComponent(SessionDeleteDialog) }
+  }
+
+  it('asks first, then deletes the phone session at 30 and brings the book back to 63.46', async () => {
+    routeApi({ '/sessions/1290/deletion': () => respond(HOLDS), '/sessions/1290/delete-and-restore': () => respond(MOVED) })
+    const { wrapper, dialog } = await askToDelete(1290)
+    expect(dialog.props()).toMatchObject({ open: true, preview: HOLDS, previewFailed: false })
+    expect(plainDeletes()).toHaveLength(0)
+
+    dialog.vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(mocks.api).toHaveBeenCalledWith('/api/v1/books/6672/sessions/1290/delete-and-restore', { method: 'POST' })
+    expect(plainDeletes()).toHaveLength(0)
+    expect(mocks.toast.success).toHaveBeenCalledWith(expect.stringContaining('63.5%'))
+    expect(wrapper.emitted('refetch')).toHaveLength(1)
+    expect(dialog.props('open')).toBe(false)
+  })
+
+  it('only deletes the session when the reader keeps the position', async () => {
+    routeApi({ '/sessions/1290/deletion': () => respond(HOLDS) })
+    const { wrapper, dialog } = await askToDelete(1290)
+
+    dialog.vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(plainDeletes()).toEqual([['/api/v1/books/6672/sessions/1290', { method: 'DELETE' }]])
+    expect(wrapper.emitted('refetch')).toBeUndefined()
+  })
+
+  it('says the session is still there when the restore is refused', async () => {
+    routeApi({ '/sessions/1290/deletion': () => respond(HOLDS), '/sessions/1290/delete-and-restore': () => respond({}, 409) })
+    const { wrapper, dialog } = await askToDelete(1290)
+
+    dialog.vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(mocks.toast.error).toHaveBeenCalledOnce()
+    expect(wrapper.find('button[data-session-id="1290"]').exists()).toBe(true)
+  })
+
+  it('tells the dialog when the check failed', async () => {
+    routeApi({ '/sessions/1290/deletion': () => respond({}, 500) })
+    const { dialog } = await askToDelete(1290)
+
+    expect(dialog.props()).toMatchObject({ open: true, preview: null, previewFailed: true })
   })
 })

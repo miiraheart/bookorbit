@@ -4,7 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Ellipsis, RotateCcw } from '@lucide/vue'
-import { formatOfKey, Permission, type BookDetail, type ReadingPositionHalf, type UserBookStatus } from '@bookorbit/types'
+import {
+  formatOfKey,
+  Permission,
+  type BookDetail,
+  type ReadingPositionHalf,
+  type SessionDeletionPreview,
+  type UserBookStatus,
+} from '@bookorbit/types'
 import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useDeferredLoading } from '@/composables/useDeferredLoading'
@@ -19,6 +26,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import ReadingLogVitals from '../reading-log/ReadingLogVitals.vue'
 import ReadingLogLedger from '../reading-log/ReadingLogLedger.vue'
 import ReadingLogAttempts from '../reading-log/ReadingLogAttempts.vue'
+import SessionDeleteDialog from '../reading-log/SessionDeleteDialog.vue'
 import ReadingLogRecords from '../reading-log/ReadingLogRecords.vue'
 import ReadingLogBand from '../reading-log/ReadingLogBand.vue'
 import ReadingLogEmptyStage from '../reading-log/ReadingLogEmptyStage.vue'
@@ -58,7 +66,7 @@ const {
   setFilters,
 } = useBookReadingLog(bookIdRef)
 
-const { continuingId, continueFrom } = useSessionPosition(bookIdRef)
+const { continuingId, continueFrom, previewDeletion, deleteAndRestore } = useSessionPosition(bookIdRef)
 
 const {
   attempts,
@@ -223,6 +231,12 @@ function halfNames(halves: ReadingPositionHalf[]): string {
   return halves.map((half) => t(`book.detail.readingLog.position.halves.${half}`)).join(', ')
 }
 
+function showMoved(left: ReadingPositionHalf[]) {
+  if (left.length > 0) toast.warning(t('book.detail.readingLog.position.halvesLeft', { halves: halfNames(left) }))
+  void vitalsRef.value?.reloadProgress()
+  emit('refetch')
+}
+
 async function handleContinueSession(sessionId: number) {
   const bookId = props.book.id
   const moved = await continueFrom(sessionId)
@@ -231,15 +245,53 @@ async function handleContinueSession(sessionId: number) {
     toast.error(t('book.detail.readingLog.position.continueFailed'))
     return
   }
-  if (moved.left.length > 0) toast.warning(t('book.detail.readingLog.position.halvesLeft', { halves: halfNames(moved.left) }))
-  void vitalsRef.value?.reloadProgress()
-  emit('refetch')
+  showMoved(moved.left)
   await router.push({ name: 'reader', params: { bookId, fileId: moved.fileId }, query: { format: moved.format } })
 }
 
+const deletingId = ref<number | null>(null)
+const deletionPreview = ref<SessionDeletionPreview | null>(null)
+const deletionPreviewFailed = ref(false)
+const deletionBusy = ref(false)
+
 async function handleDeleteSession(sessionId: number) {
-  await deleteSession(sessionId)
+  deletingId.value = sessionId
+  deletionPreview.value = null
+  deletionPreviewFailed.value = false
+  const preview = await previewDeletion(sessionId)
+  if (deletingId.value !== sessionId) return
+  deletionPreview.value = preview
+  deletionPreviewFailed.value = preview === null
 }
+
+function handleCloseDeleteSession() {
+  deletingId.value = null
+}
+
+async function handleConfirmDeleteSession(restorePrevious: boolean) {
+  const sessionId = deletingId.value
+  if (sessionId === null || deletionBusy.value) return
+  deletionBusy.value = true
+  try {
+    if (!restorePrevious) {
+      await deleteSession(sessionId)
+      return
+    }
+    const restored = await deleteAndRestore(sessionId)
+    if (!restored) {
+      toast.error(t('book.detail.readingLog.deleteSession.restoreFailed'))
+      return
+    }
+    toast.success(t('book.detail.readingLog.deleteSession.restored', { progress: restored.percentage.toFixed(1) }))
+    showMoved(restored.left)
+    await reload({ silent: true })
+  } finally {
+    deletionBusy.value = false
+    deletingId.value = null
+  }
+}
+
+watch(bookIdRef, handleCloseDeleteSession)
 
 function handleVitalsSaved(readStatus: UserBookStatus) {
   emit('saved', { ...props.book, readStatus })
@@ -475,6 +527,15 @@ const quickFilters = computed<{ label: string; value: QuickFilter }[]>(() => [
       :error="addError"
       @close="handleCloseAddSession"
       @submit="handleAddSessionSubmit"
+    />
+
+    <SessionDeleteDialog
+      :open="deletingId !== null"
+      :busy="deletionBusy"
+      :preview="deletionPreview"
+      :preview-failed="deletionPreviewFailed"
+      @close="handleCloseDeleteSession"
+      @confirm="handleConfirmDeleteSession"
     />
 
     <ResetReadingStateDialog

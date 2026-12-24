@@ -10097,10 +10097,6 @@
           "colSource": "Source",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Cancel delete",
-          "cancelDeleteAria": "Cancel delete session",
-          "confirmDeleteTitle": "Click again to confirm delete",
-          "confirmDeleteAria": "Confirm delete session",
           "deleteAria": "Delete session",
           "loadMore": "Load more",
           "showing": "Showing {shown} of {total} sessions"
@@ -10113,6 +10109,22 @@
             "narration": "the read-along narration",
             "audio": "the audiobook"
           }
+        },
+        "deleteSession": {
+          "title": "Delete this session?",
+          "confirm": "Delete session",
+          "checking": "Checking where the book's position comes from...",
+          "unknown": "It could not be checked whether the book's position comes from this session. If you delete it, the position stays where it is.",
+          "stays": "The book's position does not come from this session. It stays where it is.",
+          "holds": "The book's position comes from this session.",
+          "holdsAlone": "The book's position comes from this session, and there is no earlier one to go back to. It stays where it is.",
+          "legend": "Where should the book open next?",
+          "restore": "Go back to the previous session",
+          "restoreHint": "{progress}%, reached on {date}",
+          "stay": "Keep the current position",
+          "stayHint": "Only the session is deleted.",
+          "restored": "Session deleted. The book is back at {progress}%.",
+          "restoreFailed": "The session was not deleted and the position has not changed. Try again."
         }
       },
       "richDescription": {

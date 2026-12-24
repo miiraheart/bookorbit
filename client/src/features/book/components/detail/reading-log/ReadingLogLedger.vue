@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, Play, RotateCcw, Trash2, X } from '@lucide/vue'
+import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, Play, RotateCcw, Trash2 } from '@lucide/vue'
 import type { BookReadingSession, ReadingAttempt, ReadingSessionSourceBucket } from '@bookorbit/types'
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
@@ -63,15 +63,6 @@ const BUCKET_TOKEN: Record<ReadingSessionSourceBucket, string> = {
 /** Gaps of a day or two are the normal rhythm of reading a book; only a real stall is a fact. */
 const MIN_GAP_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
-
-const confirmDeleteId = ref<number | null>(null)
-
-watch(
-  () => props.sessions,
-  () => {
-    confirmDeleteId.value = null
-  },
-)
 
 function localDayKey(iso: string): string {
   const value = new Date(iso)
@@ -235,19 +226,12 @@ function columnFor(key: string) {
 function handleSortClick(event: MouseEvent) {
   const column = (event.currentTarget as HTMLElement).dataset.sortColumn
   if (!column) return
-  confirmDeleteId.value = null
   emit('sortChange', column, props.sortBy === column && props.sortDir === 'asc' ? 'desc' : 'asc')
 }
 
 function handleDeleteSessionClick(event: MouseEvent) {
   const sessionId = Number((event.currentTarget as HTMLElement).dataset.sessionId)
-  if (!Number.isInteger(sessionId)) return
-  if (confirmDeleteId.value === sessionId) {
-    emit('deleteSession', sessionId)
-    confirmDeleteId.value = null
-    return
-  }
-  confirmDeleteId.value = sessionId
+  if (Number.isInteger(sessionId)) emit('deleteSession', sessionId)
 }
 
 function handleContinueClick(event: MouseEvent) {
@@ -263,12 +247,7 @@ function continueLabel(session: BookReadingSession): string {
   })
 }
 
-function clearConfirmDelete() {
-  confirmDeleteId.value = null
-}
-
 function handleLoadMore() {
-  confirmDeleteId.value = null
   emit('loadMore')
 }
 </script>
@@ -471,28 +450,10 @@ function handleLoadMore() {
             <span v-else class="hidden @[48rem]/ledger:block" />
             <span class="flex items-center justify-end">
               <button
-                v-if="confirmDeleteId === row.session.id"
-                class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                :title="t('book.detail.readingLog.table.cancelDelete')"
-                :aria-label="t('book.detail.readingLog.table.cancelDeleteAria')"
-                @click="clearConfirmDelete"
-              >
-                <X :size="12" />
-              </button>
-              <button
                 :data-session-id="row.session.id"
-                class="inline-flex size-5 items-center justify-center rounded-xs transition-colors"
-                :class="
-                  confirmDeleteId === row.session.id
-                    ? 'bg-destructive/15 text-destructive ring-1 ring-destructive/40'
-                    : 'text-muted-foreground hover:bg-muted hover:text-destructive'
-                "
-                :title="confirmDeleteId === row.session.id ? t('book.detail.readingLog.table.confirmDeleteTitle') : t('common.delete')"
-                :aria-label="
-                  confirmDeleteId === row.session.id
-                    ? t('book.detail.readingLog.table.confirmDeleteAria')
-                    : t('book.detail.readingLog.table.deleteAria')
-                "
+                class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                :title="t('common.delete')"
+                :aria-label="t('book.detail.readingLog.table.deleteAria')"
                 @click="handleDeleteSessionClick"
               >
                 <Trash2 :size="12" />

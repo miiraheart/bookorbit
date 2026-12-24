@@ -4123,10 +4123,6 @@
           "colSource": "Zdroj",
           "colFormatMobile": "Fmt",
           "colFormat": "Formát",
-          "cancelDelete": "Zrušit smazání",
-          "cancelDeleteAria": "Zrušit smazání relace",
-          "confirmDeleteTitle": "Klikněte znovu pro potvrzení smazání",
-          "confirmDeleteAria": "Potvrdit odstranění relace",
           "deleteAria": "Odstranit relaci",
           "loadMore": "Načíst více",
           "showing": "Zobrazení {shown} relací {total}"

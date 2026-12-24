@@ -7521,10 +7521,6 @@
           "colSource": "ソース",
           "colFormatMobile": "Fmt",
           "colFormat": "書式",
-          "cancelDelete": "削除をキャンセル",
-          "cancelDeleteAria": "セッションの削除をキャンセル",
-          "confirmDeleteTitle": "削除を確認するにはもう一度クリックしてください",
-          "confirmDeleteAria": "セッションの削除を確認",
           "deleteAria": "セッションを削除",
           "loadMore": "さらに読み込む",
           "showing": "{shown} セッションの {total} を表示"

@@ -9807,10 +9807,6 @@
           "colSource": "Fonte",
           "colFormatMobile": "Fmt",
           "colFormat": "Formato",
-          "cancelDelete": "Cancelar exclusão",
-          "cancelDeleteAria": "Cancelar exclusão de sessão",
-          "confirmDeleteTitle": "Clique novamente para confirmar exclusão",
-          "confirmDeleteAria": "Confirmar exclusão de sessão",
           "deleteAria": "Excluir sessão",
           "loadMore": "Carregar mais",
           "showing": "Exibindo {shown} de {total} sessões"

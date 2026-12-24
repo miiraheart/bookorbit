@@ -9776,10 +9776,6 @@
           "colSource": "Källa",
           "colFormatMobile": "Fmt",
           "colFormat": "Formatera",
-          "cancelDelete": "Avbryt ta bort",
-          "cancelDeleteAria": "Avbryt ta bort sessionen",
-          "confirmDeleteTitle": "Klicka igen för att bekräfta ta bort",
-          "confirmDeleteAria": "Bekräfta borttagning av sessionen",
           "deleteAria": "Ta bort session",
           "loadMore": "Ladda mer",
           "showing": "Visar {shown} av {total} sessioner"

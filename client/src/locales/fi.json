@@ -7522,10 +7522,6 @@
           "colSource": "Lähde",
           "colFormatMobile": "Fmt",
           "colFormat": "Muoto",
-          "cancelDelete": "Peruuta poisto",
-          "cancelDeleteAria": "Peruuta poistaminen istunto",
-          "confirmDeleteTitle": "Klikkaa uudelleen vahvistaaksesi poisto",
-          "confirmDeleteAria": "Vahvista istunnon poistaminen",
           "deleteAria": "Poista istunto",
           "loadMore": "Lataa lisää",
           "showing": "Näytetään {shown} jostakin {total} istunnot"

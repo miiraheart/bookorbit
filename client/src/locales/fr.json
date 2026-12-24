@@ -9845,10 +9845,6 @@
           "colSource": "Source",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Annuler la suppression",
-          "cancelDeleteAria": "Annuler la suppression de la session",
-          "confirmDeleteTitle": "Cliquez à nouveau pour confirmer la suppression",
-          "confirmDeleteAria": "Confirmer la suppression de la session",
           "deleteAria": "Supprimer la séance",
           "loadMore": "Charger plus",
           "showing": "Affichage de {shown} sessions sur {total}"
@@ -9861,6 +9857,22 @@
             "narration": "la narration synchronisée",
             "audio": "le livre audio"
           }
+        },
+        "deleteSession": {
+          "title": "Supprimer cette séance ?",
+          "confirm": "Supprimer la séance",
+          "checking": "Vérification de l'origine de la position du livre...",
+          "unknown": "Impossible de vérifier si la position du livre vient de cette séance. Si vous la supprimez, la position reste où elle est.",
+          "stays": "La position du livre ne vient pas de cette séance. Elle reste où elle est.",
+          "holds": "La position du livre vient de cette séance.",
+          "holdsAlone": "La position du livre vient de cette séance et il n'y en a pas de plus ancienne à reprendre. Elle reste où elle est.",
+          "legend": "Où le livre doit-il s'ouvrir ensuite ?",
+          "restore": "Revenir à la séance précédente",
+          "restoreHint": "{progress} %, atteint le {date}",
+          "stay": "Garder la position actuelle",
+          "stayHint": "Seule la séance est supprimée.",
+          "restored": "Séance supprimée. Le livre est revenu à {progress} %.",
+          "restoreFailed": "La séance n'a pas été supprimée et la position n'a pas changé. Réessayez."
         }
       },
       "richDescription": {

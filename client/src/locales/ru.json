@@ -9646,10 +9646,6 @@
           "colSource": "Источник",
           "colFormatMobile": "Формат",
           "colFormat": "Формат",
-          "cancelDelete": "Отменить удаление",
-          "cancelDeleteAria": "Отменить удаление сеанса",
-          "confirmDeleteTitle": "Нажмите снова, чтобы подтвердить удаление",
-          "confirmDeleteAria": "Подтвердите удаление сеанса",
           "deleteAria": "Удалить сессию",
           "loadMore": "Загрузить еще",
           "showing": "Показано {shown} из {total} сеансов"

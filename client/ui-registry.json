@@ -271,6 +271,7 @@
     "src/features/book/components/detail/reading-log/ReadingLogSourceSplit.vue",
     "src/features/book/components/detail/reading-log/ReadingLogTraceChart.vue",
     "src/features/book/components/detail/reading-log/ReadingLogVitals.vue",
+    "src/features/book/components/detail/reading-log/SessionDeleteDialog.vue",
     "src/features/book/components/detail/tabs/AddBookFileModal.vue",
     "src/features/book/components/detail/tabs/AddSessionDialog.vue",
     "src/features/book/components/detail/tabs/ChaptersTab.vue",

@@ -9644,10 +9644,6 @@
           "colSource": "Джерело",
           "colFormatMobile": "Фмт",
           "colFormat": "Форматувати",
-          "cancelDelete": "Скасувати видалення",
-          "cancelDeleteAria": "Скасувати сесію",
-          "confirmDeleteTitle": "Натисніть ще раз, щоб підтвердити видалення",
-          "confirmDeleteAria": "Підтвердьте видалення сесії",
           "deleteAria": "Видалити сесію",
           "loadMore": "Завантажити ще",
           "showing": "Показані {shown} з {total} сеансів"

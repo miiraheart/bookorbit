@@ -151,14 +151,10 @@ describe('ReadingLogLedger', () => {
     expect(wrapper.emitted('sortChange')?.[0]).toEqual(['durationSeconds', 'asc'])
   })
 
-  it('requires a second click before deleting a session', async () => {
+  it('asks to delete a session and leaves the confirmation to the tab', async () => {
     const wrapper = mountLedger()
-    const deleteButton = wrapper.find('button[data-session-id="1"]')
-    await deleteButton.trigger('click')
-    expect(wrapper.emitted('deleteSession')).toBeFalsy()
-
     await wrapper.find('button[data-session-id="1"]').trigger('click')
-    expect(wrapper.emitted('deleteSession')?.[0]).toEqual([1])
+    expect(wrapper.emitted('deleteSession')).toEqual([[1]])
   })
 
   it('offers to continue from every session that ended somewhere, in the text or in the audiobook', async () => {
