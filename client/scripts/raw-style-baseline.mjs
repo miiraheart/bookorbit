@@ -1,6 +1,8 @@
 // Writes raw-style-baseline.json: per source file, each raw colour and one-off spacing or radius it has today and
 // how often (raw-styles.mjs says what counts). validate-styles.mjs then lets each only become rarer.
-//   node ./scripts/raw-style-baseline.mjs   (a change of its own: the baseline only shrinks)
+//   node ./scripts/raw-style-baseline.mjs
+// Run it after lowering a count. An entry it adds excuses a new raw value: a commit of the change then says why on a
+// line `Ratchet: <reason>`, and a count it raises is a change of its own.
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
