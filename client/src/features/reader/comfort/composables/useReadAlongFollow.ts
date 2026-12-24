@@ -42,6 +42,10 @@ const SCROLL_INPUTS = ['wheel', 'touchmove'] as const
 const SMOOTH_SCROLL_MS = 1200
 const INSTANT_SCROLL_MS = 150
 const SCROLL_TOLERANCE_PX = 2
+/** Longer than foliate's 250 ms wait before it reports a settled scroll, so a drag is judged first. */
+const LET_GO_SETTLE_MS = 300
+/** A hold whose release never arrived (the pointer left the window) ends on its own. */
+const HOLD_MAX_MS = 10_000
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -53,7 +57,11 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
-  const grabbed = new WeakSet<object>()
+  let held = false
+  let settling: ReturnType<typeof setTimeout> | null = null
+  let holdLimit: ReturnType<typeof setTimeout> | null = null
+  let hostListeners: AbortController | null = null
+  let holdListeners: AbortController | null = null
   const listened = new WeakSet<EventTarget>()
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
@@ -102,7 +110,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     follow(el, navigated) {
       // Null means the narrated item is in a chapter not laid out here: the old element is stale.
       lastSentence = el
-      if (!el || paused.value || !options.active()) return
+      if (!el || paused.value || !options.active() || held || settling) return
       if (navigated || needsCentre(el)) centre(el, !navigated)
     },
   }
@@ -143,24 +151,62 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   }
 
   /**
-   * A press on the view itself, not inside a chapter document, is the reader taking hold of the scroll
-   * area (its scrollbar sits in foliate's closed shadow root, so only the host sees the press). From
-   * then on, positions on the way of a centring are no longer the follower's.
+   * A press on the view itself, not inside a chapter document, may be the reader taking hold of the
+   * scroll area (its scrollbar sits in foliate's closed shadow root, so only the host sees the press),
+   * or a tap in a margin. From then on only the centring's target counts as the follower's: a drag
+   * stops the centring on the way, a tap lets it reach its target. While the press lasts, and until a
+   * drag had time to settle, no new centring moves the view under the reader's hand.
    */
-  function handleGrab() {
-    ownScroll = null
+  function handleGrab(event: Event) {
+    if ((event as MouseEvent).button > 0) return
+    if (ownScroll) ownScroll.until = 0
+    if (held) return
+    held = true
+    holdListeners = new AbortController()
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(type, handleLetGo, { capture: true, signal: holdListeners.signal })
+    }
+    holdLimit = setTimeout(handleLetGo, HOLD_MAX_MS)
+  }
+
+  function endHold() {
+    held = false
+    holdListeners?.abort()
+    holdListeners = null
+    if (holdLimit) clearTimeout(holdLimit)
+    holdLimit = null
+  }
+
+  function handleLetGo() {
+    endHold()
+    if (settling) clearTimeout(settling)
+    settling = setTimeout(handleSettled, LET_GO_SETTLE_MS)
+  }
+
+  /** The sentence narrated during the press is centred once a drag would have paused following. */
+  function handleSettled() {
+    settling = null
+    if (!paused.value && options.active() && lastSentence?.isConnected && needsCentre(lastSentence)) centre(lastSentence, true)
+  }
+
+  function forgetHold() {
+    endHold()
+    if (settling) clearTimeout(settling)
+    settling = null
   }
 
   function install(next: FollowView | null) {
     if (view && view !== next) view.mediaOverlayFollower = null
+    hostListeners?.abort()
+    hostListeners = null
+    forgetHold()
     view = next
     if (!next) return
     next.mediaOverlayFollower = follower
-    listen(next as unknown as EventTarget)
-    if (!grabbed.has(next)) {
-      grabbed.add(next)
-      ;(next as unknown as EventTarget).addEventListener('pointerdown', handleGrab, { passive: true })
-    }
+    const host = next as unknown as EventTarget
+    listen(host)
+    hostListeners = new AbortController()
+    host.addEventListener('pointerdown', handleGrab, { signal: hostListeners.signal })
   }
 
   async function resume() {
@@ -191,6 +237,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   }
 
   function reset() {
+    forgetHold()
     paused.value = false
     lastSentence = null
     centred = null
