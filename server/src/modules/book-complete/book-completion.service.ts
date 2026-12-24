@@ -250,11 +250,11 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
-    // One book can hold two plain EPUBs after a merge, and either may be the one its read-along was made from.
-    const jobEpub = ebookBookId === audiobookBookId ? null : epubFileId;
+    // After a merge one book can hold two plain EPUBs, and a job deleted with the merged-away book no longer says which one it read.
+    const madeFrom = ebookBookId === audiobookBookId ? null : epubFileId;
     const latest =
-      audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, jobEpub) : null;
-    const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
+      audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, madeFrom) : null;
+    const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, madeFrom) : false;
     const job = latest ?? (await this.recordedJob(row, readAlongMade));
     return {
       ebookBookId: row.ebookBookId,

@@ -295,6 +295,17 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)).toMatchObject({ state: 'failed', readAlongJobId: 'job-4' });
   });
 
+  it('is ready when a merged book holds a finished read-along whose job went with the merged-away book', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true });
+    repository.findLatestJob.mockReturnValue(null);
+    repository.findJobStatuses.mockReturnValue(new Map());
+    builds.hasReadAlongFrom.mockImplementation(((_book: number, epubFileId: number | null) => epubFileId === null) as never);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-gone' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'ready' });
+  });
+
   it('takes a read-along made by hand from either EPUB of a merged book', async () => {
     const { service, repository, rows } = setup({ requests: available, linked: true });
     repository.findLatestJob.mockImplementation(((_book: number, _since: Date, epubFileId: number | null) =>

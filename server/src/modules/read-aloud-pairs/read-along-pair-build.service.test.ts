@@ -55,4 +55,9 @@ describe('ReadAlongPairBuildService', () => {
     await expect(service.hasReadAlongFrom(20, 9001)).resolves.toBe(true);
     await expect(service.hasReadAlongFrom(20, 9002)).resolves.toBe(false);
   });
+
+  it('counts any read-along of the book when no EPUB is named', async () => {
+    const { service } = setup({});
+    await expect(service.hasReadAlongFrom(20, null)).resolves.toBe(true);
+  });
 });
