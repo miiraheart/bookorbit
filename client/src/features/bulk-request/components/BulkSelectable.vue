@@ -18,7 +18,7 @@ function handleToggle() {
 
 <template>
   <div class="relative min-w-0">
-    <slot />
+    <div class="h-full min-w-0" :inert="selecting || undefined" data-testid="bulk-selectable-content"><slot /></div>
     <button
       v-if="selecting"
       type="button"
