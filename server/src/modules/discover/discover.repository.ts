@@ -159,7 +159,7 @@ export class DiscoverRepository {
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
               // The first ISBN stays: requests and copies are found by it, and another store's feed may list another edition's.
-              frIsbn13: sql`coalesce(${discoverItems.frIsbn13}, excluded.fr_isbn13)`,
+              frIsbn13: sql`coalesce(excluded.fr_isbn13, ${discoverItems.frIsbn13})`,
               updatedAt: now,
             },
           })
