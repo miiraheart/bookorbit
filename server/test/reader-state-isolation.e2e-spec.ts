@@ -608,7 +608,7 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
         url: `/api/v1/reader/preferences/${sharedEpub.bookFileId}`,
         headers: authHeader(outsider.accessToken),
       });
-      expect(preferenceResponse.statusCode).toBe(403);
+      expect(preferenceResponse.statusCode).toBe(404);
 
       const progressResponse = await ctx.app.inject({
         method: 'POST',
@@ -619,7 +619,7 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
           percentage: 12,
         },
       });
-      expect(progressResponse.statusCode).toBe(403);
+      expect(progressResponse.statusCode).toBe(404);
 
       const sessionResponse = await ctx.app.inject({
         method: 'POST',
@@ -634,7 +634,7 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
           endProgress: 10,
         },
       });
-      expect(sessionResponse.statusCode).toBe(403);
+      expect(sessionResponse.statusCode).toBe(404);
 
       const audioProgressResponse = await ctx.app.inject({
         method: 'PUT',
