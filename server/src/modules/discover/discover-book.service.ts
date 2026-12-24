@@ -166,14 +166,10 @@ export class DiscoverBookService {
    */
   async details(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetails> {
     const item = await this.storedItem(user, goodreadsId);
-    let running = this.lookups.get(goodreadsId);
-    let stale: MetadataCandidate | null = null;
-    if (!running) {
-      const kept = await this.kept(goodreadsId);
-      if (kept.fresh) return { candidate: kept.candidate, detailStatus: 'cached' };
-      stale = kept.candidate;
-      running = this.lookups.get(goodreadsId);
-    }
+    const underway = this.lookups.get(goodreadsId);
+    const { candidate: stale, fresh } = await this.kept(goodreadsId);
+    if (fresh) return { candidate: stale, detailStatus: 'cached' };
+    let running = underway ?? this.lookups.get(goodreadsId);
     if (!running) {
       const now = this.clock.now();
       if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now)) return this.orFallback(user, item, stale, 'unavailable', french);
