@@ -135,8 +135,14 @@ function blockRangesOf(doc: Document): Range[] {
   return ranges
 }
 
+// A phone held upright shows one page of a spread: the other frame is laid out but not displayed.
+function displayed(doc: Document): boolean {
+  const frame = doc.defaultView?.frameElement as HTMLElement | null | undefined
+  return frame?.parentElement?.style.display !== 'none'
+}
+
 function shownDocument(predicate: (content: FoliateContent) => boolean): Document | null {
-  return rendererRef?.getContents?.()?.find((content) => content.doc && predicate(content))?.doc ?? null
+  return rendererRef?.getContents?.()?.find((content) => content.doc && displayed(content.doc) && predicate(content))?.doc ?? null
 }
 
 function getContentForRange(range: Range): FoliateContent | null {
@@ -273,7 +279,9 @@ export function useFoliateTts() {
   }
 
   function showResumeHighlightFromBlock(chapterIndex: number, blockIndex: number, currentChapterIndex: number): boolean {
-    if (chapterIndex !== currentChapterIndex) return false
+    const laidOut = rendererRef?.getContents?.()?.some((content) => content.index === chapterIndex) ?? false
+    const onScreen = laidOut ? followSection(chapterIndex) : chapterIndex === currentChapterIndex
+    if (!onScreen) return false
     return highlightBlock(Math.max(0, blockIndex), false)
   }
 
@@ -284,7 +292,7 @@ export function useFoliateTts() {
     const anchor = resolved?.anchor
     if (typeof index !== 'number' || typeof anchor !== 'function') return false
     const content = rendererRef?.getContents?.()?.find((x) => x.index === index)
-    if (!content?.doc || content.doc !== chapterDoc) return false
+    if (!content?.doc || !followSection(index)) return false
     try {
       const range = anchor(content.doc)
       const blockIndex = getBlockIndexForRange(range)

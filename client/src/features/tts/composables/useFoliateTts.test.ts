@@ -85,7 +85,7 @@ async function setupSpread() {
   composable.setFoliateSource(left, view as unknown as HTMLElement)
   composable.setFoliateSource(right, view as unknown as HTMLElement)
   await vi.waitFor(() => expect(composable.foliateReady.value).toBe(true))
-  return { composable, left, right, leftOverlayer, rightOverlayer }
+  return { composable, left, right, leftOverlayer, rightOverlayer, view }
 }
 
 describe('a fixed layout spread', () => {
@@ -113,6 +113,37 @@ describe('a fixed layout spread', () => {
     expect(rightOverlayer.add).toHaveBeenCalledTimes(1)
 
     expect(composable.followSection(8)).toBe(false)
+  })
+
+  it('counts only the page a phone held upright displays', async () => {
+    const { composable, left, rightOverlayer } = await setupSpread()
+    Object.defineProperty(left, 'defaultView', { value: { frameElement: { parentElement: { style: { display: 'none' } } } } })
+
+    expect(composable.showsSection(6)).toBe(false)
+    expect(composable.followSection(6)).toBe(false)
+    expect(composable.getBlockIndexForRange(rangeInParagraph(left, 1))).toBe(-1)
+    expect(composable.showsSection(7)).toBe(true)
+    expect(composable.showResumeHighlightFromBlock(6, 1, 6)).toBe(false)
+    expect(rightOverlayer.add).not.toHaveBeenCalled()
+  })
+
+  it('marks a saved read aloud position on the page it belongs to', async () => {
+    const { composable, leftOverlayer, rightOverlayer } = await setupSpread()
+
+    expect(composable.showResumeHighlightFromBlock(6, 1, 6)).toBe(true)
+    expect((leftOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Left two.')
+    expect(rightOverlayer.add).not.toHaveBeenCalled()
+
+    expect(composable.showResumeHighlightFromBlock(7, 2, 6)).toBe(true)
+    expect((rightOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Right three.')
+  })
+
+  it('marks a saved location on the left page, which is not the last one loaded', async () => {
+    const { composable, view, leftOverlayer } = await setupSpread()
+    view.resolveCFI.mockReturnValue({ index: 6, anchor: (doc: Document) => rangeInParagraph(doc, 1) } as never)
+
+    expect(composable.showResumeHighlightFromCfi('epubcfi(/6/14!/4/2)')).toBe(true)
+    expect((leftOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Left two.')
   })
 })
 
