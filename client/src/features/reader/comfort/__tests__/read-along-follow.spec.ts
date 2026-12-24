@@ -3,9 +3,9 @@ import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
 import { useReadAlongFollow, type FollowRenderer, type FollowView } from '../composables/useReadAlongFollow'
 import { comfortCss, firstBlockIn, LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
 
-function sentenceAt(top: number, height = 40): Element {
-  const el = document.createElement('span')
-  document.body.append(el)
+function sentenceAt(top: number, height = 40, doc = document): Element {
+  const el = doc.createElement('span')
+  doc.body.append(el)
   el.getBoundingClientRect = () => ({ top, height, bottom: top + height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) })
   return el
 }
@@ -132,9 +132,28 @@ describe('read-along following', () => {
     showOnly(renderer, next)
     follow.recentre()
     expect(scrollToOffset).not.toHaveBeenCalled()
+    reopenCurrent.mockResolvedValue(sentenceAt(8000, 40, next))
     await follow.resume()
     expect(reopenCurrent).toHaveBeenCalledTimes(1)
     expect(scrollToAnchor).not.toHaveBeenCalled()
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    expect(scrollToOffset).toHaveBeenLastCalledWith(8000 + 20 - 360, false)
+  })
+
+  it.each([
+    ['the reader scrolls away again', (follow: ReturnType<typeof setup>['follow']) => follow.handleUserScroll()],
+    ['narration stops', (follow: ReturnType<typeof setup>['follow']) => follow.reset()],
+  ])('moves nothing when %s while the narrated chapter is reopening', async (_, overtake) => {
+    const { follow, scrollToOffset, reopenCurrent } = setup()
+    let reopened!: (el: Element) => void
+    reopenCurrent.mockReturnValue(new Promise((resolve) => (reopened = resolve)))
+    follow.hold()
+    const resuming = follow.resume()
+    overtake(follow)
+    reopened(sentenceAt(7000))
+    await resuming
+    follow.recentre()
+    expect(scrollToOffset).not.toHaveBeenCalled()
   })
 
   it('jumps without animation after a chapter change, and when motion is reduced', () => {

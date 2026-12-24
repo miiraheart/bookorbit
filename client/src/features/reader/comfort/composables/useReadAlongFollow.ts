@@ -55,6 +55,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
+  let resumeRun = 0
   const listened = new WeakSet<EventTarget>()
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
@@ -163,9 +164,14 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   }
 
   async function resume() {
+    const run = ++resumeRun
     paused.value = false
     let el = shownSentence()
-    if (!el) el = await options.reopenCurrent()
+    if (!el) {
+      el = await options.reopenCurrent()
+      // While the chapter opened, the reader scrolled away again, or narration stopped or moved on.
+      if (run !== resumeRun || paused.value || !options.active()) return
+    }
     if (el) {
       lastSentence = el
       // A vertical chapter cannot be held at a height: the page shows the sentence instead.
@@ -193,6 +199,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   }
 
   function reset() {
+    resumeRun++
     paused.value = false
     lastSentence = null
     centred = null
