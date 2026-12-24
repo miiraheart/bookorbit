@@ -202,8 +202,11 @@ export class DiscoverFetcher {
       if (!location) return res;
       void res.body?.cancel().catch(() => undefined);
       const next = new URL(location, url);
-      if (!origin.hosts.includes(next.hostname)) throw new Error(`redirected off ${hostOf(origin)} to ${next.hostname}`);
+      if (!origin.hosts.includes(next.hostname) || next.protocol !== 'https:' || next.port !== '') {
+        throw new Error(`redirected off ${hostOf(origin)} to ${next.protocol}//${next.host}`);
+      }
       if (hop >= MAX_REDIRECTS) throw new Error(`too many redirects from ${hostOf(origin)}`);
+      this.sent += 1;
       url = next.href;
     }
   }

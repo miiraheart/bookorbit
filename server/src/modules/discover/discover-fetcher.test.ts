@@ -135,9 +135,26 @@ describe('DiscoverFetcher', () => {
 
   it('never sends anything to a host a redirect points off Goodreads', async () => {
     const { fetcher, urls } = setup([{ status: 302, headers: { location: 'https://www.goodreads.com.example.net/x' } }]);
-    await expect(fetcher.page('/x')).rejects.toThrow('redirected off www.goodreads.com to www.goodreads.com.example.net');
+    await expect(fetcher.page('/x')).rejects.toThrow('redirected off www.goodreads.com to https://www.goodreads.com.example.net');
     expect(urls).toEqual(['https://www.goodreads.com/x']);
     expect(fetcher.requests).toBe(1);
+  });
+
+  it('never follows a redirect to plain http or another port, even on Goodreads', async () => {
+    for (const location of ['http://www.goodreads.com/x', 'https://www.goodreads.com:8443/x']) {
+      const { fetcher, urls } = setup([{ status: 301, headers: { location } }]);
+      await expect(fetcher.page('/x')).rejects.toThrow(/redirected off www.goodreads.com/);
+      expect(urls).toHaveLength(1);
+    }
+  });
+
+  it('counts every hop it sends against the request cap', async () => {
+    const { fetcher } = setup([
+      { status: 301, headers: { location: '/y' } },
+      { status: 200, body: 'page' },
+    ]);
+    await fetcher.page('/x');
+    expect(fetcher.requests).toBe(2);
   });
 
   it('gives up after five redirects', async () => {
