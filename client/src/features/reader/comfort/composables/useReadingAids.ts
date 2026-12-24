@@ -88,14 +88,14 @@ function boxAround(rects: DOMRect[]): Box | null {
  * The parts in the same column as the first one. On a two page spread a sentence over the fold has a part
  * on each page shown, and one box around both would cover the text between them.
  */
-function inFirstColumn(rects: DOMRect[], block: Element | null, vertical: boolean): DOMRect[] {
+function inFirstColumn(rects: DOMRect[], block: Element | null, turnsDown: boolean): DOMRect[] {
   const first = rects[0]
   if (!first || !block) return rects
   const x = first.left + first.width / 2
   const y = first.top + first.height / 2
   const column = Array.from(block.getClientRects()).find((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
   if (!column) return rects
-  return rects.filter((r) => (vertical ? r.top < column.bottom && r.bottom > column.top : r.left < column.right && r.right > column.left))
+  return rects.filter((r) => (turnsDown ? r.top < column.bottom && r.bottom > column.top : r.left < column.right && r.right > column.left))
 }
 
 /**
@@ -115,15 +115,13 @@ const onPage = (r: DOMRect, page: Box, turnsDown: boolean) =>
 function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: Box } | null): Box | null {
   const doc = el.ownerDocument
   const rects = Array.from(el.getClientRects?.() ?? []).filter((r) => r.width > 0 && r.height > 0)
-  const block = focusBlockOf(el)
-  const vertical = isVertical(doc)
   if (page && page.doc === doc) {
     const turnsDown = pagesTurnDown(doc)
     return boxAround(
       inFirstColumn(
         rects.filter((r) => onPage(r, page.box, turnsDown)),
-        block,
-        vertical,
+        focusBlockOf(el),
+        turnsDown,
       ),
     )
   }
@@ -137,7 +135,7 @@ function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: B
       (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
       (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
   )
-  return boxAround(inFirstColumn(inHost, block, vertical)) ?? whole
+  return boxAround(inHost) ?? whole
 }
 
 function writingModeOf(doc: Document): string {

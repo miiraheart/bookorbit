@@ -475,6 +475,37 @@ describe('reading aids', () => {
         expect(band.width).toBeLessThan(100)
       })
 
+      it('stays in the column a sentence starts in over the fold of a spread, in sideways text', () => {
+        narrating = true
+        document.body.style.writingMode = 'sideways-rl'
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 440, 500))
+        rectsOf.set(sentence.firstChild!, rect(500, 20, 440, 500))
+        sentence.getClientRects = () => [rect(60, 100, 20, 420), rect(900, 20, 20, 200)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, 20, 440, 500), rect(500, 20, 440, 500)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(document.getElementById('a')!.firstChild!))
+        const band = reading.band.value!
+        expect(band.vertical).toBe(true)
+        expect(band.left + band.width / 2).toBe(20 + 70)
+        expect(band.width).toBeLessThan(100)
+      })
+
+      it('stands on the page shown before the first relocate, not on the line end in the margin of the page before, in right to left order', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        sentence.getClientRects = () => [rect(960, 540, 15, 20), rect(500, 0, 440, 20)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(960, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
+      })
+
       it('leaves out the part on the page beside the view in sideways text, whose pages turn across', () => {
         narrating = true
         document.body.style.writingMode = 'sideways-rl'
