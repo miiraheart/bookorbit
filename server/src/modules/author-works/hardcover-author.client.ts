@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { HardcoverPace } from '../../common/provider-pace/hardcover-pace';
 import { toBearerAuthorization } from '../../common/utils/bearer-token.utils';
 import { fetchWithThrottle } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
-import { PROVIDER_DELAYS_MS, PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
-import { buildRequestSignal, sanitizeLogError, sleep } from '../metadata-fetch/providers/provider-utils';
+import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
+import { buildRequestSignal, sanitizeLogError } from '../metadata-fetch/providers/provider-utils';
 
 const GRAPHQL_ENDPOINT = 'https://api.hardcover.app/v1/graphql';
 
@@ -116,21 +117,37 @@ function ownedBook(record: OwnedBookRecord, isbn13: string | null): HardcoverOwn
 @Injectable()
 export class HardcoverAuthorClient {
   private readonly logger = new Logger(HardcoverAuthorClient.name);
-  private nextAllowedTime = 0;
 
-  /** Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable. */
-  async authors(where: Record<string, unknown>, languages: string[], apiKey: string): Promise<HardcoverAuthorCandidate[] | null> {
-    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>('author-works', AUTHORS_QUERY, { where, langs: languages }, apiKey);
+  constructor(private readonly pace: HardcoverPace) {}
+
+  /**
+   * Author records matching a Hardcover filter, each with its works and their titles in `languages`. Null when the answer is unusable.
+   * Throws when `signal` aborts, so a page closed early never leaves an empty answer behind.
+   */
+  async authors(
+    where: Record<string, unknown>,
+    languages: string[],
+    apiKey: string,
+    signal?: AbortSignal,
+  ): Promise<HardcoverAuthorCandidate[] | null> {
+    const data = await this.post<{ authors?: HardcoverAuthorCandidate[] }>(
+      'author-works',
+      AUTHORS_QUERY,
+      { where, langs: languages },
+      apiKey,
+      signal,
+    );
     return Array.isArray(data?.authors) ? data.authors : null;
   }
 
   /** The Hardcover books behind owned ISBNs and slugs. Null when the answer is unusable. */
-  async ownedBooks(isbns: string[], slugs: string[], apiKey: string): Promise<HardcoverOwnedBook[] | null> {
+  async ownedBooks(isbns: string[], slugs: string[], apiKey: string, signal?: AbortSignal): Promise<HardcoverOwnedBook[] | null> {
     const data = await this.post<{ editions?: { isbn_13: string | null; book: OwnedBookRecord | null }[]; books?: OwnedBookRecord[] }>(
       'owned-books',
       OWNED_BOOKS_QUERY,
       { isbns, slugs },
       apiKey,
+      signal,
     );
     if (!Array.isArray(data?.editions) || !Array.isArray(data?.books)) return null;
     return [
@@ -139,23 +156,20 @@ export class HardcoverAuthorClient {
     ];
   }
 
-  private async throttle(): Promise<void> {
-    const now = Date.now();
-    const scheduled = Math.max(now, this.nextAllowedTime);
-    this.nextAllowedTime = scheduled + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT;
-    if (scheduled > now) await sleep(scheduled - now);
-  }
-
-  private async post<T>(op: string, query: string, variables: Record<string, unknown>, apiKey: string): Promise<T | null> {
-    await this.throttle();
+  private async post<T>(op: string, query: string, variables: Record<string, unknown>, apiKey: string, signal?: AbortSignal): Promise<T | null> {
     const startedAt = Date.now();
     try {
-      const res = await fetchWithThrottle(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
-        body: JSON.stringify({ query, variables }),
-        signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT),
-      });
+      const res = await this.pace.run(
+        () =>
+          fetchWithThrottle(GRAPHQL_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
+            body: JSON.stringify({ query, variables }),
+            signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT, signal),
+          }),
+        signal,
+      );
+      this.pace.observe(res.headers);
       if (!res.ok) {
         this.logger.warn(`[hardcover] [fail] op=${op} status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`);
         return null;
@@ -168,7 +182,7 @@ export class HardcoverAuthorClient {
       this.logger.log(`[hardcover] [end] op=${op} status=${res.status} durationMs=${Date.now() - startedAt}`);
       return body.data;
     } catch (err) {
-      if (err instanceof ProviderThrottleError) throw err;
+      if (err instanceof ProviderThrottleError || signal?.aborted) throw err;
       this.logger.warn(`[hardcover] [fail] op=${op} durationMs=${Date.now() - startedAt} message="${sanitizeLogError(err)}"`);
       return null;
     }
