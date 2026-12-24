@@ -46,7 +46,7 @@ export function useGoodreadsPage() {
   const shelvesState = useGoodreadsShelves(source, shelf, sort, search, (append) => {
     toast.error(gt(append ? 'loadMoreFailed' : 'refreshFailed'))
   })
-  const { overview, rows, loading, loadOverview, loadRows, patchRow } = shelvesState
+  const { overview, rows, loadOverview, loadRows, patchRow } = shelvesState
   const retrying = ref(false)
 
   const canRequest = computed(() => hasPermission('book_request_access'))
