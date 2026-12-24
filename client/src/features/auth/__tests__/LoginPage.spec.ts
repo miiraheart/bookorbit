@@ -166,6 +166,22 @@ describe('LoginPage messages', () => {
     expect(wrapper.find('[role="status"]').text()).toBe('Your sign-in has ended: each sign-in lasts 30 days. Sign in again to continue.')
   })
 
+  it('shows the reason when another tab records it after the page opened, and drops it on sign-in', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('each sign-in lasts')
+
+    localStorage.setItem('bookorbit:session-end', JSON.stringify({ code: SessionEndCode.MAX_AGE_REACHED, days: 30 }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bookorbit:session-end' }))
+    await flushPromises()
+    expect(wrapper.text()).toContain('each sign-in lasts 30 days')
+
+    localStorage.removeItem('bookorbit:session-end')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bookorbit:session-end' }))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('each sign-in lasts')
+  })
+
   it('says nothing about a lifetime when no sign-in ended that way', async () => {
     const wrapper = mountPage()
     await flushPromises()

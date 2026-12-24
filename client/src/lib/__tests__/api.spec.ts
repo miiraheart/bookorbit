@@ -6,6 +6,7 @@ import {
   getValidToken,
   NetworkError,
   onAuthRecovered,
+  onSessionEndChange,
   readSessionEnd,
   refreshAccessToken,
   setAccessToken,
@@ -133,6 +134,19 @@ describe('api wrapper', () => {
 
       expect(onFail).toHaveBeenCalledTimes(1)
       expect(readSessionEnd()).toEqual({ code: SessionEndCode.MAX_AGE_REACHED, days: 30 })
+    })
+
+    it('tells a page already open in this tab when the reason is recorded and when it is cleared', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(aged())) as never
+      const listener = vi.fn<() => void>()
+      const stop = onSessionEndChange(listener)
+
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
+      setAccessToken(signedToken(900))
+      stop()
+      setAccessToken(null)
+
+      expect(listener).toHaveBeenCalledTimes(2)
     })
 
     it('records nothing for an ordinary refusal', async () => {

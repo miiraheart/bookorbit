@@ -121,24 +121,45 @@ export function readSessionEnd(): SessionEnd | null {
   }
 }
 
-function forgetSessionEnd(): void {
+const _sessionEndListeners = new Set<() => void>()
+
+/**
+ * Calls `listener` whenever the recorded reason changes, in this tab or in another one, so a sign-in
+ * page already open learns about a refusal that happened elsewhere. Returns the unsubscribe.
+ */
+export function onSessionEndChange(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SESSION_END_KEY || event.key === null) listener()
+  }
+  _sessionEndListeners.add(listener)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    _sessionEndListeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+function writeSessionEnd(end: SessionEnd | null): void {
   try {
-    localStorage.removeItem(SESSION_END_KEY)
+    if (end) localStorage.setItem(SESSION_END_KEY, JSON.stringify(end))
+    else if (localStorage.getItem(SESSION_END_KEY) === null) return
+    else localStorage.removeItem(SESSION_END_KEY)
   } catch {
     // Storage can be unavailable (private mode, blocked); the notice is then simply not shown.
+    return
   }
+  for (const listener of _sessionEndListeners) listener()
+}
+
+function forgetSessionEnd(): void {
+  writeSessionEnd(null)
 }
 
 async function rememberSessionEnd(res: Response): Promise<void> {
   const body = (await res.json().catch(() => null)) as { errorCode?: unknown; errorMeta?: { days?: unknown } } | null
   if (body?.errorCode !== SessionEndCode.MAX_AGE_REACHED) return
   const days = body.errorMeta?.days
-  const end: SessionEnd = { code: SessionEndCode.MAX_AGE_REACHED, days: typeof days === 'number' && days > 0 ? days : 30 }
-  try {
-    localStorage.setItem(SESSION_END_KEY, JSON.stringify(end))
-  } catch {
-    // As above: without storage the sign-in page shows no reason.
-  }
+  writeSessionEnd({ code: SessionEndCode.MAX_AGE_REACHED, days: typeof days === 'number' && days > 0 ? days : 30 })
 }
 
 /**
