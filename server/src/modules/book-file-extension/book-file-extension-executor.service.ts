@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { stat as statFile } from 'fs/promises';
 import { dirname } from 'path';
 import type { BookFileExtensionItemCode } from '@bookorbit/types';
 
@@ -10,7 +11,8 @@ import type { BookFileExtensionRenameRow } from '../../db/schema';
 import { FileLockService, bookOperationLockKey } from '../../common/services/file-lock.service';
 import { CoverSlotReconciler } from '../metadata/cover-slot-reconciler.service';
 import { PathService } from '../path/path.service';
-import { formatAllowed, nameTakenOnDisk } from './book-file-extension-targets';
+import { identifyContentProblem } from '../reader/epub/epub-file-inspection';
+import { formatAllowed, nameTakenOnDisk, targetFormatFor } from './book-file-extension-targets';
 import { BookFileExtensionRepository, type FileLibrary } from './book-file-extension.repository';
 
 const ITEM_EVENT = 'book_file_extension.item';
@@ -56,15 +58,8 @@ export class BookFileExtensionExecutorService {
     const from = forward ? row.oldAbsolutePath : row.newAbsolutePath;
     const to = forward ? row.newAbsolutePath : row.oldAbsolutePath;
 
-    const checked = await this.check(row, from, to, forward, editableLibraryIds);
-    if ('refusal' in checked) {
-      const { refusal } = checked;
-      if (forward) await this.repo.setStatus(row.id, 'skipped', refusal);
-      this.logger.log(
-        `[${ITEM_EVENT}] [end] renameId=${row.id} bookId=${bookId} direction=${direction} status=skipped code=${refusal} - rename skipped`,
-      );
-      return { outcome: 'skipped', code: refusal };
-    }
+    const checked = await this.checkRecord(row, bookId, from, forward, editableLibraryIds);
+    if ('refusal' in checked) return this.skip(row, bookId, direction, checked.refusal);
 
     const { library } = checked;
     const suppressed = buildSuppressionPaths({
@@ -76,22 +71,27 @@ export class BookFileExtensionExecutorService {
     });
     this.selfWriteRegistry.begin(suppressed);
     let moved = false;
+    let refusal: BookFileExtensionItemCode | null = null;
     try {
       using _writes = await this.paths.beginFileWrites([from, to], [library.libraryId]);
-      await this.repo.setStatus(row.id, forward ? 'renaming' : 'undoing');
-      const { stat } = await moveFile(from, to);
-      moved = true;
-      if (!(await this.repo.commitRename({ row, direction, stat }))) throw new Error('the file record moved while it was renamed');
+      refusal = await this.checkDisk(row, from, to, forward);
+      if (!refusal) {
+        await this.repo.setStatus(row.id, forward ? 'renaming' : 'undoing');
+        const { stat } = await moveFile(from, to);
+        moved = true;
+        if (!(await this.repo.commitRename({ row, direction, stat }))) throw new Error('the file record moved while it was renamed');
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.settleFailure(row, from, to, forward, moved);
+      const settled = await this.settleFailure(row, from, to, forward, moved);
       this.logger.warn(
-        `[${ITEM_EVENT}] [fail] renameId=${row.id} bookId=${bookId} direction=${direction} durationMs=${Date.now() - startedAt} moved=${moved} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - rename failed`,
+        `[${ITEM_EVENT}] [fail] renameId=${row.id} bookId=${bookId} direction=${direction} durationMs=${Date.now() - startedAt} moved=${moved} settled=${settled} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - rename failed`,
       );
-      return { outcome: 'failed', code: 'error', message };
+      if (settled !== 'landed') return { outcome: 'failed', code: 'error', message };
     } finally {
       this.selfWriteRegistry.end(suppressed);
     }
+    if (refusal) return this.skip(row, bookId, direction, refusal);
 
     void this.coverReconciler?.enqueue([bookId], { filesChanged: true });
     this.logger.log(
@@ -100,11 +100,24 @@ export class BookFileExtensionExecutorService {
     return { outcome: 'succeeded' };
   }
 
-  /** The library the file is in when it can be renamed now, else why not. */
-  private async check(
+  private async skip(
     row: BookFileExtensionRenameRow,
+    bookId: number,
+    direction: RenameDirection,
+    refusal: BookFileExtensionItemCode,
+  ): Promise<RenameItemResult> {
+    if (direction === 'rename') await this.repo.setStatus(row.id, 'skipped', refusal);
+    this.logger.log(
+      `[${ITEM_EVENT}] [end] renameId=${row.id} bookId=${bookId} direction=${direction} status=skipped code=${refusal} - rename skipped`,
+    );
+    return { outcome: 'skipped', code: refusal };
+  }
+
+  /** The library the file is in when its record still matches the manifest, else why not. */
+  private async checkRecord(
+    row: BookFileExtensionRenameRow,
+    bookId: number,
     from: string,
-    to: string,
     forward: boolean,
     editableLibraryIds: ReadonlySet<number>,
   ): Promise<{ library: FileLibrary } | { refusal: BookFileExtensionItemCode }> {
@@ -112,31 +125,67 @@ export class BookFileExtensionExecutorService {
     if (!file) return { refusal: 'not-found' };
     const library = await this.repo.findLibraryForFile(file.id);
     if (!library || !editableLibraryIds.has(library.libraryId)) return { refusal: 'no-access' };
-    if (file.absolutePath !== from || (forward && file.contentProblem !== row.oldContentProblem)) return { refusal: 'file-changed' };
+    if (file.bookId !== bookId || file.absolutePath !== from || (forward && file.contentProblem !== row.oldContentProblem))
+      return { refusal: 'file-changed' };
     if (libraryFilePolicy.isReadOnly(library.libraryId, library.readOnly)) return { refusal: 'library-read-only' };
     if (forward && !formatAllowed(library.allowedFormats, row.newFormat)) return { refusal: 'format-not-allowed' };
-    if (!(await pathExists(from))) return { refusal: 'file-missing' };
-    if ((await nameTakenOnDisk(to)) || (await this.repo.takenPaths([to])).size > 0) return { refusal: 'target-exists' };
     return { library };
   }
 
+  /** Checked while the paths are held, right before the move, so nothing written since the preview is renamed or replaced. */
+  private async checkDisk(row: BookFileExtensionRenameRow, from: string, to: string, forward: boolean): Promise<BookFileExtensionItemCode | null> {
+    if (!(await pathExists(from))) return 'file-missing';
+    if (forward && !(await this.sameFileAsConfirmed(row, from))) return 'file-changed';
+    if ((await nameTakenOnDisk(to)) || (await this.repo.takenPaths([to])).size > 0) return 'target-exists';
+    return null;
+  }
+
+  /** The file the owner confirmed: same inode, size and time as in the manifest, and bytes that still say the same format. */
+  private async sameFileAsConfirmed(row: BookFileExtensionRenameRow, path: string): Promise<boolean> {
+    const info = await statFile(path, { bigint: true });
+    if (row.ino != null && info.ino !== row.ino) return false;
+    if (row.sizeBytes != null && Number(info.size) !== row.sizeBytes) return false;
+    if (row.mtime != null && Number(info.mtimeMs) !== row.mtime.getTime()) return false;
+    const problem = await identifyContentProblem(path);
+    if (!problem || problem !== row.oldContentProblem) return false;
+    return (await targetFormatFor(path, problem)) === row.newFormat;
+  }
+
   /**
-   * After a failed item: a file that moved goes back to its old name. One that cannot go back stays
-   * `renaming`, so the boot check finishes the database half from what is on disk.
+   * After a failed item, from the manifest row: a commit that landed before the error keeps the new
+   * name; otherwise a file that moved goes back. One that cannot go back moves the database forward
+   * to the disk, and only when both fail does the row stay in flight for the boot check.
    */
-  private async settleFailure(row: BookFileExtensionRenameRow, from: string, to: string, forward: boolean, moved: boolean): Promise<void> {
+  private async settleFailure(
+    row: BookFileExtensionRenameRow,
+    from: string,
+    to: string,
+    forward: boolean,
+    moved: boolean,
+  ): Promise<'landed' | 'reverted' | 'left'> {
+    let current: BookFileExtensionRenameRow | null;
+    try {
+      current = await this.repo.findRow(row.id);
+    } catch {
+      return 'left';
+    }
+    if (moved && current?.status === (forward ? 'renamed' : 'undone')) return 'landed';
     if (moved) {
       try {
         await moveFileBack(to, from);
       } catch (error) {
+        const rolledForward = await statMoved(to)
+          .then((stat) => this.repo.commitRename({ row, direction: forward ? 'rename' : 'undo', stat }))
+          .catch(() => false);
+        if (rolledForward) return 'landed';
         this.logger.error(
           `[${ITEM_EVENT}] [fail] renameId=${row.id} from="${sanitizeLogValue(to)}" to="${sanitizeLogValue(from)}" error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not put the file back, left for the boot check`,
         );
-        return;
+        return 'left';
       }
     }
-    const current = await this.repo.findRow(row.id);
     if (current?.status === 'renaming' || current?.status === 'undoing') await this.repo.setStatus(row.id, forward ? 'failed' : 'renamed', 'error');
+    return 'reverted';
   }
 
   /**

@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { BookFileContentProblem, BookFileExtensionItemCode, BookFileExtensionRenameStatus } from '@bookorbit/types';
+import {
+  CONTENT_PROBLEM_REAL_FORMAT,
+  type BookFileContentProblem,
+  type BookFileExtensionItemCode,
+  type BookFileExtensionRenameStatus,
+} from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -97,6 +102,10 @@ const stalePlanned = and(
 /** A renamed row whose undo is waiting or under way. */
 const undoOpen = and(isNotNull(bookFileExtensionRenames.undoRunId), runStillOpen(bookFileExtensionRenames.undoRunId))!;
 
+const RENAMABLE_PROBLEMS = (Object.keys(CONTENT_PROBLEM_REAL_FORMAT) as BookFileContentProblem[]).filter(
+  (problem) => CONTENT_PROBLEM_REAL_FORMAT[problem],
+);
+
 @Injectable()
 export class BookFileExtensionRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -126,11 +135,12 @@ export class BookFileExtensionRepository {
   }
 
   /** Files with a stored content problem in these libraries, oldest first, at most `limit`. */
+  /** Files a rename can fix come first, so files no rename fixes never hold them out of a capped list. */
   async listProblemFiles(libraryIds: number[], limit: number): Promise<ProblemFileRow[]> {
     if (libraryIds.length === 0) return [];
     return this.problemFileSelect()
       .where(and(isNotNull(bookFiles.contentProblem), inArray(books.libraryId, libraryIds), eq(books.status, 'present')))
-      .orderBy(asc(bookFiles.id))
+      .orderBy(desc(inArray(bookFiles.contentProblem, RENAMABLE_PROBLEMS)), asc(bookFiles.id))
       .limit(limit);
   }
 

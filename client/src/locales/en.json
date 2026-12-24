@@ -18119,6 +18119,12 @@
         "action": "{count, plural, one {Rename # file} other {Rename # files}}",
         "cancel": "Keep the names"
       },
+      "undoConfirm": {
+        "title": "{count, plural, one {Undo the rename of # file?} other {Undo the rename of # files?}}",
+        "description": "{count, plural, one {The file gets its old name back in the same folder. The book and its reading progress stay as they are.} other {Each file gets its old name back in the same folder. The books and their reading progress stay as they are.}}",
+        "action": "{count, plural, one {Undo # rename} other {Undo # renames}}",
+        "cancel": "Keep the new names"
+      },
       "toast": {
         "started": "The renames are queued. Follow them in Jobs.",
         "undoStarted": "The undo is queued. Follow it in Jobs."

@@ -26,7 +26,7 @@ function zipEndRecordIsWhole(tail: Buffer): boolean {
   return start + ZIP_END_RECORD_MIN + tail.readUInt16LE(start + 20) <= tail.length;
 }
 
-async function identifyContentProblem(absolutePath: string): Promise<BookFileContentProblem | null> {
+export async function identifyContentProblem(absolutePath: string): Promise<BookFileContentProblem | null> {
   const handle = await open(absolutePath, 'r');
   try {
     const head = Buffer.alloc(HEAD_BYTES);

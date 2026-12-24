@@ -17617,6 +17617,12 @@
         "action": "{count, plural, one {Renommer # fichier} other {Renommer # fichiers} many {Renommer # fichiers}}",
         "cancel": "Garder les noms"
       },
+      "undoConfirm": {
+        "title": "{count, plural, one {Annuler le renommage de # fichier ?} other {Annuler le renommage de # fichiers ?} many {Annuler le renommage de # fichiers ?}}",
+        "description": "{count, plural, one {Le fichier reprend son ancien nom dans le même dossier. Le livre et la progression de lecture ne changent pas.} other {Chaque fichier reprend son ancien nom dans le même dossier. Les livres et leur progression de lecture ne changent pas.} many {Chaque fichier reprend son ancien nom dans le même dossier. Les livres et leur progression de lecture ne changent pas.}}",
+        "action": "{count, plural, one {Annuler # renommage} other {Annuler # renommages} many {Annuler # renommages}}",
+        "cancel": "Garder les nouveaux noms"
+      },
       "toast": {
         "started": "Les renommages sont en file. Suivez-les dans Tâches.",
         "undoStarted": "L'annulation est en file. Suivez-la dans Tâches."

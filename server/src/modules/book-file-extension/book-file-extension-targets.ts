@@ -22,19 +22,25 @@ export async function targetFormatFor(absolutePath: string, problem: BookFileCon
   return kindleFormatOf(absolutePath);
 }
 
+/** The lower-cased names in each folder, read once per folder by whoever shares the map. */
+export type FolderListings = Map<string, Promise<Set<string>>>;
+
 /**
  * Whether a name is already used in the folder, ignoring case: on a case-insensitive share two
- * names that differ only by case are one file, and a rename onto it would replace it.
+ * names that differ only by case are one file, and a rename onto it would replace it. A shared
+ * `listings` map reads each folder once across many checks.
  */
-export async function nameTakenOnDisk(targetPath: string): Promise<boolean> {
+export async function nameTakenOnDisk(targetPath: string, listings?: FolderListings): Promise<boolean> {
   if (await pathExists(targetPath)) return true;
-  const wanted = basename(targetPath).toLowerCase();
-  try {
-    const entries = await readdir(dirname(targetPath));
-    return entries.some((entry) => entry.toLowerCase() === wanted);
-  } catch {
-    return false;
+  const folder = dirname(targetPath);
+  let names = listings?.get(folder);
+  if (!names) {
+    names = readdir(folder)
+      .then((entries) => new Set(entries.map((entry) => entry.toLowerCase())))
+      .catch(() => new Set<string>());
+    listings?.set(folder, names);
   }
+  return (await names).has(basename(targetPath).toLowerCase());
 }
 
 /** A library that names the formats it takes and leaves this one out would stop seeing the file. */

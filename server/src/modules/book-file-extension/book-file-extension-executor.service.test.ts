@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'fs/promises';
 import type { Mock } from 'vitest';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -54,6 +54,7 @@ describe('BookFileExtensionExecutorService', () => {
   };
   let selfWrites: { begin: Fn; end: Fn };
   let reconciler: { enqueue: Fn };
+  let paths: { beginFileWrites: Fn };
   let executor: BookFileExtensionExecutorService;
   const editable = new Set([1]);
 
@@ -70,7 +71,7 @@ describe('BookFileExtensionExecutorService', () => {
     };
     selfWrites = { begin: vi.fn(), end: vi.fn() };
     reconciler = { enqueue: vi.fn().mockResolvedValue(undefined) };
-    const paths = { beginFileWrites: vi.fn().mockResolvedValue(new DisposableStack()) };
+    paths = { beginFileWrites: vi.fn().mockResolvedValue(new DisposableStack()) };
     const lockService = { withLock: vi.fn((_key: string, work: () => Promise<unknown>) => work()) };
     executor = new BookFileExtensionExecutorService(
       repo as unknown as BookFileExtensionRepository,
@@ -153,6 +154,68 @@ describe('BookFileExtensionExecutorService', () => {
       outcome: 'skipped',
       code: 'not-renamed',
     });
+  });
+
+  it('keeps the new name when the commit landed before its error came back', async () => {
+    repo.commitRename.mockRejectedValue(new Error('connection lost after commit'));
+    repo.findRow.mockResolvedValue({ status: 'renamed' });
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'succeeded' });
+    expect(await readdir(directory)).toEqual(['Flowers.pdf']);
+    expect(repo.setStatus).not.toHaveBeenCalledWith(7, 'failed', 'error');
+  });
+
+  it('moves the database forward when the file cannot go back', async () => {
+    repo.commitRename
+      .mockImplementationOnce(async () => {
+        await mkdir(join(directory, 'Flowers.epub', 'blocker'), { recursive: true });
+        throw new Error('connection lost');
+      })
+      .mockResolvedValueOnce(true);
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'succeeded' });
+    expect(repo.commitRename).toHaveBeenCalledTimes(2);
+    expect((await readdir(directory)).sort()).toEqual(['Flowers.epub', 'Flowers.pdf']);
+  });
+
+  it('leaves the row in flight for the boot check when the database cannot be read after an error', async () => {
+    repo.commitRename.mockRejectedValue(new Error('connection lost'));
+    repo.findRow.mockRejectedValue(new Error('connection lost'));
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toMatchObject({ outcome: 'failed', code: 'error' });
+    expect(await readdir(directory)).toEqual(['Flowers.pdf']);
+    expect(repo.setStatus).not.toHaveBeenCalledWith(7, 'failed', 'error');
+  });
+
+  it('skips a file whose size changed since the owner confirmed it', async () => {
+    const result = await executor.execute(manifestRow(directory, { sizeBytes: 999 }), 'rename', editable);
+
+    expect(result).toEqual({ outcome: 'skipped', code: 'file-changed' });
+    expect(await readdir(directory)).toEqual(['Flowers.epub']);
+  });
+
+  it('skips a file whose bytes are no longer a PDF, even when the record still says so', async () => {
+    await writeFile(join(directory, 'Flowers.epub'), Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]));
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'skipped', code: 'file-changed' });
+    expect(await readdir(directory)).toEqual(['Flowers.epub']);
+  });
+
+  it('skips a file that now belongs to another book', async () => {
+    repo.findFile.mockResolvedValue({ id: 70, bookId: 701, absolutePath: join(directory, 'Flowers.epub'), contentProblem: 'pdf' });
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'skipped', code: 'file-changed' });
+  });
+
+  it('checks the new name again once the paths are held, so a file written meanwhile is never replaced', async () => {
+    paths.beginFileWrites.mockImplementation(async () => {
+      await writeFile(join(directory, 'Flowers.pdf'), 'written meanwhile');
+      return new DisposableStack();
+    });
+
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'skipped', code: 'target-exists' });
+    expect((await readdir(directory)).sort()).toEqual(['Flowers.epub', 'Flowers.pdf']);
+    expect(repo.setStatus).not.toHaveBeenCalledWith(7, 'renaming');
   });
 
   describe('recover', () => {

@@ -1742,6 +1742,7 @@ describe('file identity resolution', () => {
     expect(mockInspectEpubFileFields).not.toHaveBeenCalled();
     expect(mockInspectMediaOverlayFields).not.toHaveBeenCalled();
     expect(repo.updateBookFile).not.toHaveBeenCalledWith(1, expect.objectContaining({ contentProblem: expect.anything() }));
+    expect(repo.updateBookFile).not.toHaveBeenCalledWith(1, expect.objectContaining({ contentProblem: null }));
   });
 
   it('inspects an EPUB with a stored problem again once the file changes', async () => {

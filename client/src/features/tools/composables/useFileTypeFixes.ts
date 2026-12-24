@@ -10,7 +10,8 @@ const IN_PROGRESS_REFRESH_MS = 3000
 
 /**
  * Files named `.epub` that hold another format: the preview of each rename, the confirmed run, and
- * past batches with their undo. Every file the preview can rename starts selected.
+ * past batches with their undo. Every file the preview can rename starts selected; after that only
+ * the owner's own choices stay selected, so a reload never adds a file they did not see.
  */
 export function useFileTypeFixes() {
   const preview = ref<BookFileExtensionPreview | null>(null)
@@ -39,13 +40,12 @@ export function useFileTypeFixes() {
     if (!options.quiet) loading.value = true
     try {
       const [nextPreview, history] = await Promise.all([getFileTypePreview(), getFileTypeHistory()])
-      const previouslyReady = new Set(readyItems.value.map((item) => item.fileId))
       preview.value = nextPreview
       batches.value = history.batches
       const next = new Set<number>()
       for (const item of nextPreview.items) {
         if (item.status !== 'ready') continue
-        if (!loaded.value || !previouslyReady.has(item.fileId) || selectedIds.value.has(item.fileId)) next.add(item.fileId)
+        if (!loaded.value || selectedIds.value.has(item.fileId)) next.add(item.fileId)
       }
       selectedIds.value = next
       error.value = null

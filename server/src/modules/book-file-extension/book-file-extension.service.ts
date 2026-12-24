@@ -28,7 +28,7 @@ import type { BulkRunRow, NewBookFileExtensionRenameRow } from '../../db/schema'
 import type { BulkItemOutcome, BulkRunEnd } from '../bulk-runs/bulk-run-handler';
 import { BulkRunsService, managesBulkRuns } from '../bulk-runs/bulk-runs.service';
 import { BookFileExtensionExecutorService, type RenameDirection } from './book-file-extension-executor.service';
-import { formatAllowed, nameTakenOnDisk, renamedPath, targetFormatFor } from './book-file-extension-targets';
+import { formatAllowed, nameTakenOnDisk, renamedPath, targetFormatFor, type FolderListings } from './book-file-extension-targets';
 import { BookFileExtensionRepository, type ProblemFileRow } from './book-file-extension.repository';
 
 const RUN_EVENT = 'book_file_extension.run';
@@ -82,10 +82,13 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
     @Optional() private readonly bookChanges?: BookChangesService,
   ) {}
 
-  /** Settles every rename a stop left half done, before any run may continue. */
+  /** Settles every rename a stop left half done, before any run may continue, holding its libraries so no scan reads them meanwhile. */
   async onApplicationBootstrap(): Promise<void> {
+    let release: LibraryOperationRelease | null = null;
     try {
       const rows = await this.repo.inFlight();
+      const libraryIds = [...new Set(rows.flatMap((row) => (row.libraryId == null ? [] : [row.libraryId])))];
+      if (libraryIds.length > 0) release = this.libraryGate.tryAcquireAll(libraryIds, 'file_extension_fix');
       for (const row of rows) {
         const outcome = await this.executor.recover(row).catch((error: Error) => {
           this.logger.warn(
@@ -100,6 +103,7 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
         `[${RUN_EVENT}] [fail] error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not check for interrupted renames`,
       );
     } finally {
+      release?.();
       this.bootRecoveryDone = true;
     }
   }
@@ -180,8 +184,7 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
 
   /** Puts every renamed file of a batch back under its old name, as a run of its own. */
   async startUndo(batchId: string, user: RequestUser): Promise<BookFileExtensionRunStarted> {
-    const libraryIds = managesBulkRuns(user) ? null : await this.libraryScope.editableIds(user);
-    const rows = await this.repo.undoableRows(batchId, libraryIds);
+    const rows = await this.repo.undoableRows(batchId, await this.libraryScope.editableIds(user));
     if (rows.length === 0) throw new NotFoundException('Nothing in this batch can be undone');
     const run = await this.queue(
       'undo',
@@ -296,9 +299,10 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
     }
     const taken = await this.repo.takenPaths(targets.flatMap((target) => (target.newAbsolutePath ? [target.newAbsolutePath] : [])));
 
+    const listings: FolderListings = new Map();
     const planned: PlannedFile[] = [];
     for (const { row, fileExists, format, newAbsolutePath } of targets) {
-      const status = await this.statusOf(row, fileExists, format, newAbsolutePath, open, taken);
+      const status = await this.statusOf(row, fileExists, format, newAbsolutePath, open, taken, listings);
       planned.push({
         row,
         newAbsolutePath,
@@ -326,13 +330,14 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
     newAbsolutePath: string | null,
     open: Set<number>,
     taken: Set<string>,
+    listings: FolderListings,
   ): Promise<BookFileExtensionPreviewStatus> {
     if (!fileExists) return 'file-missing';
     if (!format || !newAbsolutePath) return 'not-renamable';
     if (open.has(row.fileId)) return 'in-progress';
     if (libraryFilePolicy.isReadOnly(row.libraryId, row.libraryReadOnly)) return 'library-read-only';
     if (!formatAllowed(row.allowedFormats, format)) return 'format-not-allowed';
-    if (taken.has(newAbsolutePath) || (await nameTakenOnDisk(newAbsolutePath))) return 'target-exists';
+    if (taken.has(newAbsolutePath) || (await nameTakenOnDisk(newAbsolutePath, listings))) return 'target-exists';
     return 'ready';
   }
 }

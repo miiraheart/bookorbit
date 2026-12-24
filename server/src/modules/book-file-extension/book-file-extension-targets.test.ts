@@ -53,6 +53,16 @@ describe('book file extension targets', () => {
     expect(await nameTakenOnDisk(join(directory, 'Other.pdf'))).toBe(false);
   });
 
+  it('reads a folder once when many names in it are checked with one shared listing', async () => {
+    await writeFile(join(directory, 'Charlotte.PDF'), 'x');
+    const listings = new Map<string, Promise<Set<string>>>();
+
+    expect(await nameTakenOnDisk(join(directory, 'charlotte.pdf'), listings)).toBe(true);
+    expect(await nameTakenOnDisk(join(directory, 'Other.pdf'), listings)).toBe(false);
+    expect(await nameTakenOnDisk(join(directory, 'CHARLOTTE.pdf'), listings)).toBe(true);
+    expect([...listings.keys()]).toEqual([directory]);
+  });
+
   it('allows every format in a library that names none, and only the named ones otherwise', () => {
     expect(formatAllowed([], 'pdf')).toBe(true);
     expect(formatAllowed(['epub', 'PDF'], 'pdf')).toBe(true);

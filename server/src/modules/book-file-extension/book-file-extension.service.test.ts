@@ -194,6 +194,15 @@ describe('BookFileExtensionService', () => {
       expect(repo.attachRun).toHaveBeenCalledWith([501], 'undo-1', 'undo');
     });
 
+    it('only undoes files in libraries the account can edit, even for an account that sees every batch', async () => {
+      const manager = { ...user, isSuperuser: true } as RequestUser;
+      repo.undoableRows.mockResolvedValue([{ id: 501, libraryId: 1 }]);
+
+      await service.startUndo('batch-1', manager);
+
+      expect(repo.undoableRows).toHaveBeenCalledWith('batch-1', [1]);
+    });
+
     it('says when nothing can be undone', async () => {
       await expect(service.startUndo('batch-1', user)).rejects.toBeInstanceOf(NotFoundException);
     });
@@ -247,6 +256,25 @@ describe('BookFileExtensionService', () => {
 
       expect(executor.recover).toHaveBeenCalledTimes(2);
       expect(service.isContinuable()).toBe(true);
+    });
+
+    it('holds the libraries of interrupted renames while it settles them, so no scan sees a half-renamed file', async () => {
+      const release = vi.fn();
+      gate.tryAcquireAll.mockReturnValue(release);
+      repo.inFlight.mockResolvedValue([
+        { id: 1, libraryId: 3 },
+        { id: 2, libraryId: 3 },
+        { id: 3, libraryId: 4 },
+      ]);
+      executor.recover.mockImplementation(async () => {
+        expect(release).not.toHaveBeenCalled();
+        return 'committed';
+      });
+
+      await service.onApplicationBootstrap();
+
+      expect(gate.tryAcquireAll).toHaveBeenCalledWith([3, 4], 'file_extension_fix');
+      expect(release).toHaveBeenCalledOnce();
     });
   });
 });

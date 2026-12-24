@@ -4,7 +4,8 @@
  *
  * Covers: the EPUB reader's refusal code, the preview, the manifest written before the rename,
  * the book record kept (same book and file ids, progress, collection), a full scan after the
- * rename keeping the book, the undo, a name already taken, and another account's files.
+ * rename keeping the book, the undo, another account kept out of the history and the undo, the order
+ * of the preview, a name already taken, and another account's files.
  */
 
 import { randomUUID } from 'crypto';
@@ -149,6 +150,13 @@ describe('Rename files to their real extension (e2e)', () => {
       const batch = history.body.batches.find((entry) => entry.batchId === manifest!.batchId);
       expect(batch).toMatchObject({ renamed: 1, undone: 0, canUndo: true });
 
+      const stranger = await createUserAndLogin(ctx, { permissions: [Permission.ManageLibraries] });
+      const strangerHistory = await get<BookFileExtensionHistory>('/api/v1/book-files/extension-fixes/history', stranger.accessToken);
+      expect(strangerHistory.body.batches.some((entry) => entry.batchId === manifest!.batchId)).toBe(false);
+      const strangerUndo = await post(`/api/v1/book-files/extension-fixes/batches/${manifest!.batchId}/undo`, undefined, stranger.accessToken);
+      expect(strangerUndo.status).toBe(404);
+      expect(await readdir(library.folderPath)).toEqual(['Drawing Flowers.pdf']);
+
       const undo = await post<BookFileExtensionRunStarted>(`/api/v1/book-files/extension-fixes/batches/${manifest!.batchId}/undo`);
       expect(undo.status).toBe(201);
       await waitFor(async () => expect(await runStatus(undo.body.runId)).toBe('completed'));
@@ -204,6 +212,25 @@ describe('Rename files to their real extension (e2e)', () => {
       const [released] = await ctx.db.select().from(bookFileExtensionRenames).where(eq(bookFileExtensionRenames.id, stale!.id));
       expect(released).toMatchObject({ status: 'skipped', code: 'not-renamed' });
       expect(await readdir(library.folderPath)).toEqual(['Stale Plan.pdf']);
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    'lists the files a rename can fix before older files no rename can fix',
+    async () => {
+      const cutLibrary = await createLibraryWithFolder(ctx, { name: `ext-cut-${randomUUID()}`, mode: 'book_per_folder' });
+      const cut = await seedPdfNamedEpub(cutLibrary, 'Cut Short');
+      await ctx.db.update(bookFiles).set({ contentProblem: 'cut-off' }).where(eq(bookFiles.id, cut.id));
+      const pdfLibrary = await createLibraryWithFolder(ctx, { name: `ext-fixable-${randomUUID()}`, mode: 'book_per_folder' });
+      const pdf = await seedPdfNamedEpub(pdfLibrary, 'Fixable');
+      expect(pdf.id).toBeGreaterThan(cut.id);
+
+      const preview = await get<BookFileExtensionPreview>('/api/v1/book-files/extension-fixes/preview');
+      const ids = preview.body.items.map((entry) => entry.fileId);
+      expect(ids).toContain(cut.id);
+      expect(ids.indexOf(pdf.id)).toBeGreaterThanOrEqual(0);
+      expect(ids.indexOf(pdf.id)).toBeLessThan(ids.indexOf(cut.id));
     },
     SCENARIO_TIMEOUT_MS,
   );

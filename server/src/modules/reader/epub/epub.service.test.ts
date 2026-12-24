@@ -680,6 +680,14 @@ describe('EpubService', () => {
     expect(mockOpenFile).not.toHaveBeenCalled();
   });
 
+  it('refuses a PDF named .epub the same way when it is the book\'s primary file and no file is named', async () => {
+    bookReadService.findPrimaryFilesByBookIds.mockResolvedValueOnce([{ format: 'epub', absolutePath: '/books/flowers.epub', contentProblem: 'pdf' }]);
+    const wrong = await service.getBookInfo(5, undefined, user).catch((error: unknown) => error);
+    expect(wrong).toBeInstanceOf(ConflictException);
+    expect((wrong as ConflictException).getResponse()).toMatchObject({ errorCode: 'BOOK_FILE_WRONG_FORMAT', errorMeta: { realFormat: 'pdf' } });
+    expect(mockOpenFile).not.toHaveBeenCalled();
+  });
+
   it('uses explicit fileId path when valid and skips primary-file lookup', async () => {
     bookReadService.findFileById.mockResolvedValue({ bookId: 5, format: 'epub', absolutePath: '/books/alt.epub', fileHash: 'hash1', sizeBytes: 123 });
     mockOpenFile.mockResolvedValueOnce(makeEpubArchive() as any);

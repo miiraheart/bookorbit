@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { AlertCircle, FileCog, Loader2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import type { BookFileExtensionBatch } from '@bookorbit/types'
 
 import EmptyState from '@/components/EmptyState.vue'
 import { Button } from '@/components/ui/button'
@@ -17,12 +18,14 @@ const { t } = useI18n()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const fixes = useFileTypeFixes()
 const confirmOpen = ref(false)
+const pendingUndo = ref<BookFileExtensionBatch | null>(null)
 
 const canUseTool = computed(() => hasPermission('manage_libraries'))
 const canRename = computed(() => canUseTool.value && !isDemoRestrictedAccount.value)
 const nothingToShow = computed(() => fixes.loaded.value && fixes.items.value.length === 0 && fixes.batches.value.length === 0)
 const selectAllState = computed(() => (fixes.allReadySelected.value ? 'all' : fixes.selectionCount.value > 0 ? 'some' : 'none'))
 const busy = computed(() => fixes.starting.value || fixes.undoingBatchId.value !== null)
+const undoCount = computed(() => pendingUndo.value?.renamed ?? 0)
 
 onMounted(() => {
   if (canUseTool.value) void fixes.load()
@@ -49,7 +52,16 @@ async function handleConfirmRename(): Promise<void> {
 }
 
 function handleUndo(batchId: string): void {
-  void fixes.undo(batchId)
+  pendingUndo.value = fixes.batches.value.find((batch) => batch.batchId === batchId) ?? null
+}
+
+function handleCancelUndo(): void {
+  pendingUndo.value = null
+}
+
+async function handleConfirmUndo(): Promise<void> {
+  const batch = pendingUndo.value
+  if (batch && (await fixes.undo(batch.batchId))) pendingUndo.value = null
 }
 </script>
 
@@ -135,6 +147,18 @@ function handleUndo(batchId: string): void {
       :destructive="false"
       @confirm="handleConfirmRename"
       @cancel="handleCancelRename"
+    />
+
+    <ConfirmDialog
+      :open="pendingUndo !== null"
+      :title="t('tools.fileTypes.undoConfirm.title', { count: undoCount })"
+      :description="t('tools.fileTypes.undoConfirm.description', { count: undoCount })"
+      :confirm-label="t('tools.fileTypes.undoConfirm.action', { count: undoCount })"
+      :cancel-label="t('tools.fileTypes.undoConfirm.cancel')"
+      :busy="fixes.undoingBatchId.value !== null"
+      :destructive="false"
+      @confirm="handleConfirmUndo"
+      @cancel="handleCancelUndo"
     />
   </div>
 </template>

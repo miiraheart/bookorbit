@@ -147,7 +147,7 @@ describe('FileTypesView', () => {
     expect(toast.info).toHaveBeenCalledWith(i18n.global.t('tools.fileTypes.toast.started'), expect.anything())
   })
 
-  it('shows past renames with an Undo for the batch', async () => {
+  it('shows past renames with an Undo for the batch, which runs only after the confirm', async () => {
     vi.mocked(api.getFileTypePreview).mockResolvedValue(preview([]))
     vi.mocked(api.getFileTypeHistory).mockResolvedValue({ batches: [batch] })
     vi.mocked(api.undoFileTypeRenames).mockResolvedValue({ runId: 'u', total: 1 })
@@ -156,9 +156,33 @@ describe('FileTypesView', () => {
     const undo = view.findAll('button').find((button) => button.text() === i18n.global.t('tools.fileTypes.history.undo'))!
     await undo.trigger('click')
     await flushPromises()
+    expect(api.undoFileTypeRenames).not.toHaveBeenCalled()
+    expect(view.find('[data-test="confirm"]').text()).toBe(i18n.global.t('tools.fileTypes.undoConfirm.title', { count: 1 }))
+
+    await view.find('[data-test="confirm-yes"]').trigger('click')
+    await flushPromises()
 
     expect(api.undoFileTypeRenames).toHaveBeenCalledWith(batch.batchId)
     expect(view.text()).toContain(i18n.global.t('tools.fileTypes.recordStatus.renamed'))
+  })
+
+  it('never adds a file to the selection on its own once the list has loaded', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      vi.mocked(api.getFileTypePreview)
+        .mockResolvedValueOnce(preview([item(1), item(2, { status: 'in-progress' })]))
+        .mockResolvedValue(preview([item(1), item(2)]))
+      const view = await mountView()
+
+      await vi.advanceTimersByTimeAsync(3000)
+      await flushPromises()
+
+      expect(api.getFileTypePreview).toHaveBeenCalledTimes(2)
+      const labels = view.findAll('button').map((button) => button.text())
+      expect(labels).toContain(i18n.global.t('tools.fileTypes.rename', { count: 1 }))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says so when every file already has its real extension', async () => {
