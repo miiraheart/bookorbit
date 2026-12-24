@@ -2,6 +2,7 @@ import { Permission } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { BulkRunRow } from '../../db/schema';
+import { isBackgroundWork } from '../../common/provider-pace/pace-lane';
 import { BulkRunStopped } from './bulk-run-actor.service';
 import { BULK_RUN_FINISHED_KEPT_MS, BULK_RUN_INTERRUPTED_KEPT_MS, BulkRunDispatcher } from './bulk-run-dispatcher.service';
 import type { BulkItemOutcome, BulkRunHandler } from './bulk-run-handler';
@@ -170,6 +171,23 @@ describe('BulkRunDispatcher', () => {
     await dispatcher.idle();
 
     expect(notifier.ended).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }), { watched: false, completionHandled: true });
+  });
+
+  it('works each item as background work, so a person searching is served before the run', async () => {
+    const { dispatcher, registry, repo } = setup();
+    const kind = handler();
+    const lanes: boolean[] = [];
+    kind.processItem.mockImplementation((id: number) => {
+      lanes.push(isBackgroundWork());
+      return Promise.resolve({ outcome: 'succeeded', event: { bookId: id, success: true } });
+    });
+    registry.register(kind);
+    repo.claimNext.mockResolvedValueOnce({ run: run({ processed: 1 }), firstStart: false }).mockResolvedValue(null);
+    await boot(dispatcher);
+    await dispatcher.tick();
+    await dispatcher.idle();
+
+    expect(lanes).toEqual([true, true]);
   });
 
   it('works every item from where the run stopped, streams each event and ends with done', async () => {
