@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  AccountChangedError,
   api,
   fetchWithAuthProxyRecovery,
+  getAccessToken,
   getValidToken,
   NetworkError,
   onAuthRecovered,
@@ -13,8 +15,8 @@ import {
 import { setI18nLocale } from '@/i18n'
 
 /** A token shaped like a real JWT, so the client can read `exp` out of it. Never verified here. */
-function signedToken(expiresInSeconds: number): string {
-  const payload = btoa(JSON.stringify({ sub: 1, ver: 1, exp: Math.floor(Date.now() / 1000) + expiresInSeconds }))
+function signedToken(expiresInSeconds: number, sub = 1): string {
+  const payload = btoa(JSON.stringify({ sub, ver: 1, exp: Math.floor(Date.now() / 1000) + expiresInSeconds }))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '')
@@ -93,6 +95,91 @@ describe('api wrapper', () => {
     expect(calls.map((c) => c.url)).toEqual(['/api/v1/books/1', '/api/v1/auth/refresh', '/api/v1/books/1'])
     expect(calls[0]!.auth).toBe('Bearer stale-token')
     expect(calls[2]!.auth).toBe('Bearer fresh-token')
+  })
+
+  describe('when another tab signs in as another account', () => {
+    function refreshAnswers(token: string) {
+      const calls: string[] = []
+      globalThis.fetch = vi.fn<typeof fetch>(async (input, init) => {
+        const url = urlOf(input)
+        calls.push(`${init?.method ?? 'GET'} ${url} ${new Headers(init?.headers).get('Authorization') ?? ''}`)
+        if (url.endsWith('/api/v1/auth/refresh')) return new Response(JSON.stringify({ accessToken: token }), { status: 200 })
+        return new Response('{}', { status: 401 })
+      }) as typeof fetch
+      return calls
+    }
+
+    it('signs this tab out instead of taking the other account session from the shared cookie', async () => {
+      const mine = signedToken(600, 3)
+      const theirs = signedToken(600, 4)
+      setAccessToken(mine)
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      refreshAnswers(theirs)
+
+      await expect(refreshAccessToken()).rejects.toThrow('The session now belongs to another account')
+      expect(getAccessToken()).not.toBe(theirs)
+      expect(onFail).toHaveBeenCalled()
+    })
+
+    it('never sends the request again with the other account session', async () => {
+      setAccessToken(signedToken(600, 3))
+      setOnAuthFailure(() => {})
+      const theirs = signedToken(600, 4)
+      const calls = refreshAnswers(theirs)
+
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
+      expect(calls.filter((call) => call.includes(theirs))).toEqual([])
+    })
+
+    it('sends nothing after a refresh made before the request found the other account', async () => {
+      setAccessToken(signedToken(5, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      const calls = refreshAnswers(signedToken(900, 4))
+
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
+      expect(calls.filter((call) => !call.includes('/api/v1/auth/refresh'))).toEqual([])
+      expect(onFail).toHaveBeenCalledTimes(1)
+    })
+
+    it('signs the tab out once, even when a request was waiting on the refresh', async () => {
+      setAccessToken(signedToken(600, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      refreshAnswers(signedToken(900, 4))
+
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
+      expect(onFail).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a sign-in made in this tab while the refresh was on its way', async () => {
+      setAccessToken(signedToken(600, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      let answer!: (res: Response) => void
+      globalThis.fetch = vi.fn<typeof fetch>(() => new Promise((resolve) => (answer = resolve))) as typeof fetch
+      const refreshing = refreshAccessToken()
+      const signedIn = signedToken(600, 5)
+      setAccessToken(signedIn)
+      answer(new Response(JSON.stringify({ accessToken: signedToken(900, 4) }), { status: 200 }))
+
+      await expect(refreshing).resolves.toBe(signedIn)
+      expect(getAccessToken()).toBe(signedIn)
+      expect(onFail).not.toHaveBeenCalled()
+    })
+
+    it('still takes a refreshed session of the same account', async () => {
+      setAccessToken(signedToken(600, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      const renewed = signedToken(900, 3)
+      refreshAnswers(renewed)
+
+      await expect(refreshAccessToken()).resolves.toBe(renewed)
+      expect(getAccessToken()).toBe(renewed)
+      expect(onFail).not.toHaveBeenCalled()
+    })
   })
 
   it('invokes onAuthFailure when refresh itself fails', async () => {

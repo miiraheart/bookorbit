@@ -173,7 +173,7 @@ function makeService(
     findLibraryIdByBookId: vi.fn(),
     findProgress: vi.fn(),
     findProgressByBook: vi.fn(),
-    upsertProgress: vi.fn(),
+    upsertProgress: vi.fn().mockResolvedValue(true),
     findReadAloudSyncMode: vi.fn().mockResolvedValue('auto'),
     upsertReadAloudSyncMode: vi.fn(),
     syncKoboReadingStateFromProgress: vi.fn(),
@@ -882,6 +882,7 @@ describe('BookService', () => {
         userId: 12,
         q: 'dune',
         timeZone: 'UTC',
+        contentFilters: EMPTY_CONTENT_FILTER_RULES,
       });
       expect(bookRepo.countWhere).toHaveBeenCalledWith('WHERE_CLAUSE');
     });
@@ -1053,6 +1054,25 @@ describe('BookService', () => {
       bookRepo.findFileById.mockResolvedValue(null);
 
       await expect(service.verifyFileAccess(99, makeUser())).rejects.toThrow(NotFoundException);
+    });
+
+    it('answers a file in a library the user cannot see as missing, as it does for a book', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 3, libraryId: 88 });
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to this library'));
+
+      await expect(service.verifyFileAccess(7, makeUser())).rejects.toThrow(new NotFoundException('No file with id 7'));
+    });
+
+    it('answers audio progress for a book in a library the user cannot see as missing', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(88);
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to this library'));
+
+      await expect(service.saveAudioProgress(1, 3, { currentFileId: 7, positionSeconds: 60, percentage: 10 }, makeUser())).rejects.toThrow(
+        new NotFoundException('Book 3 not found'),
+      );
+      expect(bookRepo.upsertAudioProgress).not.toHaveBeenCalled();
     });
 
     it('resolves the cover through the slot store after checking access', async () => {
@@ -3599,14 +3619,90 @@ describe('BookService', () => {
       ['opening an unread book', 0, 0, false],
     ])('reports %s (%s to %s) as a change: %s', async (_label, before, after, reported) => {
       const { service, bookRepo, libraryService, bookChanges } = makeService();
-      const user = makeUser();
+      const user = makeUser({ sessionId: 5 });
       bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 10, libraryId: 1, absolutePath: '/books/a.pdf', format: 'pdf' });
-      bookRepo.findProgress.mockResolvedValue(before === null ? null : { percentage: before });
+      bookRepo.findProgress.mockResolvedValue(before === null ? null : { percentage: before, textWrittenBy: 'session:5' });
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
       await service.saveProgress(user.id, 7, { percentage: after } as never, user);
 
       expect(bookChanges.notify.mock.calls).toEqual(reported ? [[{ userId: user.id }]] : []);
+    });
+  });
+
+  describe('saveProgress - stale devices', () => {
+    const IPAD_AT = new Date('2026-12-20T21:47:00.000Z');
+    const setup = (stored: Record<string, unknown>) => {
+      const made = makeService();
+      const iphone = makeUser({ sessionId: 12 });
+      made.bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
+      made.bookRepo.findProgress.mockResolvedValue({
+        userId: iphone.id,
+        percentage: 63.46,
+        cfi: null,
+        pageNumber: null,
+        narrationPercentage: 63.46,
+        updatedAt: IPAD_AT,
+        textUpdatedAt: IPAD_AT,
+        narrationUpdatedAt: IPAD_AT,
+        textWrittenBy: 'session:11',
+        narrationWrittenBy: 'session:11',
+        ...stored,
+      });
+      made.libraryService.verifyAccess.mockResolvedValue(undefined);
+      made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
+      return { ...made, iphone };
+    };
+
+    it('saves nothing and copies nothing when a device that never saw 63% sends 29.75%', async () => {
+      const { service, bookRepo, iphone, bookChanges, userBookStatusService } = setup({});
+
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 29.75, source: 'narration' } as never, iphone)).resolves.toBe(false);
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 29.75, source: 'text' } as never, iphone)).resolves.toBe(false);
+
+      expect(bookRepo.upsertProgress).not.toHaveBeenCalled();
+      expect(bookRepo.syncKoboReadingStateFromProgress).not.toHaveBeenCalled();
+      expect(bookChanges.notify).not.toHaveBeenCalled();
+      expect(userBookStatusService.autoUpdate).not.toHaveBeenCalled();
+    });
+
+    it('saves a move back by the device that wrote 63%, carrying its sign-in to the row', async () => {
+      const { service, bookRepo, iphone } = setup({ textWrittenBy: 'session:12' });
+
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 29.75, source: 'text' } as never, iphone)).resolves.toBe(true);
+
+      const call = bookRepo.upsertProgress.mock.calls[0] as unknown[];
+      expect(call[16]).toEqual({
+        writtenBy: 'session:12',
+        expected: { updatedAt: IPAD_AT, textUpdatedAt: IPAD_AT, narrationUpdatedAt: IPAD_AT },
+      });
+    });
+
+    it('saves a move back by a device that says it saw 63%', async () => {
+      const { service, iphone } = setup({});
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 29.75, source: 'text' } as never, iphone, undefined, IPAD_AT)).resolves.toBe(
+        true,
+      );
+    });
+
+    it('judges a forward move again when another write moved the row between the check and the write', async () => {
+      const { service, bookRepo, iphone } = setup({});
+      const moved = { ...(await bookRepo.findProgress()), percentage: 64, updatedAt: new Date('2026-12-23T16:14:27.000Z') };
+      bookRepo.findProgress.mockResolvedValueOnce(await bookRepo.findProgress()).mockResolvedValueOnce(moved);
+      bookRepo.upsertProgress.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 70, source: 'text' } as never, iphone)).resolves.toBe(true);
+      expect(bookRepo.upsertProgress).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports nothing saved when the write was refused on a row nobody moved', async () => {
+      const { service, bookRepo, iphone } = setup({});
+      bookRepo.upsertProgress.mockResolvedValue(false);
+      await expect(
+        service.saveProgress(iphone.id, 8, { percentage: 70, source: 'text' } as never, iphone, new Date('2026-12-01T00:00:00.000Z')),
+      ).resolves.toBe(false);
+      expect(bookRepo.upsertProgress).toHaveBeenCalledTimes(1);
+      expect(bookRepo.syncKoboReadingStateFromProgress).not.toHaveBeenCalled();
     });
   });
 
@@ -3616,7 +3712,7 @@ describe('BookService', () => {
       const user = makeUser();
 
       bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 10, libraryId: 1, absolutePath: '/books/a.m4b', format: 'm4b' });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
@@ -3638,6 +3734,8 @@ describe('BookService', () => {
         null,
         null,
         expect.any(Date),
+        undefined,
+        { writtenBy: null, expected: null },
       );
     });
 
@@ -3646,7 +3744,7 @@ describe('BookService', () => {
       const user = makeUser();
 
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
 
@@ -3668,6 +3766,8 @@ describe('BookService', () => {
         null,
         null,
         expect.any(Date),
+        undefined,
+        { writtenBy: null, expected: null },
       );
       expect(libraryService.findOne).toHaveBeenCalledWith(2);
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
@@ -3683,12 +3783,12 @@ describe('BookService', () => {
       const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
       userBookStatusService.autoUpdate.mockRejectedValueOnce(new Error('status update failed'));
 
-      await expect(service.saveProgress(user.id, 8, { percentage: 50 } as never, user)).resolves.toBeUndefined();
+      await expect(service.saveProgress(user.id, 8, { percentage: 50 } as never, user)).resolves.toBe(true);
 
       expect(bookRepo.upsertProgress).toHaveBeenCalledWith(
         user.id,
@@ -3706,6 +3806,8 @@ describe('BookService', () => {
         null,
         null,
         expect.any(Date),
+        undefined,
+        { writtenBy: null, expected: null },
       );
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
         origin: 'bookorbit',
@@ -3721,7 +3823,7 @@ describe('BookService', () => {
       const user = makeUser({ permissions: [Permission.KoboSync] });
 
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(true);
       bookRepo.syncKoboReadingStateFromProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
@@ -3754,7 +3856,7 @@ describe('BookService', () => {
       const user = makeUser({ permissions: [Permission.KoboSync] });
 
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(false);
       libraryService.verifyAccess.mockResolvedValue(undefined);
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
@@ -3768,13 +3870,13 @@ describe('BookService', () => {
     describe('narration writes', () => {
       const narrationSetup = (previousPercentage: number | null) => {
         const made = makeService();
-        const user = makeUser({ permissions: [Permission.KoboSync] });
+        const user = makeUser({ permissions: [Permission.KoboSync], sessionId: 5 });
         made.bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
-        made.bookRepo.upsertProgress.mockResolvedValue(undefined);
+        made.bookRepo.upsertProgress.mockResolvedValue(true);
         made.bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(true);
         made.bookRepo.syncKoboReadingStateFromProgress.mockResolvedValue(true);
         made.bookRepo.findProgress.mockResolvedValue(
-          previousPercentage == null ? null : { percentage: previousPercentage, cfi: 'epubcfi(/6/40)', pageNumber: null },
+          previousPercentage == null ? null : { percentage: previousPercentage, cfi: 'epubcfi(/6/40)', pageNumber: null, textWrittenBy: 'session:5' },
         );
         made.libraryService.verifyAccess.mockResolvedValue(undefined);
         made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
@@ -3873,7 +3975,7 @@ describe('BookService', () => {
         const made = makeService({ audiobookEbookProgressSync });
         const user = makeUser({ permissions: [] });
         made.bookRepo.findFileById.mockResolvedValue({ ...readAlongFile, mediaOverlayDurationSeconds: 27181 });
-        made.bookRepo.upsertProgress.mockResolvedValue(undefined);
+        made.bookRepo.upsertProgress.mockResolvedValue(true);
         made.bookRepo.findProgress.mockResolvedValue({ percentage: 73, cfi: 'epubcfi(/6/40)', pageNumber: null });
         made.libraryService.verifyAccess.mockResolvedValue(undefined);
         made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
@@ -3931,7 +4033,7 @@ describe('BookService', () => {
           const made = makeService({ positionConverter, audiobookEbookProgressSync });
           const user = makeUser({ permissions: [Permission.KoboSync] });
           made.bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
-          made.bookRepo.upsertProgress.mockResolvedValue(undefined);
+          made.bookRepo.upsertProgress.mockResolvedValue(true);
           made.bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(false);
           made.bookRepo.findProgress.mockResolvedValue({ percentage: 32, cfi: 'epubcfi(/6/40!/4/20/1:0)', pageNumber: null });
           made.libraryService.verifyAccess.mockResolvedValue(undefined);
@@ -3986,6 +4088,7 @@ describe('BookService', () => {
             cfi: 'epubcfi(/6/40!/4/30/1:0)',
             koreaderProgress: null,
             sourceUpdatedAt: expect.any(Date),
+            writtenBy: null,
           });
         });
       });
@@ -4008,7 +4111,7 @@ describe('BookService', () => {
       const user = makeUser();
 
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format });
-      bookRepo.upsertProgress.mockResolvedValue(undefined);
+      bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
       libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
@@ -7067,6 +7170,111 @@ describe('BookService', () => {
       expect(warnSpy).toHaveBeenCalledWith(
         '[book.list_query] [end] userId=77 page=2 size=25 filterCount=2 sortFields=2 collapseSeries=false collapseLinked=false resultCount=0 durationMs=900 - slow query',
       );
+    });
+  });
+
+  describe('content filters on a queued bulk item', () => {
+    it('skips a book the filters hide by the time its turn comes, as not found', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const user = makeUser();
+      user.contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(77);
+      libraryService.verifyAccessLevel.mockResolvedValue(undefined);
+      bookRepo.checkBookPassesContentFilters.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      expect(await service.bulkItemAccess(5, user)).toBe('not-found');
+      expect(await service.bulkItemAccess(6, user)).toBe('ok');
+      expect(bookRepo.checkBookPassesContentFilters).toHaveBeenCalledWith(5, user.contentFilters);
+    });
+
+    it('does not filter a superuser', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      const user = makeUser({ isSuperuser: true });
+      user.contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(77);
+      libraryService.verifyAccessLevel.mockResolvedValue(undefined);
+
+      expect(await service.bulkItemAccess(5, user)).toBe('ok');
+      expect(bookRepo.checkBookPassesContentFilters).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('content filters on explicit book id selections', () => {
+    const hideTag9 = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+
+    function filteredSetup(libraryId = 77) {
+      const ctx = makeService();
+      const user = makeUser();
+      user.contentFilters = hideTag9;
+      ctx.bookRepo.findLibraryIdsByBookIds.mockImplementation((ids: number[], filters?: typeof hideTag9) =>
+        Promise.resolve(ids.filter((id) => !(filters?.excludeTagIds.includes(9) && id === 2)).map((id) => ({ id, libraryId }))),
+      );
+      return { ...ctx, user };
+    }
+
+    it('treats a selected book the filters hide as not found', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+
+      await expect(service.resolveSelectionToIds({ bookIds: [1, 2] }, user)).rejects.toThrow(NotFoundException);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([1, 2], hideTag9);
+    });
+
+    it('applies the filters to an editor selection too', async () => {
+      const { service, user } = filteredSetup();
+
+      await expect(service.resolveSelectionToIds({ bookIds: [2] }, user, 'editor')).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses a book in a library the user cannot open the same way whether or not the filters hide it', async () => {
+      const { service, user, libraryService } = filteredSetup(88);
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to library 88'));
+
+      await expect(service.resolveSelectionToIds({ bookIds: [2] }, user)).rejects.toThrow(new ForbiddenException('No access to library 88'));
+    });
+
+    it('does not filter a superuser selection', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+      user.isSuperuser = true;
+
+      await expect(service.resolveSelectionToIds({ bookIds: [1, 2] }, user)).resolves.toEqual([1, 2]);
+      expect(bookRepo.findLibraryIdsByBookIds).not.toHaveBeenCalledWith(expect.anything(), hideTag9);
+    });
+
+    it('refuses a bulk status change on a book the filters hide', async () => {
+      const { service, user, bookRepo } = filteredSetup();
+
+      await expect(service.bulkSetStatus([2], { status: 'read' } as never, user)).rejects.toThrow(NotFoundException);
+      expect(bookRepo.findLibraryIdsByBookIds).toHaveBeenCalledWith([2], hideTag9);
+    });
+
+    it('refuses a metadata export of selected books the filters hide', async () => {
+      const { service, user } = filteredSetup();
+      const executeSpy = vi.spyOn(service, 'executeBooksQuery');
+
+      await expect(service.buildMetadataExport({ bookIds: [1, 2], format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.getMetadataExportPreflight({ bookIds: [2], format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(executeSpy).not.toHaveBeenCalled();
+    });
+
+    it('applies the filters to a metadata export by query', async () => {
+      const { service, user, libraryService, queryBuilder, bookRepo } = filteredSetup();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([5]);
+      queryBuilder.buildWhere.mockReturnValue('WHERE_CLAUSE' as never);
+      bookRepo.countWhere.mockResolvedValue(0);
+
+      await expect(
+        service.getMetadataExportPreflight({ query: { libraryId: 5 }, format: 'json', viewType: 'library' } as never, user),
+      ).rejects.toThrow(BadRequestException);
+      await expect(service.buildMetadataExport({ query: { libraryId: 5 }, format: 'json', viewType: 'library' } as never, user)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      expect(queryBuilder.buildWhere).toHaveBeenCalledTimes(2);
+      for (const [, scope] of queryBuilder.buildWhere.mock.calls) expect(scope).toEqual(expect.objectContaining({ contentFilters: hideTag9 }));
     });
   });
 
