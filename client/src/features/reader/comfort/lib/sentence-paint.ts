@@ -15,7 +15,7 @@ type HighlightWindow = Window & {
 const LAYER_KEY = 'bo-read-along-sentence'
 const SVG = 'http://www.w3.org/2000/svg'
 /** What is printed against the first word of a sentence (an opening quote or dash) and after its last one. */
-const OPENING = /(?:[“”„"'‘‚«»‹([¿¡][\u00A0\u202F]?|[–—-][\u00A0\u202F ]?)+$/u
+const OPENING = /(?:[“”„"'‘‚«»‹([¿¡][\u00A0\u202F]?|[\u2013\u2014-][\u00A0\u202F ]?)+$/u
 const ENDING = /^(?:\s*[.,;:!?…)\]}»”’›]|[^\p{L}\p{N}\s“„‚‘«‹([¿¡])*/u
 const LOOKAROUND = 16
 /** How far below the text box the browser draws an underline offset by 0.2em, in em. */
