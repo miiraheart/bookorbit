@@ -251,6 +251,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     return this.pairStore.currentBookId(pairedEbookBookId);
   }
 
+  /** The EPUB the stored pair reads, followed through a merge or rescan: read-alongs are only ever made from that one. */
+  private async pairedEpubFileId(audiobookBookId: number, ebookBookId: number): Promise<number | null> {
+    const [stored] = await this.pairStore.resolvePairs([audiobookBookId]);
+    return stored?.state === 'ok' && stored.pair.ebookBookId === ebookBookId ? stored.pair.ebookFileId : null;
+  }
+
   private async snapshot(
     row: CompletionRow,
     user: RequestUser | null,
@@ -262,16 +268,19 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const ebookBookId = row.ebookBookId ?? (ebookRequest?.status === 'available' ? ebookRequest.matchedBookId : null);
     const audiobookBookId = row.audiobookBookId ?? (audiobookRequest?.status === 'available' ? audiobookRequest.matchedBookId : null);
     const both = ebookBookId !== null && audiobookBookId !== null;
-    const [linked, store, epubFileId] = await Promise.all([
+    const [linked, store, plainEpubFileId] = await Promise.all([
       both ? this.repository.areLinked(ebookBookId, audiobookBookId) : Promise.resolve(false),
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
+    const pair = audiobookBookId !== null ? store?.pairs[String(audiobookBookId)] : undefined;
+    const pairedEbookBookId = await this.livePairedEbook(pair?.ebookBookId ?? null, ebookBookId);
+    const pairedHere = both && ebookBookId !== audiobookBookId && pairedEbookBookId === ebookBookId;
+    const pairedFileId = pairedHere ? await this.pairedEpubFileId(audiobookBookId, ebookBookId) : null;
+    const epubFileId = pairedFileId ?? plainEpubFileId;
     const job =
       audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
-    const pair = audiobookBookId !== null ? store?.pairs[String(audiobookBookId)] : undefined;
-    const pairedEbookBookId = await this.livePairedEbook(pair?.ebookBookId ?? null, ebookBookId);
     return {
       ebookBookId: row.ebookBookId,
       audiobookBookId: row.audiobookBookId,
@@ -279,6 +288,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookRequest,
       linked,
       pairedEbookBookId,
+      pairFileLost: pairedHere && pairedFileId === null,
       pairedAt: pairedEbookBookId !== null && pair ? pairedAtOf(pair.pairedAt) : null,
       askedAt: row.createdAt,
       stoppedOnPairChange: row.state === 'attention' && row.reason === PAIR_CHANGED,

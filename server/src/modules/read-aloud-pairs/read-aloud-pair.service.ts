@@ -130,6 +130,8 @@ export class ReadAloudPairService {
         dismissReadAlongCandidate(store, bookId, previous.ebookBookId);
       }
       undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
+      // Dated under the lock: Get complete keeps a pair made after it was asked for, however long this waited.
+      entry.pairedAt = new Date().toISOString();
       setReadAlongPair(store, bookId, entry);
     });
     this.index.invalidate();

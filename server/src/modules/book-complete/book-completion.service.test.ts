@@ -50,6 +50,8 @@ function setup(
     /** Books merged away, each with the book it was merged into. */
     mergedBooks?: Record<number, number>;
     pairedAt?: string;
+    /** The EPUB the stored pair reads once looked up, or null when that file cannot be found again. */
+    pairedFile?: number | null;
   } = {},
 ) {
   const rows = new Map<number, CompletionRow>();
@@ -77,6 +79,14 @@ function setup(
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = {
     read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK } } : {} })),
+    resolvePairs: vi.fn(([audiobookBookId]: number[]) => {
+      if (state.paired === undefined || state.paired === null) return [];
+      const lost = state.pairedFile === null;
+      const ebookBookId = lost ? state.paired : (state.mergedBooks?.[state.paired] ?? state.paired);
+      return [
+        { pair: { audiobookBookId, ebookBookId, ebookFileId: state.pairedFile ?? 9001 }, state: lost ? 'needs_attention' : 'ok', repaired: false },
+      ];
+    }),
     currentBookId: vi.fn((id: number) => state.mergedBooks?.[id] ?? ((state.goneBooks ?? []).includes(id) ? null : id)),
   };
   const builds = {
@@ -375,6 +385,31 @@ describe('BookCompletionService', () => {
     await service.advance(rows.get(1)!);
     expect(pairs.pair).not.toHaveBeenCalled();
     expect(builds.build).toHaveBeenCalled();
+  });
+
+  it('writes the pair again when its ebook was merged into the one asked for and its file cannot be found', async () => {
+    const { service, pairs, builds, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 99,
+      pairedAt: AFTER_ASK,
+      mergedBooks: { 99: 10 },
+      pairedFile: null,
+    });
+    rows.set(1, row({ state: 'attention', reason: 'PAIR_CHANGED', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: 99, pairedAt: AFTER_ASK } });
+    expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: null });
+  });
+
+  it('reads the EPUB the pair names, not the first one of the ebook', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true, paired: 10, pairedFile: 9002 });
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9002);
+    expect(builds.hasReadAlongFrom).toHaveBeenCalledWith(20, 9002);
+    expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9002 }, USER);
   });
 
   it('pairs again once stopped when the newer pair ebook has left the shelf', async () => {

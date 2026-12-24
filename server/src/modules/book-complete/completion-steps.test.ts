@@ -29,6 +29,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     askedAt: ASKED,
     stoppedOnPairChange: false,
     storedPairGone: false,
+    pairFileLost: false,
     job: null,
     readAlongMade: false,
     bothLandedAt: null,

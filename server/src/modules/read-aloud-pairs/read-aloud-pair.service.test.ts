@@ -120,6 +120,23 @@ describe('ReadAloudPairService.pair', () => {
     expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2614);
   });
 
+  it('dates the pair when it is written, not when it started waiting for the lock', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T10:00:00.000Z'), toFake: ['Date'] });
+    try {
+      const { service, pairs } = setup();
+      const update = pairs.repo.update;
+      pairs.repo.update = (apply) => {
+        vi.setSystemTime(new Date('2026-12-01T10:05:00.000Z'));
+        return update(apply);
+      };
+      const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+      expect(pairs.state.store.pairs['2238']!.pairedAt).toBe('2026-12-01T10:05:00.000Z');
+      expect(result.pair.pairedAt).toBe('2026-12-01T10:05:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('on change with dismissPrevious, dismisses the old ebook in the same write', async () => {
     const { service, pairs } = setup({ pairs: { '2238': circeEntry } });
     await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728, dismissPrevious: true }, EDITOR);
