@@ -39,9 +39,10 @@ const animate = (a, b, duration, ease, render) =>
     requestAnimationFrame(step)
   })
 
-// BookOrbit: a place in a text node of one or two characters is shown by the letter at or after it in
-// the same block, else by the one before it. Upstream shows the whole parent there, which is the first
-// line of the paragraph, and bold word starts make such nodes common: each space is one.
+// BookOrbit: a place in a text node of one or two characters is shown by the letter it touches in the
+// same block: the one before it at the end of a word, else the one after it. Upstream shows the whole
+// parent there, which is the first line of the paragraph, and bold word starts make such nodes common:
+// each space is one.
 const LETTER = /[^\s\u00AD\u200B-\u200D\u2060\uFEFF]/
 const nearestLetter = (textNode, offset) => {
   const doc = textNode.ownerDocument
@@ -60,13 +61,23 @@ const nearestLetter = (textNode, offset) => {
     range.setEnd(node, at + 1)
     return range
   }
-  let letter = null
+  const after = () => {
+    walker.currentNode = textNode
+    let letter = null
+    for (let node = textNode, start = offset; node && !letter; node = walker.nextNode(), start = 0) letter = letterIn(node, start, node.length, false)
+    return letter
+  }
+  const before = () => {
+    walker.currentNode = textNode
+    let letter = null
+    for (let node = textNode, end = offset; node && !letter; node = walker.previousNode(), end = node?.length) letter = letterIn(node, 0, end, true)
+    return letter
+  }
+  // Right after a word the next letter can be on the next line, or the next page.
   walker.currentNode = textNode
-  for (let node = textNode, start = offset; node && !letter; node = walker.nextNode(), start = 0) letter = letterIn(node, start, node.length, false)
-  if (letter) return letter
-  walker.currentNode = textNode
-  for (let node = textNode, end = offset; node && !letter; node = walker.previousNode(), end = node?.length) letter = letterIn(node, 0, end, true)
-  return letter
+  const previous = offset > 0 ? textNode.data[offset - 1] : walker.previousNode()?.data.at(-1)
+  const endsWord = LETTER.test(previous ?? '') && !LETTER.test(textNode.data[offset] ?? '')
+  return endsWord ? (before() ?? after()) : (after() ?? before())
 }
 
 // collapsed range doesn't return client rects sometimes (or always?)

@@ -187,7 +187,7 @@ describe('bionic emphasis', () => {
     expect((plainPlace.startContainer as Text).data.slice(plainPlace.startOffset)).toMatch(/^is/)
   })
 
-  it('scrolls to the letter at or after any place of the paragraph, never to the paragraph itself', () => {
+  it('scrolls to the letter a place touches, before a word end and after a word start, never to the paragraph itself', () => {
     const text = 'Hello world, it is a test.'
     const page = () => new DOMParser().parseFromString(`<body><p id="p">Before.</p><p id="q">${text}</p><p>After.</p></body>`, 'text/html')
     const plain = page()
@@ -202,7 +202,10 @@ describe('bionic emphasis', () => {
       const before = bionic.createRange()
       before.setStart(bionic.getElementById('q')!, 0)
       before.setEnd(range.startContainer, range.startOffset)
-      expect(Math.abs(before.toString().length - offset), `offset ${offset}`).toBeLessThanOrEqual(1)
+      const at = before.toString().length
+      const wordEnd = /\S/.test(text[offset - 1] ?? '') && !/\S/.test(text[offset] ?? '')
+      if (wordEnd) expect(at, `offset ${offset}`).toBe(offset - 1)
+      else expect(Math.abs(at - offset), `offset ${offset}`).toBeLessThanOrEqual(1)
       expect(range.toString().trim(), `offset ${offset}`).not.toBe('')
     }
   })
