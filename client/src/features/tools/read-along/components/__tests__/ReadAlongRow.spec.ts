@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { BookCard } from '@bookorbit/types'
+import BookListRow from '@/features/book/components/BookListRow.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -9,7 +11,7 @@ import { candidate, pair, row } from '@/features/read-along-pairs/__tests__/fixt
 const t = i18n.global.t
 const Empty = defineComponent({ render: () => null })
 
-async function mountRow(props: Parameters<typeof row>[0] = {}) {
+async function mountRow(props: Parameters<typeof row>[0] = {}, stubListRow = true) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -19,7 +21,7 @@ async function mountRow(props: Parameters<typeof row>[0] = {}) {
     ],
   })
   await router.push('/')
-  const wrapper = mount(ReadAlongRow, { props: { row: row(props) }, global: { plugins: [router] } })
+  const wrapper = mount(ReadAlongRow, { props: { row: row(props) }, global: { plugins: [router], stubs: stubListRow ? { BookListRow: true } : {} } })
   await flushPromises()
   return wrapper
 }
@@ -100,6 +102,56 @@ describe('ReadAlongRow', () => {
     )
     expect(wrapper.find('[data-testid="read-along-paired-ebook"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="read-along-unpair"]').exists()).toBe(true)
+  })
+
+  it('shows the audiobook through the shared list row when the library card came with it, and passes its actions on', async () => {
+    const card = { id: 2238, title: 'Circe (Unabridged)' } as BookCard
+    const wrapper = await mountRow({ card })
+    const listRow = wrapper.findComponent(BookListRow)
+    expect(listRow.exists()).toBe(true)
+    expect(listRow.props('book')).toEqual(card)
+    listRow.vm.$emit('action', 'quick-view')
+    expect(wrapper.emitted('book-action')?.[0]).toEqual([card, 'quick-view'])
+    expect(wrapper.find('[data-testid="read-along-ready"]').exists()).toBe(false)
+  })
+
+  it('renders the real shared row with its title and marks, and still says the library and the length', async () => {
+    const card = {
+      id: 2238,
+      status: 'present',
+      coverAspectRatio: '1/1',
+      title: 'Circe (Unabridged)',
+      authors: ['Madeline Miller'],
+      seriesName: null,
+      seriesIndex: null,
+      files: [{ id: 10, format: 'm4b', role: 'content', sizeBytes: null }],
+      publishedDate: null,
+      publishedYear: 2018,
+      language: 'en',
+      genres: [],
+      tags: [],
+      rating: null,
+      readingProgress: null,
+      readStatus: null,
+      addedAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: null,
+      coverVersion: 'legacy:2026-01-01T00:00:00.000Z',
+      metadataScore: null,
+      hasCover: false,
+      hasMetadataLocks: false,
+      lockedFields: [],
+      subtitle: null,
+      publisher: null,
+      pageCount: null,
+      isbn13: null,
+      narrators: [],
+      customMetadata: [],
+    } as BookCard
+    const wrapper = await mountRow({ card }, false)
+    expect(wrapper.text()).toContain('Circe (Unabridged)')
+    expect(wrapper.find('[data-testid="media-mark-audiobook"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="read-along-card-meta"]').text()).toBe('Audiobooks · 12h 0m')
+    expect(wrapper.find('[data-testid="read-along-status-suggested"]').exists()).toBe(true)
   })
 
   it('names an audiobook with no candidate', async () => {

@@ -130,6 +130,8 @@ export interface DiscoverHoldings {
   formats: string[];
   ebook: boolean;
   audiobook: boolean;
+  /** A copy is an EPUB with its narration built in: it reads along on its own, as the library cards show. */
+  readAlong: boolean;
 }
 
 export interface DiscoverItem extends GoodreadsShelfRow {

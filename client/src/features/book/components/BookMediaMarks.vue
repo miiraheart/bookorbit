@@ -6,6 +6,7 @@ import { BookHeadphones, BookOpen, Headphones, Link2 } from '@lucide/vue'
 import { recordMediaKinds, type BookCard } from '@bookorbit/types'
 import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { readAlongMarkKey } from '@/features/read-along-pairs/i18n'
+import { readAlongStateOfBook } from '../lib/card-formats'
 
 /**
  * Ebook, audiobook and read-along marks for a list row. A kind kept in another record that reads
@@ -23,7 +24,7 @@ const kinds = computed(() => recordMediaKinds(props.book.files))
 const counterpart = computed(() => hasCounterpart(props.book.id))
 const ebook = computed<Presence>(() => (kinds.value.ebook ? 'own' : counterpart.value && kinds.value.audiobook ? 'elsewhere' : null))
 const audiobook = computed<Presence>(() => (kinds.value.audiobook ? 'own' : counterpart.value && kinds.value.ebook ? 'elsewhere' : null))
-const state = computed(() => stateOf(props.book.id))
+const state = computed(() => readAlongStateOfBook(props.book, stateOf))
 const pairLocation = computed<RouteLocationRaw | null>(() => {
   const audiobookId = state.value === 'pairable' ? pairTarget(props.book.id) : null
   return audiobookId === null ? null : { name: 'tools-read-along', query: { book: String(audiobookId) } }

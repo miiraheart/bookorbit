@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { Permission, type ReadAlongListResponse } from '@bookorbit/types'
+import { Permission, type BookCard, type ReadAlongListResponse } from '@bookorbit/types'
 import * as pairsApi from '@/features/read-along-pairs/api/read-along-pairs.api'
 import { pair, row } from '@/features/read-along-pairs/__tests__/fixtures'
 import ReadAlongPairsView from '../ReadAlongPairsView.vue'
@@ -17,7 +17,8 @@ vi.mock('@/features/library/composables/useLibraries', () => ({
   useLibraries: () => ({ libraries: ref([{ id: 14, name: 'Audiobooks' }]), fetchLibraries: vi.fn<() => Promise<void>>(async () => {}) }),
 }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>(), info: vi.fn<() => void>() } }))
-vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
+vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof pairsApi>()),
   listReadAlong: vi.fn<typeof pairsApi.listReadAlong>(),
   pairEbook: vi.fn<typeof pairsApi.pairEbook>(),
   unpairEbook: vi.fn<typeof pairsApi.unpairEbook>(),
@@ -27,6 +28,8 @@ vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
 
 const api = vi.mocked(pairsApi)
 const Empty = defineComponent({ render: () => null })
+const QuickViewStub = defineComponent({ name: 'BookQuickView', props: ['bookId', 'open'], template: '<div />' })
+const ListRowStub = defineComponent({ name: 'BookListRow', props: ['book'], emits: ['action', 'update:book'], template: '<div />' })
 const SheetStub = defineComponent({ name: 'PairEbookSheet', props: ['open', 'bookId', 'title'], template: '<div />' })
 const LauncherStub = defineComponent({ name: 'ReadAlongCreateLauncher', props: ['bookId', 'defaultLanguage'], template: '<div />' })
 
@@ -49,7 +52,18 @@ async function mountView(path = '/tools/read-along') {
   })
   await router.push(path)
   const wrapper = mount(ReadAlongPairsView, {
-    global: { plugins: [router], stubs: { PairEbookSheet: SheetStub, ReadAlongCreateLauncher: LauncherStub, ConfirmDialog: true } },
+    global: {
+      plugins: [router],
+      stubs: {
+        PairEbookSheet: SheetStub,
+        ReadAlongCreateLauncher: LauncherStub,
+        ConfirmDialog: true,
+        BookQuickView: QuickViewStub,
+        BookListRow: ListRowStub,
+        AddToCollectionSheet: true,
+        DeleteBookDialog: true,
+      },
+    },
   })
   await flushPromises()
   return { wrapper, router }
@@ -82,6 +96,18 @@ describe('ReadAlongPairsView', () => {
     await flushPromises()
     expect(api.pairEbook).toHaveBeenCalledWith(2238, { ebookBookId: 2614, ebookFileId: 11728 })
     expect(api.listReadAlong).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows each audiobook through the shared list row and opens its quick view from there', async () => {
+    const card = { id: 2238, title: 'Circe (Unabridged)' } as BookCard
+    api.listReadAlong.mockResolvedValue(listOf([row({ card })]))
+    const { wrapper } = await mountView()
+
+    const listRow = wrapper.findComponent(ListRowStub)
+    expect(listRow.props('book')).toEqual(card)
+    listRow.vm.$emit('action', 'quick-view')
+    await flushPromises()
+    expect(wrapper.findComponent(QuickViewStub).props()).toMatchObject({ bookId: 2238, open: true })
   })
 
   it('unpairs and then offers to delete the read-along made from that ebook', async () => {

@@ -10,7 +10,7 @@ import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-for
 import { cardMediaView, listCoverMedium, workBookFace } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
-import { hasBuiltInReadAlong } from '../lib/card-formats'
+import { readAlongStateOfBook } from '../lib/card-formats'
 import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
 import { computed, inject, ref, watch, onMounted, onUnmounted } from 'vue'
@@ -521,10 +521,12 @@ const showReadBadge = computed(
   () => cardOverlays.value.includes('read-status') && localReadStatus.value != null && localReadStatus.value !== 'unread' && !props.selectionMode,
 )
 const { stateOf: readAlongStateOf } = useReadAlongBookStates()
-const readAlongReady = computed(() => readAlongStateOf(props.book.id) === 'ready' || hasBuiltInReadAlong(ownFormatKeys.value))
+const readAlongReady = computed(() => readAlongStateOfBook(props.book, readAlongStateOf) === 'ready')
 const seriesPositionTooltip = computed(() => {
   const name = props.book.seriesName?.trim()
-  return name ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex) : seriesPositionLabel.value
+  return name
+    ? seriesNameWithPosition(t, name, props.book.seriesIndex, props.book.seriesUnit, props.book.seriesVolumeIndex)
+    : seriesPositionLabel.value
 })
 const ratingTooltip = computed(() =>
   props.book.rating != null
@@ -716,16 +718,18 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :class="restFadeClass"
           >
             <CardBadgeTip :label="ratingTooltip">
-            <span class="flex items-center gap-0.5">
-            <template v-if="book.rating != null">
-              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-              <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
-            </template>
-            <template v-else>
-              <Star class="size-3 text-white/80" />
-              <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
-            </template>
-            </span>
+              <span class="flex items-center gap-0.5">
+                <template v-if="book.rating != null">
+                  <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+                  <span data-test="own-rating-overlay" class="text-[9px] font-bold text-white leading-none">{{
+                    formatNumber(book.ratingExact ?? book.rating ?? 0)
+                  }}</span>
+                </template>
+                <template v-else>
+                  <Star class="size-3 text-white/80" />
+                  <span data-test="public-rating-overlay" class="text-[9px] font-medium text-white/90 leading-none">{{ publicRatingScore }}</span>
+                </template>
+              </span>
             </CardBadgeTip>
           </div>
 

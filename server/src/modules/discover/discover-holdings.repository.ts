@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { READ_ALONG_FORMAT_PRIORITY } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -153,12 +154,17 @@ export class DiscoverHoldingsRepository {
     return linked;
   }
 
-  /** The file formats of each book, lower case. */
+  /** The file formats of each book, lower case, with `epub:readalong` beside `epub` for an EPUB with its narration built in. */
   async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
     if (bookIds.length === 0) return new Map();
     const found = await rows<{ bookId: number; format: string }>(
       this.db,
-      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+      sql`
+        select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null
+        union
+        select distinct book_id, ${READ_ALONG_FORMAT_PRIORITY} from book_files
+        where book_id in (${list(bookIds)}) and lower(format) = 'epub' and media_overlay_available
+      `,
     );
     const formats = new Map<number, string[]>();
     for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);

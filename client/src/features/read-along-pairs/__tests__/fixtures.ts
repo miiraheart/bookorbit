@@ -58,6 +58,7 @@ export function row(overrides: Partial<ReadAlongRow> = {}): ReadAlongRow {
     readAlong: null,
     activeJobId: null,
     canEdit: true,
+    card: null,
     ...overrides,
   }
 }
