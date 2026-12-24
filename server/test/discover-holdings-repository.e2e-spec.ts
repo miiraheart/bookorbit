@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto';
 
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
 
 import * as schema from '../src/db/schema';
 import { DiscoverFrenchRepository } from '../src/modules/discover/discover-french.repository';
@@ -60,11 +60,11 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     ids[name] = book!.id;
   }
 
-  function discoverBook(id: string, title: string): ParsedBook {
+  function discoverBook(id: string, title: string, author = 'Suzanne Collins'): ParsedBook {
     return {
       goodreadsId: id,
       title,
-      authors: ['Suzanne Collins'],
+      authors: [author],
       coverUrl: null,
       description: null,
       avgRating: null,
@@ -101,12 +101,27 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await ctx.db.delete(schema.discoverFeeds).where(like(schema.discoverFeeds.feedKey, `e2e:${run}:%`));
     await ctx.db.delete(schema.discoverItems).where(like(schema.discoverItems.sourceId, `${run}%`));
     await ctx.db.delete(schema.discoverTitleMatches).where(like(schema.discoverTitleMatches.key, `%${run}%`));
+    await ctx.db.delete(schema.bookAuthors).where(inArray(schema.bookAuthors.bookId, Object.values(ids)));
+    await ctx.db.delete(schema.authors).where(like(schema.authors.name, `% ${run}`));
     await closeAuthorizationMatrixE2EContext(ctx);
   });
 
   it('pairs a Discover book with present copies of its title that carry a Goodreads id or an ISBN, until both works are known', async () => {
-    const mine = (pairs: { itemKey: string; libraryKey: string }[]) => pairs.filter((pair) => pair.itemKey.includes(run));
+    const mine = (pairs: { itemKey: string; libraryKey: string; title: string }[]) =>
+      pairs.filter((pair) => pair.itemKey.includes(run)).map((pair) => ({ itemKey: pair.itemKey, libraryKey: pair.libraryKey }));
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [writer] = await ctx.db
+      .insert(schema.authors)
+      .values({ name: `Suzanne Collins ${run}` })
+      .returning({ id: schema.authors.id });
+    await ctx.db.insert(schema.bookAuthors).values({ bookId: ids.hungerEbook, authorId: writer!.id, displayOrder: 0 });
+    expect((await holdings.unsettledPairs(since, 1000)).find((pair) => pair.itemKey === `gr:${gid(1)}`)).toEqual({
+      itemKey: `gr:${gid(1)}`,
+      libraryKey: `gr:${gid(11)}`,
+      title: 'the hunger games',
+      author: 'Suzanne Collins',
+      copyAuthor: `Suzanne Collins ${run}`,
+    });
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([
       { itemKey: `gr:${gid(1)}`, libraryKey: `gr:${gid(11)}` },
       { itemKey: `gr:${gid(2)}`, libraryKey: `isbn:978${run}001` },
@@ -195,5 +210,56 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
       .from(schema.discoverItems)
       .where(eq(schema.discoverItems.sourceId, gid(5)));
     expect(row.editionLanguage).toBe('english');
+  });
+
+  it('settles a copy with both ids by its Goodreads id’s work, while its ISBN still waits to be asked', async () => {
+    await new DiscoverRepository(ctx.db as never).replaceFeed({
+      feedKey: `e2e:${run}:both-ids`,
+      shelf: 'chart',
+      language: 'en',
+      entries: [{ book: discoverBook(gid(4), 'Circe', 'Madeline Miller'), tab: 'all', rank: 4, award: null }],
+    });
+    await copy('circe', 'Circe', { goodreadsId: gid(44), isbn13: `978${run}004` }, ['epub']);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+
+    await french.saveMatch(`gr:${gid(4)}`, gid(4), now, `w${run}circe`);
+    await french.saveMatch(`gr:${gid(44)}`, gid(44), now, null);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+
+    await french.saveMatch(`gr:${gid(44)}`, gid(44), now, `w${run}circe`);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toBeUndefined();
+    expect((await holdings.sameWork([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+    expect((await holdings.unsettledPairs(since, 1000)).map((pair) => pair.libraryKey)).toContain(`isbn:978${run}004`);
+
+    await french.saveMatch(`isbn:978${run}004`, null, now, null);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toBeUndefined();
+    expect((await holdings.sameWork([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+  });
+
+  it('asks by a copy’s ISBN before its edition id, and never owns a book of the same title by someone else', async () => {
+    await new DiscoverRepository(ctx.db as never).replaceFeed({
+      feedKey: `e2e:${run}:same-title`,
+      shelf: 'chart',
+      language: 'en',
+      entries: [{ book: discoverBook(gid(3), 'Dark Matter', 'Michelle Paver'), tab: 'all', rank: 3, award: null }],
+    });
+    await copy('darkMatter', 'Dark Matter', { goodreadsId: gid(33), isbn13: `978${run}003` }, ['epub']);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const pair = (await holdings.unsettledPairs(since, 1000)).find((entry) => entry.itemKey === `gr:${gid(3)}`);
+    expect(pair).toEqual({
+      itemKey: `gr:${gid(3)}`,
+      libraryKey: `isbn:978${run}003`,
+      title: 'dark matter',
+      author: 'Michelle Paver',
+      copyAuthor: null,
+    });
+
+    const now = new Date();
+    await french.saveMatch(`gr:${gid(3)}`, gid(3), now, `w${run}paver`);
+    await french.saveMatch(`isbn:978${run}003`, gid(33), now, `w${run}crouch`);
+    expect((await holdings.sameWork([gid(3)])).get(gid(3))).toBeUndefined();
   });
 });

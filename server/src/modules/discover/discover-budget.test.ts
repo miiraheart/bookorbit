@@ -22,7 +22,13 @@ const fullCatalogues = GENRE_SOURCES.flatMap((source, tabIndex) =>
 );
 
 /** More library copies titled like Discover books than any allowance, so every night spends its whole book-check allowance. */
-const PAIRS = [...Array(400).keys()].map((n) => ({ itemKey: `gr:${900_000 + n}`, libraryKey: `gr:${800_000 + n}` }));
+const PAIRS = [...Array(400).keys()].map((n) => ({
+  itemKey: `gr:${900_000 + n}`,
+  libraryKey: `gr:${800_000 + n}`,
+  title: `book ${n}`,
+  author: null,
+  copyAuthor: null,
+}));
 
 async function requestsFor(feeds: Parameters<typeof setup>[0]['feeds'], full = false): Promise<number> {
   const { service, paths } = setup({ feeds, lists: fullCatalogues, pairs: PAIRS });
