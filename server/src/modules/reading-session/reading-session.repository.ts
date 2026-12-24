@@ -30,6 +30,20 @@ import { readingSessionStatsSource } from './reading-session-stats-source';
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+export type ReadingSessionTx = Tx;
+
+export interface SessionPosition {
+  id: number;
+  bookFileId: number | null;
+  format: string | null;
+  endProgress: number | null;
+}
+
+export interface LatestSessionPosition extends SessionPosition {
+  endProgress: number;
+  endedAt: Date;
+}
+
 export interface BookReadingSessionPage extends BookReadingSessionListResponse {
   /** Stored session id of each listed KOReader session, by row id. Internal: never sent to clients. */
   koreaderSessionIds: Map<number, string>;
@@ -680,7 +694,48 @@ export class ReadingSessionRepository {
     return { items, total, page, pageSize, stats, koreaderSessionIds };
   }
 
-  async deleteSessionByBook(userId: number, bookId: number, sessionId: number, timeZone = 'UTC'): Promise<{ found: boolean }> {
+  /** Where a session of this reader left the book, or null when it is not theirs. */
+  async findSessionPosition(userId: number, bookId: number, sessionId: number): Promise<SessionPosition | null> {
+    const [row] = await this.db
+      .select({
+        id: readingSessions.id,
+        bookFileId: readingSessions.bookFileId,
+        format: readingSessionFormatSql(),
+        endProgress: readingSessions.endProgress,
+      })
+      .from(readingSessions)
+      .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
+      .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** The reader's newest sessions of a book that ended somewhere, newest first. */
+  async findLatestSessionPositions(userId: number, bookId: number, limit: number): Promise<LatestSessionPosition[]> {
+    const rows = await this.db
+      .select({
+        id: readingSessions.id,
+        bookFileId: readingSessions.bookFileId,
+        format: readingSessionFormatSql(),
+        endProgress: readingSessions.endProgress,
+        endedAt: readingSessions.endedAt,
+      })
+      .from(readingSessions)
+      .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
+      .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId), isNotNull(readingSessions.endProgress)))
+      .orderBy(desc(readingSessions.endedAt), desc(readingSessions.id))
+      .limit(limit);
+    return rows.flatMap((row) => (row.endProgress === null ? [] : [{ ...row, endProgress: row.endProgress }]));
+  }
+
+  /** `within` runs in the same transaction, so what must follow the delete cannot be left undone. */
+  async deleteSessionByBook(
+    userId: number,
+    bookId: number,
+    sessionId: number,
+    timeZone = 'UTC',
+    within?: (tx: Tx) => Promise<void>,
+  ): Promise<{ found: boolean }> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -716,6 +771,7 @@ export class ReadingSessionRepository {
       }
 
       await this.recomputeDailyStats(tx, userId, libraryId, affectedDays, timeZone);
+      await within?.(tx);
 
       return { found: true };
     });

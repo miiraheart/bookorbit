@@ -7524,10 +7524,6 @@
           "colSource": "Vir",
           "colFormatMobile": "Format",
           "colFormat": "Format",
-          "cancelDelete": "Prekliči brisanje",
-          "cancelDeleteAria": "Prekliči brisanje seje",
-          "confirmDeleteTitle": "Kliknite znova za potrditev brisanja",
-          "confirmDeleteAria": "Potrdi brisanje seje",
           "deleteAria": "Izbriši sejo",
           "loadMore": "Naloži več",
           "showing": "Prikazanih {shown} od {total} sej"

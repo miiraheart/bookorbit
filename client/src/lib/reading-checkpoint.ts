@@ -1,5 +1,5 @@
 import type { BookReadingSession } from '@bookorbit/types'
-import { getFormatGroup, READER_OPENABLE_FORMATS } from '@bookorbit/types'
+import { getFormatGroup, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import type { RouteLocationRaw } from 'vue-router'
 
 export interface ReaderResumeTarget {
@@ -34,6 +34,16 @@ export function resolveReaderResumeTarget(checkpointValue: unknown, savedCfi: st
     cfi: savedCfi,
     fraction: savedPercentage > 0 ? savedPercentage / 100 : undefined,
   }
+}
+
+export type ContinueObstacle = 'noPosition' | 'noFormat' | 'notOpenable'
+
+/** What keeps the book from being moved to where this session ended, or null when nothing does. */
+export function continueObstacle(session: Pick<BookReadingSession, 'endProgress' | 'format'>): ContinueObstacle | null {
+  const format = session.format?.trim().toLowerCase()
+  if (session.endProgress === null) return 'noPosition'
+  if (!format) return 'noFormat'
+  return isAudioFormat(format) || READER_OPENABLE_FORMATS.has(format) ? null : 'notOpenable'
 }
 
 export function buildReadingCheckpointRoute(bookId: number, session: BookReadingSession): RouteLocationRaw | null {

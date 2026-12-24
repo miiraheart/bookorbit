@@ -75,9 +75,11 @@ function matchZipEntry(files: unzipper.File[], clean: string): unzipper.File | u
 
 export interface EpubSpine {
   hrefs: string[];
+  /** What each section counts for in a percentage of the text, as the web reader weighs it. */
+  sizes: number[];
 }
 
-/** Parses container.xml + OPF from an opened zip and returns spine hrefs in order. */
+/** Parses container.xml + OPF from an opened zip and returns the spine in order. */
 export async function readEpubSpine(zip: unzipper.CentralDirectory): Promise<EpubSpine> {
   const containerEntry = findInZip(zip.files, 'META-INF/container.xml');
   if (!containerEntry) throw new Error('Missing META-INF/container.xml');
@@ -104,11 +106,14 @@ export async function readEpubSpine(zip: unzipper.CentralDirectory): Promise<Epu
   }
 
   const hrefs: string[] = [];
+  const sizes: number[] = [];
   for (const itemref of toArray(spineEl?.itemref as Record<string, string>[])) {
     const href = manifestById.get(itemref['@_idref']);
-    if (href != null) hrefs.push(href);
+    if (href == null) continue;
+    hrefs.push(href);
+    sizes.push(itemref['@_linear'] === 'no' ? 0 : (findInZip(zip.files, href)?.uncompressedSize ?? 0));
   }
-  return { hrefs };
+  return { hrefs, sizes };
 }
 
 export async function loadChapterFromZip(zip: unzipper.CentralDirectory, href: string, canonicalKepub = false): Promise<ChapterDocument | null> {
@@ -145,6 +150,11 @@ export class EpubDomService {
   async getSpineHrefs(bookFileId: number): Promise<string[] | null> {
     const entry = await this.getSpineEntry(bookFileId);
     return entry ? entry.spine.hrefs : null;
+  }
+
+  async getSpineSizes(bookFileId: number): Promise<number[] | null> {
+    const entry = await this.getSpineEntry(bookFileId);
+    return entry ? entry.spine.sizes : null;
   }
 
   /** Identifies the file's current contents, so a cache derived from them can tell when it is stale. */

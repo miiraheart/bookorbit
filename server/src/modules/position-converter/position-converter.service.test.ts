@@ -249,3 +249,73 @@ describe('PositionConverterService reading progress points', () => {
     });
   });
 });
+
+describe('PositionConverterService percentages', () => {
+  function makeSizedService(sizes: number[] | null, chapters: Array<ReturnType<typeof parseChapterDocument> | null>) {
+    const epubDom = {
+      getSpineSizes: vi.fn().mockResolvedValue(sizes),
+      getChapter: vi.fn((_bookFileId: number, chapterIndex: number) => Promise.resolve(chapters[chapterIndex] ?? null)),
+    };
+    return new PositionConverterService(epubDom as never);
+  }
+
+  it('opens the first section at 0 percent and the last one at 100 percent', async () => {
+    const service = makeSizedService([100, 300], [SOURCE_CHAPTER, STORYTELLER_CHAPTER]);
+
+    const start = await service.percentageToPositions({ bookFileId: 1, percentage: 0 });
+    const end = await service.percentageToPositions({ bookFileId: 1, percentage: 100 });
+
+    expect(start).toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 0, cfi: expect.any(String) }));
+    expect(end).toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1, cfi: expect.any(String) }));
+  });
+
+  it.each([10, 50, 83.4])('reads %s percent back from the place it gave', async (percentage) => {
+    const service = makeSizedService([300, 100], [SOURCE_CHAPTER, STORYTELLER_CHAPTER]);
+    const { cfi } = await service.percentageToPositions({ bookFileId: 1, percentage });
+
+    const back = await service.cfiToPercentage({ bookFileId: 1, cfi: cfi! });
+    expect(Math.abs(back! - percentage)).toBeLessThan(2);
+    await expect(service.cfiToPercentage({ bookFileId: 1, cfi: 'nothing' })).resolves.toBeNull();
+  });
+
+  it('starts the next section exactly on its boundary and skips sections without weight', async () => {
+    const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual(expect.objectContaining({ chapterIndex: 2 }));
+  });
+
+  it('takes the text after a picture page, or the text before the last one', async () => {
+    const picture = parseChapterDocument('<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="cover.jpg"/></body></html>');
+    const place = (chapters: Array<ReturnType<typeof parseChapterDocument>>, percentage: number) =>
+      makeSizedService(
+        chapters.map(() => 100),
+        chapters,
+      ).percentageToPositions({ bookFileId: 1, percentage });
+
+    await expect(place([picture, SOURCE_CHAPTER], 10)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1 }));
+    await expect(place([SOURCE_CHAPTER, picture], 90)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 0 }));
+    await expect(place([picture], 90)).resolves.toEqual({ status: 'failed', reason: 'no_text', chapterIndex: 0 });
+  });
+
+  it.each([NaN, -1, 100.5])('refuses %s, which is not a percentage', async (percentage) => {
+    const service = makeSizedService([100], [SOURCE_CHAPTER]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage })).resolves.toEqual({ status: 'failed', reason: 'invalid_percentage' });
+  });
+
+  it('says why when the file or its sections cannot be read', async () => {
+    await expect(makeSizedService(null, []).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'spine_unavailable',
+    });
+    await expect(makeSizedService([0, 0], []).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'spine_unavailable',
+    });
+    await expect(makeSizedService([100], [null]).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'chapter_unavailable',
+      chapterIndex: 0,
+    });
+  });
+});

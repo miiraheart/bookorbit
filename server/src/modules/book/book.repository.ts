@@ -1,6 +1,6 @@
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { recordBookFileHashHistory, deleteBookFilesWithHashInvalidation, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
-import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { SQL, and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { SUPPORTED_BOOK_FORMATS } from '../upload/upload-validator.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -84,12 +84,21 @@ import {
   userBookStatus,
 } from '../../db/schema';
 import type { BookFileAudioTimelineRow, NewBookFileAudioTimelineRow } from '../../db/schema';
+import type { AudioPosition, ChosenTextPlace } from './audiobook-ebook-progress-sync.service';
 
 type Db = NodePgDatabase<typeof schema>;
 type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 type MetadataUpdateExecutor = Pick<Db, 'delete' | 'insert' | 'select' | 'update'>;
 type MetadataReadExecutor = Pick<Db, 'select'>;
 type JsonObj = Record<string, unknown>;
+/** Where each half of a book stood when it was read, for a write that must not overtake another. */
+export interface StoredPositionStamps {
+  texts: ReadonlyMap<number, ProgressStamps | null>;
+  audioRevision: number | null;
+}
+
+/** A transaction another repository opened, for a position that must land with its write. */
+export type BookPositionTx = Pick<Db, 'insert' | 'delete'>;
 type BookRepositoryTx = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
 
 type CollapsedRawRow = {
@@ -3052,6 +3061,95 @@ export class BookRepository {
       .delete(koreaderProgressResets)
       .where(and(eq(koreaderProgressResets.userId, params.userId), eq(koreaderProgressResets.bookFileId, params.fileId)));
     return true;
+  }
+
+  /**
+   * Puts every half of a book on a position its reader chose, together or not at all. Nothing
+   * stored is weighed against it, and all halves carry one stamp and the one who chose, so a
+   * device still holding an older place is judged against this one.
+   */
+  async saveChosenPosition(
+    params: {
+      userId: number;
+      bookId: number;
+      texts: ChosenTextPlace[];
+      audio: AudioPosition | null;
+      chosenAt: Date;
+      writtenBy: string | null;
+      /** The rows the choice was judged on, when it was: a save that moved one since then wins. */
+      expected?: StoredPositionStamps;
+    },
+    tx?: BookPositionTx,
+  ): Promise<void> {
+    if (!tx) return this.db.transaction((own) => this.saveChosenPosition(params, own));
+    const { userId, bookId, texts, audio, chosenAt, writtenBy, expected } = params;
+    for (const text of texts) {
+      const position = {
+        cfi: text.cfi,
+        pageNumber: null,
+        percentage: this.clampProgressPercentage(text.percentage),
+        koreaderProgress: this.normalizeKoreaderProgress(text.koreaderProgress),
+        koboLocationSource: null,
+        koboLocationType: null,
+        koboLocationValue: null,
+        koboContentSourceProgressPercent: null,
+        updatedAt: chosenAt,
+        textUpdatedAt: chosenAt,
+        textWrittenBy: writtenBy,
+        ...(text.narration
+          ? {
+              positionSeconds: text.narration.positionSeconds,
+              mediaOverlayFragment: text.narration.mediaOverlayFragment,
+              mediaOverlaySectionIndex: text.narration.mediaOverlaySectionIndex,
+              narrationPercentage: this.clampProgressPercentage(text.narration.percentage),
+              narrationUpdatedAt: chosenAt,
+              narrationWrittenBy: writtenBy,
+            }
+          : {}),
+      };
+      const saved = await tx
+        .insert(readingProgress)
+        .values({ userId, bookFileId: text.fileId, ...position })
+        .onConflictDoUpdate({
+          target: [readingProgress.bookFileId, readingProgress.userId],
+          set: position,
+          ...(expected ? { setWhere: this.progressStampsMatch(expected.texts.get(text.fileId) ?? null) } : {}),
+        })
+        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+      this.assertUnmoved(saved, (expected?.texts.get(text.fileId) ?? null) !== null);
+      await tx
+        .delete(koreaderProgressResets)
+        .where(and(eq(koreaderProgressResets.userId, userId), eq(koreaderProgressResets.bookFileId, text.fileId)));
+    }
+    if (!audio) return;
+    const position = {
+      currentFileId: audio.currentFileId,
+      positionSeconds: audio.positionSeconds,
+      percentage: this.clampProgressPercentage(audio.percentage),
+      capturedAt: chosenAt,
+      operationId: null,
+      manifestRevision: null,
+      updatedAt: chosenAt,
+      writtenBy,
+    };
+    const unmoved = expected && (expected.audioRevision === null ? sql`false` : eq(audiobookProgress.revision, expected.audioRevision));
+    const saved = await tx
+      .insert(audiobookProgress)
+      .values({ userId, bookId, ...position })
+      .onConflictDoUpdate({
+        target: [audiobookProgress.userId, audiobookProgress.bookId],
+        set: { ...position, revision: sql`${audiobookProgress.revision} + 1` },
+        ...(unmoved ? { setWhere: unmoved } : {}),
+      })
+      .returning({ inserted: sql<boolean>`(xmax = 0)` });
+    this.assertUnmoved(saved, (expected?.audioRevision ?? null) !== null);
+  }
+
+  /** Nothing written means a newer save won. A new row where one was expected means it was cleared. */
+  private assertUnmoved(saved: { inserted: boolean }[], rowExpected: boolean): void {
+    if (saved.length === 0 || (rowExpected && saved[0]!.inserted)) {
+      throw new ConflictException('The position of this book moved in the meantime');
+    }
   }
 
   /**

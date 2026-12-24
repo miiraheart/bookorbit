@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, RotateCcw, Trash2, X } from '@lucide/vue'
+import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, Play, RotateCcw, Trash2 } from '@lucide/vue'
 import type { BookReadingSession, ReadingAttempt, ReadingSessionSourceBucket } from '@bookorbit/types'
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
 import { formatColorVar } from '@/features/book/lib/format-colors'
-import { buildReadingCheckpointRoute } from '@/lib/reading-checkpoint'
+import { buildReadingCheckpointRoute, continueObstacle } from '@/lib/reading-checkpoint'
+import { Button } from '@/components/ui/button'
 import { compareReadingOrder } from '@/features/book/lib/reading-attempt-order'
 import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
 
@@ -20,12 +21,15 @@ const props = defineProps<{
   loadingMore: boolean
   hasMore: boolean
   attempts: ReadingAttempt[]
+  /** The session being continued from, while the book is moved to it. */
+  continuingId?: number | null
 }>()
 
 const emit = defineEmits<{
   sortChange: [sortBy: string, sortDir: 'asc' | 'desc']
   loadMore: []
   deleteSession: [sessionId: number]
+  continueSession: [sessionId: number]
 }>()
 
 const { t } = useI18n()
@@ -38,9 +42,12 @@ const { t } = useI18n()
 const ROW_GRID =
   'grid items-center gap-x-2.5 grid-cols-[4.5rem_3.25rem_2.75rem_minmax(0,1fr)_3rem_1.5rem] ' +
   '@[30rem]/ledger:grid-cols-[5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_1.5rem] ' +
-  '@[36rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_1.5rem]'
+  '@[36rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_1.5rem] ' +
+  '@[54rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_10.5rem_1.5rem]'
 // The source column makes room for a device name only when a listed session has one.
-const ROW_GRID_WITH_DEVICE = `${ROW_GRID} @[42rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_10rem_1.5rem]`
+const ROW_GRID_WITH_DEVICE =
+  `${ROW_GRID} @[42rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_10rem_1.5rem] ` +
+  '@[54rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_10rem_10.5rem_1.5rem]'
 
 const BUCKET_TOKEN: Record<ReadingSessionSourceBucket, string> = {
   bookorbit: '--pill-web',
@@ -55,15 +62,6 @@ const BUCKET_TOKEN: Record<ReadingSessionSourceBucket, string> = {
 /** Gaps of a day or two are the normal rhythm of reading a book; only a real stall is a fact. */
 const MIN_GAP_DAYS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
-
-const confirmDeleteId = ref<number | null>(null)
-
-watch(
-  () => props.sessions,
-  () => {
-    confirmDeleteId.value = null
-  },
-)
 
 function localDayKey(iso: string): string {
   const value = new Date(iso)
@@ -227,27 +225,33 @@ function columnFor(key: string) {
 function handleSortClick(event: MouseEvent) {
   const column = (event.currentTarget as HTMLElement).dataset.sortColumn
   if (!column) return
-  confirmDeleteId.value = null
   emit('sortChange', column, props.sortBy === column && props.sortDir === 'asc' ? 'desc' : 'asc')
 }
 
 function handleDeleteSessionClick(event: MouseEvent) {
   const sessionId = Number((event.currentTarget as HTMLElement).dataset.sessionId)
-  if (!Number.isInteger(sessionId)) return
-  if (confirmDeleteId.value === sessionId) {
-    emit('deleteSession', sessionId)
-    confirmDeleteId.value = null
-    return
-  }
-  confirmDeleteId.value = sessionId
+  if (Number.isInteger(sessionId)) emit('deleteSession', sessionId)
 }
 
-function clearConfirmDelete() {
-  confirmDeleteId.value = null
+function handleContinueClick(event: MouseEvent) {
+  const sessionId = Number((event.currentTarget as HTMLElement).dataset.continueSessionId)
+  if (Number.isInteger(sessionId)) emit('continueSession', sessionId)
+}
+
+function obstacleText(session: BookReadingSession): string {
+  const obstacle = continueObstacle(session)
+  return obstacle ? t(`book.detail.readingLog.ledger.obstacle.${obstacle}`) : ''
+}
+
+function continueLabel(session: BookReadingSession): string {
+  return t('book.detail.readingLog.ledger.continueAria', {
+    progress: session.endProgress?.toFixed(1),
+    day: formatDayLabel(localDayKey(session.startedAt)),
+    time: formatTime(session.startedAt),
+  })
 }
 
 function handleLoadMore() {
-  confirmDeleteId.value = null
   emit('loadMore')
 }
 </script>
@@ -331,6 +335,7 @@ function handleLoadMore() {
         <span class="hidden text-[10px] font-semibold uppercase tracking-wider text-muted-foreground @[36rem]/ledger:block">{{
           t('book.detail.readingLog.ledger.colSource')
         }}</span>
+        <span class="hidden @[54rem]/ledger:block" />
         <span />
       </div>
 
@@ -358,7 +363,7 @@ function handleLoadMore() {
             v-else
             :class="[
               rowGrid,
-              'h-[30px] border-t px-3 transition-colors hover:bg-muted/40',
+              'min-h-[30px] border-t px-3 transition-colors hover:bg-muted/40',
               row.startsDay && chronological ? 'border-border' : 'border-border/50',
             ]"
           >
@@ -428,30 +433,37 @@ function handleLoadMore() {
                 {{ deviceLabel(row.session) }}
               </span>
             </span>
+            <span
+              v-if="continueObstacle(row.session) === null"
+              class="order-last col-span-full flex justify-end pb-1.5 @[54rem]/ledger:order-none @[54rem]/ledger:col-span-1 @[54rem]/ledger:py-0.5"
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                class="h-9 px-3 text-xs @[54rem]/ledger:h-6 @[54rem]/ledger:px-2 @[54rem]/ledger:text-[11px]"
+                :data-continue-session-id="row.session.id"
+                :disabled="continuingId != null"
+                :aria-label="continueLabel(row.session)"
+                @click="handleContinueClick"
+              >
+                <Loader2 v-if="continuingId === row.session.id" class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Play v-else class="size-3 text-primary" aria-hidden="true" />
+                {{ t('book.detail.readingLog.ledger.continue') }}
+              </Button>
+            </span>
+            <span
+              v-else
+              :data-continue-obstacle="row.session.id"
+              class="order-last col-span-full pb-1 text-right text-[11px] leading-4 text-muted-foreground @[54rem]/ledger:order-none @[54rem]/ledger:col-span-1 @[54rem]/ledger:pb-0"
+            >
+              {{ obstacleText(row.session) }}
+            </span>
             <span class="flex items-center justify-end">
               <button
-                v-if="confirmDeleteId === row.session.id"
-                class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                :title="t('book.detail.readingLog.table.cancelDelete')"
-                :aria-label="t('book.detail.readingLog.table.cancelDeleteAria')"
-                @click="clearConfirmDelete"
-              >
-                <X :size="12" />
-              </button>
-              <button
                 :data-session-id="row.session.id"
-                class="inline-flex size-5 items-center justify-center rounded-xs transition-colors"
-                :class="
-                  confirmDeleteId === row.session.id
-                    ? 'bg-destructive/15 text-destructive ring-1 ring-destructive/40'
-                    : 'text-muted-foreground hover:bg-muted hover:text-destructive'
-                "
-                :title="confirmDeleteId === row.session.id ? t('book.detail.readingLog.table.confirmDeleteTitle') : t('common.delete')"
-                :aria-label="
-                  confirmDeleteId === row.session.id
-                    ? t('book.detail.readingLog.table.confirmDeleteAria')
-                    : t('book.detail.readingLog.table.deleteAria')
-                "
+                class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                :title="t('common.delete')"
+                :aria-label="t('book.detail.readingLog.table.deleteAria')"
                 @click="handleDeleteSessionClick"
               >
                 <Trash2 :size="12" />

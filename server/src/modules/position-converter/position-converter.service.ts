@@ -61,6 +61,9 @@ export interface NearestFragmentOutcome extends Record<string, unknown> {
   reason?: string;
 }
 
+// Every section read here is parsed, and a book of pictures has hundreds without a word.
+const NEAREST_TEXT_SECTIONS = 5;
+
 @Injectable()
 export class PositionConverterService {
   readonly version = CONVERTER_VERSION;
@@ -188,6 +191,31 @@ export class PositionConverterService {
     };
   }
 
+  /**
+   * The place a percentage of the text stands for, found the way the web reader finds it: the
+   * sections weigh what their files do. Within a section the reader goes by the laid out page,
+   * which only a screen has, so the share of its characters stands in and the place is near, not exact.
+   */
+  async percentageToPositions(params: { bookFileId: number; percentage: number }): Promise<FragmentToPositionsOutcome> {
+    if (!Number.isFinite(params.percentage) || params.percentage < 0 || params.percentage > 100) {
+      return { status: 'failed', reason: 'invalid_percentage' };
+    }
+    const sizes = await this.epubDom.getSpineSizes(params.bookFileId);
+    const section = sizes ? this.sectionAtPercentage(sizes, params.percentage) : null;
+    if (!section) return { status: 'failed', reason: 'spine_unavailable' };
+
+    const doc = await this.epubDom.getChapter(params.bookFileId, section.chapterIndex);
+    if (!doc) return { status: 'failed', reason: 'chapter_unavailable', chapterIndex: section.chapterIndex };
+    if (doc.index.collapsedCpLength === 0) return this.nearestTextPositions(params.bookFileId, sizes!, section.chapterIndex);
+
+    const { chapterIndex, fraction } = section;
+
+    const cp = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), Math.max(0, doc.index.collapsedCpLength - 1));
+    const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
+    if (!cfi) return { status: 'failed', reason: 'cfi_generation_failed', chapterIndex };
+    return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
+  }
+
   async nearestFragmentForPosition(params: {
     bookFileId: number;
     cfi?: string | null;
@@ -233,6 +261,47 @@ export class PositionConverterService {
     const best = bestBefore ?? bestAfter;
     if (!best) return { status: 'failed', reason: 'candidate_fragment_not_found', chapterIndex: resolved.chapterIndex };
     return { status, fragment: best.fragment, chapterIndex: resolved.chapterIndex };
+  }
+
+  /** A cover or a picture page has no text to point at: the text after it starts there, or the text before it ends there. */
+  private async nearestTextPositions(bookFileId: number, sizes: number[], from: number): Promise<FragmentToPositionsOutcome> {
+    const after = sizes.map((_, index) => index).filter((index) => index > from && sizes[index]! > 0);
+    const before = sizes.map((_, index) => index).filter((index) => index < from && sizes[index]! > 0);
+    for (const chapterIndex of [...after.slice(0, NEAREST_TEXT_SECTIONS), ...before.reverse().slice(0, NEAREST_TEXT_SECTIONS)]) {
+      const doc = await this.epubDom.getChapter(bookFileId, chapterIndex);
+      if (!doc || doc.index.collapsedCpLength === 0) continue;
+      const cp = chapterIndex > from ? 0 : doc.index.collapsedCpLength - 1;
+      const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
+      if (cfi) return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
+    }
+    return { status: 'failed', reason: 'no_text', chapterIndex: from };
+  }
+
+  /** How far into the text a CFI is, as a reader counts it: the reverse of `percentageToPositions`. */
+  async cfiToPercentage(params: { bookFileId: number; cfi: string }): Promise<number | null> {
+    const parsed = parseCfi(params.cfi);
+    const chapterIndex = parsed ? chapterIndexFromSpineStep(parsed.spineStep) : null;
+    if (chapterIndex == null) return null;
+    const sizes = await this.epubDom.getSpineSizes(params.bookFileId);
+    const doc = await this.epubDom.getChapter(params.bookFileId, chapterIndex);
+    if (!sizes || !doc || doc.index.collapsedCpLength === 0) return null;
+    const cp = cfiPointToCollapsedCp(doc, params.cfi);
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    if (cp == null || total <= 0) return null;
+    const before = sizes.slice(0, chapterIndex).reduce((sum, size) => sum + size, 0);
+    return ((before + (cp / doc.index.collapsedCpLength) * (sizes[chapterIndex] ?? 0)) / total) * 100;
+  }
+
+  private sectionAtPercentage(sizes: number[], percentage: number): { chapterIndex: number; fraction: number } | null {
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    if (total <= 0) return null;
+    const target = (percentage / 100) * total;
+    let before = 0;
+    for (const [chapterIndex, size] of sizes.entries()) {
+      if (size > 0 && target < before + size) return { chapterIndex, fraction: (target - before) / size };
+      before += size;
+    }
+    return { chapterIndex: sizes.findLastIndex((size) => size > 0), fraction: 1 };
   }
 
   private mapEquivalentChapterPoint(source: ChapterDocument, target: ChapterDocument, sourceCp: number): number | null {

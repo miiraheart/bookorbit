@@ -9755,10 +9755,6 @@
           "colSource": "Fonte",
           "colFormatMobile": "Fmt",
           "colFormat": "Formato",
-          "cancelDelete": "Annulla l'eliminazione",
-          "cancelDeleteAria": "Annulla la sessione di eliminazione",
-          "confirmDeleteTitle": "Fare di nuovo clic per confermare l'eliminazione",
-          "confirmDeleteAria": "Conferma l'eliminazione della sessione",
           "deleteAria": "Elimina sessione",
           "loadMore": "Carica di più",
           "showing": "Visualizzazione di {shown} di {total} sessioni"

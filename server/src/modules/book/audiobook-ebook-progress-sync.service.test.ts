@@ -149,6 +149,7 @@ function makeFixture(audioDuration = 100, syncFiles: ReturnType<typeof makeFiles
       Promise.resolve({ status: 'exact', cfi: `epubcfi(${bookFileId}-${fragment})`, koreaderProgress: `/body/${bookFileId}/${fragment}` }),
     ),
     nearestFragmentForPosition: vi.fn().mockResolvedValue({ status: 'exact', fragment: 'second', chapterIndex: 0 }),
+    cfiToPercentage: vi.fn().mockResolvedValue(48.2),
   };
   return {
     bookRepo,
@@ -1026,5 +1027,117 @@ describe('AudiobookEbookProgressSyncService narration after a reset', () => {
 
     await expect(service.startNarrationAfterReset({ userId: 7, bookId: 5, resetAt: RESET_AT })).resolves.toBeUndefined();
     expect(startNarrationAfterReset).not.toHaveBeenCalled();
+  });
+});
+
+describe('AudiobookEbookProgressSyncService chosen position', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStat.mockResolvedValue({ mtimeMs: 1234 } as never);
+    mockBuildPlaylist.mockResolvedValue(makePlaylist());
+  });
+
+  function makeChosenFixture(audioDuration: number | null = 100, syncFiles = makeFiles(audioDuration)) {
+    const fixture = makeFixture(audioDuration ?? 0, syncFiles);
+    const percentageToPositions = vi.fn().mockResolvedValue({ status: 'repaired', cfi: 'epubcfi(/6/2!/4/2)', koreaderProgress: '/body/text' });
+    Object.assign(fixture.positionConverter, { percentageToPositions });
+    return { ...fixture, percentageToPositions };
+  }
+
+  it('carries a place in the text to the narration, the other copies and the audiobook', async () => {
+    mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+    const { service, bookRepo, positionConverter } = makeChosenFixture(1000);
+    positionConverter.nearestFragmentForPosition.mockResolvedValue({ status: 'exact', fragment: 'b', chapterIndex: 0 });
+
+    const places = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 30, percentage: 63.46 });
+
+    expect(places).toEqual({
+      texts: [
+        {
+          fileId: 30,
+          percentage: 63.46,
+          cfi: 'epubcfi(/6/2!/4/2)',
+          koreaderProgress: '/body/text',
+          narration: {
+            percentage: 63.46,
+            positionSeconds: 100,
+            mediaOverlayFragment: 'OPS/chapter.xhtml#b',
+            mediaOverlaySectionIndex: 0,
+          },
+        },
+        expect.objectContaining({ fileId: 20, percentage: 48.2, cfi: 'epubcfi(20-b)', narration: null }),
+      ],
+      audio: { currentFileId: 10, positionSeconds: 500, percentage: 50 },
+      left: [],
+    });
+    expect(bookRepo.upsertAudioProgress).not.toHaveBeenCalled();
+    expect(bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
+  });
+
+  it('carries a place in the audiobook to every copy of the text', async () => {
+    mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+    const { service } = makeChosenFixture(1000);
+
+    const places = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 10, percentage: 55 });
+
+    expect(places?.audio).toEqual({ currentFileId: 10, positionSeconds: 550, percentage: 55 });
+    expect(places?.left).toEqual([]);
+    expect(places?.texts).toEqual([
+      expect.objectContaining({ fileId: 20, cfi: 'epubcfi(20-b)', narration: null }),
+      expect.objectContaining({
+        fileId: 30,
+        percentage: 48.2,
+        narration: { percentage: 48.2, positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b', mediaOverlaySectionIndex: 0 },
+      }),
+    ]);
+  });
+
+  it('keeps the text place and names what stays when the narration cannot be matched to it', async () => {
+    const { service, positionConverter } = makeChosenFixture();
+    positionConverter.nearestFragmentForPosition.mockResolvedValue({ status: 'failed', reason: 'chapter_unavailable' } as never);
+
+    const places = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 30, percentage: 63.46 });
+
+    expect(places?.texts).toEqual([expect.objectContaining({ fileId: 30, percentage: 63.46, narration: null })]);
+    expect(places?.audio).toBeNull();
+    expect(places?.left).toEqual(['text', 'narration', 'audio']);
+  });
+
+  it('still sets the percentage when the exact place in the text cannot be found', async () => {
+    const { service, percentageToPositions } = makeChosenFixture();
+    percentageToPositions.mockResolvedValue({ status: 'failed', reason: 'spine_unavailable' });
+
+    const places = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 20, percentage: 40 });
+
+    expect(places?.texts).toEqual([{ fileId: 20, percentage: 40, cfi: null, koreaderProgress: null, narration: null }]);
+    expect(places?.left).toEqual(['text', 'narration', 'audio']);
+  });
+
+  it('moves only the half that was chosen when the reader keeps text and audio apart', async () => {
+    const { service, bookRepo } = makeChosenFixture();
+    bookRepo.findReadAloudSyncMode.mockResolvedValue('disabled');
+
+    const text = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 20, percentage: 40 });
+    const audio = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 10, percentage: 40 });
+
+    expect(text).toEqual(expect.objectContaining({ audio: null, left: ['text', 'narration', 'audio'] }));
+    expect(text?.texts.map((place) => place.fileId)).toEqual([20]);
+    expect(audio).toEqual({ texts: [], audio: { currentFileId: 10, positionSeconds: 40, percentage: 40 }, left: ['text', 'narration'] });
+  });
+
+  it('keeps the chosen half when the read-along file cannot be read', async () => {
+    mockStat.mockRejectedValue(new Error('gone'));
+    const { service } = makeChosenFixture();
+
+    const places = await service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 10, percentage: 40 });
+
+    expect(places).toEqual({ texts: [], audio: { currentFileId: 10, positionSeconds: 40, percentage: 40 }, left: ['text', 'narration'] });
+  });
+
+  it('has no place for an audiobook of unknown length or for a file of another book', async () => {
+    const { service } = makeChosenFixture(null);
+
+    await expect(service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 10, percentage: 40 })).resolves.toBeNull();
+    await expect(service.placeChosenPosition({ userId: 7, bookId: 5, bookFileId: 99, percentage: 40 })).resolves.toBeNull();
   });
 });
