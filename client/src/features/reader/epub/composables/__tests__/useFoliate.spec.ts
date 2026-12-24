@@ -136,6 +136,39 @@ describe('useFoliate.open', () => {
     expect(foliate.error.value).toContain('not on disk')
   })
 
+  it('names the reader a PDF or a Kindle book named .epub needs instead of showing an error', async () => {
+    vi.mocked(api).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: vi
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ errorCode: 'BOOK_FILE_WRONG_FORMAT', errorMeta: { realFormat: 'pdf' }, message: 'PDF' }),
+    } as unknown as Response)
+    const foliate = useFoliate(() => container)
+
+    await foliate.open(1, 1, 'epub', null, undefined)
+
+    expect(foliate.wrongFormat.value).toBe('pdf')
+    expect(foliate.error.value).toBeNull()
+    expect(foliate.loading.value).toBe(false)
+  })
+
+  it('says a cut-off EPUB is damaged in the reader language', async () => {
+    vi.mocked(api).mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: vi
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ errorCode: 'BOOK_FILE_DAMAGED', errorMeta: { problem: 'cut-off' }, message: 'damaged' }),
+    } as unknown as Response)
+    const foliate = useFoliate(() => container)
+
+    await foliate.open(1, 1, 'epub', null, undefined)
+
+    expect(foliate.wrongFormat.value).toBeNull()
+    expect(foliate.error.value).toBe(i18n.global.t('errors.codes.BOOK_FILE_DAMAGED'))
+  })
+
   it('falls back to the plain load failure for any other refusal', async () => {
     vi.mocked(api).mockResolvedValue({ ok: false, status: 500, json: vi.fn<() => Promise<unknown>>().mockResolvedValue({}) } as unknown as Response)
     const foliate = useFoliate(() => container)

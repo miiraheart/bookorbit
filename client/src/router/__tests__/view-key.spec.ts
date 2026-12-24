@@ -22,6 +22,21 @@ describe('resolveRouteViewKey', () => {
     expect(first).not.toBe(second)
   })
 
+  it('remounts the reader when only its format changes, and not when the default format is named', () => {
+    const reader = (format?: string) =>
+      ({
+        name: 'reader',
+        path: '/read/1/10',
+        matched: [{ path: '/read/:bookId/:fileId' }],
+        meta: { remountOnParamChange: true },
+        query: format ? { format } : {},
+      }) as unknown as RouteLocationNormalizedLoaded
+
+    expect(resolveRouteViewKey(reader('epub'))).not.toBe(resolveRouteViewKey(reader('pdf')))
+    expect(resolveRouteViewKey(reader())).toBe(resolveRouteViewKey(reader('epub')))
+    expect(resolveRouteViewKey(reader('EPUB'))).toBe(resolveRouteViewKey(reader('epub')))
+  })
+
   it('falls back to the path when nothing matched', () => {
     expect(resolveRouteViewKey({ path: '/nowhere', matched: [], meta: {} } as unknown as RouteLocationNormalizedLoaded)).toBe('/nowhere')
   })

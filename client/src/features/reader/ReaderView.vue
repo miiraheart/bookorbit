@@ -992,6 +992,7 @@ const {
   mediaActiveClass,
   redrawAnnotations,
   setTextTapHandler,
+  wrongFormat,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
 const readerComfort = useReaderComfort({
@@ -1145,6 +1146,10 @@ onMounted(async () => {
     mediaOverlayFragment: savedNarration?.fragment,
     mediaOverlaySectionIndex: savedNarration?.section,
   })
+  if (wrongFormat.value) {
+    await openInRealReader(wrongFormat.value)
+    return
+  }
   setChapters(getChapters())
   sectionFractions.value = getSectionFractions()
   await bookmarks.load(bookId, fileId)
@@ -1190,6 +1195,15 @@ onMounted(async () => {
     }
   }
 })
+
+/** A file named `.epub` that holds a PDF or a Kindle book reopens on the same path in the reader it needs. */
+async function openInRealReader(format: string) {
+  const query = { ...route.query }
+  query.format = format
+  delete query.cfi
+  delete query.checkpoint
+  await router.replace({ name: 'reader', params: route.params, query })
+}
 
 async function reopenEpubAtCurrentLocation() {
   const fallbackFraction = fraction.value > 0 ? fraction.value : progress.percentage.value > 0 ? progress.percentage.value / 100 : undefined

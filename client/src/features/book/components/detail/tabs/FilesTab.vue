@@ -14,6 +14,7 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useBookFileTree, type SortKey, type TreeFile } from '@/features/book/composables/useBookFileTree'
 import { findFileWriteTarget } from '@/features/book/lib/file-write-targets'
+import { readerFormatFor } from '@/features/book/lib/file-content-problem'
 import FilesHeroBar from '../files/FilesHeroBar.vue'
 import FileListCard from '../files/FileListCard.vue'
 import FileDetailCard from '../files/FileDetailCard.vue'
@@ -180,7 +181,7 @@ function openFile(file: TreeFile, mode?: 'peek') {
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: mode === 'peek' ? { format: readerFormatFor(file), mode } : { format: readerFormatFor(file) },
   })
 }
 

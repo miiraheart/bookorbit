@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { BookDetail } from '@bookorbit/types'
+import { i18n } from '@/i18n'
 import BookQuickView from '../BookQuickView.vue'
 
 const displaySettings = {
@@ -206,6 +207,37 @@ describe('BookQuickView', () => {
     const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
 
     expect(wrapper.find('[data-slot="badge"]').text()).toBe('PDF inside')
+  })
+
+  function problemFile(contentProblem: 'pdf' | 'cut-off') {
+    return {
+      id: 11,
+      role: 'primary',
+      format: 'epub',
+      filename: 'book.epub',
+      sizeBytes: 1024,
+      absolutePath: '/books/book.epub',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      durationSeconds: null,
+      contentProblem,
+    }
+  }
+
+  it('opens a PDF named .epub in the PDF reader', async () => {
+    detailRef.value = makeDetail({ files: [problemFile('pdf')] } as never)
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    await wrapper.find(`button[aria-label="${i18n.global.t('book.actions.read')}"]`).trigger('click')
+
+    expect(pushMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'reader', query: { format: 'pdf' } }))
+  })
+
+  it('turns Read off on a cut-off EPUB and says why', () => {
+    detailRef.value = makeDetail({ files: [problemFile('cut-off')] } as never)
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    expect(wrapper.find(`button[aria-label="${i18n.global.t('book.actions.read')}"]`).attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="quick-view-unreadable"]').text()).toBe(i18n.global.t('book.detail.files.contentProblem.sentence.cutOff'))
   })
 
   it('emits close and add-to-collection action from the add button', async () => {

@@ -74,7 +74,7 @@ describe('a file named as an EPUB that is not one', () => {
     const wrapper = detailCard(epub(1, 'pdf'))
 
     expect(wrapper.get('[role="note"]').text()).toBe(
-      'This file is named .epub but holds a PDF, so it cannot open as an EPUB. Rename it to .pdf or replace it with a real EPUB.',
+      'This file is named .epub but holds a PDF. It opens in the PDF reader. To give it its real name, use Tools, File types.',
     )
   })
 

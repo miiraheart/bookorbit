@@ -14,6 +14,7 @@ import { useNextUp } from '@/features/next-up/composables/useNextUp'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import BookFormatChip from './BookFormatChip.vue'
 import FileContentProblemBadge from './FileContentProblemBadge.vue'
+import { readerFormatFor, unreadableReasonKey } from '@/features/book/lib/file-content-problem'
 import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
 import { displayPublishedDate } from '../lib/published-date'
 import { FORMAT_TO_GROUP, getPrimaryBookFile, isComicFormat } from '@bookorbit/types'
@@ -106,6 +107,7 @@ const quickViewCoverAspectRatio = computed(() => {
 })
 
 const primaryFile = computed(() => (detail.value ? getPrimaryBookFile(detail.value.files) : null))
+const primaryUnreadableReason = computed(() => unreadableReasonKey(primaryFile.value))
 const isPrimaryAudio = computed(() => primaryFile.value?.format != null && FORMAT_TO_GROUP[primaryFile.value.format] === 'audio')
 const isPrimaryComic = computed(() => primaryFile.value?.format != null && isComicFormat(primaryFile.value.format))
 const formatEntries = computed(() => (detail.value ? bookFormatEntries(detail.value.files, detail.value.formatPriority) : []))
@@ -140,7 +142,7 @@ function openBookWithMode(mode?: 'peek') {
   router.push({
     name: 'reader',
     params: { bookId: detail.value.id, fileId: primaryFile.value.id },
-    query: mode === 'peek' ? { format: primaryFile.value.format ?? 'epub', mode } : { format: primaryFile.value.format ?? 'epub' },
+    query: mode === 'peek' ? { format: readerFormatFor(primaryFile.value), mode } : { format: readerFormatFor(primaryFile.value) },
   })
   emit('update:open', false)
 }
@@ -348,6 +350,9 @@ function handleDelete() {
                   </span>
                   <FileContentProblemBadge v-if="primaryFile.contentProblem" :problem="primaryFile.contentProblem" />
                 </div>
+                <p v-if="primaryUnreadableReason" class="mt-1.5 text-xs text-muted-foreground" data-test="quick-view-unreadable">
+                  {{ t(primaryUnreadableReason) }}
+                </p>
               </div>
 
               <!-- ISBN -->
@@ -417,7 +422,7 @@ function handleDelete() {
           <div class="p-4 border-t shrink-0 flex gap-2">
             <button
               class="flex flex-1 items-center justify-center gap-2 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-              :disabled="!primaryFile"
+              :disabled="!primaryFile || !!primaryUnreadableReason"
               :aria-label="isPrimaryAudio ? t('book.actions.listen') : t('book.actions.read')"
               @click="openBook"
             >
@@ -437,7 +442,7 @@ function handleDelete() {
               <TooltipTrigger as-child>
                 <button
                   class="flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors disabled:opacity-50"
-                  :disabled="!primaryFile"
+                  :disabled="!primaryFile || !!primaryUnreadableReason"
                   :aria-label="t('book.actions.peek')"
                   @click="peekBook"
                 >

@@ -21,6 +21,7 @@ const sections = computed<ToolSection[]>(() => {
   if (hasPermission('manage_libraries')) {
     result.push({ label: t('tools.header.entityManager'), routeName: 'tools-entity-manager' })
     result.push({ label: t('tools.header.bulkRename'), routeName: 'tools-bulk-rename' })
+    result.push({ label: t('tools.header.fileTypes'), routeName: 'tools-file-types' })
   }
 
   if (hasPermission('library_delete_books') || hasPermission('library_merge_books')) {

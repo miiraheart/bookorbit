@@ -43,6 +43,7 @@ const LABEL_KEYS: Record<BulkRunKind, string> = {
   'book-move': 'jobsArea.bulk.labels.book-move',
   'book-read-aloud': 'jobsArea.bulk.labels.book-read-aloud',
   'book-story-guide': 'jobsArea.bulk.labels.book-story-guide',
+  'book-file-extension': 'jobsArea.bulk.labels.book-file-extension',
 }
 
 export function bulkRunLabel(kind: BulkRunKind): string {

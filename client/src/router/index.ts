@@ -843,6 +843,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: () => t('titles.missingResources') },
           },
           {
+            path: 'file-types',
+            name: 'tools-file-types',
+            component: () => import('@/features/tools/file-types/views/FileTypesView.vue'),
+            meta: { requiredPermission: Permission.ManageLibraries, title: () => t('titles.fileTypes') },
+          },
+          {
             path: 'chapter-health',
             name: 'tools-chapter-health',
             component: () => import('@/features/tools/chapter-health/views/ChapterHealthView.vue'),

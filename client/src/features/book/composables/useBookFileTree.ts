@@ -12,6 +12,7 @@ import {
 import { bookFormatEntries, fileFormatKey } from '@/features/book/lib/book-formats'
 import { fetchBookProgress } from '@/lib/reading-progress'
 import { applyCommonStem } from '@/features/book/lib/filename-stem'
+import { isUnreadableFile } from '@/features/book/lib/file-content-problem'
 
 /** Per-file reading position, as `GET /api/v1/reading-progress?bookId=` reports it. */
 export type FileProgress = {
@@ -100,7 +101,7 @@ export function useBookFileTree(book: Ref<BookDetail>) {
         display: file.filename ?? file.absolutePath.split('/').pop() ?? '-',
         track: audioIds.get(file.id) ?? null,
         progress: progressByFileId.value[file.id] ?? null,
-        openable: READER_OPENABLE_FORMATS.has(formatKey),
+        openable: READER_OPENABLE_FORMATS.has(formatKey) && !isUnreadableFile(file),
         isAudio: FORMAT_TO_GROUP[formatKey] === 'audio',
       }
     })

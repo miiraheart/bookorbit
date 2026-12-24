@@ -1,6 +1,6 @@
 import { onUnmounted, readonly, ref, shallowRef } from 'vue'
 import { api, getAccessToken } from '@/lib/api'
-import { apiError } from '@/lib/api-json'
+import { ApiError, apiError } from '@/lib/api-json'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
 import { getSelectionAnchor, useFoliateSelection, type SelectionDetail } from './useFoliateSelection'
@@ -8,7 +8,7 @@ import { useFoliateInput } from './useFoliateInput'
 import { ensureMediaOverlayActiveClass } from '../../media-overlay/lib/media-overlay-highlight'
 import { scalePublisherFontSizes } from '../lib/publisher-font-sizes'
 import { markBookAlignment } from '../lib/book-alignment'
-import type { EpubBookInfo, EpubReaderSettings } from '@bookorbit/types'
+import { BOOK_FILE_WRONG_FORMAT_ERROR_CODE, type EpubBookInfo, type EpubReaderSettings } from '@bookorbit/types'
 
 export interface RelocateDetail {
   /** Why the view moved: a user's `page`/`snap`/`scroll`, a programmatic `navigation`, or an `anchor` relayout. */
@@ -146,6 +146,8 @@ export function useFoliate(
 ) {
   const loading = ref(false)
   const error = ref<string | null>(null)
+  /** Set when the file is not an EPUB but another format the app reads: the reader that opens it. */
+  const wrongFormat = ref<string | null>(null)
   const fraction = ref(0)
   const viewRef = ref<unknown>(null)
   const bookLanguage = ref<string>('en')
@@ -201,6 +203,7 @@ export function useFoliate(
 
     loading.value = true
     error.value = null
+    wrongFormat.value = null
     isFixedLayout.value = false
     hasMediaOverlay.value = false
     mediaActiveClass.value = null
@@ -372,10 +375,15 @@ export function useFoliate(
       initialNavigationPending = false
       loading.value = false
     } catch (e) {
-      console.error('[useFoliate]', e)
       clearTimeout(loadTimeoutId)
-      error.value = e instanceof Error && e.message ? e.message : i18n.global.t('reader.failedToLoadBook')
       loading.value = false
+      const realFormat = e instanceof ApiError && e.errorCode === BOOK_FILE_WRONG_FORMAT_ERROR_CODE ? e.errorMeta.realFormat : null
+      if (typeof realFormat === 'string' && realFormat) {
+        wrongFormat.value = realFormat
+        return
+      }
+      console.error('[useFoliate]', e)
+      error.value = e instanceof Error && e.message ? e.message : i18n.global.t('reader.failedToLoadBook')
     }
   }
 
@@ -439,6 +447,7 @@ export function useFoliate(
   return {
     loading,
     error,
+    wrongFormat,
     fraction,
     bookLanguage,
     isFixedLayout,

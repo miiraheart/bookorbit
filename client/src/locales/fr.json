@@ -6623,7 +6623,8 @@
       "ApiKeyRevoke": "Clé API révoquée",
       "ApiKeyRevokeAll": "Toutes les clés API révoquées",
       "AuthorBulkMetadataRefresh": "Actualiser les métadonnées des auteurs",
-      "BulkRunCancel": "Annuler une action groupée"
+      "BulkRunCancel": "Annuler une action groupée",
+      "BookFileExtensionRename": "Renommer les fichiers selon leur vrai type"
     },
     "views": {
       "label": "Afficher",
@@ -9086,8 +9087,8 @@
             "notEpub": "Pas un EPUB"
           },
           "sentence": {
-            "pdf": "Ce fichier porte l'extension .epub mais contient un PDF : il ne peut pas s'ouvrir comme un EPUB. Renommez-le en .pdf ou remplacez-le par un vrai EPUB.",
-            "mobi": "Ce fichier porte l'extension .epub mais contient un livre Kindle (MOBI) : il ne peut pas s'ouvrir comme un EPUB. Renommez-le en .mobi ou remplacez-le par un vrai EPUB.",
+            "pdf": "Ce fichier porte l'extension .epub mais contient un PDF. Il s'ouvre dans le lecteur PDF. Pour lui donner son vrai nom, passez par Outils, Types de fichier.",
+            "mobi": "Ce fichier porte l'extension .epub mais contient un livre Kindle. Il s'ouvre dans la liseuse de l'application. Pour lui donner son vrai nom, passez par Outils, Types de fichier.",
             "cutOff": "Cet EPUB est incomplet : sa fin manque, il ne peut donc pas s'ouvrir. Téléchargez-le à nouveau ou remplacez-le.",
             "notEpub": "Ce fichier porte l'extension .epub mais n'est pas un EPUB : il ne peut pas s'ouvrir. Remplacez-le par un vrai EPUB."
           }
@@ -13732,7 +13733,9 @@
       "AI_PRIVACY_CONFIRMATION_REQUIRED": "Confirmez ce qui est envoyé au fournisseur avant d'activer cette fonctionnalité.",
       "AI_SLOT_EMPTY": "Choisissez d'abord une connexion et un modèle pour cet emplacement.",
       "AI_PROVIDER_FAILED": "Le fournisseur est injoignable ou a refusé la demande.",
-      "BOOK_FILE_MISSING": "Le fichier de ce livre est introuvable sur le disque. Il a peut-être été déplacé ou supprimé, ou le dossier de sa bibliothèque n'est pas monté."
+      "BOOK_FILE_MISSING": "Le fichier de ce livre est introuvable sur le disque. Il a peut-être été déplacé ou supprimé, ou le dossier de sa bibliothèque n'est pas monté.",
+      "BOOK_FILE_WRONG_FORMAT": "Ce fichier porte l'extension .epub mais c'est en réalité un fichier {realFormat}.",
+      "BOOK_FILE_DAMAGED": "Ce fichier EPUB est endommagé et ne peut pas s'ouvrir. Téléchargez-le à nouveau ou remplacez-le."
     }
   },
   "hardcover": {
@@ -16745,7 +16748,8 @@
       "duplicateBooks": "Livres en double",
       "missingResources": "Ressources manquantes",
       "readAlong": "Lecture synchronisée",
-      "chapterHealth": "Santé des chapitres"
+      "chapterHealth": "Santé des chapitres",
+      "fileTypes": "Types de fichier"
     },
     "entityTypes": {
       "authors": "Auteurs",
@@ -17576,6 +17580,84 @@
         "cancel": "Impossible de modifier les recherches.",
         "dismiss": "Impossible d'écarter la vérification."
       }
+    },
+    "fileTypes": {
+      "title": "Fichiers en .epub d'un autre type",
+      "intro": "Certains fichiers portent l'extension .epub mais contiennent un PDF ou un livre Kindle. Ils s'ouvrent déjà dans le bon lecteur. Les renommer donne à chaque fichier sa vraie extension, sur le disque, dans le même dossier. Le livre reste le même : la progression de lecture, les étagères et les lectures synchronisées sont conservées. Chaque renommage est consigné, et un lot peut être annulé plus bas.",
+      "devices": "Un fichier PDF ou Kindle n'est pas envoyé sur une Kobo. Si une liseuse a déjà la copie en .epub, elle peut télécharger le fichier renommé comme un nouveau fichier.",
+      "accessDenied": "Il faut le droit de gérer les bibliothèques pour renommer des fichiers.",
+      "untitled": "Livre sans titre",
+      "found": "{count, plural, one {# fichier à traiter} other {# fichiers à traiter} many {# fichiers à traiter}}, {ready, plural, =0 {aucun ne peut être renommé maintenant.} one {# peut être renommé maintenant.} other {# peuvent être renommés maintenant.} many {# peuvent être renommés maintenant.}}",
+      "selectAll": "Sélectionner tous les fichiers à renommer",
+      "rename": "{count, plural, =0 {Renommer les fichiers} one {Renommer # fichier} other {Renommer # fichiers} many {Renommer # fichiers}}",
+      "truncated": "Seuls les 500 premiers fichiers sont listés. Renommez-les, puis revenez pour la suite.",
+      "row": {
+        "select": "Sélectionner {title}"
+      },
+      "status": {
+        "ready": "Prêt",
+        "target-exists": "Nom déjà pris",
+        "library-read-only": "Bibliothèque en lecture seule",
+        "format-not-allowed": "Type non accepté",
+        "file-missing": "Fichier absent",
+        "in-progress": "En cours",
+        "not-renamable": "Fichier à remplacer"
+      },
+      "reason": {
+        "target-exists": "Un fichier portant le nouveau nom existe déjà dans ce dossier ou dans la bibliothèque. Rien ne sera écrasé.",
+        "library-read-only": "Cette bibliothèque est en lecture seule : ses fichiers ne peuvent pas être renommés.",
+        "format-not-allowed": "Cette bibliothèque n'accepte que certains types de fichier, et pas celui-ci. Autorisez-le d'abord dans les réglages de la bibliothèque, sinon elle ne verrait plus le fichier.",
+        "file-missing": "Le fichier n'est plus sur le disque.",
+        "in-progress": "Un renommage de ce fichier est en attente ou en cours. Suivez-le dans Tâches.",
+        "not-renamable": "Le renommer ne répare pas ce fichier. Téléchargez-le à nouveau ou remplacez-le."
+      },
+      "confirm": {
+        "title": "{count, plural, one {Renommer # fichier ?} other {Renommer # fichiers ?} many {Renommer # fichiers ?}}",
+        "description": "{count, plural, one {Le fichier prend sa vraie extension dans le même dossier. Le renommage est d'abord consigné, il peut donc être annulé depuis cette page.} other {Chaque fichier prend sa vraie extension dans le même dossier. Chaque renommage est d'abord consigné, le lot peut donc être annulé depuis cette page.} many {Chaque fichier prend sa vraie extension dans le même dossier. Chaque renommage est d'abord consigné, le lot peut donc être annulé depuis cette page.}}",
+        "action": "{count, plural, one {Renommer # fichier} other {Renommer # fichiers} many {Renommer # fichiers}}",
+        "cancel": "Garder les noms"
+      },
+      "toast": {
+        "started": "Les renommages sont en file. Suivez-les dans Tâches.",
+        "undoStarted": "L'annulation est en file. Suivez-la dans Tâches."
+      },
+      "empty": {
+        "title": "Chaque fichier a sa vraie extension",
+        "hint": "Les fichiers en .epub d'un autre type apparaissent ici après une analyse de la bibliothèque."
+      },
+      "errors": {
+        "load": "Impossible de charger les fichiers à renommer.",
+        "start": "Impossible de lancer les renommages.",
+        "undo": "Impossible de lancer l'annulation."
+      },
+      "history": {
+        "title": "Renommages passés",
+        "hint": "Annuler redonne leur ancien nom à tous les fichiers renommés d'un lot.",
+        "batch": "{date}, par {who}",
+        "someone": "un compte supprimé",
+        "counts": "{renamed} renommés, {undone} annulés",
+        "undo": "Annuler"
+      },
+      "recordStatus": {
+        "planned": "En attente",
+        "renaming": "En cours",
+        "renamed": "Renommé",
+        "skipped": "Ignoré",
+        "failed": "Échec",
+        "undoing": "Annulation",
+        "undone": "Annulé"
+      },
+      "codes": {
+        "not-found": "Le fichier n'est plus dans la bibliothèque.",
+        "no-access": "Vous ne pouvez plus modifier cette bibliothèque.",
+        "file-changed": "Le fichier a changé ou a été déplacé depuis l'affichage de la liste.",
+        "file-missing": "Le fichier n'était pas sur le disque.",
+        "target-exists": "Un fichier portant le nouveau nom était déjà là.",
+        "library-read-only": "La bibliothèque est passée en lecture seule.",
+        "format-not-allowed": "La bibliothèque n'accepte pas ce type de fichier.",
+        "not-renamed": "Pas renommé : le lot s'est arrêté avant.",
+        "error": "Le renommage a échoué ; le fichier a gardé son ancien nom."
+      }
     }
   },
   "views": {
@@ -18190,7 +18272,8 @@
           "book-re-extract-cover": "Réextraire les couvertures",
           "book-embed-audio-cover": "Intégrer les couvertures de livre audio",
           "author-refresh-metadata": "Actualiser les métadonnées des auteurs",
-          "book-move": "Déplacer des livres"
+          "book-move": "Déplacer des livres",
+          "book-file-extension": "Renommer les fichiers selon leur vrai type"
         },
         "next": "Prochaine de vos actions groupées",
         "position": "#{position} dans vos actions groupées",
@@ -18244,7 +18327,8 @@
       "labels": {
         "book-refresh-metadata": "Actualisation des métadonnées",
         "author-refresh-metadata": "Actualisation des métadonnées des auteurs",
-        "book-move": "Déplacement des livres"
+        "book-move": "Déplacement des livres",
+        "book-file-extension": "Renommage des fichiers"
       },
       "count": "{processed} / {total}",
       "waiting": "En attente de démarrage",
@@ -18370,7 +18454,8 @@
     "readingHistory": "Historique de lecture",
     "aiActivity": "Activité IA",
     "aiStoryGuides": "Guides du récit",
-    "jobs": "Tâches"
+    "jobs": "Tâches",
+    "fileTypes": "Types de fichier"
   },
   "tts": {
     "readerControls": {

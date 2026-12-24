@@ -116,6 +116,7 @@ import BookReadAlongAction from '@/features/read-along-pairs/components/BookRead
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
 import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
 import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
+import { isUnreadableFile, readerFormatFor, unreadableReasonKey } from '@/features/book/lib/file-content-problem'
 
 type FileProgress = {
   percentage: number
@@ -492,6 +493,7 @@ const detailCoverAspectRatio = computed(() => {
   return `${coverImageRatio.value} / 1`
 })
 const primaryFile = computed(() => getPrimaryBookFile(props.book.files))
+const primaryUnreadableReason = computed(() => unreadableReasonKey(primaryFile.value))
 const readAlongFile = computed(() => props.book.files.find((file) => hasReadAlong(file)) ?? null)
 const hasAudioFile = computed(() => props.book.files.some((file) => file.format != null && FORMAT_TO_GROUP[file.format] === 'audio'))
 const isPrimaryAudio = computed(() => primaryFile.value?.format != null && FORMAT_TO_GROUP[primaryFile.value.format] === 'audio')
@@ -507,7 +509,7 @@ const isMultiTrackAudio = computed(() => formatEntries.value.some((entry) => ent
 const openableFiles = computed(() =>
   formatEntries.value
     .flatMap((entry) => (entry.audio ? entry.files.slice(0, 1) : entry.files))
-    .filter((file) => READER_OPENABLE_FORMATS.has(file.format!.toLowerCase())),
+    .filter((file) => READER_OPENABLE_FORMATS.has(file.format!.toLowerCase()) && !isUnreadableFile(file)),
 )
 const hasMultipleFiles = computed(() => openableFiles.value.length > 1)
 const readAloudSync = ref<ReadAloudProgressSync>(props.book.readAloudSync)
@@ -1333,7 +1335,7 @@ function openBookWithMode(mode?: 'peek') {
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: primaryFile.value.id },
-    query: mode === 'peek' ? { format: primaryFile.value.format ?? 'epub', mode } : { format: primaryFile.value.format ?? 'epub' },
+    query: mode === 'peek' ? { format: readerFormatFor(primaryFile.value), mode } : { format: readerFormatFor(primaryFile.value) },
   })
 }
 
@@ -1351,7 +1353,7 @@ function openBookFile(file: BookDetail['files'][number], mode?: 'peek') {
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: mode === 'peek' ? { format: readerFormatFor(file), mode } : { format: readerFormatFor(file) },
   })
 }
 
@@ -1659,7 +1661,7 @@ watch(
             <div v-if="hasMultipleFiles" class="flex flex-1 h-9 rounded-md overflow-hidden">
               <button
                 class="flex flex-1 items-center justify-center gap-2 bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-                :disabled="!primaryFile"
+                :disabled="!primaryFile || !!primaryUnreadableReason"
                 @click="openBook"
               >
                 <Headphones v-if="isPrimaryAudio" class="size-4" />
@@ -1700,7 +1702,7 @@ watch(
             <button
               v-else
               class="flex flex-1 items-center justify-center gap-2 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-              :disabled="!primaryFile"
+              :disabled="!primaryFile || !!primaryUnreadableReason"
               @click="openBook"
             >
               <Headphones v-if="isPrimaryAudio" class="size-4" />
@@ -1712,7 +1714,7 @@ watch(
               <TooltipTrigger as-child>
                 <button
                   class="flex items-center justify-center h-9 w-12 shrink-0 rounded-md border border-input bg-background hover:bg-muted transition-colors disabled:opacity-50"
-                  :disabled="!primaryFile"
+                  :disabled="!primaryFile || !!primaryUnreadableReason"
                   :aria-label="t('book.detail.details.peek')"
                   @click="peekBook"
                 >
@@ -1722,6 +1724,7 @@ watch(
               <TooltipContent>{{ t('book.detail.details.peek') }}</TooltipContent>
             </Tooltip>
           </div>
+          <p v-if="primaryUnreadableReason" class="text-xs text-muted-foreground" data-test="details-unreadable">{{ t(primaryUnreadableReason) }}</p>
 
           <div class="flex gap-2">
             <div v-if="hasPermission('library_download')" class="flex-1">
