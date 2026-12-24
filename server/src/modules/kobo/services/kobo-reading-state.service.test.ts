@@ -110,6 +110,7 @@ describe('KoboReadingStateService', () => {
     userBookStatusService.autoUpdate.mockResolvedValue(undefined);
     progressBridge.koboBookmarkToCanonical.mockResolvedValue(null);
     progressBridge.cfiToKoboBookmark.mockResolvedValue(null);
+    progressBridge.percentageToKoboBookmark.mockResolvedValue(null);
     settingsService.getSettings.mockResolvedValue({ twoWayProgressSync: false });
     analyticsResolver.resolveBookFileId.mockResolvedValue({ kind: 'resolved', bookFileId: 53 });
     readingSessions.recordCumulativeSyncedSession.mockResolvedValue({ kind: 'baseline' });
@@ -645,12 +646,29 @@ describe('KoboReadingStateService', () => {
     it('does not take a near place, sent for a bare percentage, as one that was read', async () => {
       knownPositions.find.mockResolvedValue(sent);
       const db = makeDbWithHub({ ...hubSetAt('2026-10-17T19:40:00.000Z'), cfi: null }, 2);
+      progressBridge.percentageToKoboBookmark.mockResolvedValue({
+        source: sent.locationSource,
+        value: sent.locationValue,
+        contentSourceProgressPercent: null,
+      });
 
       await makeService(db).upsertState(1, 44, pushAt('kobo.1.1'), 1, 98, true, 77);
 
       expect(db.insert).toHaveBeenCalledTimes(1);
       expect(db.insert).toHaveBeenCalledWith(schema.koboDeviceReadingStates);
       expect(bookService.syncAudioProgressForExternalEbookProgress).not.toHaveBeenCalled();
+    });
+
+    // Two-way sync off, or a place that does not convert: its own page lands without a cfi.
+    it('takes the same page again from the Kobo that read it, when the text has no location', async () => {
+      knownPositions.find.mockResolvedValue(sent);
+      progressBridge.percentageToKoboBookmark.mockResolvedValue({ source: 'OEBPS/ch9.xhtml', value: 'kobo.9.1', contentSourceProgressPercent: null });
+      const db = makeDbWithHub({ ...hubSetAt('2026-10-17T19:40:00.000Z'), cfi: null }, 3);
+
+      await makeService(db).upsertState(1, 44, pushAt('kobo.1.1'), 1, 98, true, 77);
+
+      expect(db.insert).toHaveBeenCalledWith(schema.koboReadingStates);
+      expect(userBookStatusService.autoUpdate).toHaveBeenCalled();
     });
 
     it('takes the place when nothing moved the book since it was sent', async () => {

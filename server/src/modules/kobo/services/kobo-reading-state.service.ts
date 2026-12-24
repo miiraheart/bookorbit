@@ -731,7 +731,11 @@ export class KoboReadingStateService {
     const fileId = await this.progressFileFor(bookId, delivery);
     const progress = fileId ? await this.progressRepository.findForFile(userId, fileId) : null;
     // A place sent for a bare percentage is near, not exact: pushed back unmoved, it is no reading.
-    if (sentAt && progress && !progress.cfi) return true;
+    // Only that place: a Kobo's own page, landed without a location, is the very span it pushed.
+    if (sentAt && fileId && progress && !progress.cfi) {
+      const near = await this.progressBridge.percentageToKoboBookmark(userId, bookId, fileId, progress.percentage, deviceId);
+      if (near?.source === locationSource && near.value === locationValue) return true;
+    }
     const movedAt = progress ? this.positionMovedAt(progress) : null;
     if (!movedAt) return false;
     return [sentAt, pushedAt].some((heldAt) => heldAt !== null && movedAt.getTime() > heldAt.getTime());

@@ -278,6 +278,16 @@ describe('PositionConverterService percentages', () => {
     await expect(service.cfiToPercentage({ bookFileId: 1, cfi: 'nothing' })).resolves.toBeNull();
   });
 
+  it('steps from the space between two sentences to the sentence after it', async () => {
+    const chapter = parseChapterDocument(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body><p><span>Ab.</span> <span>Cd.</span></p></body></html>',
+    );
+
+    await expect(makeSizedService([100], [chapter]).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual(
+      expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2/4/1:0)', koreaderProgress: '/body/DocFragment[1]/body/p/span[2]/text().0' }),
+    );
+  });
+
   it('starts the next section exactly on its boundary and skips sections without weight', async () => {
     const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
 
