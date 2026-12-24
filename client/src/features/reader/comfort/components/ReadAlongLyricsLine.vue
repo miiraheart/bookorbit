@@ -20,7 +20,7 @@ const { ct } = useComfortI18n()
 /** Each token cut into script runs: text in a joined script never takes the page's letter spacing. */
 const tokenRuns = computed(() =>
   props.line.tokens.map((token) =>
-    scriptRuns(token.text).map((run) => ({ ...run, parts: props.bionic && !run.joined ? bionicParts(run.text) : [{ text: run.text, bold: false }] })),
+    scriptRuns(token.text).map((run) => ({ ...run, parts: props.bionic ? bionicParts(run.text) : [{ text: run.text, bold: false }] })),
   ),
 )
 const JOINED_RUN_STYLE = { letterSpacing: 'normal' }

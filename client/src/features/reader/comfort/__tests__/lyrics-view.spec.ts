@@ -491,6 +491,25 @@ describe('lyrics view', () => {
     expect(bold.get('.lyrics-text').text()).toBe('Wonderful day')
   })
 
+  it('passes bold word starts from the lyrics view down to every line, word by word lines too', async () => {
+    const plain = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    await flushPromises()
+    expect(plain.findAll('b.bo-bionic')).toHaveLength(0)
+    plain.unmount()
+
+    const bold = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
+    try {
+      await bold.setProps({ bionic: true })
+      await flushPromises()
+      expect(bold.findAll('b.bo-bionic').length).toBeGreaterThan(0)
+      const spoken = bold.find(`.${LYRICS_WORD_CLASS}`)
+      expect(spoken.text()).toBe('Line')
+      expect(spoken.find('b.bo-bionic').exists()).toBe(true)
+    } finally {
+      bold.unmount()
+    }
+  })
+
   it('keeps Arabic-script words joined: they never take the letter spacing of the page', () => {
     const token = (text: string) => ({ text, fragment: null, id: null, italic: false, bold: false })
     const wrapper = mount(ReadAlongLyricsLine, {

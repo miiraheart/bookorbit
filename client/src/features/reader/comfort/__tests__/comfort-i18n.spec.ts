@@ -36,6 +36,10 @@ describe('reader comfort wording', () => {
       else if (value && typeof value === 'object') Object.values(value).forEach(collect)
     }
     collect(EN)
-    expect(strings.filter((text) => /colour|\bgrey\b|centre|behaviour|favourite/i.test(text))).toEqual([])
+    const british =
+      /colour|\bgrey|centr(?:e|ed|es|ing)\b|(?:favo|behavio|neighbo|hono|labo)ur|isation\b|\b(?:custom|personal|minim|maxim|organ|recogn|optim|summar|synchron|priorit|real|normal|initial|apolog|emphas)is(?:e|ed|es|ing)\b|analys(?:e|ed|ing)\b|licence|\b(?:cancel|label|travel|model|level|signal)l(?:ed|ing)\b|(?:dialog|catalog|analog)ue\b|\b(?:metre|litre|programme|whilst|amongst)\b/i
+    expect(strings.filter((text) => british.test(text))).toEqual([])
+    expect(british.test('Soft grey, centred, customise, cancelled, catalogue')).toBe(true)
+    expect(british.test('Otherwise, a rise, a promise, analysis, a color')).toBe(false)
   })
 })

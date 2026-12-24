@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -37,17 +37,22 @@ describe('reduced motion in the reader', () => {
   })
 
   it('keeps every moving transition of the reading aids and the narration player still when motion is reduced', () => {
-    const files = [
-      '../comfort/components/ReaderThemeGrid.vue',
-      '../comfort/components/HighlightColorPicker.vue',
-      '../comfort/components/ComfortAidsSettings.vue',
-      '../media-overlay/components/MediaOverlayMiniPlayer.vue',
-    ]
+    const dirs = ['../comfort/components', '../media-overlay/components']
+    const files = dirs.flatMap((dir) =>
+      readdirSync(join(__dirname, dir), { recursive: true, encoding: 'utf8' })
+        .filter((name) => name.endsWith('.vue'))
+        .map((name) => join(dir, name)),
+    )
+    expect(files.length).toBeGreaterThan(10)
     const offenders: string[] = []
     for (const file of files) {
       const source = readFileSync(join(__dirname, file), 'utf8')
-      const moving = [...source.matchAll(/class="([^"]*\btransition(?:-all|-transform|-\[[^\]]*\])?(?![-\w])[^"]*)"/g)].map((match) => match[1]!)
-      for (const classes of moving) if (!classes.includes('motion-reduce:transition-none')) offenders.push(`${file}: ${classes}`)
+      // Class lists in a template attribute or in a script string, whichever quote they use.
+      const strings = [...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+      for (const classes of strings) {
+        const moves = /(?:^|\s)transition(?:-all|-transform|-\[[^\]]*\])?(?=\s|$)/.test(classes)
+        if (moves && !classes.includes('motion-reduce:transition-none')) offenders.push(`${file}: ${classes}`)
+      }
     }
     expect(offenders).toEqual([])
   })
