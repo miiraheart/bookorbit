@@ -160,6 +160,7 @@ import { computeFileHash } from '../scanner/lib/hash';
 import { compareCfi } from '../position-converter/cfi.utils';
 import {
   backMoveTolerance,
+  progressRowMoved,
   progressStampsOf,
   progressWriterOf,
   refusesStaleBackMove,
@@ -2843,32 +2844,10 @@ export class BookService {
     const startedAt = Date.now();
     const file = await this.verifyFileAccess(fileId, user);
     const dto = await this.withNarrationPercentage(file, request);
-    const previous = await this.bookRepo.findProgress(userId, fileId);
-    const now = new Date();
-    const text = await this.resolveTextPosition(fileId, dto, previous ?? null);
     const writer = progressWriterOf(user, seenAt);
-    if (previous && this.movesBackUnseen(file, dto, text, previous, writer, startedAt)) return false;
-    const saved = await this.bookRepo.upsertProgress(
-      userId,
-      fileId,
-      text.cfi,
-      text.pageNumber,
-      text.percentage,
-      // Omitted, these keep the narration marker the file holds; only an explicit null clears it.
-      dto.positionSeconds,
-      dto.mediaOverlayFragment,
-      dto.mediaOverlaySectionIndex,
-      dto.koboLocationSource ?? null,
-      dto.koboLocationType ?? null,
-      dto.koboLocationValue ?? null,
-      dto.koboContentSourceProgressPercent ?? null,
-      dto.koreaderProgress ?? null,
-      dto.source === 'narration' ? { percentage: dto.percentage, updatedAt: now } : null,
-      text.moved ? now : null,
-      editedAt,
-      { writtenBy: writer.writtenBy, expected: previous ? progressStampsOf(previous) : null },
-    );
-    if (!saved) return false;
+    const landed = await this.landProgress(userId, file, dto, writer, editedAt, startedAt);
+    if (!landed) return false;
+    const { previous, now, text } = landed;
     if (progressStage(previous?.percentage) !== progressStage(text.percentage)) this.bookChanges?.notify({ userId });
     // Everything downstream reads the position the file now holds, not the one the client sent.
     // A narration write that did not move the text position must not move a Kobo bookmark, an
@@ -2921,6 +2900,51 @@ export class BookService {
       strongRereadEvidence,
     });
     return true;
+  }
+
+  /**
+   * Writes the position on the row as it was judged. When another write moved the row in between,
+   * it is read and judged again once, so a move forward is not reported as refused for losing a race.
+   */
+  private async landProgress(
+    userId: number,
+    file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
+    dto: SaveProgressDto,
+    writer: ProgressWriter,
+    editedAt: Date | undefined,
+    startedAt: number,
+  ) {
+    let previous = await this.bookRepo.findProgress(userId, file.id);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const now = new Date();
+      const text = await this.resolveTextPosition(file.id, dto, previous ?? null);
+      if (previous && this.movesBackUnseen(file, dto, text, previous, writer, startedAt)) return null;
+      const saved = await this.bookRepo.upsertProgress(
+        userId,
+        file.id,
+        text.cfi,
+        text.pageNumber,
+        text.percentage,
+        // Omitted, these keep the narration marker the file holds; only an explicit null clears it.
+        dto.positionSeconds,
+        dto.mediaOverlayFragment,
+        dto.mediaOverlaySectionIndex,
+        dto.koboLocationSource ?? null,
+        dto.koboLocationType ?? null,
+        dto.koboLocationValue ?? null,
+        dto.koboContentSourceProgressPercent ?? null,
+        dto.koreaderProgress ?? null,
+        dto.source === 'narration' ? { percentage: dto.percentage, updatedAt: now } : null,
+        text.moved ? now : null,
+        editedAt,
+        { writtenBy: writer.writtenBy, expected: previous ? progressStampsOf(previous) : null },
+      );
+      if (saved) return { previous, now, text };
+      const latest = await this.bookRepo.findProgress(userId, file.id);
+      if (!progressRowMoved(previous, latest)) return null;
+      previous = latest;
+    }
+    return null;
   }
 
   /**

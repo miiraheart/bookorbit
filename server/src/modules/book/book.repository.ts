@@ -2874,7 +2874,9 @@ export class BookRepository {
     /** Who moved the position, and the row this write was judged against; it lands only on that row. */
     guard?: { writtenBy: string | null; expected: ProgressStamps | null },
   ): Promise<boolean> {
-    const now = new Date();
+    // One stamp for the row and the position it moved, so a client that read the position's stamp
+    // has seen the row's too.
+    const now = narration?.updatedAt ?? textUpdatedAt ?? new Date();
     const normalizedKoboLocationSource = this.normalizeKoboLocationPart(koboLocationSource);
     const normalizedKoboLocationType = this.normalizeKoboLocationPart(koboLocationType);
     const normalizedKoboLocationValue = this.normalizeKoboLocationPart(koboLocationValue);

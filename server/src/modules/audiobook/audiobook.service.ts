@@ -177,7 +177,9 @@ export class AudiobookService {
       values.positionSeconds,
       percentage,
       saved.capturedAt,
-      writer,
+      // The EPUB's stamps follow the players' clocks, so what this player saw of the audiobook says
+      // nothing about them: the copies go on who wrote each position alone.
+      { writtenBy: writer.writtenBy, seenAt: null },
     );
     if (!previous || Math.round(previous.percentage) !== Math.round(saved.percentage)) {
       this.achievementEvents.emit(AUDIOBOOK_PROGRESS_CHANGED_EVENT, { userId: user.id, bookId });

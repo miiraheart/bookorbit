@@ -18,6 +18,7 @@ import {
 import { BookRepository } from './book.repository';
 import {
   backMoveTolerance,
+  progressRowMoved,
   progressStampsOf,
   refusesStaleBackMove,
   storedAudioPosition,
@@ -159,22 +160,7 @@ export class AudiobookEbookProgressSyncService {
       const sourceUpdatedAt = params.sourceUpdatedAt ?? new Date();
       const writer = params.writer ?? UNKNOWN_WRITER;
       const audio = this.mapOverlayPositionToAudio(position);
-      if (audio) {
-        const stored = await this.bookRepo.findAudioProgress(params.userId, params.bookId);
-        const incoming = { percentage: audio.percentage, tolerance: backMoveTolerance(position.audioTotalSeconds) };
-        const context = { userId: params.userId, bookId: params.bookId, half: 'audio', route: 'ebook_to_audio', startedAt } as const;
-        if (refusesStaleBackMove(this.logger, stored ? storedAudioPosition(stored) : null, incoming, writer, context)) return false;
-        const saved = await this.bookRepo.upsertAudioProgress(
-          params.userId,
-          params.bookId,
-          audio.currentFileId,
-          audio.positionSeconds,
-          audio.percentage,
-          sourceUpdatedAt,
-          { writtenBy: writer.writtenBy, expectedRevision: stored?.revision ?? null },
-        );
-        if (!saved) return false;
-      }
+      if (audio && !(await this.copyToAudio(params.userId, params.bookId, audio, position, sourceUpdatedAt, writer, startedAt))) return false;
       if (!syncSiblingEpubs) return audio !== null;
 
       let siblingSynced = false;
@@ -307,33 +293,72 @@ export class AudiobookEbookProgressSyncService {
     route: string,
     startedAt: number,
   ): Promise<boolean> {
-    const stored = await this.bookRepo.findProgress(userId, target.targetFile.id);
     const context = { userId, bookId, fileId: target.targetFile.id, route, startedAt };
     const tolerance = backMoveTolerance(null);
-    if (stored) {
-      const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
-      if (refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
-      const narration = { percentage: target.percentage, tolerance };
-      const movesNarration = target.positionSeconds != null;
-      if (
-        movesNarration &&
-        refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' })
-      ) {
-        return false;
+    let stored = await this.bookRepo.findProgress(userId, target.targetFile.id);
+    // A write that moved the row between the check and the copy is judged again, once.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (stored) {
+        const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
+        if (refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
+        const narration = { percentage: target.percentage, tolerance };
+        const movesNarration = target.positionSeconds != null;
+        if (
+          movesNarration &&
+          refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' })
+        ) {
+          return false;
+        }
       }
+      const copied = await this.bookRepo.upsertSyncedEpubProgressIfNewer({
+        userId,
+        fileId: target.targetFile.id,
+        cfi: target.cfi,
+        percentage: target.percentage,
+        positionSeconds: target.positionSeconds,
+        mediaOverlayFragment: target.mediaOverlayFragment,
+        mediaOverlaySectionIndex: target.mediaOverlaySectionIndex,
+        koreaderProgress: target.koreaderProgress,
+        sourceUpdatedAt,
+        guard: { writtenBy: writer.writtenBy, expected: stored ? progressStampsOf(stored) : null },
+      });
+      if (copied) return true;
+      const latest = await this.bookRepo.findProgress(userId, target.targetFile.id);
+      if (!progressRowMoved(stored, latest)) return false;
+      stored = latest;
     }
-    return this.bookRepo.upsertSyncedEpubProgressIfNewer({
-      userId,
-      fileId: target.targetFile.id,
-      cfi: target.cfi,
-      percentage: target.percentage,
-      positionSeconds: target.positionSeconds,
-      mediaOverlayFragment: target.mediaOverlayFragment,
-      mediaOverlaySectionIndex: target.mediaOverlaySectionIndex,
-      koreaderProgress: target.koreaderProgress,
-      sourceUpdatedAt,
-      guard: { writtenBy: writer.writtenBy, expected: stored ? progressStampsOf(stored) : null },
-    });
+    return false;
+  }
+
+  private async copyToAudio(
+    userId: number,
+    bookId: number,
+    audio: AudioPosition,
+    position: EbookOverlayPosition,
+    sourceUpdatedAt: Date,
+    writer: ProgressWriter,
+    startedAt: number,
+  ): Promise<boolean> {
+    const incoming = { percentage: audio.percentage, tolerance: backMoveTolerance(position.audioTotalSeconds) };
+    const context = { userId, bookId, half: 'audio', route: 'ebook_to_audio', startedAt } as const;
+    let stored = await this.bookRepo.findAudioProgress(userId, bookId);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (refusesStaleBackMove(this.logger, stored ? storedAudioPosition(stored) : null, incoming, writer, context)) return false;
+      const saved = await this.bookRepo.upsertAudioProgress(
+        userId,
+        bookId,
+        audio.currentFileId,
+        audio.positionSeconds,
+        audio.percentage,
+        sourceUpdatedAt,
+        { writtenBy: writer.writtenBy, expectedRevision: stored?.revision ?? null },
+      );
+      if (saved) return true;
+      const latest = await this.bookRepo.findAudioProgress(userId, bookId);
+      if (latest?.revision === stored?.revision) return false;
+      stored = latest;
+    }
+    return false;
   }
 
   private async resolveProgress(params: {

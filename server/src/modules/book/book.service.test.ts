@@ -3665,10 +3665,23 @@ describe('BookService', () => {
       );
     });
 
-    it('reports nothing saved when the row moved between the check and the write', async () => {
+    it('judges a forward move again when another write moved the row between the check and the write', async () => {
+      const { service, bookRepo, iphone } = setup({});
+      const moved = { ...(await bookRepo.findProgress()), percentage: 64, updatedAt: new Date('2026-12-23T16:14:27.000Z') };
+      bookRepo.findProgress.mockResolvedValueOnce(await bookRepo.findProgress()).mockResolvedValueOnce(moved);
+      bookRepo.upsertProgress.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      await expect(service.saveProgress(iphone.id, 8, { percentage: 70, source: 'text' } as never, iphone)).resolves.toBe(true);
+      expect(bookRepo.upsertProgress).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports nothing saved when the write was refused on a row nobody moved', async () => {
       const { service, bookRepo, iphone } = setup({});
       bookRepo.upsertProgress.mockResolvedValue(false);
-      await expect(service.saveProgress(iphone.id, 8, { percentage: 70, source: 'text' } as never, iphone)).resolves.toBe(false);
+      await expect(
+        service.saveProgress(iphone.id, 8, { percentage: 70, source: 'text' } as never, iphone, new Date('2026-12-01T00:00:00.000Z')),
+      ).resolves.toBe(false);
+      expect(bookRepo.upsertProgress).toHaveBeenCalledTimes(1);
       expect(bookRepo.syncKoboReadingStateFromProgress).not.toHaveBeenCalled();
     });
   });

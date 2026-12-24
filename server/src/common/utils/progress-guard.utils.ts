@@ -136,6 +136,20 @@ export function progressStampsOf(row: Pick<ReadingProgressRow, 'updatedAt' | 'te
   return { updatedAt: row.updatedAt, textUpdatedAt: row.textUpdatedAt, narrationUpdatedAt: row.narrationUpdatedAt };
 }
 
+/** Whether a refused compare-and-set lost a race (the row moved) rather than a judgement. */
+export function progressRowMoved(
+  before: Pick<ReadingProgressRow, 'updatedAt' | 'textUpdatedAt' | 'narrationUpdatedAt'> | null,
+  after: Pick<ReadingProgressRow, 'updatedAt' | 'textUpdatedAt' | 'narrationUpdatedAt'> | null,
+): boolean {
+  if (!before || !after) return before !== after;
+  const time = (date: Date | null) => date?.getTime() ?? null;
+  return (
+    time(before.updatedAt) !== time(after.updatedAt) ||
+    time(before.textUpdatedAt) !== time(after.textUpdatedAt) ||
+    time(before.narrationUpdatedAt) !== time(after.narrationUpdatedAt)
+  );
+}
+
 function round(value: number | null): string {
   return value == null ? 'none' : value.toFixed(2);
 }

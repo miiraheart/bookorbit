@@ -136,6 +136,19 @@ describe('Progress guard against stale devices (e2e)', { timeout: 120_000 }, () 
       expect(back.statusCode).toBe(200);
     });
 
+    it('stores nothing from the older audio-progress route for a device that never saw 63%, and answers as before', async () => {
+      expect((await putPlayback(ipad, 630_000, 0)).statusCode).toBe(200);
+
+      const legacy = await ctx.app.inject({
+        method: 'PATCH',
+        url: `/api/v1/books/${audio.bookId}/audio-progress`,
+        headers: authHeader(iphone),
+        payload: { currentFileId: audio.bookFileId, positionSeconds: 297.5, percentage: 29.75 },
+      });
+      expect(legacy.statusCode).toBe(204);
+      expect(await getPlayback(ipad)).toMatchObject({ positionMs: 630_000 });
+    });
+
     it('always lets a move forward land', async () => {
       expect((await putPlayback(ipad, 630_000, 0)).statusCode).toBe(200);
       const current = await getPlayback(iphone);
@@ -162,6 +175,24 @@ describe('Progress guard against stale devices (e2e)', { timeout: 120_000 }, () 
       const seen = await getText(iphone);
       const back = (await putText(iphone, 40, { seenAt: seen.text.updatedAt })).json<ReadingProgressWriteResponse>();
       expect(back.results[0]!.status).toBe('saved');
+    });
+
+    it('judges narration by its own marker, and accepts the stamp a GET showed as seen', async () => {
+      const narrate = (token: string, percentage: number, extra: Record<string, unknown> = {}) =>
+        ctx.app.inject({
+          method: 'PUT',
+          url: '/api/v1/reading-progress',
+          headers: authHeader(token),
+          payload: { writes: [{ fileId: epub.bookFileId, kind: 'narration', percentage, narration: { seconds: percentage * 10 }, ...extra }] },
+        });
+      expect((await narrate(ipad, 63)).statusCode).toBe(200);
+
+      const unseen = (await narrate(iphone, 29.75)).json<ReadingProgressWriteResponse>();
+      expect(unseen.results[0]).toMatchObject({ status: 'superseded', progress: { narration: { percentage: 63 } } });
+
+      const shown = await getText(iphone);
+      const seen = (await narrate(iphone, 29.75, { seenAt: shown.narration.updatedAt })).json<ReadingProgressWriteResponse>();
+      expect(seen.results[0]!.status).toBe('saved');
     });
 
     it('records who moved each position', async () => {

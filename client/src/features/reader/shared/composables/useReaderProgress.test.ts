@@ -1112,7 +1112,8 @@ describe('useReaderProgress against a newer position on another device', () => {
     mockApi.mockResolvedValueOnce(savedResponse('2026-12-23T16:15:03.000Z'))
     progress.onRelocate({ cfi: 'epubcfi(/6/44)', fraction: 0.65 } as never)
     await vi.advanceTimersByTimeAsync(2500)
-    expect(sentWrite(2)).toMatchObject({ seenAt: '2026-12-23T16:15:01.000Z' })
+    // Its own save is no sighting of anyone else's: seenAt stays on what the server showed it.
+    expect(sentWrite(2)).toMatchObject({ seenAt: OPENED_STAMP })
     expect(Date.parse(sentWrite(2).editedAt!)).toBeGreaterThanOrEqual(Date.parse('2026-12-23T16:15:01.000Z'))
   })
 

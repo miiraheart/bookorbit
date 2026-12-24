@@ -132,6 +132,9 @@ export function useReaderProgress(
   // server can tell a move from before another device's save from one made after it.
   let lastMoveAt = 0
   let serverClockOffsetMs = 0
+  // The newest position stamp this reader was shown by the server, never its own guess at one: it
+  // tells the server this reader saw that position, so a move back from it is deliberate.
+  let seenServerStamp = 0
 
   onUnmounted(() => {
     if (saveTimer) clearTimeout(saveTimer)
@@ -159,6 +162,7 @@ export function useReaderProgress(
       (typeof data.percentage === 'number' && data.percentage > 0)
     applyServerProgress(data)
     knownServerStamp = positionStamp(data)
+    seenServerStamp = knownServerStamp
     knownNarrationFragment = normalizeString(data.mediaOverlayFragment)
   }
 
@@ -321,7 +325,7 @@ export function useReaderProgress(
       editedAt: editedAtStamp(),
       // What this reader had loaded, adopted or written: a move back from a newer position lands
       // only from a device that saw it, and this is how the web reader says it did.
-      ...(knownServerStamp > 0 ? { seenAt: new Date(knownServerStamp).toISOString() } : {}),
+      ...(seenServerStamp > 0 ? { seenAt: new Date(seenServerStamp).toISOString() } : {}),
       text: { cfi: cfi.value, page: normalizePageNumber(pageNumber.value) },
       kobo: {
         source: koboLocationSource.value,
@@ -357,6 +361,7 @@ export function useReaderProgress(
     if (stamp <= knownServerStamp) return null
     if (normalizeString(data.cfi) === cfi.value && normalizeString(data.mediaOverlayFragment) === mediaOverlayFragment.value) {
       knownServerStamp = stamp
+      seenServerStamp = Math.max(seenServerStamp, stamp)
       knownNarrationFragment = mediaOverlayFragment.value
       return null
     }
@@ -369,6 +374,7 @@ export function useReaderProgress(
     saveTimer = null
     applyServerProgress(position.data)
     knownServerStamp = Math.max(knownServerStamp, position.stamp)
+    seenServerStamp = Math.max(seenServerStamp, position.stamp)
     knownNarrationFragment = normalizeString(position.data.mediaOverlayFragment)
     adoptingNewerPosition = true
     try {
@@ -381,6 +387,7 @@ export function useReaderProgress(
   /** Keeps this reader's page over the one it turned down, and saves it so other devices follow. */
   async function keepCurrentPosition(position: NewerPosition, source: 'text' | 'narration' = 'text') {
     knownServerStamp = Math.max(knownServerStamp, position.stamp)
+    seenServerStamp = Math.max(seenServerStamp, position.stamp)
     knownNarrationFragment = normalizeString(position.data.mediaOverlayFragment)
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = null
