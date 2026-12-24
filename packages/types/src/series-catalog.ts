@@ -1,3 +1,4 @@
+import type { BookRequestMediaKind, BookRequestStatus } from "./book-request";
 import type { BookCard } from "./book";
 import type { SeriesIndex } from "./series-index";
 
@@ -52,6 +53,8 @@ export interface SeriesCatalogEntryView {
   title: string;
   authors: string[];
   coverUrl: string | null;
+  /** One of the ISBNs the provider knows the book by. */
+  isbn13: string | null;
   position: SeriesIndex | null;
   kind: SeriesCatalogEntryKind;
   releaseDate: string | null;
@@ -60,6 +63,20 @@ export interface SeriesCatalogEntryView {
 
 /** `exact`: an id or an ISBN ties the copy to the book. `unconfirmed`: its title, number or folder does. */
 export type SeriesOwnedMatch = "exact" | "unconfirmed";
+
+/** A live request for the book. Someone else's carries no id: it is never named to another reader. */
+export interface SeriesSlotRequest {
+  mediaKind: BookRequestMediaKind;
+  status: BookRequestStatus;
+  requestId: number | null;
+}
+
+/**
+ * Why a missing book has no Request button: `record`, a box set, another edition or an unnumbered
+ * record; `position`, a place between two books, which a request cannot name yet; `held`, a copy in
+ * the library that would hold the request back.
+ */
+export type SeriesRequestBlock = { reason: "record" | "position" } | { reason: "held"; bookId: number; title: string };
 
 /** One place in the full series list. */
 export type SeriesSlot =
@@ -74,9 +91,9 @@ export type SeriesSlot =
       match: SeriesOwnedMatch;
     }
   /** A copy in the library may be this book and may not: it is neither owned nor missing until someone looks. */
-  | { kind: "check"; entry: SeriesCatalogEntryView; candidates: { bookId: number; title: string }[] }
-  | { kind: "missing"; entry: SeriesCatalogEntryView }
-  | { kind: "upcoming"; entry: SeriesCatalogEntryView }
+  | { kind: "check"; entry: SeriesCatalogEntryView; candidates: { bookId: number; title: string }[]; requests: SeriesSlotRequest[] }
+  | { kind: "missing"; entry: SeriesCatalogEntryView; requests: SeriesSlotRequest[]; blocked: SeriesRequestBlock | null }
+  | { kind: "upcoming"; entry: SeriesCatalogEntryView; requests: SeriesSlotRequest[] }
   /** A book filed in this series that the provider's list does not name. */
   | { kind: "extra"; book: BookCard };
 

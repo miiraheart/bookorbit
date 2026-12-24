@@ -12,6 +12,11 @@ export type TimelineSlot =
 
 export type TimelineCounts = Pick<SeriesCatalogSummary, 'total' | 'owned' | 'missing' | 'toCheck' | 'upcoming' | 'hidden'>;
 
+/** A book with its own place, not a box set, another edition or an unnumbered record. */
+export function isNumberedBook(entry: SeriesCatalogEntryView): boolean {
+  return groupOf(entry) === 'numbered';
+}
+
 type EntrySlot = Exclude<TimelineSlot, { kind: 'extra' }>;
 
 /**
@@ -28,7 +33,7 @@ export function buildSeriesTimeline(input: {
   today: Date;
 }): { slots: TimelineSlot[]; counts: TimelineCounts } {
   const every = [...input.entries].sort(compareEntries).map((entry) => slotOf(entry, input.ownership, input.today));
-  const isAside = (slot: EntrySlot) => slot.kind !== 'owned' && groupOf(slot.entry) !== 'numbered';
+  const isAside = (slot: EntrySlot) => slot.kind !== 'owned' && !isNumberedBook(slot.entry);
   const mainOut = every.filter((slot) => slot.entry.kind === 'main' && isOut(slot.entry, input.today));
   const countOf = (kind: EntrySlot['kind']) => mainOut.filter((slot) => slot.kind === kind).length;
   const hidden = every.filter(isAside);

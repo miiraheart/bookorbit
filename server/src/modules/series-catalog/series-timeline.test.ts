@@ -13,6 +13,7 @@ const entry = (id: number, position: string | null, extra: Partial<SeriesCatalog
   title: `Book ${id}`,
   authors: ['Robert Jordan'],
   coverUrl: null,
+  isbn13: null,
   position,
   kind: 'main',
   releaseDate: '1990-01-15',

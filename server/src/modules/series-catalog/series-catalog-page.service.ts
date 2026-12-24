@@ -10,6 +10,7 @@ import { SeriesCatalogPageQueryDto } from './dto/series-catalog-page.dto';
 import { SeriesCatalogReadRepository, type SeriesMember } from './series-catalog-read.repository';
 import type { SeriesOwnership } from './series-ownership';
 import { SeriesOwnershipService } from './series-ownership.service';
+import { SeriesSlotRequestsService } from './series-slot-requests.service';
 import { buildSeriesTimeline, type TimelineSlot } from './series-timeline';
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -41,6 +42,7 @@ export class SeriesCatalogPageService {
     private readonly copies: SeriesOwnershipService,
     private readonly works: WorkMatchService,
     private readonly series: SeriesService,
+    private readonly slotRequests: SeriesSlotRequestsService,
   ) {}
 
   async page(user: RequestUser, seriesId: number, query: SeriesCatalogPageQueryDto): Promise<SeriesCatalogPage> {
@@ -103,7 +105,7 @@ export class SeriesCatalogPageService {
     if (this.kept.size > LISTS_KEPT) this.kept.delete(this.kept.keys().next().value!);
   }
 
-  /** Reads the cards and the read state for one page of slots, in one query each. */
+  /** Reads the cards, the read state and the requests for one page of slots, each asked once. */
   private async withBooks(
     slots: TimelineSlot[],
     user: RequestUser,
@@ -116,7 +118,12 @@ export class SeriesCatalogPageService {
       return slot.kind === 'owned' ? [shown.get(slot.entry.id)!.bookId] : [];
     });
     const copyIds = slots.flatMap((slot) => (slot.kind === 'owned' ? slot.copies.map((copy) => copy.bookId) : []));
-    const [cards, read] = await Promise.all([this.series.cardsInSeries(seriesId, cardIds, user.id), this.repo.readBookIds(user.id, copyIds)]);
+    const unowned = slots.flatMap((slot) => (slot.kind === 'extra' || slot.kind === 'owned' ? [] : [slot.entry]));
+    const [cards, read, asked] = await Promise.all([
+      this.series.cardsInSeries(seriesId, cardIds, user.id),
+      this.repo.readBookIds(user.id, copyIds),
+      this.slotRequests.forEntries(unowned, user),
+    ]);
     const cardById = new Map(cards.map((card) => [card.id, card]));
 
     return slots.flatMap((slot): SeriesSlot[] => {
@@ -128,9 +135,14 @@ export class SeriesCatalogPageService {
         const candidates = slot.bookIds
           .slice(0, CANDIDATES_SHOWN)
           .map((bookId) => ({ bookId, title: books.get(bookId)?.title?.trim() || `#${bookId}` }));
-        return [{ kind: 'check', entry: slot.entry, candidates }];
+        return [{ kind: 'check', entry: slot.entry, candidates, requests: asked.get(slot.entry.id)!.requests }];
       }
-      if (slot.kind !== 'owned') return [slot];
+      if (slot.kind !== 'owned') {
+        const { requests, blocked } = asked.get(slot.entry.id)!;
+        return [
+          slot.kind === 'missing' ? { kind: 'missing', entry: slot.entry, requests, blocked } : { kind: 'upcoming', entry: slot.entry, requests },
+        ];
+      }
       const copy = shown.get(slot.entry.id)!;
       const book = cardById.get(copy.bookId);
       if (!book) return [];

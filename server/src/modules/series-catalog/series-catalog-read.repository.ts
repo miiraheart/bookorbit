@@ -87,7 +87,12 @@ export class SeriesCatalogReadRepository {
       )
       .orderBy(asc(seriesCatalogEntries.id));
     return rows.map(({ isbn13s, kind, releasePrecision, ...row }) => ({
-      entry: { ...row, kind: kind as SeriesCatalogEntryKind, releasePrecision: releasePrecision as SeriesReleasePrecision },
+      entry: {
+        ...row,
+        isbn13: isbn13s?.[0] ?? null,
+        kind: kind as SeriesCatalogEntryKind,
+        releasePrecision: releasePrecision as SeriesReleasePrecision,
+      },
       isbn13s: isbn13s ?? [],
     }));
   }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HardcoverPaceModule } from '../../common/provider-pace/hardcover-pace.module';
+import { BookRequestModule } from '../book-request/book-request.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { LibraryModule } from '../library/library.module';
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
@@ -17,13 +18,14 @@ import { SeriesCatalogController } from './series-catalog.controller';
 import { SeriesCatalogRepository } from './series-catalog.repository';
 import { SeriesCatalogService } from './series-catalog.service';
 import { SeriesOwnershipService } from './series-ownership.service';
+import { SeriesSlotRequestsService } from './series-slot-requests.service';
 
 /**
  * The series catalogue: each series' full list of books from Hardcover, owned or not, read by a job
  * that shows on the Jobs page, the full series page it feeds, and the review where a person picks a series Hardcover could not settle.
  */
 @Module({
-  imports: [HardcoverPaceModule, JobsModule, LibraryModule, MetadataPreferencesModule, SeriesModule, WorkMatchModule],
+  imports: [BookRequestModule, HardcoverPaceModule, JobsModule, LibraryModule, MetadataPreferencesModule, SeriesModule, WorkMatchModule],
   controllers: [SeriesCatalogController],
   providers: [
     HardcoverCatalogClient,
@@ -34,6 +36,7 @@ import { SeriesOwnershipService } from './series-ownership.service';
     SeriesCatalogLinkService,
     SeriesCatalogPageService,
     SeriesOwnershipService,
+    SeriesSlotRequestsService,
     SeriesCatalogRunner,
     SeriesCatalogJobSource,
   ],

@@ -12,6 +12,7 @@ import { toCatalogEntries, type HardcoverSeriesAnswer } from './hardcover-catalo
 import { SeriesCatalogPageService } from './series-catalog-page.service';
 import type { SeriesMember } from './series-catalog-read.repository';
 import { SeriesOwnershipService } from './series-ownership.service';
+import { SeriesSlotRequestsService } from './series-slot-requests.service';
 
 const SERIES_ID = 7367;
 const EBOOKS = 9;
@@ -70,7 +71,13 @@ const SHELF: Copy[] = [
   { outside: true, book: { bookId: 2339, title: 'The Eye of the World' } },
 ];
 
-const reader = { id: 42, isSuperuser: false, contentFilters: { excludeTagIds: [5] }, settings: {} } as unknown as RequestUser;
+const reader = {
+  id: 42,
+  isSuperuser: false,
+  contentFilters: { excludeTagIds: [5] },
+  settings: {},
+  permissions: ['book_request_access'],
+} as unknown as RequestUser;
 
 function setup(
   options: { shelf?: Copy[]; read?: number[]; authors?: string[]; linkState?: string | null; accessible?: number[]; surnameLimit?: number } = {},
@@ -122,8 +129,14 @@ function setup(
   const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(accessible) };
   const series = { cardsInSeries: vi.fn((_seriesId: number, ids: number[]) => Promise.resolve(ids.map((id) => ({ id })))) };
   const works = new WorkMatchService(matchRepo as never);
+  const requests = {
+    checkAvailability: vi.fn((queries: unknown[]) =>
+      Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null }))),
+    ),
+  };
+  const slotRequests = new SeriesSlotRequestsService(requests as never);
   const copies = new SeriesOwnershipService(repo as never, works);
-  const service = new SeriesCatalogPageService(repo as never, libraries as never, copies, works, series as never);
+  const service = new SeriesCatalogPageService(repo as never, libraries as never, copies, works, series as never, slotRequests);
   return { service, repo, matchRepo, series, shelf };
 }
 
@@ -208,6 +221,13 @@ describe('SeriesCatalogPageService', () => {
     await service.page(reader, SERIES_ID, { size: 1 });
     shelf.find((copy) => copy.book.bookId === 107)!.book.libraryId = 99;
     expect((await service.page(reader, SERIES_ID, { size: 1, page: place })).items).toMatchObject([{ kind: 'missing', entry: { position: '7' } }]);
+  });
+
+  it('offers a request on missing books alone', async () => {
+    const { service } = setup();
+    const { items } = await service.page(reader, SERIES_ID, { size: 100 });
+    expect(at(items, '3')).toMatchObject({ kind: 'missing', requests: [], blocked: null });
+    for (const position of ['1', '7', '10', '14']) expect(at(items, position)).not.toHaveProperty('blocked');
   });
 
   it('looks in every library the reader can open, a hidden one included, under their content filters', async () => {
