@@ -581,6 +581,22 @@ describe('BookRequestBulkService', () => {
     ]);
   });
 
+  it.each([
+    ['one format', 'ebook'],
+    ['the pair', 'both'],
+  ] as const)('never keeps an ended request as made when the database drops while asking for %s again', async (_what, action) => {
+    const { service, repository, requests } = setup();
+    repository.findRequestStatuses.mockReturnValue(new Map([[41, 'cancelled']]));
+    const dropped = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    requests.submit.mockRejectedValue(dropped);
+    requests.submitPair.mockRejectedValue(dropped);
+    const earlier: BulkRequestHalfResult[] = [
+      { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 41, requestVisible: true, bookId: null, message: null },
+    ];
+
+    await expect(service.submitItem(action, book('A'), USER, earlier)).rejects.toMatchObject({ halves: [], cause: dropped });
+  });
+
   it.each(['cancelled', 'deleted'])(
     'follows the book on the shelf, not an own request that was %s, when a retry finds the format owned',
     async (gone) => {

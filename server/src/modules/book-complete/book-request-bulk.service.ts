@@ -360,6 +360,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const kinds = kindsFor(action);
     // Read before anything is asked for: a failed read then never loses a request this try made.
     const ended = await this.endedRequests(earlier);
+    const live = earlier.filter((before) => before.requestId === null || !ended.has(before.requestId));
     const availability = await this.requests.checkAvailability(
       kinds.map((kind) => availabilityQuery(payload, kind)),
       user,
@@ -392,7 +393,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         halves.set('audiobook', halfFromSubmit('audiobook', pair.audiobook, user.id));
       } catch (error) {
         // A refusal of the pair refuses both halves; each is asked for alone to learn which one.
-        if (!isRefusal(error)) throw new ItemInterruptedError([...earlier], error, wanted);
+        if (!isRefusal(error)) throw new ItemInterruptedError(live, error, wanted);
       }
     }
     for (const kind of wanted) {
@@ -410,8 +411,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         halves.set(kind, halfFromSubmit(kind, result, user.id));
       } catch (error) {
         if (!isRefusal(error)) {
-          const sofar = kinds.flatMap((done) => halves.get(done) ?? earlier.find((before) => before.mediaKind === done) ?? []);
-          const partial = keepEarlier(earlier, sofar);
+          const sofar = kinds.flatMap((done) => halves.get(done) ?? live.find((before) => before.mediaKind === done) ?? []);
+          const partial = keepEarlier(live, sofar);
           // The save goes to the same database: its failure must not replace what was sent without an answer.
           if (partial.length > 0) await record?.(partial).catch(() => undefined);
           throw new ItemInterruptedError(partial, error, [kind]);
