@@ -213,8 +213,8 @@ describe('bionic emphasis', () => {
       before.setEnd(range.startContainer, range.startOffset)
       const at = before.toString().length
       const wordEnd = /\S/.test(text[offset - 1] ?? '') && !/\S/.test(text[offset] ?? '')
-      if (wordEnd) expect(at, `offset ${offset}`).toBe(offset - 1)
-      else expect(Math.abs(at - offset), `offset ${offset}`).toBeLessThanOrEqual(1)
+      const allowed = wordEnd ? [offset - 1] : [offset - 1, offset, offset + 1]
+      expect(allowed, `offset ${offset}`).toContain(at)
       expect(range.toString().trim(), `offset ${offset}`).not.toBe('')
     }
   })
