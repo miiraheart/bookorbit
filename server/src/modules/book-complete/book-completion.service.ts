@@ -95,11 +95,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
 
   async start(start: CompletionStart): Promise<number> {
     const startedAt = Date.now();
-    const halves = [start.ebook, start.audiobook];
-    const open = await this.repository.findOpenMatching(start.userId, {
-      requestIds: halves.map((half) => half.requestId).filter((id): id is number => id !== null),
-      bookIds: halves.map((half) => half.bookId).filter((id): id is number => id !== null),
-    });
+    const open = await this.repository.findOpenMatching(start.userId, { ebook: start.ebook, audiobook: start.audiobook });
     if (open) return open.id;
     const id = await this.repository.create({
       userId: start.userId,

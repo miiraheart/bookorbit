@@ -115,7 +115,10 @@ describe('BookCompletionService', () => {
     repository.findOpenMatching.mockResolvedValueOnce(row({ id: 42 }));
     const id = await service.start({ userId: 7, title: 'Circe', ebook: { requestId: 11, bookId: null }, audiobook: { requestId: null, bookId: 5 } });
     expect(id).toBe(42);
-    expect(repository.findOpenMatching).toHaveBeenCalledWith(7, { requestIds: [11], bookIds: [5] });
+    expect(repository.findOpenMatching).toHaveBeenCalledWith(7, {
+      ebook: { requestId: 11, bookId: null },
+      audiobook: { requestId: null, bookId: 5 },
+    });
     expect(repository.create).not.toHaveBeenCalled();
   });
 
