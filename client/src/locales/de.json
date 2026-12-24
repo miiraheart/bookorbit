@@ -405,40 +405,6 @@
             "label": "Sperrstatus",
             "hint": "Metadaten-Sperrsymbol oben rechts - orange bei gesperrt, grün bei entsperrt"
           }
-        },
-        "formatBadgeStyle": {
-          "title": "Stil des Format-Badges",
-          "hint": "Wie das Badge ein Buch mit mehreren Formaten darstellt. Ein Buch mit nur einem Format zeigt immer sein einfaches Etikett.",
-          "options": {
-            "primary": {
-              "label": "Primäres Format",
-              "hint": "Ein Etikett mit dem Format, das die Karte öffnet."
-            },
-            "bubble": {
-              "label": "Zählblase",
-              "hint": "Die primäre Tablette mit einer kleinen Zahl der weiteren Formate an seiner Ecke."
-            },
-            "underline": {
-              "label": "Unterstrich",
-              "hint": "Die primäre Tablette mit einem Balken darunter, ein farbiges Segment pro weiterem Format."
-            },
-            "pips": {
-              "label": "Marker",
-              "hint": "Die primäre Tablette mit einem farbigen Punkt darüber für jedes weitere Format."
-            },
-            "seal": {
-              "label": "Siegel",
-              "hint": "Ein Ring mit einem Segment pro Format und der Anzahl in der Mitte."
-            },
-            "dots": {
-              "label": "Punkte",
-              "hint": "Ein farbiger Punkt pro Format. Bewegen Sie den Mauszeiger über das Cover, um die vollständige Liste zu sehen."
-            },
-            "kinds": {
-              "label": "Lesen und Hören",
-              "hint": "Das primäre Format, danach Symbole für das, was das Buch kann."
-            }
-          }
         }
       },
       "layout": {
@@ -10591,8 +10557,6 @@
         "unknown": "Buch"
       },
       "badges": {
-        "summary": "Formate: {formats}",
-        "summaryLinked": "Formate: {formats}. Verknüpfte Bücher: {linked}",
         "linkedFormat": "{format} in {library}",
         "more": "+{count}"
       },
@@ -10699,8 +10663,7 @@
         "full": "{max, plural, one {Ein Buch kann höchstens # Ausgabe haben. Entfernen Sie zuerst eine.} other {Ein Buch kann höchstens # Ausgaben haben. Entfernen Sie zuerst einige.}}",
         "notEditable": "Eines dieser Bücher ist mit einer Ausgabe gruppiert, die Sie nicht bearbeiten dürfen."
       },
-      "othersNotAffected": "Andere Ausgaben der ausgewählten Bücher sind nicht betroffen.",
-      "formatsWithEditions": "Formate: {formats}. Andere Ausgaben: {editions}"
+      "othersNotAffected": "Andere Ausgaben der ausgewählten Bücher sind nicht betroffen."
     },
     "bulkRefresh": {
       "failed": "Metadaten konnten nicht aktualisiert werden",

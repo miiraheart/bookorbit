@@ -455,40 +455,6 @@
             "label": "Statut de verrouillage",
             "hint": "Icône de verrouillage des métadonnées en haut à droite : orange lorsqu'elle est verrouillée, verte lorsqu'elle est déverrouillée"
           }
-        },
-        "formatBadgeStyle": {
-          "title": "Style de badge de format",
-          "hint": "Comment le badge montre qu'un livre a plusieurs formats. Un livre avec un seul format a une pilule unie.",
-          "options": {
-            "primary": {
-              "label": "Format principal",
-              "hint": "Un badge avec le format d'ouverture de la carte."
-            },
-            "bubble": {
-              "label": "Compter les bulles",
-              "hint": "La pastille principale, avec en coin un petit compteur des autres formats."
-            },
-            "underline": {
-              "label": "Soulignement",
-              "hint": "La pastille principale, soulignée d'une barre avec un segment de couleur par autre format."
-            },
-            "pips": {
-              "label": "Repères",
-              "hint": "La pastille principale, surmontée d'un repère de couleur pour chaque autre format."
-            },
-            "seal": {
-              "label": "Sceau",
-              "hint": "Un anneau avec un segment par format et le nombre au centre."
-            },
-            "dots": {
-              "label": "Points",
-              "hint": "Un point de couleur par format. Survolez la couverture pour voir la liste complète."
-            },
-            "kinds": {
-              "label": "Lire et écouter",
-              "hint": "Le format principal, puis des icônes pour ce que permet le livre."
-            }
-          }
         }
       },
       "layout": {
@@ -10605,8 +10571,6 @@
         "unknown": "Livre"
       },
       "badges": {
-        "summary": "Formats : {formats}",
-        "summaryLinked": "Formats : {formats}. Livres liés : {linked}",
         "linkedFormat": "{format} dans {library}",
         "more": "+{count}"
       },
@@ -10713,8 +10677,7 @@
         "full": "{max, plural, one {Un livre peut avoir au plus # édition. Retirez-en une d'abord.} other {Un livre peut avoir au plus # éditions. Retirez-en d'abord.} many {Un livre peut avoir au plus # éditions. Retirez-en d'abord.}}",
         "notEditable": "L'un de ces livres est regroupé avec une édition que vous ne pouvez pas modifier."
       },
-      "othersNotAffected": "Les autres éditions des livres sélectionnés ne sont pas concernées.",
-      "formatsWithEditions": "Formats : {formats}. Autres éditions : {editions}"
+      "othersNotAffected": "Les autres éditions des livres sélectionnés ne sont pas concernées."
     },
     "bulkRefresh": {
       "failed": "Échec de l'actualisation des métadonnées",

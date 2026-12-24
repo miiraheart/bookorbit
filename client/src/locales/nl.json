@@ -389,26 +389,6 @@
             "label": "Vergrendelstatus",
             "hint": "Metadata-vergrendelpictogram rechtsboven - oranje bij vergrendeld, groen bij ontgrendeld"
           }
-        },
-        "formatBadgeStyle": {
-          "options": {
-            "primary": {
-              "label": "Primair formaat"
-            },
-            "underline": {
-              "label": "Onderstrepen"
-            },
-            "seal": {
-              "label": "Verzegelen"
-            },
-            "dots": {
-              "label": "Stippen",
-              "hint": "Een gekleurde stip per formaat. Beweeg over de omslag voor de volledige lijst."
-            },
-            "kinds": {
-              "label": "Lezen en luisteren"
-            }
-          }
         }
       },
       "layout": {

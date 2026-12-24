@@ -390,40 +390,6 @@
             "label": "Estado de bloqueo",
             "hint": "Icono de bloqueo de metadatos en la parte superior derecha - naranja cuando está bloqueado, verde cuando está desbloqueado"
           }
-        },
-        "formatBadgeStyle": {
-          "title": "Estilo de la insignia de formato",
-          "hint": "Cómo muestra la insignia un libro que tiene varios formatos. Un libro con un formato siempre muestra su píldora plana.",
-          "options": {
-            "primary": {
-              "label": "Formato principal",
-              "hint": "Una píldora con el formato que abre la tarjeta."
-            },
-            "bubble": {
-              "label": "Burbuja de recuento",
-              "hint": "La etiqueta principal con un pequeño contador de los demás formatos en su esquina."
-            },
-            "underline": {
-              "label": "Subrayado",
-              "hint": "La etiqueta principal con una barra debajo, con un segmento de color por cada formato adicional."
-            },
-            "pips": {
-              "label": "Marcadores",
-              "hint": "La etiqueta principal con un marcador de color encima por cada formato adicional."
-            },
-            "seal": {
-              "label": "Sello",
-              "hint": "Un anillo con un segmento por formato y el recuento en el interior."
-            },
-            "dots": {
-              "label": "Puntos",
-              "hint": "Un punto de color por formato. Pasa el cursor sobre la portada para ver la lista completa."
-            },
-            "kinds": {
-              "label": "Leer y escuchar",
-              "hint": "El formato principal, seguido de iconos que indican qué admite el libro."
-            }
-          }
         }
       },
       "layout": {
@@ -9351,8 +9317,6 @@
         "unknown": "Libro"
       },
       "badges": {
-        "summary": "Formatos: {formats}",
-        "summaryLinked": "Formatos: {formats}. Libros vinculados: {linked}",
         "linkedFormat": "{format} en {library}",
         "more": "+{count}"
       },

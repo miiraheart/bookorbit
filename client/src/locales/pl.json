@@ -390,40 +390,6 @@
             "label": "Stan blokady",
             "hint": "Ikona blokady metadanych w prawym górnym rogu - pomarańczowa po zablokowaniu i zielona po odblokowaniu"
           }
-        },
-        "formatBadgeStyle": {
-          "title": "Styl plakietki formatu",
-          "hint": "Sposób wyświetlania książki na plakietce, gdy ma kilka formatów. Przy jednym formacie zawsze pojawia się zwykła plakietka.",
-          "options": {
-            "primary": {
-              "label": "Podstawowy format",
-              "hint": "Jedna plakietka z formatem, w którym otworzy się karta."
-            },
-            "bubble": {
-              "label": "Dymek z liczbą",
-              "hint": "Główna plakietka z małą liczbą pozostałych formatów w rogu."
-            },
-            "underline": {
-              "label": "Podkreślenie",
-              "hint": "Główna plakietka z paskiem pod spodem; każdy pozostały format ma osobny kolorowy segment."
-            },
-            "pips": {
-              "label": "Kropki",
-              "hint": "Główna plakietka z kolorową kropką nad nią dla każdego pozostałego formatu."
-            },
-            "seal": {
-              "label": "Pieczęć",
-              "hint": "Pierścień z segmentem dla każdego formatu i liczbą pośrodku."
-            },
-            "dots": {
-              "label": "Kropki",
-              "hint": "Kolorowa kropka dla każdego formatu. Najedź na okładkę, by zobaczyć pełną listę."
-            },
-            "kinds": {
-              "label": "Czytanie i słuchanie",
-              "hint": "Podstawowy format, a dalej ikony dostępnych funkcji książki."
-            }
-          }
         }
       },
       "layout": {
@@ -10389,8 +10355,6 @@
         "unknown": "Książka"
       },
       "badges": {
-        "summary": "Formaty: {formats}",
-        "summaryLinked": "Formaty: {formats}. Powiązane książki: {linked}",
         "linkedFormat": "{format} w bibliotece {library}",
         "more": "+{count}"
       },
@@ -10497,8 +10461,7 @@
         "full": "{max, plural, one {Książka może mieć maksymalnie # wydanie. Najpierw usuń jedno.} other {Książka może mieć maksymalnie # wydań. Najpierw usuń kilka.} few {Książka może mieć maksymalnie # wydań. Najpierw usuń kilka.} many {Książka może mieć maksymalnie # wydań. Najpierw usuń kilka.}}",
         "notEditable": "Jedna z tych książek należy do grupy wydań, której nie możesz edytować."
       },
-      "othersNotAffected": "Pozostałe wydania wybranych książek nie zostaną zmienione.",
-      "formatsWithEditions": "Formaty: {formats}. Pozostałe wydania: {editions}"
+      "othersNotAffected": "Pozostałe wydania wybranych książek nie zostaną zmienione."
     },
     "bulkRefresh": {
       "failed": "Nie udało się odświeżyć metadanych",
