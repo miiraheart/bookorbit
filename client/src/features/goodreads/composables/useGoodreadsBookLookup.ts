@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import type { GoodreadsShelfRow, MetadataCandidate } from '@bookorbit/types'
+import { authorsAgree, canonicalizeBookRequestIsbn, type GoodreadsShelfRow, type MetadataCandidate } from '@bookorbit/types'
 import { useMetadataSearch } from '@/features/book/composables/useMetadataSearch'
 import { lookupGoodreadsBook } from '../api/goodreads.api'
 
@@ -12,9 +12,23 @@ function titleKey(value: string | null | undefined): string {
     .toLowerCase()
 }
 
+/** A result shares an author with the row, so a same-title book by someone else is never shown; one naming nobody is refused. */
+function sharesAuthor(wanted: readonly string[], found: readonly string[] | undefined): boolean {
+  if (wanted.every((name) => !name.trim())) return true
+  return wanted.some((name) => authorsAgree(name, found ?? []) === true)
+}
+
+/** Whether the result carries the row's own ISBN, in either form; a keyword search on an ISBN can answer other books. */
+function sameEdition(isbn13: string | null | undefined, found: MetadataCandidate): boolean {
+  const wanted = canonicalizeBookRequestIsbn(null, isbn13)
+  if (!wanted) return false
+  return canonicalizeBookRequestIsbn(null, found.isbn13) === wanted || canonicalizeBookRequestIsbn(found.isbn10, null) === wanted
+}
+
 /**
  * The metadata behind a Goodreads row. The exact Goodreads book is read by its id; only when that
- * fails does a provider search stand in, by ISBN then by title, and then only results whose title matches.
+ * fails does a provider search stand in, by ISBN then by title, and then only results whose title matches and that
+ * share an author with the row, or carry the row's own ISBN.
  */
 export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
   const { results, isStreaming, loadProviders, search } = useMetadataSearch()
@@ -24,8 +38,14 @@ export function useGoodreadsBookLookup(row: () => GoodreadsShelfRow | null) {
   let generation = 0
 
   const candidates = computed<MetadataCandidate[]>(() => {
-    const wanted = titleKey(row()?.title)
-    return results.value.filter((candidate) => (candidate.title || candidate.description) && titleKey(candidate.title) === wanted)
+    const current = row()
+    const wanted = titleKey(current?.title)
+    return results.value.filter(
+      (candidate) =>
+        (candidate.title || candidate.description) &&
+        titleKey(candidate.title) === wanted &&
+        (sameEdition(current?.isbn13, candidate) || sharesAuthor(current?.authors ?? [], candidate.authors)),
+    )
   })
   const candidate = computed<MetadataCandidate | null>(() => exact.value ?? candidates.value[0] ?? null)
   const busy = computed(() => lookingUp.value || (isStreaming.value && !candidate.value))
