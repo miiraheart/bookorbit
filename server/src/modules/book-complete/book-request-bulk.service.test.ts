@@ -735,7 +735,7 @@ describe('BookRequestBulkService', () => {
   });
 
   it('files each format where the form that picked the books said', async () => {
-    const { service, requests } = setup();
+    const { service, requests } = setup({ searchMs: 1 });
     const destinations = { ebook: { targetLibraryId: 3, targetFolderId: 30, preferredFormats: ['epub'] }, audiobook: { targetLibraryId: 4 } };
     await service.submitItem('both', book('A', { destinations }), USER);
     expect(requests.submitPair).toHaveBeenCalledWith(
@@ -743,6 +743,8 @@ describe('BookRequestBulkService', () => {
       USER,
     );
 
+    // Called outside the queue, so nothing paces the two books: A's search is let end before B is asked for.
+    await service.sleep(1);
     await service.submitItem('audiobook', book('B', { destinations }), USER);
     expect(requests.submit).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'audiobook', targetLibraryId: 4 }), USER);
     expect(requests.submit.mock.calls[0]![0]).not.toHaveProperty('targetFolderId');
