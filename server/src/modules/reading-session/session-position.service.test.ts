@@ -127,7 +127,7 @@ describe('SessionPositionService deleting a session', () => {
     chosenPosition.movesTogether.mockResolvedValue(false);
     await expect(service.previewDeletion(6672, 1290, USER)).resolves.toEqual({ holdsPosition: true, previous: null });
 
-    repo.findLatestSessionPositions.mockResolvedValue([PHONE, WEB, { ...PHONE, id: 1200, endProgress: 25 }]);
+    repo.findLatestSessionPositions.mockResolvedValue([PHONE, WEB, { ...PHONE, id: 1200, bookFileId: 24521, endProgress: 25 }]);
     await expect(service.previewDeletion(6672, 1290, USER)).resolves.toMatchObject({ previous: { sessionId: 1200, endProgress: 25 } });
   });
 

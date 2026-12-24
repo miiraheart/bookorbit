@@ -1,0 +1,321 @@
+import { randomUUID } from 'crypto';
+import { join } from 'path';
+
+import { and, eq, sql } from 'drizzle-orm';
+import {
+  PROGRESS_SUPERSEDED_ERROR_CODE,
+  type AudiobookManifest,
+  type AudiobookPlaybackState,
+  type ReadingProgressWriteResponse,
+  type SessionDeletionPreview,
+} from '@bookorbit/types';
+
+import * as schema from '../src/db/schema';
+import { AudiobookEbookProgressSyncService } from '../src/modules/book/audiobook-ebook-progress-sync.service';
+import { AUDIO_SECONDS, writeReadAlongEpub } from '../src/modules/reading-session/read-along-book.fixtures';
+import { createPdfFixture, writeFixtureFile } from './e2e/reader-state-isolation/reader-state-isolation-fixture-builder';
+import {
+  authHeader,
+  closeReaderStateIsolationE2EContext,
+  createLibraryWithFolder,
+  createReaderStateIsolationE2EContext,
+  createUserAndLogin,
+  grantLibraryAccess,
+  locateBookByAbsolutePath,
+  loginForToken,
+  triggerAndWaitForLibraryScan,
+  type LocatedBookFile,
+  type ReaderStateIsolationE2EContext,
+} from './e2e/reader-state-isolation/reader-state-isolation-harness';
+
+// The incident: the web reached 63.46%, then an iPhone session threw the book back to 30% on every
+// half, before any save named its writer. Two sign-ins of one user stand for the two devices.
+describe('Position of a book from its reading sessions (e2e)', { timeout: 120_000 }, () => {
+  let ctx!: ReaderStateIsolationE2EContext;
+  let epub!: LocatedBookFile;
+  let pdf!: LocatedBookFile;
+  let audioFileId = 0;
+  let userId = 0;
+  let web = '';
+  let iphone = '';
+  let neighbour = '';
+  let outsider = '';
+  let manifest!: AudiobookManifest;
+  let webSession = 0;
+  let phoneSession = 0;
+
+  beforeAll(async () => {
+    ctx = await createReaderStateIsolationE2EContext();
+    const library = await createLibraryWithFolder(ctx, { name: `session-position-${randomUUID()}` });
+    const epubPath = join(library.folderPath, 'read-along.epub');
+    await writeReadAlongEpub(epubPath);
+    const pdfPath = await createPdfFixture(library.folderPath, 'pages.pdf', { title: 'Pages' });
+    await triggerAndWaitForLibraryScan(ctx, library.libraryId);
+    epub = await locateBookByAbsolutePath(ctx, epubPath);
+    pdf = await locateBookByAbsolutePath(ctx, pdfPath);
+
+    const audioPath = await writeFixtureFile(library.folderPath, 'read-along.m4b', 'audio');
+    const [scanned] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, epub.bookFileId));
+    const [audio] = await ctx.db
+      .insert(schema.bookFiles)
+      .values({
+        bookId: epub.bookId,
+        libraryFolderId: scanned!.libraryFolderId,
+        absolutePath: audioPath,
+        relPath: 'read-along.m4b',
+        ino: BigInt(1),
+        sizeBytes: 2048,
+        format: 'm4b',
+        role: 'content',
+        durationSeconds: AUDIO_SECONDS,
+      })
+      .returning({ id: schema.bookFiles.id });
+    audioFileId = audio!.id;
+    await ctx.db.update(schema.bookFiles).set({ mediaOverlayAvailable: true }).where(eq(schema.bookFiles.id, epub.bookFileId));
+
+    const reader = await createUserAndLogin(ctx);
+    userId = reader.userId;
+    web = reader.accessToken;
+    iphone = (await loginForToken(ctx.app, reader.username, reader.password))!;
+    const other = await createUserAndLogin(ctx);
+    neighbour = other.accessToken;
+    outsider = (await createUserAndLogin(ctx)).accessToken;
+    await grantLibraryAccess(ctx, reader.userId, library.libraryId, 'viewer');
+    await grantLibraryAccess(ctx, other.userId, library.libraryId, 'viewer');
+
+    const response = await ctx.app.inject({ method: 'GET', url: `/api/v1/audiobooks/${epub.bookId}/manifest`, headers: authHeader(web) });
+    expect(response.statusCode, response.body).toBe(200);
+    manifest = response.json<AudiobookManifest>();
+  }, 120_000);
+
+  afterAll(async () => {
+    if (ctx) await closeReaderStateIsolationE2EContext(ctx);
+  });
+
+  async function insertSession(bookId: number, bookFileId: number, endProgress: number, endedAt: string, source: 'web' | 'ios'): Promise<number> {
+    const [row] = await ctx.db
+      .insert(schema.readingSessions)
+      .values({
+        userId,
+        bookId,
+        bookFileId,
+        sessionId: randomUUID(),
+        source,
+        startedAt: new Date(new Date(endedAt).getTime() - 600_000),
+        endedAt: new Date(endedAt),
+        durationSeconds: 600,
+        progressDelta: 1,
+        endProgress,
+      })
+      .returning({ id: schema.readingSessions.id });
+    return row!.id;
+  }
+
+  beforeEach(async () => {
+    await ctx.db.delete(schema.audiobookProgress).where(eq(schema.audiobookProgress.userId, userId));
+    await ctx.db.delete(schema.readingProgress).where(eq(schema.readingProgress.userId, userId));
+    await ctx.db.delete(schema.readingSessions).where(eq(schema.readingSessions.userId, userId));
+    webSession = await insertSession(epub.bookId, epub.bookFileId, 63.46, '2026-12-22T21:00:00.000Z', 'web');
+    phoneSession = await insertSession(epub.bookId, audioFileId, 30, '2026-12-23T16:14:00.000Z', 'ios');
+    const phoneStamp = new Date('2026-12-23T16:14:27.000Z');
+    await ctx.db.insert(schema.readingProgress).values({
+      userId,
+      bookFileId: epub.bookFileId,
+      percentage: 30,
+      narrationPercentage: 30,
+      updatedAt: phoneStamp,
+      textUpdatedAt: phoneStamp,
+      narrationUpdatedAt: phoneStamp,
+    });
+    await ctx.db.insert(schema.audiobookProgress).values({
+      userId,
+      bookId: epub.bookId,
+      currentFileId: audioFileId,
+      positionSeconds: 300,
+      percentage: 30,
+      revision: 8,
+      capturedAt: phoneStamp,
+      updatedAt: phoneStamp,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const route = (sessionId: number, action: string, bookId = epub.bookId) => `/api/v1/books/${bookId}/sessions/${sessionId}/${action}`;
+  const post = (token: string, url: string) => ctx.app.inject({ method: 'POST', url, headers: authHeader(token) });
+  const get = (token: string, url: string) => ctx.app.inject({ method: 'GET', url, headers: authHeader(token) });
+
+  async function stored() {
+    const [text] = await ctx.db
+      .select()
+      .from(schema.readingProgress)
+      .where(and(eq(schema.readingProgress.userId, userId), eq(schema.readingProgress.bookFileId, epub.bookFileId)));
+    const [audio] = await ctx.db
+      .select()
+      .from(schema.audiobookProgress)
+      .where(and(eq(schema.audiobookProgress.userId, userId), eq(schema.audiobookProgress.bookId, epub.bookId)));
+    const sessions = await ctx.db
+      .select({ id: schema.readingSessions.id })
+      .from(schema.readingSessions)
+      .where(eq(schema.readingSessions.userId, userId))
+      .orderBy(schema.readingSessions.id);
+    return { text: text!, audio: audio!, sessionIds: sessions.map((session) => session.id) };
+  }
+
+  const putPlayback = (token: string, positionMs: number, baseRevision: number) =>
+    ctx.app.inject({
+      method: 'PUT',
+      url: `/api/v1/audiobooks/${epub.bookId}/playback-state`,
+      headers: authHeader(token),
+      payload: {
+        assetId: manifest.assets[0]!.assetId,
+        positionMs,
+        capturedAt: new Date().toISOString(),
+        operationId: randomUUID(),
+        baseRevision,
+        manifestRevision: manifest.revision,
+      },
+    });
+
+  const putText = async (token: string, percentage: number) => {
+    const response = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/v1/reading-progress',
+      headers: authHeader(token),
+      payload: {
+        writes: [
+          { fileId: epub.bookFileId, kind: 'text', percentage, text: { cfi: null } },
+          { fileId: epub.bookFileId, kind: 'narration', percentage, narration: { seconds: percentage * 10 } },
+        ],
+      },
+    });
+    return response.json<ReadingProgressWriteResponse>().results.map((result) => result.status);
+  };
+
+  /** Lets `during` run once the earlier place is worked out, before anything is written. */
+  function whilePlacing(during: () => Promise<void>) {
+    const sync = ctx.app.get(AudiobookEbookProgressSyncService);
+    const place = sync.placeChosenPosition.bind(sync);
+    vi.spyOn(sync, 'placeChosenPosition').mockImplementation(async (params) => {
+      const places = await place(params);
+      await during();
+      return places;
+    });
+  }
+
+  function expectAtWebSession({ text, audio }: Awaited<ReturnType<typeof stored>>) {
+    expect(text.percentage).toBeCloseTo(63.46, 2);
+    expect(text.cfi).toMatch(/^epubcfi\(/);
+    expect(text.mediaOverlayFragment).toBe('OPS/ch1.xhtml#s63');
+    expect(audio.percentage).toBeCloseTo(67.05, 1);
+    expect(audio.revision).toBe(9);
+    expect(text.textWrittenBy).toMatch(/^session:\d+$/);
+    expect(text.narrationWrittenBy).toBe(text.textWrittenBy);
+    expect(audio.writtenBy).toBe(text.textWrittenBy);
+    expect(text.narrationUpdatedAt).toEqual(text.textUpdatedAt);
+    expect(audio.updatedAt).toEqual(text.textUpdatedAt);
+  }
+
+  it('goes back to 63.46 of the text and 67.05 of the audio when the phone session is deleted', async () => {
+    const preview = await get(web, route(phoneSession, 'deletion'));
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.json<SessionDeletionPreview>()).toMatchObject({ holdsPosition: true, previous: { sessionId: webSession } });
+
+    const restored = await post(web, route(phoneSession, 'delete-and-restore'));
+
+    expect(restored.statusCode, restored.body).toBe(200);
+    expect(restored.json()).toMatchObject({ fileId: epub.bookFileId, moved: ['text', 'narration', 'audio'], left: [] });
+    const after = await stored();
+    expectAtWebSession(after);
+    expect(after.sessionIds).toEqual([webSession]);
+  });
+
+  it('goes to the same place from the continue button and keeps both sessions', async () => {
+    const moved = await post(web, route(webSession, 'continue'));
+
+    expect(moved.statusCode, moved.body).toBe(200);
+    const after = await stored();
+    expectAtWebSession(after);
+    expect(after.sessionIds).toEqual([webSession, phoneSession]);
+    expect((await get(web, route(phoneSession, 'deletion'))).json()).toEqual({ holdsPosition: false, previous: null });
+  });
+
+  it('moves a PDF by its percentage and forgets the old page', async () => {
+    const session = await insertSession(pdf.bookId, pdf.bookFileId, 40, '2026-12-21T21:00:00.000Z', 'web');
+    await ctx.db.insert(schema.readingProgress).values({ userId, bookFileId: pdf.bookFileId, percentage: 80, pageNumber: 8 });
+
+    const moved = await post(web, route(session, 'continue', pdf.bookId));
+
+    expect(moved.statusCode, moved.body).toBe(200);
+    const [row] = await ctx.db
+      .select()
+      .from(schema.readingProgress)
+      .where(and(eq(schema.readingProgress.userId, userId), eq(schema.readingProgress.bookFileId, pdf.bookFileId)));
+    expect(row).toMatchObject({ percentage: 40, pageNumber: null });
+  });
+
+  it.each(['continue', 'delete-and-restore'])('moves nothing and deletes nothing when one half cannot be written (%s)', async (action) => {
+    const before = await stored();
+    await ctx.db.execute(sql`alter table audiobook_progress add constraint session_position_refuses_audio check (percentage < 40) not valid`);
+    try {
+      const response = await post(web, route(action === 'continue' ? webSession : phoneSession, action));
+      expect(response.statusCode).toBe(500);
+    } finally {
+      await ctx.db.execute(sql`alter table audiobook_progress drop constraint session_position_refuses_audio`);
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each(['neighbour', 'outsider'])("refuses another user's session (%s)", async (who) => {
+    const token = who === 'neighbour' ? neighbour : outsider;
+    const before = await stored();
+
+    expect((await post(token, route(webSession, 'continue'))).statusCode).toBe(404);
+    expect((await get(token, route(phoneSession, 'deletion'))).statusCode).toBe(404);
+    // A session that is not the newest of the one asking holds no position: 409, as for their own.
+    expect((await post(token, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(who === 'neighbour' ? 409 : 404);
+
+    expect(await stored()).toEqual(before);
+  });
+
+  it('gives way to a save that lands while the earlier place is worked out', async () => {
+    whilePlacing(async () => {
+      const response = await putPlayback(iphone, 310_000, 8);
+      expect(response.statusCode, response.body).toBe(200);
+    });
+
+    expect((await post(web, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(409);
+
+    const after = await stored();
+    expect(after.audio).toMatchObject({ percentage: 31, revision: 9 });
+    expect(after.text.percentage).not.toBeCloseTo(63.46, 1);
+    expect(after.sessionIds).toEqual([webSession, phoneSession]);
+  });
+
+  it('is not held up by a save from an old revision, which is refused before and after', async () => {
+    let during = 0;
+    whilePlacing(async () => {
+      during = (await putPlayback(iphone, 297_500, 7)).statusCode;
+    });
+
+    expect((await post(web, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(200);
+
+    expect(during).toBe(409);
+    expect((await putPlayback(iphone, 297_500, 8)).statusCode).toBe(409);
+    expectAtWebSession(await stored());
+  });
+
+  it('is not thrown back by a second sign-in that sends 30 on every half afterwards', async () => {
+    expect((await post(web, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(200);
+
+    expect(await putText(iphone, 30)).toEqual(['superseded', 'superseded']);
+    const current = (await get(iphone, `/api/v1/audiobooks/${epub.bookId}/playback-state`)).json<AudiobookPlaybackState>();
+    const resent = await putPlayback(iphone, 300_000, current.revision);
+    expect(resent.statusCode).toBe(409);
+    expect(resent.json()).toMatchObject({ errorCode: PROGRESS_SUPERSEDED_ERROR_CODE });
+
+    expectAtWebSession(await stored());
+  });
+});

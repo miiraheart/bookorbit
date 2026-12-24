@@ -105,8 +105,10 @@ export class SessionPositionService {
   ): Promise<LatestSessionPosition | null> {
     const together = await this.chosenPosition.movesTogether(bookId, user);
     const isAudio = (session: LatestSessionPosition) => session.format !== null && isAudioFormat(session.format);
+    const sharesPosition = (session: LatestSessionPosition) =>
+      together || (isAudio(deleted) ? isAudio(session) : session.bookFileId === deleted.bookFileId);
     for (const session of earlier) {
-      if (!together && (isAudio(session) !== isAudio(deleted) || session.bookFileId !== deleted.bookFileId)) continue;
+      if (!sharesPosition(session)) continue;
       if (await this.chosenPosition.canPlace(bookId, { ...session, percentage: session.endProgress })) return session;
     }
     return null;

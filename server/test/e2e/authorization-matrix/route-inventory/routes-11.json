@@ -453,5 +453,44 @@
     "allowDefault": false,
     "useGuards": ["KoreaderAuthGuard"],
     "apiKey": "public"
+  },
+  {
+    "file": "server/src/modules/reading-session/book-reading-session.controller.ts",
+    "className": "BookReadingSessionController",
+    "methodName": "continueFromSession",
+    "httpMethod": "POST",
+    "path": "/books/:bookId/sessions/:sessionId/continue",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/reading-session/book-reading-session.controller.ts",
+    "className": "BookReadingSessionController",
+    "methodName": "previewDeletion",
+    "httpMethod": "GET",
+    "path": "/books/:bookId/sessions/:sessionId/deletion",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/reading-session/book-reading-session.controller.ts",
+    "className": "BookReadingSessionController",
+    "methodName": "deleteAndRestore",
+    "httpMethod": "POST",
+    "path": "/books/:bookId/sessions/:sessionId/delete-and-restore",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

@@ -1,7 +1,6 @@
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { ZipArchive } from 'archiver';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -17,61 +16,17 @@ import { BookRepository } from '../book/book.repository';
 import { ChosenPositionService } from '../book/chosen-position.service';
 import { EpubDomService } from '../position-converter/epub-dom.service';
 import { PositionConverterService } from '../position-converter/position-converter.service';
+import { AUDIO_SECONDS, SLOW_SECONDS, writeReadAlongEpub } from './read-along-book.fixtures';
 import { SessionPositionService } from './session-position.service';
 
 const BOOK = 6672;
 const AUDIO_FILE = 24520;
 const EPUB_FILE = 24522;
-const AUDIO_SECONDS = 1000;
-const SENTENCES = 100;
-// The reader speaks the first 63 sentences slower than the rest, so a place in the text sits
-// further along in the audio: the 64th sentence starts 63 percent into the one, 67.05 into the other.
-const SLOW_SENTENCES = 63;
-const SLOW_SECONDS = 670.5;
 
 const WEB_SESSION = { id: 1289, bookFileId: EPUB_FILE, format: 'epub', endProgress: 63.46, endedAt: new Date('2026-12-22T21:00:00.000Z') };
 const PHONE_SESSION = { id: 1290, bookFileId: AUDIO_FILE, format: 'm4b', endProgress: 30, endedAt: new Date('2026-12-23T21:00:00.000Z') };
 const WEB_USER = { id: 7, isSuperuser: false, permissions: [], sessionId: 4 } as never;
 const PHONE_WRITER = { writtenBy: 'session:9', seenAt: null };
-
-function sentenceStart(index: number): number {
-  const slow = Math.min(index, SLOW_SENTENCES) * (SLOW_SECONDS / SLOW_SENTENCES);
-  const fast = Math.max(0, index - SLOW_SENTENCES) * ((AUDIO_SECONDS - SLOW_SECONDS) / (SENTENCES - SLOW_SENTENCES));
-  return slow + fast;
-}
-
-function epubEntries(): Record<string, string> {
-  const indexes = Array.from({ length: SENTENCES }, (_, index) => index);
-  const spans = indexes.map((index) => `<span id="s${index}">Sentence number ${String(index).padStart(2, '0')} ends.</span>`).join(' ');
-  const pars = indexes
-    .map(
-      (index) =>
-        `<par id="p${index}"><text src="ch1.xhtml#s${index}"/><audio src="audio.mp3" clipBegin="${sentenceStart(index).toFixed(3)}s" clipEnd="${sentenceStart(index + 1).toFixed(3)}s"/></par>`,
-    )
-    .join('');
-  return {
-    'META-INF/container.xml': `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-    'OPS/content.opf': `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title><dc:language>fr</dc:language><dc:identifier id="uid">x</dc:identifier></metadata><manifest><item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml" media-overlay="smil1"/><item id="smil1" href="ch1.smil" media-type="application/smil+xml"/><item id="audio" href="audio.mp3" media-type="audio/mpeg"/></manifest><spine><itemref idref="ch1"/></spine></package>`,
-    'OPS/ch1.xhtml': `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body><p>${spans}</p></body></html>`,
-    'OPS/ch1.smil': `<?xml version="1.0"?><smil xmlns="http://www.w3.org/ns/SMIL" version="3.0"><body><seq id="seq1">${pars}</seq></body></smil>`,
-    'OPS/audio.mp3': 'audio',
-  };
-}
-
-async function writeEpub(path: string): Promise<void> {
-  const archive = new ZipArchive({ zlib: { level: 0 } });
-  const chunks: Buffer[] = [];
-  archive.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<void>((resolve, reject) => {
-    archive.on('end', resolve);
-    archive.on('error', reject);
-  });
-  archive.append('application/epub+zip', { name: 'mimetype' });
-  for (const [name, content] of Object.entries(epubEntries())) archive.append(content, { name });
-  await archive.finalize();
-  await done;
-  await writeFile(path, Buffer.concat(chunks));
-}
 
 type Row = Record<string, unknown>;
 
@@ -86,7 +41,7 @@ describe('a phone session that threw the book back to 30 percent', () => {
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'bookorbit-session-'));
     epubPath = join(dir, 'read-along.epub');
-    await writeEpub(epubPath);
+    await writeReadAlongEpub(epubPath);
   });
 
   afterAll(async () => {
