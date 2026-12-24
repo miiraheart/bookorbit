@@ -39,6 +39,7 @@ LIST="$LOGS/$SHA.known-upstream-failures.txt"
 COMMITS="$LOGS/$SHA.commits"
 CHANGE_DIFF="$LOGS/$SHA.diff"
 CHECKERS="$LOGS/$SHA.checkers"
+JUDGED="$LOGS/$SHA.judged"
 INSTALL_LOG="$LOGS/$SHA.install.log"
 mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$STORE"
 exec 7>>"$LOGS/$SHA.lock"
@@ -68,7 +69,13 @@ if [ "${#trusted_checkers[@]}" -gt 0 ]; then
     || { echo "cannot read the checkers of $LIVE_BRANCH"; exit 2; }
   for f in "${trusted_checkers[@]}"; do [ -s "$CHECKERS/${f##*/}" ] || { echo "cannot read $f of $LIVE_BRANCH"; exit 2; }; done
 fi
-export COMMITS CHANGE_DIFF CHECKERS
+# The guard checker reads the lists and baselines the judged commit holds from here, written by this host, not from
+# the copy: the copy carries the reviewed list mounted over its own, and the judged code runs in it first.
+rm -rf -- "${JUDGED:?}"
+mkdir -p "$JUDGED"
+(set -o pipefail; git -C "$REPO" archive "$SHA" -- scripts/fork client/scripts server/src/modules/architecture | tar -x -C "$JUDGED") \
+  || { echo "cannot read the lists of $SHA"; exit 2; }
+export COMMITS CHANGE_DIFF CHECKERS JUDGED
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
@@ -170,6 +177,7 @@ docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$
   -v "$COMMITS:/gate/commits:ro" -e FORK_GATE_COMMITS=/gate/commits \
   -v "$CHANGE_DIFF:/gate/diff:ro" -e FORK_GATE_DIFF=/gate/diff \
   -v "$CHECKERS:/gate/checkers:ro" -e FORK_GATE_TRUSTED_CHECKERS=/gate/checkers \
+  -v "$JUDGED:/gate/judged:ro" -e FORK_GATE_JUDGED=/gate/judged \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '

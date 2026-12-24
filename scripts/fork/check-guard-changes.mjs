@@ -10,8 +10,9 @@
 //     (UPSTREAM_WITHOUT_JOB, FORK_WITHOUT_JOB_YET), a count raised in a baseline, or FORK_DEBT_CEILING raised.
 //     Removing an entry, lowering a count or lowering the ceiling (a fixed finding, a job source added) is ordinary
 //     work and may travel with the code that earns it. An entry is compared by what it names (the first two columns
-//     of a list line; a baseline key, or the value of a list in a baseline), per file and per list, so moving an
-//     allowance from one file or list to another is an addition, and rewording its reason is not.
+//     of a known-failures line, the whole line of a text baseline, a key of a JSON baseline, or the value of a list
+//     in one), per file and per list, so moving an allowance from one file or list to another is an addition, and
+//     rewording the reason of a known failure is not.
 // A change holding a guard change must (1) have a commit whose message carries a line `Guard: <reason>`, and (2)
 // change nothing else apart from the rules and skills that describe it (*.md, .agents/**) and the dependency
 // manifests a new checker needs (package.json, pnpm-lock.yaml).
@@ -19,7 +20,11 @@
 //   diff: `git diff --no-renames -U0 <base>...<head>` with the options the runners pass (plain a/ and b/ prefixes,
 //   no colour, no external diff); commits: `git log -z --format='%H%n%B'` as for check-commits.mjs.
 // Whatever cannot be read for certain (a line of the diff, a path, a tree that does not match the diff) fails.
+// A runner that mounts reviewed copies over files of the tree, or lets the judged code run in it first, writes the
+// judged commit's own lists and baselines, at the same paths, to the folder FORK_GATE_JUDGED names; the checker then
+// reads them from there, never from the tree.
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 const GATE_MACHINERY = [
   /^scripts\/fork\/(?!baselines\/|known-[^/]+-failures\.txt$)/,
@@ -29,7 +34,9 @@ const GATE_MACHINERY = [
   /^client\/scripts\/(validate-styles|validate-locales|palette-colours|raw-styles|raw-style-baseline)\.mjs$/,
   /^client\/src\/__tests__\/ui-registry\.spec\.ts$/,
 ];
-const ADD_ONLY = [/^scripts\/fork\/known-[^/]+-failures\.txt$/, /^scripts\/fork\/baselines\//, /^client\/scripts\/[^/]+-baseline\.json$/];
+const KNOWN_FAILURES = /^scripts\/fork\/known-[^/]+-failures\.txt$/;
+const ADD_ONLY = [KNOWN_FAILURES, /^scripts\/fork\/baselines\//, /^client\/scripts\/[^/]+-baseline\.json$/];
+const JUDGED = process.env.FORK_GATE_JUDGED;
 const JOB_LISTS = "server/src/modules/architecture/background-work.test.ts";
 const JOB_LIST_NAMES = ["UPSTREAM_WITHOUT_JOB", "FORK_WITHOUT_JOB_YET"];
 const DESCRIBING = [/\.md$/, /^\.agents\//, /^(package\.json|pnpm-lock\.yaml)$/];
@@ -113,8 +120,9 @@ function parseDiff(text) {
 
 /** The file before and after the change: the tree's file, and that file with each -U0 hunk put back. */
 function versions(file) {
-  const exists = existsSync(file.path);
-  const now = exists ? readFileSync(file.path, "utf8").split("\n") : [];
+  const source = JUDGED ? path.join(JUDGED, file.path) : file.path;
+  const exists = existsSync(source);
+  const now = exists ? readFileSync(source, "utf8").split("\n") : [];
   for (const h of file.hunks) {
     const at = h.newCount === 0 ? h.newStart : h.newStart - 1;
     if (now.slice(at, at + h.newCount).join("\n") !== h.added.join("\n"))
@@ -126,8 +134,8 @@ function versions(file) {
   return { before: before.trim() ? before : null, after: exists ? now.join("\n") : null };
 }
 
-/** Each entry of a list or baseline and its count: the name columns of a list line, or a leaf of a JSON baseline. */
-function entries(text, json) {
+/** Each entry of a list or baseline and its count: a list line or its name columns, or a leaf of a JSON baseline. */
+function entries(text, json, columns) {
   const counts = new Map();
   const add = (key, n) => counts.set(key, (counts.get(key) ?? 0) + n);
   if (!text?.trim()) return counts;
@@ -144,7 +152,7 @@ function entries(text, json) {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (/^#\s*upstream:/.test(line)) add(line.replace(/\s+/g, " "), 1);
-    else if (line && !line.startsWith("#")) add(line.split(line.includes("\t") ? /\t+/ : /\s+/).slice(0, 2).join("\t"), 1);
+    else if (line && !line.startsWith("#")) add(columns ? line.split(line.includes("\t") ? /\t+/ : /\s+/).slice(0, 2).join("\t") : line.replace(/\s+/g, " "), 1);
   }
   return counts;
 }
@@ -155,7 +163,8 @@ const named = (keys) => `${keys[0]}${keys.length > 1 ? ` and ${keys.length - 1} 
 function raisesEntries(file) {
   const { before, after } = versions(file);
   const json = file.path.endsWith(".json");
-  const raised = raisedIn(entries(before, json), entries(after, json));
+  const columns = KNOWN_FAILURES.test(file.path);
+  const raised = raisedIn(entries(before, json, columns), entries(after, json, columns));
   return raised.length ? `adds to a list of excused failures or a baseline (${named(raised)})` : null;
 }
 
@@ -165,7 +174,7 @@ function jobCheck(text) {
   let rest = text;
   const lists = {};
   for (const name of JOB_LIST_NAMES) {
-    const found = rest.match(new RegExp(`(const ${name}: Record<string, string> = \\{\\n)([^]*?)(\\n\\};)`));
+    const found = rest.match(new RegExp(`(const ${name}: Record<string, string> = \\{)([^]*?)(\\};)`));
     if (!found) return null;
     const keys = [];
     for (const line of found[2].split("\n")) {
