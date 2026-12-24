@@ -269,6 +269,10 @@ export const readingProgress = pgTable(
     // When the text position last moved, as distinct from `last_read_at`, which advances for
     // narration writes too. The pair is what tells a client which of the two is the fresher.
     textUpdatedAt: timestamp('text_updated_at', { withTimezone: true }),
+    // The sign-in or API key that last moved each position, so a device that never saw a newer
+    // position cannot move it back. Null for writers without one (KOReader, Kobo, imports).
+    textWrittenBy: varchar('text_written_by', { length: 64 }),
+    narrationWrittenBy: varchar('narration_written_by', { length: 64 }),
     // Last time this row was written by the web reader or Kobo. The KOReader sync path
     // deliberately freezes it so it stays a reliable "last local write" marker to compare
     // against koreader_device_progress.updatedAt, so it is NOT a last-read timestamp.
@@ -438,6 +442,8 @@ export const audiobookProgress = pgTable(
     capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
     operationId: uuid('operation_id'),
     manifestRevision: varchar('manifest_revision', { length: 64 }),
+    // The sign-in or API key that last moved the position; see reading_progress.text_written_by.
+    writtenBy: varchar('written_by', { length: 64 }),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()
