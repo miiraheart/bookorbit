@@ -10,7 +10,7 @@ import type { BookRequestService } from '../book-request/book-request.service';
 import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
-import { holdingsOf } from './discover-holdings';
+import { DISCOVER_OWNERSHIP, holdingsOf } from './discover-holdings';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import type { DiscoverListsRepository } from './discover-lists.repository';
@@ -177,6 +177,8 @@ describe('Ownership on the page', () => {
       alreadySubscribed: false,
     }) as BookRequestAvailability;
 
+  let holdingsOfLastSetup: { checking: ReturnType<typeof vi.fn> } | null = null;
+
   function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: string[] = []) {
     const holdings = {
       sameWork: vi.fn(() => Promise.resolve(sameWork)),
@@ -202,6 +204,7 @@ describe('Ownership on the page', () => {
       } as unknown as BookService,
       holdings as unknown as DiscoverHoldingsRepository,
     );
+    holdingsOfLastSetup = holdings;
     return service;
   }
 
@@ -222,6 +225,20 @@ describe('Ownership on the page', () => {
     expect(page.cards).toEqual([]);
     const settled = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255]);
     expect((await settled.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ bookIds: [], checking: false });
+  });
+
+  it('asks for books still checking with misses settled for as long as the pass waits before asking again', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-24T12:00:00.000Z'));
+    try {
+      await setup([certain(null)], new Map(), []).prepare(user, [hungerGames.item], 'all');
+      expect(holdingsOfLastSetup!.checking).toHaveBeenCalledWith(
+        ['2767052'],
+        new Date(Date.parse('2026-12-24T12:00:00.000Z') - DISCOVER_OWNERSHIP.retryMissAfterMs),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps a copy the request module is certain of, and leaves out the copies this user cannot see', async () => {
