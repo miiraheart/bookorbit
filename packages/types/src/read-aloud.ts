@@ -12,6 +12,13 @@ export type ReadAloudJobStatus = (typeof READ_ALOUD_JOB_STATUSES)[number];
 
 export const READ_ALOUD_ACTIVE_JOB_STATUSES = ["queued", "processing", "awaiting_review"] as const satisfies readonly ReadAloudJobStatus[];
 
+/** Still under way, waiting for review, or ended well: a job something else may keep following. */
+export const READ_ALOUD_FOLLOWED_JOB_STATUSES = [
+  ...READ_ALOUD_ACTIVE_JOB_STATUSES,
+  "completed",
+  "completed_with_warnings",
+] as const satisfies readonly ReadAloudJobStatus[];
+
 export const READ_ALOUD_TERMINAL_JOB_STATUSES = [
   "completed",
   "completed_with_warnings",

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, gte, inArray, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
+import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_FOLLOWED_JOB_STATUSES } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -18,11 +18,9 @@ export type NewCompletionRow = typeof bookCompletions.$inferInsert;
  * followed past a month, so it reaches ready (or the job's own end) instead of being given up. The
  * uuid is read as text: the column holding it is text.
  */
-export const FOLLOWED_JOB_STATUSES: readonly string[] = [...READ_ALOUD_ACTIVE_JOB_STATUSES, 'completed', 'completed_with_warnings'];
-
 function jobFollowed(): SQL {
   return sql`exists (select 1 from ${schema.readAloudJobs} j where j.id::text = ${bookCompletions.readAlongJobId} and j.status in (${sql.join(
-    FOLLOWED_JOB_STATUSES.map((status) => sql`${status}`),
+    READ_ALOUD_FOLLOWED_JOB_STATUSES.map((status) => sql`${status}`),
     sql`, `,
   )}))`;
 }
@@ -163,9 +161,11 @@ export class BookCompletionRepository {
     return row?.id ?? null;
   }
 
-  /** The newest read-along job for the audiobook started since `since`: an older one is another story. */
-  /** The newest job on the audiobook since then that reads this EPUB: one made from another EPUB is no proof of this request. */
-  async findLatestJob(audiobookBookId: number, since: Date, epubFileId: number): Promise<{ id: string; status: string } | null> {
+  /**
+   * The newest read-along job for the audiobook started since `since`: an older one is another story. With an
+   * EPUB, only one that reads it: one made from another EPUB is no proof of this request.
+   */
+  async findLatestJob(audiobookBookId: number, since: Date, epubFileId: number | null): Promise<{ id: string; status: string } | null> {
     const [row] = await this.db
       .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
       .from(schema.readAloudJobs)
@@ -173,7 +173,7 @@ export class BookCompletionRepository {
         and(
           eq(schema.readAloudJobs.bookId, audiobookBookId),
           gte(schema.readAloudJobs.createdAt, since),
-          sql`${schema.readAloudJobs.input} ->> 'epubFileId' = ${String(epubFileId)}`,
+          epubFileId === null ? undefined : sql`${schema.readAloudJobs.input} ->> 'epubFileId' = ${String(epubFileId)}`,
         ),
       )
       .orderBy(desc(schema.readAloudJobs.createdAt))

@@ -9,7 +9,7 @@ import {
   OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
+import { READ_ALOUD_FOLLOWED_JOB_STATUSES, READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -20,7 +20,7 @@ import { canGenerateReadAlong } from '../read-aloud/read-aloud-presenter.service
 import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
 import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
 import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
-import { BookCompletionRepository, FOLLOWED_JOB_STATUSES, type CompletionRow } from './book-completion.repository';
+import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
 import {
   LINK_SKIPPED_NO_ACCESS,
   LINK_SKIPPED_NO_PERMISSION,
@@ -250,10 +250,12 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
+    // One book can hold two plain EPUBs after a merge, and either may be the one its read-along was made from.
+    const jobEpub = ebookBookId === audiobookBookId ? null : epubFileId;
     const latest =
-      audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
-    const job = latest ?? (await this.recordedJob(row));
+      audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, jobEpub) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
+    const job = latest ?? (await this.recordedJob(row, readAlongMade));
     return {
       ebookBookId: row.ebookBookId,
       audiobookBookId: row.audiobookBookId,
@@ -276,13 +278,15 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   }
 
   /**
-   * The job the row recorded, while it runs or after it ended well. A merge can leave it reading
-   * another plain EPUB than the one the snapshot finds, and it still proves this request.
+   * The job the row recorded. A merge can leave it reading another plain EPUB than the one the snapshot finds, and
+   * it still answers for this request: one that failed is said as such, never built over, unless a read-along is there.
    */
-  private async recordedJob(row: CompletionRow): Promise<{ id: string; status: string } | null> {
+  private async recordedJob(row: CompletionRow, readAlongMade: boolean): Promise<{ id: string; status: string } | null> {
     if (row.readAlongJobId === null) return null;
     const status = (await this.repository.findJobStatuses([row.readAlongJobId])).get(row.readAlongJobId);
-    return status !== undefined && FOLLOWED_JOB_STATUSES.includes(status) ? { id: row.readAlongJobId, status } : null;
+    if (status === undefined) return null;
+    const followed = (READ_ALOUD_FOLLOWED_JOB_STATUSES as readonly string[]).includes(status);
+    return followed || !readAlongMade ? { id: row.readAlongJobId, status } : null;
   }
 
   /** Why this person cannot make the link now, decided every pass so a later reason never hides it. */

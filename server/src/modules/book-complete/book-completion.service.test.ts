@@ -286,6 +286,24 @@ describe('BookCompletionService', () => {
     expect(noRight.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
   });
 
+  it('says the recorded job failed when the plain EPUB found is another one, and builds nothing', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true, job: { id: 'job-4', status: 'failed' } });
+    repository.findLatestJob.mockReturnValue(null);
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-4' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'failed', readAlongJobId: 'job-4' });
+  });
+
+  it('takes a read-along made by hand from either EPUB of a merged book', async () => {
+    const { service, repository, rows } = setup({ requests: available, linked: true });
+    repository.findLatestJob.mockImplementation(((_book: number, _since: Date, epubFileId: number | null) =>
+      epubFileId === null ? { id: 'job-9', status: 'completed' } : null) as never);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-9' });
+  });
+
   it('follows the job a row recorded when the plain EPUB found is another one, and never builds a second read-along', async () => {
     const { service, repository, builds, rows } = setup({ requests: available, linked: true, job: { id: 'job-4', status: 'completed' } });
     repository.findLatestJob.mockReturnValue(null);

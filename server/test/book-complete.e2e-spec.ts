@@ -651,6 +651,40 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       expect(rows.find((row) => row.id === further)).toMatchObject({ state: 'ready', ebookBookId: otherEbook.bookId });
     });
 
+    it('asks a person when the job a row follows goes away with the merged book', async () => {
+      const owner = await user('merge-e');
+      const where = await library();
+      const kept = await book(where, [{ format: 'epub' }]);
+      const source = await book(where, [{ format: 'm4b' }]);
+      const building = await completion(owner, kept.bookId, source.bookId, 'building');
+      const [job] = await db
+        .insert(schema.readAloudJobs)
+        .values({
+          bookId: source.bookId,
+          requestedByUserId: owner,
+          status: 'processing',
+          input: {
+            epubFileId: kept.fileIds[0]!,
+            audioFileIds: [source.fileIds[0]!],
+            language: 'en',
+            granularity: 'sentence',
+            sourceBytes: 1,
+            replaceFileId: null,
+            sourceHashes: {},
+          },
+        })
+        .returning({ id: schema.readAloudJobs.id });
+      await db
+        .update(schema.bookCompletions)
+        .set({ readAlongJobId: job!.id })
+        .where(inArray(schema.bookCompletions.id, [building]));
+
+      await merge(kept.bookId, source.bookId);
+
+      const [row] = await rowsOf([building]);
+      expect(row).toMatchObject({ ebookBookId: kept.bookId, audiobookBookId: kept.bookId, state: 'attention', reason: 'EDITIONS_MERGED' });
+    });
+
     it('leaves a row that already follows its read-along job to that job when the editions become one book', async () => {
       const owner = await user('merge-d');
       const where = await library();

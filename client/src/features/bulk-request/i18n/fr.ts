@@ -98,7 +98,7 @@ export const FR: typeof EN = {
       REQUEST_REJECTED: 'Une demande a été refusée.',
       NOT_LINKED: 'Les deux éditions n’ont pas été reliées comme une même œuvre. Reliez-les depuis la page du livre.',
       EDITIONS_MERGED:
-        'Le livre numérique et le livre audio ont été fusionnés en un seul livre. Créez sa lecture synchronisée depuis l’onglet Fichiers de ce livre, ou relancez Version complète sur ce livre.',
+        'Le livre numérique et le livre audio ont été fusionnés en un seul livre. Créez sa lecture synchronisée depuis l’onglet Fichiers de ce livre.',
       NOT_LINKED_LANGUAGE: 'Non reliées : les éditions sont dans des langues différentes.',
       NOT_LINKED_EDITION: 'Non reliées : les éditions diffèrent (tome ou version abrégée).',
       NOT_LINKED_TITLE: 'Non reliées : les titres diffèrent.',
