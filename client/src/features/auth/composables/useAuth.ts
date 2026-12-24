@@ -9,6 +9,7 @@ import {
   setAccessToken,
   setOnAuthFailure,
 } from '@/lib/api'
+import { isPageVisible } from '@/lib/page-visibility'
 import router from '@/router'
 import { cancelPendingDisplaySettingsSync, initDisplaySettingsSync, loadDisplaySettingsFromServer } from '@/composables/useDisplaySettingsSync'
 import { cancelPendingThemeSync, forgetCustomWallpaper, initThemeSync, loadFromServer } from '@/composables/useThemeSync'
@@ -41,7 +42,7 @@ const isLoading = ref(false)
 let sessionRefreshTimer: number | null = null
 
 function canRefreshSession() {
-  return user.value && (typeof document === 'undefined' || document.visibilityState === 'visible')
+  return user.value && isPageVisible()
 }
 
 function stopSessionRefresh() {

@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
-vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('@/lib/api', () => ({ api: apiMock, getValidToken: vi.fn<() => Promise<string | null>>(async () => 'token') }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
 

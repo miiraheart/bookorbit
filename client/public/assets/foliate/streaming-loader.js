@@ -8,9 +8,11 @@
  * @param {Function} [fetchFile] - Fetch implementation for file requests
  * @param {string} [bookType] - Optional book type for alternative format (e.g., 'EPUB')
  * @param {number|null} [fileId] - Optional specific file ID to stream (for books with multiple epub files)
+ * @param {Object} [media] - BookOrbit: `prepareMedia` and `recoverMedia`, the sign-in refreshes a
+ *   narration stream needs (its `<audio>` requests carry the session cookie, not a header)
  * @returns {Object} Loader interface compatible with Foliate's EPUB class
  */
-export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch, bookType = null, fileId = null) => {
+export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch, bookType = null, fileId = null, media = {}) => {
   const requestFile =
     typeof fetchFile === 'function'
       ? fetchFile
@@ -49,6 +51,24 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
     return url
   }
 
+  // BookOrbit: narration streams by range from its own route, which serves only the files the book's
+  // SMIL names. A media fragment (`#t=`) is not part of the name.
+  const getMediaUrl = (name) => {
+    const path = name?.split('#')[0]
+    if (!path) return null
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+    const url = `${baseUrl}/${bookId}/media-overlay/file/${encodedPath}`
+    return fileId != null ? `${url}?fileId=${encodeURIComponent(String(fileId))}` : url
+  }
+
+  // BookOrbit: the first bytes of a narration file, asked for ahead so its stream starts sooner.
+  const warmMedia = async (name, signal) => {
+    const url = getMediaUrl(name)
+    if (!url) return
+    const response = await requestFile(url, { headers: { Range: 'bytes=0-65535' }, signal })
+    await response.body?.cancel()
+  }
+
   /**
    * Load file as text
    */
@@ -74,11 +94,11 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
   /**
    * Load file as Blob with optional MIME type
    */
-  const loadBlob = async (name, type) => {
+  const loadBlob = async (name, type, signal) => {
     if (!name) return null
     try {
       const url = getFileUrl(name)
-      const response = await requestFile(url)
+      const response = await requestFile(url, { signal })
       if (!response.ok) {
         console.warn(`Failed to load blob: ${name}`, response.status)
         return null
@@ -90,6 +110,7 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
       }
       return blob
     } catch (e) {
+      if (signal?.aborted) return null
       console.error(`Error loading blob ${name}:`, e)
       return null
     }
@@ -108,6 +129,10 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
     loadText,
     loadBlob,
     getSize,
+    getMediaUrl,
+    warmMedia,
+    prepareMedia: media.prepareMedia,
+    recoverMedia: media.recoverMedia,
     // getDirectUrl intentionally omitted: browser-initiated fetches from inside a
     // sandboxed blob-URL iframe are blocked by Cross-Origin-Resource-Policy headers.
     // Images go through loadBlob (JS fetch with Authorization header) instead.

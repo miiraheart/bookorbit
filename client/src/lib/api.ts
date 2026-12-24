@@ -62,9 +62,9 @@ export function getAccessToken(): string | null {
 }
 
 /** A token with an unknown expiry is never stale: only a decoded `exp` can condemn it. */
-function isTokenStale(): boolean {
+function isTokenStale(skewMs = EXPIRY_SKEW_MS): boolean {
   if (_accessTokenExpiresAt === null) return false
-  return Date.now() >= _accessTokenExpiresAt - EXPIRY_SKEW_MS
+  return Date.now() >= _accessTokenExpiresAt - skewMs
 }
 
 /**
@@ -72,8 +72,8 @@ function isTokenStale(): boolean {
  * time. Deliberately silent: a proactive refresh that fails changes nothing, and the 401 path still
  * decides whether the session is actually gone.
  */
-async function ensureFreshToken(): Promise<void> {
-  if (!_accessToken || !isTokenStale()) return
+async function ensureFreshToken(skewMs = EXPIRY_SKEW_MS): Promise<void> {
+  if (!_accessToken || !isTokenStale(skewMs)) return
   if (Date.now() < _refreshCooldownUntil) return
   try {
     await refreshAccessToken()
@@ -87,10 +87,12 @@ async function ensureFreshToken(): Promise<void> {
 /**
  * The token every non-`api()` consumer should use: websocket handshakes, upload requests, the
  * reader's token fetcher. `getAccessToken()` returns whatever is in memory, which after a sleeping
- * tab wakes up is routinely a token the server will reject.
+ * tab wakes up is routinely a token the server will reject. It is renewed when it expires within
+ * `minValidityMs` (30 s by default); a caller whose requests carry the session cookie instead, such
+ * as a streamed `<audio>`, asks for a longer margin so the cookie cannot lapse between two checks.
  */
-export async function getValidToken(): Promise<string | null> {
-  await ensureFreshToken()
+export async function getValidToken({ minValidityMs = EXPIRY_SKEW_MS }: { minValidityMs?: number } = {}): Promise<string | null> {
+  await ensureFreshToken(minValidityMs)
   return _accessToken
 }
 

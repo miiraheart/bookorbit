@@ -5,7 +5,7 @@ import { EPUB_COMFORT_DEFAULTS, type EpubComfortSettings } from '@bookorbit/type
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
 const size = vi.hoisted(() => ({ width: null as unknown as { value: number }, height: null as unknown as { value: number } }))
-vi.mock('@/lib/api', () => ({ api: apiMock }))
+vi.mock('@/lib/api', () => ({ api: apiMock, getValidToken: vi.fn<() => Promise<string | null>>(async () => 'token') }))
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
 vi.mock('@vueuse/core', async (original) => {
