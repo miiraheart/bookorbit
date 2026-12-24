@@ -5,9 +5,13 @@ import type { BookDetail, BookReadingSession } from '@bookorbit/types'
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(),
-  push: vi.fn(),
-  toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
-  reloadProgress: vi.fn(),
+  push: vi.fn<(to: unknown) => Promise<void>>(),
+  toast: {
+    error: vi.fn<(message: string) => void>(),
+    warning: vi.fn<(message: string) => void>(),
+    success: vi.fn<(message: string) => void>(),
+  },
+  reloadProgress: vi.fn<() => Promise<void>>(),
 }))
 
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
