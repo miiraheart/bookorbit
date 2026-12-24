@@ -4,6 +4,7 @@ import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/commo
 import { SQL, and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { SUPPORTED_BOOK_FORMATS } from '../upload/upload-validator.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import type {
   ContentFilterRules,
@@ -548,6 +549,13 @@ const SERIES_METADATA_FIELDS = ['seriesName', 'seriesIndex', 'seriesUnit', 'seri
 
 function touchesSeriesFields(fields: Partial<typeof bookMetadata.$inferInsert>): boolean {
   return SERIES_METADATA_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(fields, field));
+}
+
+/** A reading_progress row's stamps as it was read, to write only if nothing moved it since. */
+export interface ProgressStamps {
+  updatedAt: Date;
+  textUpdatedAt: Date | null;
+  narrationUpdatedAt: Date | null;
 }
 
 @Injectable()
@@ -2066,8 +2074,12 @@ export class BookRepository {
     positionSeconds: number,
     percentage: number,
     sourceUpdatedAt = new Date(),
+    /** Who moved the position, and the revision this write was judged against (null: no row then). */
+    guard?: { writtenBy: string | null; expectedRevision: number | null },
   ) {
     const now = new Date();
+    const writer = guard ? { writtenBy: guard.writtenBy } : {};
+    const fresher = lte(audiobookProgress.capturedAt, sourceUpdatedAt);
     const [row] = await this.db
       .insert(audiobookProgress)
       .values({
@@ -2080,6 +2092,7 @@ export class BookRepository {
         operationId: null,
         manifestRevision: null,
         updatedAt: now,
+        ...writer,
       })
       .onConflictDoUpdate({
         target: [audiobookProgress.userId, audiobookProgress.bookId],
@@ -2092,8 +2105,13 @@ export class BookRepository {
           operationId: null,
           manifestRevision: null,
           updatedAt: now,
+          ...writer,
         },
-        setWhere: lte(audiobookProgress.capturedAt, sourceUpdatedAt),
+        setWhere: !guard
+          ? fresher
+          : guard.expectedRevision === null
+            ? sql`false`
+            : and(fresher, eq(audiobookProgress.revision, guard.expectedRevision)),
       })
       .returning();
     return row;
@@ -2852,17 +2870,25 @@ export class BookRepository {
     narration?: { percentage: number; updatedAt: Date } | null,
     /** Set when this write moved the text position, so clients can tell which one is fresher. */
     textUpdatedAt?: Date | null,
-  ) {
+    editedAt?: Date,
+    /** Who moved the position, and the row this write was judged against; it lands only on that row. */
+    guard?: { writtenBy: string | null; expected: ProgressStamps | null },
+  ): Promise<boolean> {
     const now = new Date();
     const normalizedKoboLocationSource = this.normalizeKoboLocationPart(koboLocationSource);
     const normalizedKoboLocationType = this.normalizeKoboLocationPart(koboLocationType);
     const normalizedKoboLocationValue = this.normalizeKoboLocationPart(koboLocationValue);
     const normalizedKoboContentSourceProgressPercent = this.clampNullableProgressPercentage(koboContentSourceProgressPercent);
     const normalizedKoreaderProgress = this.normalizeKoreaderProgress(koreaderProgress);
+    const writtenBy = guard?.writtenBy ?? null;
     const narrationColumns = narration
-      ? { narrationPercentage: this.clampProgressPercentage(narration.percentage), narrationUpdatedAt: narration.updatedAt }
+      ? {
+          narrationPercentage: this.clampProgressPercentage(narration.percentage),
+          narrationUpdatedAt: narration.updatedAt,
+          ...(guard ? { narrationWrittenBy: writtenBy } : {}),
+        }
       : {};
-    const textColumns = textUpdatedAt ? { textUpdatedAt } : {};
+    const textColumns = textUpdatedAt ? { textUpdatedAt, ...(guard ? { textWrittenBy: writtenBy } : {}) } : {};
     // A write that leaves out the narration marker keeps the one stored: a client that saves only
     // its text position used to erase the marker another client had left. An explicit null clears.
     const markerColumns = {
@@ -2870,7 +2896,12 @@ export class BookRepository {
       ...(mediaOverlayFragment !== undefined ? { mediaOverlayFragment } : {}),
       ...(mediaOverlaySectionIndex !== undefined ? { mediaOverlaySectionIndex } : {}),
     };
-    await this.db
+    const positionStamp = narration ? readingProgress.narrationUpdatedAt : readingProgress.textUpdatedAt;
+    const fresherThanEdit = editedAt
+      ? sql`extract(epoch from date_trunc('milliseconds', greatest(${readingProgress.updatedAt}, ${positionStamp}))) * 1000 <= ${editedAt.getTime()}`
+      : undefined;
+    const unchanged = guard ? this.progressStampsMatch(guard.expected) : undefined;
+    const upsert = this.db
       .insert(readingProgress)
       .values({
         userId,
@@ -2908,12 +2939,37 @@ export class BookRepository {
           ...narrationColumns,
           ...textColumns,
         },
+        // Clients get milliseconds through JSON, including for older rows stamped by Postgres.
+        setWhere: fresherThanEdit && unchanged ? and(fresherThanEdit, unchanged) : (fresherThanEdit ?? unchanged),
       });
+
+    if (fresherThanEdit || unchanged) {
+      const rows = await upsert.returning({ fileId: readingProgress.bookFileId });
+      if (rows.length === 0) return false;
+    } else {
+      await upsert;
+    }
 
     // Reading in BookOrbit is fresher intent than the reset that came before it, and it is
     // the way out for a device that never pulls and would otherwise have every push held
     // back indefinitely.
     await this.db.delete(koreaderProgressResets).where(and(eq(koreaderProgressResets.userId, userId), eq(koreaderProgressResets.bookFileId, fileId)));
+    return true;
+  }
+
+  /**
+   * True on the row exactly as it was read. Stamps are compared to the millisecond, the precision
+   * they were read at; a row that did not exist when read never matches.
+   */
+  private progressStampsMatch(expected: ProgressStamps | null): SQL {
+    if (!expected) return sql`false`;
+    const sameMs = (column: AnyPgColumn, value: Date | null) =>
+      value ? sql`date_trunc('milliseconds', ${column}) = ${value.toISOString()}::timestamptz` : isNull(column);
+    return and(
+      sameMs(readingProgress.updatedAt, expected.updatedAt),
+      sameMs(readingProgress.textUpdatedAt, expected.textUpdatedAt),
+      sameMs(readingProgress.narrationUpdatedAt, expected.narrationUpdatedAt),
+    )!;
   }
 
   async upsertSyncedEpubProgressIfNewer(params: {
@@ -2926,13 +2982,22 @@ export class BookRepository {
     mediaOverlaySectionIndex: number | null;
     koreaderProgress: string | null;
     sourceUpdatedAt: Date;
+    /** Who moved the position, and the row this copy was judged against. */
+    guard?: { writtenBy: string | null; expected: ProgressStamps | null };
   }): Promise<boolean> {
+    const writer = params.guard ? { writtenBy: params.guard.writtenBy } : null;
     // A marker moved here moves the narration's stamp with it, or a comparison of stamps would
     // prefer the text position over a newer marker.
     const narrationColumns =
       params.positionSeconds != null
-        ? { narrationPercentage: this.clampProgressPercentage(params.percentage), narrationUpdatedAt: params.sourceUpdatedAt }
+        ? {
+            narrationPercentage: this.clampProgressPercentage(params.percentage),
+            narrationUpdatedAt: params.sourceUpdatedAt,
+            ...(writer ? { narrationWrittenBy: writer.writtenBy } : {}),
+          }
         : {};
+    const textWriter = writer ? { textWrittenBy: writer.writtenBy } : {};
+    const fresher = lte(readingProgress.updatedAt, params.sourceUpdatedAt);
     const rows = await this.db
       .insert(readingProgress)
       .values({
@@ -2948,6 +3013,7 @@ export class BookRepository {
         updatedAt: params.sourceUpdatedAt,
         lastReadAt: params.sourceUpdatedAt,
         textUpdatedAt: params.sourceUpdatedAt,
+        ...textWriter,
         ...narrationColumns,
       })
       .onConflictDoUpdate({
@@ -2963,9 +3029,10 @@ export class BookRepository {
           updatedAt: params.sourceUpdatedAt,
           lastReadAt: params.sourceUpdatedAt,
           textUpdatedAt: params.sourceUpdatedAt,
+          ...textWriter,
           ...narrationColumns,
         },
-        setWhere: lte(readingProgress.updatedAt, params.sourceUpdatedAt),
+        setWhere: params.guard ? and(fresher, this.progressStampsMatch(params.guard.expected)) : fresher,
       })
       .returning({ fileId: readingProgress.bookFileId });
 
@@ -2989,6 +3056,7 @@ export class BookRepository {
     mediaOverlaySectionIndex: number;
     percentage: number;
     sourceUpdatedAt: Date;
+    narrationWrittenBy: string | null;
   }): Promise<boolean> {
     const rows = await this.db
       .update(readingProgress)
@@ -2998,6 +3066,7 @@ export class BookRepository {
         mediaOverlaySectionIndex: params.mediaOverlaySectionIndex,
         narrationPercentage: this.clampProgressPercentage(params.percentage),
         narrationUpdatedAt: params.sourceUpdatedAt,
+        narrationWrittenBy: params.narrationWrittenBy,
         updatedAt: sql`"reading_progress"."updated_at"`,
         lastReadAt: sql`"reading_progress"."last_read_at"`,
       })

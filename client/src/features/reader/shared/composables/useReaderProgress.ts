@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, unref, type MaybeRef, type Ref } from 'vue'
-import { fetchFileProgress, saveReadingProgress } from '@/lib/reading-progress'
+import type { ReadingProgressWriteResponse } from '@bookorbit/types'
+import { fetchFileProgress, flattenReadingProgress, saveReadingProgress } from '@/lib/reading-progress'
 import type { FoliateRenderer, RelocateDetail } from '../../epub/composables/useFoliate'
 
 export type FooterDisplayMode = 0 | 1 | 2
@@ -10,6 +11,8 @@ export interface ReaderProgressOptions {
   narrationSeconds?: (fragment: string, sectionIndex: number | null) => Promise<number | null>
   /** Told when a narration save was held back because another device sent the narration well behind it. */
   onNarrationMovedBack?: (position: NewerPosition) => void
+  /** Told when the server refused a save because another device holds a newer position. */
+  onSuperseded?: (position: NewerPosition, source: 'text' | 'narration') => void
 }
 
 /** How far behind the sentence being saved another device must send narration for the save to wait. */
@@ -125,6 +128,10 @@ export function useReaderProgress(
   // holding another marker was written by another device just after this one.
   let knownNarrationFragment: string | null = null
   let adoptingNewerPosition = false
+  // When this reader last moved, and how far the server's clock runs ahead of this one, so the
+  // server can tell a move from before another device's save from one made after it.
+  let lastMoveAt = 0
+  let serverClockOffsetMs = 0
 
   onUnmounted(() => {
     if (saveTimer) clearTimeout(saveTimer)
@@ -213,6 +220,7 @@ export function useReaderProgress(
     const repositionOnly = (detail?.restoring === true && hadSavedPosition) || adoptingNewerPosition || detail?.reason === 'anchor'
     if (repositionOnly) return
     pendingSource.value = source
+    lastMoveAt = Date.now()
     scheduleSave()
   }
 
@@ -221,6 +229,7 @@ export function useReaderProgress(
     mediaOverlaySectionIndex.value = section
     positionSeconds.value = seconds
     pendingSource.value = 'narration'
+    lastMoveAt = Date.now()
     scheduleSave()
   }
 
@@ -237,7 +246,13 @@ export function useReaderProgress(
       }
       const safePercentage = updatePercentage(percentage.value)
       const savedFragment = pendingSource.value === 'narration' ? mediaOverlayFragment.value : null
-      noteOwnWrite(await postProgress(safePercentage), savedFragment)
+      const res = await postProgress(safePercentage)
+      const superseded = await supersededBy(res)
+      if (superseded) {
+        options.onSuperseded?.(superseded, pendingSource.value)
+        return
+      }
+      noteOwnWrite(res, savedFragment)
     } finally {
       saving = false
     }
@@ -272,8 +287,30 @@ export function useReaderProgress(
   function noteOwnWrite(res: Response | undefined, narrationFragment: string | null) {
     const date = serverTime(res?.headers?.get?.('Date') ?? null)
     if (date === null) return
+    serverClockOffsetMs = date - Date.now()
     knownServerStamp = Math.max(knownServerStamp, date + 1000)
     knownNarrationFragment = narrationFragment
+  }
+
+  /** The newer position the server kept instead of this save, or null when it was saved. */
+  async function supersededBy(res: Response | undefined): Promise<NewerPosition | null> {
+    if (!res?.ok || typeof res.clone !== 'function') return null
+    const body = (await res
+      .clone()
+      .json()
+      .catch(() => null)) as ReadingProgressWriteResponse | null
+    const result = body?.results?.find((entry) => entry.fileId === fileId)
+    if (result?.status !== 'superseded') return null
+    const data = flattenReadingProgress(result.progress)
+    return { percentage: normalizePercentage(data.percentage) ?? 0, stamp: positionStamp(data), data }
+  }
+
+  /**
+   * When the move was made, on the server's clock, and never before what this reader already
+   * knows: its own last save must not count as newer than the move that follows it.
+   */
+  function editedAtStamp(): string {
+    return new Date(Math.max((lastMoveAt || Date.now()) + serverClockOffsetMs, knownServerStamp)).toISOString()
   }
 
   function postProgress(safePercentage: number) {
@@ -281,6 +318,10 @@ export function useReaderProgress(
       fileId,
       kind: pendingSource.value,
       percentage: safePercentage,
+      editedAt: editedAtStamp(),
+      // What this reader had loaded, adopted or written: a move back from a newer position lands
+      // only from a device that saw it, and this is how the web reader says it did.
+      ...(knownServerStamp > 0 ? { seenAt: new Date(knownServerStamp).toISOString() } : {}),
       text: { cfi: cfi.value, page: normalizePageNumber(pageNumber.value) },
       kobo: {
         source: koboLocationSource.value,

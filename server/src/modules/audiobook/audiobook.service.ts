@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 
-import { BadRequestException, ConflictException, Injectable, NotFoundException, PreconditionFailedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, PreconditionFailedException } from '@nestjs/common';
 import {
   AUDIOBOOK_MANIFEST_SCHEMA,
   AUDIOBOOK_MANIFEST_VERSION,
   isAudioFormat,
+  PROGRESS_SUPERSEDED_ERROR_CODE,
   type AudiobookBookmark,
   type AudiobookManifest,
   type AudiobookManifestAsset,
@@ -14,6 +15,13 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import {
+  backMoveTolerance,
+  progressWriterOf,
+  refusesStaleBackMove,
+  storedAudioPosition,
+  type ProgressWriter,
+} from '../../common/utils/progress-guard.utils';
 import { orderAudiobookTracks } from '../../common/utils/audiobook-chapters.utils';
 import type { BookmarkRow } from '../../db/schema';
 import { AchievementEventsService, AUDIOBOOK_PROGRESS_CHANGED_EVENT } from '../achievement/achievement-events.service';
@@ -47,6 +55,8 @@ interface ManifestContext {
 
 @Injectable()
 export class AudiobookService {
+  private readonly logger = new Logger(AudiobookService.name);
+
   constructor(
     private readonly repo: AudiobookRepository,
     private readonly bookService: BookService,
@@ -73,7 +83,10 @@ export class AudiobookService {
   async getPlaybackState(bookId: number, user: RequestUser): Promise<AudiobookPlaybackState | null> {
     const context = await this.loadManifestContext(bookId, user);
     const row = await this.repo.findPlaybackState(user.id, bookId);
-    if (!row) return null;
+    return row ? this.toPlaybackState(row, context) : null;
+  }
+
+  private toPlaybackState(row: PlaybackRow, context: ManifestContext): AudiobookPlaybackState | null {
     const file = context.files.find((candidate) => candidate.id === row.currentFileId);
     if (!file) return null;
     return {
@@ -88,6 +101,7 @@ export class AudiobookService {
   }
 
   async putPlaybackState(bookId: number, dto: PutAudiobookPlaybackStateDto, user: RequestUser): Promise<AudiobookPlaybackState> {
+    const startedAt = Date.now();
     const context = await this.loadManifestContext(bookId, user);
     let manifestRevision = dto.manifestRevision;
     if (manifestRevision !== context.manifest.revision) {
@@ -111,6 +125,7 @@ export class AudiobookService {
         previous.positionSeconds,
         previous.percentage,
         previous.capturedAt,
+        { writtenBy: previous.writtenBy ?? null, seenAt: null },
       );
       return existing;
     }
@@ -128,6 +143,7 @@ export class AudiobookService {
       totalDurationMs > 0
         ? Math.max(0, Math.min(measured ? 100 : ESTIMATED_PERCENTAGE_CEILING, (absolutePositionMs / totalDurationMs) * 100))
         : (previous?.percentage ?? 0);
+    const writer = this.judgeWriter(bookId, dto, previous, percentage, totalDurationMs, context, user, startedAt);
     const values = {
       currentFileId: context.files[fileIndex]!.id,
       positionSeconds: positionMs / 1000,
@@ -135,6 +151,7 @@ export class AudiobookService {
       capturedAt: new Date(dto.capturedAt),
       operationId: dto.operationId,
       manifestRevision,
+      writtenBy: writer.writtenBy,
     };
     const saved =
       dto.baseRevision === 0
@@ -160,6 +177,7 @@ export class AudiobookService {
       values.positionSeconds,
       percentage,
       saved.capturedAt,
+      writer,
     );
     if (!previous || Math.round(previous.percentage) !== Math.round(saved.percentage)) {
       this.achievementEvents.emit(AUDIOBOOK_PROGRESS_CHANGED_EVENT, { userId: user.id, bookId });
@@ -173,6 +191,44 @@ export class AudiobookService {
       revision: saved.revision,
       manifestRevision,
     };
+  }
+
+  /**
+   * Refuses a move back from a place this device never reached or saw. A write on a stale
+   * revision is a plain conflict and is left to the revision check; only one made against the
+   * current row is judged here, since only it would land. The refusal is the 409 a player already
+   * gets when another device moved the book, with the newer position in `errorMeta`.
+   */
+  private judgeWriter(
+    bookId: number,
+    dto: PutAudiobookPlaybackStateDto,
+    previous: PlaybackRow | null,
+    percentage: number,
+    totalDurationMs: number,
+    context: ManifestContext,
+    user: RequestUser,
+    startedAt: number,
+  ): ProgressWriter {
+    const sawCurrent = previous !== null && dto.seenRevision !== undefined && dto.seenRevision >= previous.revision;
+    const writer = progressWriterOf(user, sawCurrent ? previous.updatedAt : null);
+    if (!previous || dto.baseRevision !== previous.revision) return writer;
+    const incoming = { percentage, tolerance: backMoveTolerance(totalDurationMs / 1000) };
+    const guard = { userId: user.id, bookId, half: 'audio', route: 'playback_state', startedAt } as const;
+    if (!refusesStaleBackMove(this.logger, storedAudioPosition(previous), incoming, writer, guard)) return writer;
+    const current = this.toPlaybackState(previous, context);
+    throw new ConflictException({
+      message: 'Playback state superseded by a newer position',
+      errorCode: PROGRESS_SUPERSEDED_ERROR_CODE,
+      errorMeta: current
+        ? {
+            assetId: current.assetId,
+            positionMs: current.positionMs,
+            percentage: current.percentage,
+            capturedAt: current.capturedAt,
+            revision: current.revision,
+          }
+        : { revision: previous.revision },
+    });
   }
 
   async deletePlaybackState(bookId: number, user: RequestUser): Promise<void> {

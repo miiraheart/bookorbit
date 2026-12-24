@@ -36,6 +36,8 @@ function makeOkResponse(data: Record<string, unknown>) {
 type SentWrite = {
   kind?: string
   percentage?: number
+  editedAt?: string
+  seenAt?: string
   text?: { cfi?: unknown; page?: unknown }
   narration?: { seconds?: unknown; fragment?: unknown; sectionIndex?: unknown }
   kobo?: { source?: unknown; type?: unknown; value?: unknown; contentPercent?: unknown }
@@ -837,6 +839,7 @@ describe('useReaderProgress', () => {
         fileId: 42,
         kind: 'text',
         percentage: 25,
+        editedAt: expect.any(String),
         text: { cfi: 'epubcfi(/6/2)', page: null },
         kobo: { source: 'OEBPS/c2.xhtml', type: 'KoboSpan', value: 'kobo.2.1', contentPercent: 40 },
         koreader: '/body/p[1]',
@@ -1070,5 +1073,62 @@ describe('useReaderProgress', () => {
       cycleFooterMode()
       expect(footerMode.value).toBe(0)
     })
+  })
+})
+
+describe('useReaderProgress against a newer position on another device', () => {
+  const OPENED_STAMP = '2026-12-20T21:47:00.000Z'
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-23T16:14:00.000Z'))
+    mockApi.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function savedResponse(date: string) {
+    return {
+      ok: true,
+      headers: new Headers({ Date: new Date(date).toUTCString() }),
+      clone: () => savedResponse(date),
+      json: async () => ({ results: [] }),
+    } as unknown as Response
+  }
+
+  it('says which position it saw, and never stamps a move before its own last save', async () => {
+    const progress = useReaderProgress(1, 42, ref(0))
+    mockApi.mockResolvedValueOnce(makeOkResponse({ percentage: 63, cfi: 'epubcfi(/6/40)', textUpdatedAt: OPENED_STAMP, updatedAt: OPENED_STAMP }))
+    await progress.load()
+
+    // The server's clock runs a minute ahead of this one.
+    mockApi.mockResolvedValueOnce(savedResponse('2026-12-23T16:15:00.000Z'))
+    progress.onRelocate({ cfi: 'epubcfi(/6/42)', fraction: 0.64 } as never)
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(sentWrite(1)).toMatchObject({ seenAt: OPENED_STAMP, editedAt: '2026-12-23T16:14:00.000Z' })
+
+    mockApi.mockResolvedValueOnce(savedResponse('2026-12-23T16:15:03.000Z'))
+    progress.onRelocate({ cfi: 'epubcfi(/6/44)', fraction: 0.65 } as never)
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(sentWrite(2)).toMatchObject({ seenAt: '2026-12-23T16:15:01.000Z' })
+    expect(Date.parse(sentWrite(2).editedAt!)).toBeGreaterThanOrEqual(Date.parse('2026-12-23T16:15:01.000Z'))
+  })
+
+  it('offers the position the server kept instead of its save, and does not count the save as its own', async () => {
+    const onSuperseded = vi.fn<(position: NewerPosition, source: 'text' | 'narration') => void>()
+    const progress = useReaderProgress(1, 42, ref(0), 0, { onSuperseded })
+    mockApi.mockResolvedValueOnce(makeOkResponse({ percentage: 30, cfi: 'epubcfi(/6/20)', textUpdatedAt: '2026-12-16T21:40:00.000Z' }))
+    await progress.load()
+
+    const kept = (await makeOkResponse({ percentage: 63, cfi: 'epubcfi(/6/40)', textUpdatedAt: OPENED_STAMP }).json()) as { items: unknown[] }
+    const body = { results: [{ fileId: 42, status: 'superseded', progress: kept.items[0] }] }
+    const refused = { ok: true, headers: new Headers(), json: async () => body, clone: () => refused } as unknown as Response
+    mockApi.mockResolvedValueOnce(refused)
+    progress.onRelocate({ cfi: 'epubcfi(/6/18)', fraction: 0.2975 } as never)
+    await vi.advanceTimersByTimeAsync(2500)
+
+    expect(onSuperseded).toHaveBeenCalledWith(expect.objectContaining({ percentage: 63, stamp: Date.parse(OPENED_STAMP) }), 'text')
   })
 })
