@@ -28,6 +28,14 @@ describe('KeyboardShortcutsModal', () => {
     expect(text).toContain('Previous/next page')
   })
 
+  it('lists the narration keys apart from page turns', () => {
+    const text = mount(KeyboardShortcutsModal, { global: globalStubs }).text()
+    expect(text).toContain('Narration')
+    expect(text).toContain('Play or pause narration')
+    expect(text).toContain('Previous/next sentence while narration plays')
+    expect(text).toContain('Narration faster/slower')
+  })
+
   it('renders the title', () => {
     const wrapper = mount(KeyboardShortcutsModal, { global: globalStubs })
     expect(wrapper.text()).toContain('Keyboard Shortcuts')

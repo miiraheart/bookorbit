@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useTtsKeyboard } from './useTtsKeyboard'
 
-function setup(active = true) {
+function setup(active = true, playing = active) {
   const actions = {
     togglePlayPause: vi.fn<() => void>(),
     prevBlock: vi.fn<() => void>(),
@@ -15,7 +15,11 @@ function setup(active = true) {
   const wrapper = mount(
     defineComponent({
       setup() {
-        keys = useTtsKeyboard(() => active, actions)
+        keys = useTtsKeyboard(
+          () => active,
+          actions,
+          () => playing,
+        )
         return () => null
       },
     }),
@@ -31,6 +35,17 @@ function keydown(target: EventTarget, key: string) {
 
 describe('narration keys', () => {
   afterEach(() => (document.body.innerHTML = ''))
+
+  it('leaves the arrows to turn the page while the player is open but paused, and plays on Space', () => {
+    const { actions, keys, wrapper } = setup(true, false)
+    const right = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    expect(keys.handleKey(right)).toBe(false)
+    expect(right.defaultPrevented).toBe(false)
+    expect(actions.nextBlock).not.toHaveBeenCalled()
+    expect(keys.handleKey(new KeyboardEvent('keydown', { key: ' ', cancelable: true }))).toBe(true)
+    expect(actions.togglePlayPause).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 
   it('plays, pauses and moves by sentence from the page', () => {
     const { actions, wrapper } = setup()

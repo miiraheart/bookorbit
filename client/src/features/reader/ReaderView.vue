@@ -318,13 +318,17 @@ const isNavigationLocked = computed(
     (mediaOverlay.isActive.value && mediaOverlay.isPlaying.value),
 )
 
-const narrationKeys = useTtsKeyboard(() => mediaOverlay.isActive.value, {
-  togglePlayPause: mediaOverlay.toggle,
-  prevBlock: mediaOverlay.prevSentence,
-  nextBlock: mediaOverlay.nextSentence,
-  increaseSpeed: mediaOverlay.increaseRate,
-  decreaseSpeed: mediaOverlay.decreaseRate,
-})
+const narrationKeys = useTtsKeyboard(
+  () => mediaOverlay.isActive.value,
+  {
+    togglePlayPause: mediaOverlay.toggle,
+    prevBlock: mediaOverlay.prevSentence,
+    nextBlock: mediaOverlay.nextSentence,
+    increaseSpeed: mediaOverlay.increaseRate,
+    decreaseSpeed: mediaOverlay.decreaseRate,
+  },
+  () => mediaOverlay.isPlaying.value,
+)
 const isOverlayFooterVisible = computed(() => footerVisible.value && !showTapZones.value)
 const showTtsResumePrompt = ref(false)
 const clearingSavedTtsPosition = ref(false)

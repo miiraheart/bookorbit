@@ -16216,6 +16216,7 @@
       "groups": {
         "panels": "Panels",
         "reading": "Reading",
+        "narration": "Narration",
         "actions": "Actions"
       },
       "toggleToc": "Toggle table of contents",
@@ -16227,7 +16228,10 @@
       "goToEnd": "Go to end of book",
       "toggleBookmark": "Toggle bookmark",
       "toggleFullscreen": "Toggle fullscreen",
-      "cycleFooterMode": "Cycle footer info mode"
+      "cycleFooterMode": "Cycle footer info mode",
+      "narrationPlayPause": "Play or pause narration",
+      "narrationSentence": "Previous/next sentence while narration plays",
+      "narrationSpeed": "Narration faster/slower"
     },
     "cbz": {
       "fitMode": "Fit mode",

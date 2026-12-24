@@ -9,7 +9,11 @@ interface TtsKeyboardActions {
   decreaseSpeed: () => void
 }
 
-export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActions) {
+/**
+ * `isPlaying` keeps the arrows for page turns while a player is only open and paused (a narrated
+ * book shows its player as it opens): they move by sentence only while narration speaks.
+ */
+export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActions, isPlaying: () => boolean = isActive) {
   /**
    * Runs the narration action for a key and returns whether it took the key. The page key handler
    * calls this first, also for keys pressed inside the book's own frame, so a key is acted on once.
@@ -21,9 +25,11 @@ export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActi
         actions.togglePlayPause()
         break
       case 'ArrowLeft':
+        if (!isPlaying()) return false
         actions.prevBlock()
         break
       case 'ArrowRight':
+        if (!isPlaying()) return false
         actions.nextBlock()
         break
       case '+':

@@ -30,6 +30,14 @@ const shortcutGroups = computed(() => [
     ],
   },
   {
+    title: t('reader.shortcuts.groups.narration'),
+    shortcuts: [
+      { key: 'Space', description: t('reader.shortcuts.narrationPlayPause') },
+      { key: '← →', description: t('reader.shortcuts.narrationSentence') },
+      { key: '+ −', description: t('reader.shortcuts.narrationSpeed') },
+    ],
+  },
+  {
     title: t('reader.shortcuts.groups.actions'),
     shortcuts: [
       { key: 'b', description: t('reader.shortcuts.toggleBookmark') },
