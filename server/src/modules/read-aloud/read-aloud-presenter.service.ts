@@ -20,16 +20,6 @@ export function canReplaceReadAlong(user: { isSuperuser: boolean; permissions: r
   return user.isSuperuser || user.permissions.includes(Permission.LibraryDeleteBooks);
 }
 
-/**
- * What the read-along routes require: the permission to generate, and no demo restriction (which
- * binds superusers too). For pairing and building done on a person's behalf outside a request.
- */
-export function canGenerateReadAlong(user: { isSuperuser: boolean; permissions?: readonly string[] | null }): boolean {
-  const permissions = user.permissions ?? [];
-  if (permissions.includes(Permission.DemoRestricted)) return false;
-  return user.isSuperuser || permissions.includes(Permission.LibraryGenerateReadAloud);
-}
-
 @Injectable()
 export class ReadAloudPresenter {
   constructor(

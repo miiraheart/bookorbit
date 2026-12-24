@@ -5,7 +5,15 @@ import type { RequestUser } from '../../common/types/request-user';
 
 import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR } from '@bookorbit/types';
 
-import type { CompletionRow } from './book-completion.repository';
+import { Test } from '@nestjs/testing';
+
+import { AuthService } from '../auth/auth.service';
+import { BookService } from '../book/book.service';
+import { BookLinkService } from '../book-link/book-link.service';
+import { ReadAloudPairService } from '../read-aloud-pairs/read-aloud-pair.service';
+import { ReadAloudPairsRepository } from '../read-aloud-pairs/read-aloud-pairs.repository';
+import { ReadAlongPairBuildService } from '../read-aloud-pairs/read-along-pair-build.service';
+import { BookCompletionRepository, type CompletionRow } from './book-completion.repository';
 import { BookCompletionService } from './book-completion.service';
 import type { RequestSnapshot } from './completion-steps';
 
@@ -36,7 +44,7 @@ function row(overrides: Partial<CompletionRow> = {}): CompletionRow {
   };
 }
 
-function setup(
+async function setup(
   state: {
     requests?: Record<number, RequestSnapshot>;
     linked?: boolean;
@@ -75,15 +83,19 @@ function setup(
   const books = {
     visibleBookTitles: vi.fn((ids: number[]) => new Map(ids.filter((id) => !state.visible || state.visible.includes(id)).map((id) => [id, 'T']))),
   };
-  const service = new BookCompletionService(
-    repository as never,
-    auth as never,
-    pairs as never,
-    pairStore as never,
-    builds as never,
-    links as never,
-    books as never,
-  );
+  const module = await Test.createTestingModule({
+    providers: [
+      BookCompletionService,
+      { provide: BookCompletionRepository, useValue: repository },
+      { provide: AuthService, useValue: auth },
+      { provide: ReadAloudPairService, useValue: pairs },
+      { provide: ReadAloudPairsRepository, useValue: pairStore },
+      { provide: ReadAlongPairBuildService, useValue: builds },
+      { provide: BookLinkService, useValue: links },
+      { provide: BookService, useValue: books },
+    ],
+  }).compile();
+  const service = module.get(BookCompletionService);
   service.now = () => NOW;
   return { service, repository, pairs, builds, links, rows };
 }
@@ -95,13 +107,13 @@ const available = {
 
 describe('BookCompletionService', () => {
   it('records the books once both requests land, then waits for the link', async () => {
-    const { service, rows } = setup({ requests: available });
+    const { service, rows } = await setup({ requests: available });
     const id = await service.start({ userId: 7, title: 'Circe', ebook: { requestId: 11, bookId: null }, audiobook: { requestId: 12, bookId: null } });
     expect(rows.get(id)).toMatchObject({ state: 'linking', ebookBookId: 10, audiobookBookId: 20, bothLandedAt: NOW });
   });
 
   it('tracks a book asked for twice only once', async () => {
-    const { service, repository } = setup();
+    const { service, repository } = await setup();
     repository.findOpenMatching.mockResolvedValueOnce(row({ id: 42 }));
     const id = await service.start({ userId: 7, title: 'Circe', ebook: { requestId: 11, bookId: null }, audiobook: { requestId: null, bookId: 5 } });
     expect(id).toBe(42);
@@ -110,7 +122,7 @@ describe('BookCompletionService', () => {
   });
 
   it('pairs linked editions through the pair service with the plain EPUB', async () => {
-    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    const { service, pairs, rows } = await setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
@@ -119,7 +131,7 @@ describe('BookCompletionService', () => {
 
   it('queues the read-along once paired and follows the job to ready', async () => {
     const state = { requests: available, linked: true, paired: 10, job: null as { id: string; status: string } | null };
-    const { service, builds, rows } = setup(state);
+    const { service, builds, rows } = await setup(state);
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001 }, USER);
@@ -132,14 +144,14 @@ describe('BookCompletionService', () => {
   });
 
   it('follows only a job made from the requested EPUB, never one another build made from a different file', async () => {
-    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' } });
+    const { service, repository, rows } = await setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' } });
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9001);
   });
 
   it('follows a job something else started instead of failing on the conflict', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, builds, rows } = await setup({ requests: available, linked: true, paired: 10 });
     builds.build.mockRejectedValueOnce(new ConflictException('A read-aloud job is already active for this book'));
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
@@ -147,7 +159,7 @@ describe('BookCompletionService', () => {
   });
 
   it('waits for a worker that is down', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, builds, rows } = await setup({ requests: available, linked: true, paired: 10 });
     builds.build.mockRejectedValueOnce(new ServiceUnavailableException('down'));
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
@@ -155,7 +167,7 @@ describe('BookCompletionService', () => {
   });
 
   it('names an unsupported language and leaves it for a few hours before trying again', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, builds, rows } = await setup({ requests: available, linked: true, paired: 10 });
     builds.build.mockRejectedValue(new BadRequestException('QuartzNet15x5 does not support language "ja"'));
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
@@ -170,7 +182,7 @@ describe('BookCompletionService', () => {
   });
 
   it('asks for the language, in a code the page can word, when the book states none', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, builds, rows } = await setup({ requests: available, linked: true, paired: 10 });
     builds.build.mockRejectedValueOnce(new BadRequestException({ message: 'no language', errorCode: READ_ALOUD_LANGUAGE_REQUIRED_ERROR }));
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
@@ -178,7 +190,7 @@ describe('BookCompletionService', () => {
   });
 
   it('asks a person when the ebook has no plain EPUB', async () => {
-    const { service, repository, rows } = setup({ requests: available, linked: true });
+    const { service, repository, rows } = await setup({ requests: available, linked: true });
     repository.findPlainEpubFileId.mockResolvedValueOnce(null);
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
@@ -189,7 +201,7 @@ describe('BookCompletionService', () => {
     const lines: string[] = [];
     vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
     vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void lines.push(String(line)));
-    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    const { service, pairs, rows } = await setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
     pairs.pair.mockRejectedValueOnce(new Error('pair store down'));
@@ -207,7 +219,7 @@ describe('BookCompletionService', () => {
   });
 
   it('keeps a refused pair with the service sentence', async () => {
-    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    const { service, pairs, rows } = await setup({ requests: available, linked: true });
     pairs.pair.mockRejectedValueOnce(new BadRequestException('This book has no audiobook file'));
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
@@ -215,7 +227,7 @@ describe('BookCompletionService', () => {
   });
 
   it('shows each half, the pair and the read-along on the progress line', async () => {
-    const { service, rows } = setup({ requests: available, paired: 10, job: { id: 'job-1', status: 'processing' } });
+    const { service, rows } = await setup({ requests: available, paired: 10, job: { id: 'job-1', status: 'processing' } });
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     const [line] = await service.list(USER);
     expect(line).toMatchObject({
@@ -228,7 +240,7 @@ describe('BookCompletionService', () => {
   });
 
   it('links two editions that were both already on the shelf, then pairs them', async () => {
-    const { service, links, pairs, rows } = setup({ linked: false });
+    const { service, links, pairs, rows } = await setup({ linked: false });
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
     expect(links.linkSameWorkAs).toHaveBeenCalledWith(10, 20, USER);
@@ -237,7 +249,7 @@ describe('BookCompletionService', () => {
   });
 
   it('asks a person when the editions cannot be linked because the group is full', async () => {
-    const { service, links, rows } = setup();
+    const { service, links, rows } = await setup();
     links.linkSameWorkAs.mockReturnValueOnce('group_full');
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
@@ -245,7 +257,7 @@ describe('BookCompletionService', () => {
   });
 
   it('builds the read-along of a book the missing format joined, without pairing it with itself', async () => {
-    const { service, pairs, builds, rows } = setup({ requests: { 12: { status: 'available', matchedBookId: 10, failureCode: null } } });
+    const { service, pairs, builds, rows } = await setup({ requests: { 12: { status: 'available', matchedBookId: 10, failureCode: null } } });
     rows.set(1, row({ ebookRequestId: null, ebookBookId: 10 }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).not.toHaveBeenCalled();
@@ -254,7 +266,7 @@ describe('BookCompletionService', () => {
   });
 
   it('counts a read-along already made from the EPUB as ready', async () => {
-    const { service, builds, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, builds, rows } = await setup({ requests: available, linked: true, paired: 10 });
     builds.hasReadAlongFrom.mockReturnValue(true);
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
@@ -263,7 +275,7 @@ describe('BookCompletionService', () => {
   });
 
   it('carries on at once when a person links editions import pairing refused', async () => {
-    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    const { service, pairs, rows } = await setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
@@ -273,7 +285,7 @@ describe('BookCompletionService', () => {
     const onShelf = { ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 };
 
     it('neither links, pairs nor builds for a requester who may only request, and says why', async () => {
-      const { service, links, pairs, builds, rows } = setup({ user: REQUEST_ONLY });
+      const { service, links, pairs, builds, rows } = await setup({ user: REQUEST_ONLY });
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
       expect(links.linkSameWorkAs).not.toHaveBeenCalled();
@@ -283,7 +295,7 @@ describe('BookCompletionService', () => {
     });
 
     it('stops a requested pair of editions before pairing when the requester may not make read-alongs', async () => {
-      const { service, pairs, rows } = setup({ requests: available, linked: true, user: person([Permission.LibraryEditMetadata]) });
+      const { service, pairs, rows } = await setup({ requests: available, linked: true, user: person([Permission.LibraryEditMetadata]) });
       rows.set(1, row({ state: 'linking' }));
       await service.advance(rows.get(1)!);
       expect(pairs.pair).not.toHaveBeenCalled();
@@ -292,7 +304,7 @@ describe('BookCompletionService', () => {
 
     it('carries on once the right is granted, without waiting out the retry clock', async () => {
       const state = { requests: available, linked: true, user: REQUEST_ONLY as RequestUser | null };
-      const { service, pairs, rows } = setup(state);
+      const { service, pairs, rows } = await setup(state);
       rows.set(1, row({ state: 'linking' }));
       await service.advance(rows.get(1)!);
       state.user = USER;
@@ -302,7 +314,7 @@ describe('BookCompletionService', () => {
 
     it('pairs and builds without linking when the requester may not link, and keeps saying linking was skipped', async () => {
       const state = { paired: null as number | null, user: person([Permission.LibraryGenerateReadAloud]) };
-      const { service, links, pairs, builds, rows } = setup(state);
+      const { service, links, pairs, builds, rows } = await setup(state);
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
       expect(links.linkSameWorkAs).not.toHaveBeenCalled();
@@ -317,7 +329,7 @@ describe('BookCompletionService', () => {
 
     it('never builds for a demo account, even a superuser one', async () => {
       const demo = { id: 7, isSuperuser: true, permissions: [Permission.DemoRestricted] } as unknown as RequestUser;
-      const { service, pairs, builds, rows } = setup({ requests: available, linked: true, paired: 10, user: demo });
+      const { service, pairs, builds, rows } = await setup({ requests: available, linked: true, paired: 10, user: demo });
       rows.set(1, row({ state: 'pairing' }));
       await service.advance(rows.get(1)!);
       expect(pairs.pair).not.toHaveBeenCalled();
@@ -327,7 +339,7 @@ describe('BookCompletionService', () => {
 
     it('skips the link it may not make for a book the requester cannot edit, then pairs and builds', async () => {
       const state = { paired: null as number | null };
-      const { service, links, pairs, rows } = setup(state);
+      const { service, links, pairs, rows } = await setup(state);
       links.canLinkSameWorkAs.mockReturnValue(false);
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
@@ -338,7 +350,7 @@ describe('BookCompletionService', () => {
 
     it('never walks back to linking when a later step saves another reason, such as a worker that is down', async () => {
       const state = { paired: 10 as number | null };
-      const { service, links, builds, rows } = setup(state);
+      const { service, links, builds, rows } = await setup(state);
       links.canLinkSameWorkAs.mockReturnValue(false);
       builds.build.mockRejectedValue(new ServiceUnavailableException('down'));
       rows.set(1, row({ ...onShelf, state: 'pairing' }));
@@ -352,7 +364,7 @@ describe('BookCompletionService', () => {
     });
 
     it('lets the next pass decide when a refusal still races past the check', async () => {
-      const { service, links, rows } = setup();
+      const { service, links, rows } = await setup();
       links.linkSameWorkAs.mockRejectedValueOnce(new ForbiddenException('You do not have editor access to this library'));
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
@@ -360,7 +372,7 @@ describe('BookCompletionService', () => {
     });
 
     it('still asks a person when linking fails for any other reason', async () => {
-      const { service, links, pairs, rows } = setup();
+      const { service, links, pairs, rows } = await setup();
       links.linkSameWorkAs.mockRejectedValueOnce(new Error('database is gone'));
       rows.set(1, row(onShelf));
       await service.advance(rows.get(1)!);
@@ -370,7 +382,7 @@ describe('BookCompletionService', () => {
   });
 
   it('asks a person, slowly, when the audiobook is already linked with another work', async () => {
-    const { service, links, rows } = setup();
+    const { service, links, rows } = await setup();
     links.linkSameWorkAs.mockReturnValue('linked_elsewhere');
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
@@ -381,7 +393,7 @@ describe('BookCompletionService', () => {
   });
 
   it('never names a book the viewer cannot open', async () => {
-    const { service, rows } = setup({ requests: available, paired: 10, visible: [20] });
+    const { service, rows } = await setup({ requests: available, paired: 10, visible: [20] });
     rows.set(1, row({ state: 'pairing', ebookBookId: 10, audiobookBookId: 20 }));
     const [line] = await service.list(USER);
     expect(line).toMatchObject({ ebook: { requestId: 11, bookId: null }, audiobook: { bookId: 20 }, paired: false });
@@ -389,7 +401,7 @@ describe('BookCompletionService', () => {
 
   it('reads an account loaded without a permission list as one with no rights, never as a crash', async () => {
     const bare = { id: 7, isSuperuser: false } as unknown as RequestUser;
-    const { service, links, pairs, rows } = setup({ user: bare });
+    const { service, links, pairs, rows } = await setup({ user: bare });
     rows.set(1, row({ ebookRequestId: null, audiobookRequestId: null, ebookBookId: 10, audiobookBookId: 20 }));
     await service.advance(rows.get(1)!);
     expect(links.linkSameWorkAs).not.toHaveBeenCalled();
@@ -398,7 +410,7 @@ describe('BookCompletionService', () => {
   });
 
   it('gives up on a "complete" a month old before each pass, and says so', async () => {
-    const { service, repository } = setup();
+    const { service, repository } = await setup();
     repository.expireStale.mockResolvedValueOnce([3, 4]);
     await service.advanceAll();
     expect(repository.expireStale).toHaveBeenCalledWith('EXPIRED');
@@ -406,7 +418,7 @@ describe('BookCompletionService', () => {
   });
 
   it('says the account can no longer be used, not that it lost a right, when the requester is gone', async () => {
-    const { service, pairs, links, rows } = setup({ requests: available, linked: true, user: null });
+    const { service, pairs, links, rows } = await setup({ requests: available, linked: true, user: null });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).not.toHaveBeenCalled();
@@ -415,14 +427,14 @@ describe('BookCompletionService', () => {
   });
 
   it('carries on at once when a requester who could not sign in comes back', async () => {
-    const { service, pairs, rows } = setup({ requests: available, linked: true });
+    const { service, pairs, rows } = await setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'attention', reason: 'USER_UNAVAILABLE', updatedAt: NOW }));
     await service.advance(rows.get(1)!);
     expect(pairs.pair).toHaveBeenCalled();
   });
 
   it('still follows and settles the job already running while the requester cannot sign in', async () => {
-    const { service, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' }, user: null });
+    const { service, rows } = await setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' }, user: null });
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });

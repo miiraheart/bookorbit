@@ -1,3 +1,5 @@
+import { languageSubtagOf } from "./language";
+
 export const READ_ALOUD_JOB_STATUSES = [
   "queued",
   "processing",
@@ -499,3 +501,8 @@ export type ReadAloudWorkerHealth = {
   platform: string;
   architecture: string;
 };
+
+/** The language a read-along is built in unless one is chosen: the audiobook's own, else the pair's. */
+export function readAlongBuildLanguage(audiobookLanguage: string | null | undefined, pairLanguage: string | null | undefined): string | null {
+  return languageSubtagOf(audiobookLanguage, READ_ALOUD_QUARTZNET_LANGUAGES) ?? pairLanguage ?? null;
+}
