@@ -49,9 +49,14 @@ export async function parseTree(repoRoot: string, dir: string, withVue = false):
   );
 }
 
-export function decoratorsOf(node: ts.Node): { name: string; args: readonly ts.Expression[] }[] {
+export interface DecoratorCall {
+  name: string;
+  args: readonly ts.Expression[];
+}
+
+export function decoratorsOf(node: ts.Node): DecoratorCall[] {
   const decorators = ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : [];
-  return decorators.flatMap((decorator) => {
+  return decorators.flatMap((decorator): DecoratorCall[] => {
     const call = decorator.expression;
     if (ts.isCallExpression(call) && ts.isIdentifier(call.expression)) return [{ name: call.expression.text, args: call.arguments }];
     if (ts.isIdentifier(call)) return [{ name: call.text, args: [] }];
