@@ -15,9 +15,10 @@ export const EN = {
     title: 'One-tap presets',
     hint: 'Presets only set values. You can change any of them afterwards.',
     dyslexia: 'Dyslexia friendly',
-    dyslexiaHint: 'OpenDyslexic, text at least 20 px, taller lines, extra spacing, left aligned with no hyphens, lines up to 65 characters',
+    dyslexiaHint:
+      'OpenDyslexic in regular weight, text at least 20 px, line height 1.8, space between paragraphs, wider letter and word spacing, left aligned with no hyphens, lines up to 65 characters',
     adhd: 'ADHD focus',
-    adhdHint: 'Atkinson Hyperlegible, taller lines, not justified, paragraph focus, bold word starts, lines up to 70 characters',
+    adhdHint: 'Atkinson Hyperlegible in regular weight, line height 1.7, not justified, paragraph focus, bold word starts, lines up to 70 characters',
     applied: '{name} applied',
   },
   aids: {

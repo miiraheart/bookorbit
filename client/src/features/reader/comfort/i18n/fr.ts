@@ -17,11 +17,11 @@ export const FR: typeof EN = {
     hint: 'Ces réglages ne font que choisir des valeurs. Vous pouvez tout modifier ensuite.',
     dyslexia: 'Adapté à la dyslexie',
     dyslexiaHint:
-      'OpenDyslexic, texte d’au moins 20 px, lignes plus hautes, espacement accru, aligné à gauche sans césure, lignes de 65 caractères au plus',
+      'OpenDyslexic en graisse normale, texte d’au moins 20 px, interligne 1,8, espace entre les paragraphes, lettres et mots plus espacés, aligné à gauche sans césure, lignes de 65 caractères au plus',
     adhd: 'Concentration TDAH',
     adhdHint:
-      'Atkinson Hyperlegible, lignes plus hautes, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
-    applied: 'Réglage « {name} » appliqué',
+      'Atkinson Hyperlegible en graisse normale, interligne 1,7, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
+    applied: 'Réglage « {name} » appliqué',
   },
   aids: {
     title: 'Aides à la lecture',
@@ -33,7 +33,7 @@ export const FR: typeof EN = {
     lineFocusHint: 'Atténue tous les paragraphes sauf celui en cours',
     plainAlignment: 'Aligné à gauche, sans césure',
     plainAlignmentHint: 'Remplace la mise en page du livre : marge droite libre et mots entiers',
-    plainAlignmentHolds: 'Désactivé tant que « Aligné à gauche, sans césure » est activé dans les aides à la lecture',
+    plainAlignmentHolds: 'Désactivé tant que « Aligné à gauche, sans césure » est activé dans les aides à la lecture',
     spacing: 'Espacement des lettres et des mots',
     spacingOff: 'Livre',
     spacingWide: 'Large',

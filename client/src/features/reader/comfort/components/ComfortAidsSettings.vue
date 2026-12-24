@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, useId, watch } from 'vue'
 import {
   COMFORT_FONTS,
   MAX_LINE_CHARS_MAX,
@@ -26,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const { ct } = useComfortI18n()
+const presetIdBase = `comfort-preset-${useId()}`
 
 const labelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const DEFAULT_LINE_CHARS = 65
@@ -73,8 +74,22 @@ function setPlainAlignment(plainAlignment: boolean) {
 }
 
 const presets = computed(() => [
-  { id: 'dyslexia' as const, icon: Glasses, label: ct('presets.dyslexia'), hint: ct('presets.dyslexiaHint') },
-  { id: 'adhd' as const, icon: Brain, label: ct('presets.adhd'), hint: ct('presets.adhdHint') },
+  {
+    id: 'dyslexia' as const,
+    icon: Glasses,
+    label: ct('presets.dyslexia'),
+    hint: ct('presets.dyslexiaHint'),
+    labelId: `${presetIdBase}-dyslexia-label`,
+    hintId: `${presetIdBase}-dyslexia-hint`,
+  },
+  {
+    id: 'adhd' as const,
+    icon: Brain,
+    label: ct('presets.adhd'),
+    hint: ct('presets.adhdHint'),
+    labelId: `${presetIdBase}-adhd-label`,
+    hintId: `${presetIdBase}-adhd-hint`,
+  },
 ])
 </script>
 
@@ -89,12 +104,14 @@ const presets = computed(() => [
           type="button"
           class="flex items-start gap-2.5 rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
           :data-preset="preset.id"
+          :aria-labelledby="preset.labelId"
+          :aria-describedby="preset.hintId"
           @click="emit('preset', preset.id)"
         >
           <component :is="preset.icon" :size="18" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
           <span class="min-w-0">
-            <span class="block text-[13px] font-semibold text-foreground">{{ preset.label }}</span>
-            <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">{{ preset.hint }}</span>
+            <span :id="preset.labelId" class="block text-[13px] font-semibold text-foreground">{{ preset.label }}</span>
+            <span :id="preset.hintId" class="mt-0.5 block text-xs leading-snug text-muted-foreground">{{ preset.hint }}</span>
           </span>
         </button>
       </div>

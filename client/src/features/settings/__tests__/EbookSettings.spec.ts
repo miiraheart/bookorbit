@@ -81,6 +81,16 @@ describe('EbookSettings', () => {
     expect(readerSettingsMock.reset).toHaveBeenCalledOnce()
   })
 
+  it('associates the font select with its visible label and its hint', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true }, attachTo: document.body })
+    await flushPromises()
+
+    const select = wrapper.get('select[id^="ebook-font-"]:not([id^="ebook-font-style-"])')
+    expect(wrapper.get(`label[for="${select.attributes('id')}"]`).text()).toBe('Font')
+    expect(document.getElementById(select.attributes('aria-describedby')!)?.textContent?.trim()).toBeTruthy()
+    wrapper.unmount()
+  })
+
   it('associates the new font style select with its visible label', async () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()
