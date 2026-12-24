@@ -73,13 +73,13 @@ html[data-style='nostalgia'] {
   --chip-tag-border: oklch(0.65 0.17 150 / 0.35);
 }
 
-/* The classic ash ladder, shifted by the palette's --surface-l. Ground, card and edge come from surfaces.css. The style pins surface brightness to 0, so
-   --bg-lift adds nothing here. Light mode takes 40% of the shift: enough to tell greys apart, not to dim a page. */
 /* The white and grey accents keep their own dark sidebar over the card-coloured one. */
 html[data-style='nostalgia']:not(.dark:is(.accent-white, .accent-grey)) {
   --sidebar: var(--card);
 }
 
+/* The classic ash ladder, shifted by the palette's --surface-l. Ground, card and edge come from surfaces.css. The style pins surface brightness to 0, so
+   --bg-lift adds nothing here. Light mode takes 40% of the shift: enough to tell greys apart, not to dim a page. */
 html[data-style='nostalgia'].dark {
   /* Accents at their classic 400-shade brightness: the darker ones (greens, lime) lift, the rest already sit there. */
   --primary: oklch(from var(--accent-primary) max(l, 0.78) c h);

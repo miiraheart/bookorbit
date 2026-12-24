@@ -71,13 +71,19 @@ function specificity(selector: string): Specificity {
   }
   rest = rest.replace(/:(is|not|has|where)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, ' ')
   total[0] += (rest.match(/#[\w-]+/g) ?? []).length
-  total[1] += (rest.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) ?? []).length
+  total[1] += (rest.match(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!:)[\w-]+/g) ?? []).length
   total[2] += (rest.match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length + (rest.match(/::[\w-]+/g) ?? []).length
   return total
 }
 
 const hasCombinator = (selector: string) => /[\s>+~]/.test(selector.replace(/\((?:[^()]|\([^()]*\))*\)/g, ''))
 const subjectOf = (selector: string) => selector.split(/\s*[\s>+~]\s*(?![^(]*\))/).pop()!
+/** Classes and attribute names of a selector's subject: two subjects sharing one may match one element. */
+const subjectNames = (selector: string) => new Set(subjectOf(selector).match(/\.[\w-]+|\[[\w-]+/g) ?? [])
+const maySameElement = (a: string, b: string) => {
+  const names = subjectNames(b)
+  return subjectOf(a) === subjectOf(b) || [...subjectNames(a)].some((name) => names.has(name))
+}
 
 function readDeclarations(): Declaration[] {
   const declarations: Declaration[] = []
@@ -111,7 +117,7 @@ function rootMatchingBoth(a: string, b: string): boolean {
   for (const selector of [a, b]) {
     const positive = selector.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '')
     for (const m of positive.matchAll(/\.([\w-]+)/g)) root.classList.add(m[1]!)
-    for (const m of positive.matchAll(/\[([\w-]+)(?:=['"]?([^'"\]]*)['"]?)?\]/g)) {
+    for (const m of positive.matchAll(/\[([\w-]+)(?:[~|^$*]?=['"]?([^'"\]]*)['"]?)?\]/g)) {
       if (!root.hasAttribute(m[1]!)) root.setAttribute(m[1]!, m[2] ?? '')
     }
   }
@@ -139,7 +145,8 @@ describe('theme cascade layers', () => {
   })
 
   it('leaves rules that paint elements unlayered, where the app css cannot start beating them', () => {
-    const painting = layered.filter((d) => !d.prop.startsWith('--') && (hasCombinator(d.selector) || d.selector.includes('::')))
+    // Only the page's colour scheme may be set in a layer; anything else paints an element.
+    const painting = layered.filter((d) => !d.prop.startsWith('--') && d.prop !== 'color-scheme')
     expect(painting.map((d) => `${d.file}: ${d.selector} ${d.prop}`)).toEqual([])
   })
 
@@ -153,7 +160,7 @@ describe('theme cascade layers', () => {
           if (early.rank >= late.rank || compare(specificity(early.selector), specificity(late.selector)) <= 0) continue
           const together =
             hasCombinator(early.selector) || hasCombinator(late.selector)
-              ? subjectOf(early.selector) === subjectOf(late.selector)
+              ? maySameElement(early.selector, late.selector)
               : rootMatchingBoth(early.selector, late.selector)
           if (together) inversions.push(`${early.prop}: ${early.file} ${early.selector} over ${late.file} ${late.selector}`)
         }
