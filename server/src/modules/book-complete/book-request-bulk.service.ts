@@ -100,6 +100,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private readonly attempts = new Map<number, number>();
   /** What a try of an item asked for, kept beside the row's own copy in case saving that copy failed. */
   private readonly made = new Map<number, BulkRequestHalfResult[]>();
+  /** Items whose row could not be closed: every other book goes first, then they are tried again after a rest. */
+  private readonly aside = new Set<number>();
   /** When the database first went out of reach for the queue, cleared once any item gets an answer. Kept on the open batches too. */
   private outageSince: number | null = null;
   /** Whether the clock a former run of the server stored has been read. */
@@ -171,15 +173,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     if (this.stopped) return null;
     const startedAt = this.now();
     this.running ??= this.drain()
-      .then(
-        () => false,
-        (error: unknown) => {
-          this.logger.warn(
-            `[book_request.bulk] [fail] batchId=${this.currentBatchId ?? 'none'} durationMs=${this.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" retryMs=${BULK_RETRY_MS} - bulk queue stopped, starting again later`,
-          );
-          return true;
-        },
-      )
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `[book_request.bulk] [fail] batchId=${this.currentBatchId ?? 'none'} durationMs=${this.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" retryMs=${BULK_RETRY_MS} - bulk queue stopped, starting again later`,
+        );
+        return true;
+      })
       .then((retry) => {
         this.running = null;
         if (retry) void this.sleep(BULK_RETRY_MS).then(() => this.kick());
@@ -187,22 +186,26 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     return this.running;
   }
 
-  private async drain(): Promise<void> {
+  /** Works the queue until nothing is left. True when items set aside are left to try again after a rest. */
+  private async drain(): Promise<boolean> {
     if (!this.outageRead) {
       this.outageSince = (await this.repository.findOutageSince())?.getTime() ?? null;
       this.outageRead = true;
     }
     while (!this.stopped) {
-      const next = await this.repository.nextItem();
+      const next = await this.repository.nextItem([...this.aside]);
       if (!next) {
         this.outageSince = null;
-        return;
+        const retry = this.aside.size > 0;
+        this.aside.clear();
+        return retry;
       }
       this.currentBatchId = next.batch.id;
       const requestIds = await this.process(next.batch, next.item);
       await this.logBatchEnd(next.batch);
       await this.pace(requestIds);
     }
+    return false;
   }
 
   /**
@@ -246,8 +249,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
-    await this.repository.markRunning(item.id);
     try {
+      await this.repository.markRunning(item.id);
       const requestIds = await this.processRunning(batch, item);
       await this.endOutage();
       this.forget(item.id);
@@ -263,7 +266,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         const requestIds = await this.finishFailed(batch, item, cause.message.slice(0, 300));
         await this.endOutage();
-        this.forget(item.id);
         return requestIds;
       }
       if (isDatabaseUnreachable(cause)) {
@@ -290,27 +292,29 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       }
       const requestIds = await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
       this.logger.warn(
-        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
+        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item given up after its tries`,
       );
-      this.forget(item.id);
       return requestIds;
     }
   }
 
   /**
-   * What earlier tries of this item asked for: the row's saved copy, else this run's own, and any
-   * request the item made whose answer never arrived. A failed lookup fails the try, so a book is
-   * never closed as failed while a request of its own may exist.
+   * What earlier tries of this item asked for: what they saved, and any request the item made whose
+   * answer never arrived. A failed lookup fails the try, so nothing is asked for twice.
    */
   private async earlierHalves(item: BulkItemRow): Promise<BulkRequestHalfResult[]> {
-    const saved = keepEarlier(item.halves, this.made.get(item.id) ?? item.halves);
-    const halves = new Map(saved.map((known) => [known.mediaKind, known]));
+    const halves = new Map(this.savedHalves(item).map((known) => [known.mediaKind, known]));
     for (const { id, mediaKind } of await this.repository.findItemRequests(item.id)) {
       const known = halves.get(mediaKind);
       if (known?.outcome === 'requested' && known.requestId !== null && known.requestId >= id) continue;
       halves.set(mediaKind, half(mediaKind, { outcome: 'requested', requestId: id, requestVisible: true }));
     }
     return [...halves.values()];
+  }
+
+  /** The row's saved copy, else this run's own. */
+  private savedHalves(item: BulkItemRow): BulkRequestHalfResult[] {
+    return keepEarlier(item.halves, this.made.get(item.id) ?? item.halves);
   }
 
   /** Cleared on every answer, so a clock that could not be cleared before, or that a new batch took meanwhile, goes too. */
@@ -324,18 +328,36 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     this.made.delete(itemId);
   }
 
-  /** Closes an item that could not be finished, keeping every request its tries made. Returns those requests. */
+  /**
+   * Closes an item that could not be finished, keeping every request its tries made. Returns those
+   * requests. When they cannot be read, a request may exist that nobody knows of, so the rest is
+   * closed as unconfirmed, never as failed. When the row itself cannot be written, the item steps
+   * aside so the other books go on. Only the database being out of reach stops the queue.
+   */
   private async finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<number[]> {
-    const halves = this.closedHalves(batch, await this.earlierHalves(item), message);
-    await this.repository.finishItem(item.id, halves, null);
+    let halves: BulkRequestHalfResult[];
+    try {
+      halves = this.closedHalves(batch, await this.withoutEnded(await this.earlierHalves(item)), { outcome: 'failed', message });
+    } catch (error) {
+      if (isDatabaseUnreachable(error)) throw error;
+      halves = this.closedHalves(batch, this.savedHalves(item), { reason: 'unconfirmed' });
+    }
+    try {
+      await this.repository.finishItem(item.id, halves, null);
+      this.forget(item.id);
+    } catch (error) {
+      if (isDatabaseUnreachable(error)) throw error;
+      this.aside.add(item.id);
+      this.logger.error(
+        `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue((error instanceof Error ? error.message : String(error)).slice(0, 300))}" - bulk item could not be closed, set aside until the other books are done`,
+      );
+    }
     return requestedIds(halves);
   }
 
-  /** Every half of a closed item: what its tries made, and the rest failed with the message. */
-  private closedHalves(batch: BulkBatchRow, made: BulkRequestHalfResult[], message: string): BulkRequestHalfResult[] {
-    return kindsFor(batch.action).map(
-      (mediaKind) => made.find((kept) => kept.mediaKind === mediaKind) ?? half(mediaKind, { outcome: 'failed', message }),
-    );
+  /** Every half of a closed item: what its tries made, and the rest closed as `rest` says. */
+  private closedHalves(batch: BulkBatchRow, made: BulkRequestHalfResult[], rest: Partial<BulkRequestHalfResult>): BulkRequestHalfResult[] {
+    return kindsFor(batch.action).map((mediaKind) => made.find((kept) => kept.mediaKind === mediaKind) ?? half(mediaKind, rest));
   }
 
   private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
@@ -343,9 +365,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const user = await this.auth.findActingUser(batch.userId);
     if (!user) {
       // What an earlier try already asked for stays the item's record, and its search is still waited for.
+      const live = await this.withoutEnded(earlier);
       const halves = kindsFor(batch.action).map(
         (mediaKind) =>
-          earlier.find((made) => made.mediaKind === mediaKind && made.outcome !== 'failed') ??
+          live.find((made) => made.mediaKind === mediaKind && made.outcome !== 'failed') ??
           half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
       );
       await this.repository.finishItem(item.id, halves, null);
@@ -470,6 +493,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           })
         : null;
     return { halves: ordered, completionId, stop };
+  }
+
+  /** The halves of a book about to be closed, less those whose request will never bring it. */
+  private async withoutEnded(halves: BulkRequestHalfResult[]): Promise<BulkRequestHalfResult[]> {
+    const ended = await this.endedRequests(halves);
+    return halves.filter((made) => made.requestId === null || !ended.has(made.requestId));
   }
 
   /** Which of the requests earlier tries made have since ended or been deleted, so a retry no longer follows them. */

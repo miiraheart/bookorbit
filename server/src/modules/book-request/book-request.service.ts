@@ -205,12 +205,12 @@ function withView(
   return { ...filters, statuses: BOOK_REQUEST_VIEW_STATUSES[view], excludeDismissedFor: viewerId };
 }
 
-/** What one medium of a submission decides for itself; the work is shared. */
 /** Set by the bulk queue only. No DTO declares it, so a client sending it is refused. */
 interface SubmitOrigin {
   bulkItemId?: number;
 }
 
+/** What one medium of a submission decides for itself; the work is shared. */
 interface SubmitHalf {
   mediaKind: BookRequestMediaKind;
   targetLibraryId: number | null;

@@ -72,8 +72,8 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
       const batch = batches.get(id);
       return batch ? { batch, items: items.filter((item) => item.batchId === id) } : null;
     }),
-    nextItem: vi.fn(() => {
-      const open = items.filter((item) => item.status !== 'done' && !batches.get(item.batchId)!.stoppedReason);
+    nextItem: vi.fn((aside: readonly number[] = []) => {
+      const open = items.filter((item) => item.status !== 'done' && !aside.includes(item.id) && !batches.get(item.batchId)!.stoppedReason);
       const queued = [...open].sort((a, b) => a.position - b.position || a.batchId - b.batchId);
       const item = open.find((row) => row.status === 'running') ?? queued[0];
       return item ? { item, batch: batches.get(item.batchId)! } : null;
@@ -1087,14 +1087,14 @@ describe('BookRequestBulkService', () => {
       },
     );
 
-    it('is looked up again, after a rest each time, while the lookup fails, and never closed as failed', async () => {
+    it('is looked up again, after a rest each time, while the database is away, and never closed as failed', async () => {
       const { service, repository, requests, preferences, items, sleeps, ask } = unanswered('batch');
       const lookup = repository.findItemRequests.getMockImplementation()!;
       let failures = 0;
       repository.findItemRequests.mockImplementation((itemId) => {
         if (requests.submit.mock.calls.length > 0 && failures < 8) {
           failures++;
-          throw new Error('lookup failed');
+          throw dropped();
         }
         return lookup(itemId);
       });
@@ -1116,6 +1116,155 @@ describe('BookRequestBulkService', () => {
       expect(outcome(items[0]!)).toEqual([['requested', null, 900]]);
       expect(failures).toBe(8);
       expect(sleeps.filter((ms) => ms === BULK_RETRY_MS).length).toBeGreaterThanOrEqual(5);
+    });
+  });
+
+  describe('one book that cannot be worked', () => {
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** Fails for the first book only, and ends the run should the queue never get past it. */
+    function failingFor(service: BookRequestBulkService, itemId: number, tries = 40) {
+      let failures = 0;
+      return (id: number) => {
+        if (id !== itemId) return;
+        if (++failures > tries) service.onModuleDestroy();
+        throw new Error('invalid row');
+      };
+    }
+
+    async function twoUsers(queue: ReturnType<typeof setup>) {
+      const { service } = queue;
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      await service.enqueue({ action: 'ebook', items: [book('B')] }, { id: 8 } as never);
+      delete (service as { kick?: unknown }).kick;
+    }
+
+    it("steps aside when its own requests cannot be read, saying so without calling it failed, and another user's book goes on", async () => {
+      const queue = setup({ searchMs: 1 });
+      const { service, repository, requests, items } = queue;
+      const fail = failingFor(service, 1);
+      const lookup = repository.findItemRequests.getMockImplementation()!;
+      repository.findItemRequests.mockImplementation((id) => {
+        fail(id);
+        return lookup(id);
+      });
+      await twoUsers(queue);
+      await service.kick();
+      await vi.waitFor(() => expect(items[1]!.status).toBe('done'));
+
+      expect(items[1]!.halves[0]!.outcome).toBe('requested');
+      expect(requests.submit.mock.calls.map(([dto]) => dto.title)).toEqual(['B']);
+      expect(items[0]!.status).toBe('done');
+      expect(items[0]!.halves).toEqual([expect.objectContaining({ outcome: 'skipped', reason: 'unconfirmed', message: null })]);
+      expect(repository.findItemRequests.mock.calls.filter(([id]) => id === 1)).toHaveLength(BULK_ITEM_ATTEMPTS + 1);
+    });
+
+    it.each(['markRunning', 'finishItem'] as const)("lets another user's book go first when its row cannot be written (%s)", async (write) => {
+      const queue = setup({ searchMs: 1 });
+      const { service, repository, requests, items, searches, sleeps } = queue;
+      requests.checkAvailability.mockImplementation((queries) =>
+        queries.map((query) => {
+          const made = searches.find((search) => search.title === `${query.title} ${query.mediaKind}`);
+          return made ? { ...none, existingRequestId: made.requestId, existingRequestStatus: 'searching', alreadySubscribed: true } : none;
+        }),
+      );
+      const fail = failingFor(service, 1, 12);
+      for (const name of write === 'markRunning' ? (['markRunning', 'finishItem'] as const) : (['finishItem'] as const)) {
+        const original = repository[name].getMockImplementation() as (...args: unknown[]) => void;
+        repository[name].mockImplementation((...args: unknown[]) => {
+          fail(args[0] as number);
+          return original(...args);
+        });
+      }
+      await twoUsers(queue);
+      await service.kick();
+      await vi.waitFor(() => expect(repository.nextItem.mock.calls.length).toBeGreaterThan(5));
+      await vi.waitFor(() => expect(items[1]!.status).toBe('done'));
+
+      expect(items[1]!.halves[0]!.outcome).toBe('requested');
+      expect(items[0]!.status).not.toBe('done');
+      expect(requests.submit.mock.calls.filter(([dto]) => dto.title === 'A').length).toBeLessThanOrEqual(1);
+      expect(sleeps.filter((ms) => ms === BULK_RETRY_MS).length).toBeGreaterThanOrEqual(BULK_ITEM_ATTEMPTS);
+    });
+
+    it.each(['finding the requester', 'reading what is there', 'submitting'])(
+      'is closed after its tries when %s keeps failing, and the next book goes on',
+      async (step) => {
+        const queue = setup({ searchMs: 1 });
+        const { service, auth, requests, items } = queue;
+        const fail = failingFor(service, 1);
+        if (step === 'finding the requester') {
+          auth.findActingUser.mockImplementation(((userId: number) => (userId === 7 ? fail(1) : USER)) as never);
+        } else if (step === 'reading what is there') {
+          requests.checkAvailability.mockImplementation((queries) => {
+            if (queries[0]!.title === 'A') fail(1);
+            return queries.map(() => none);
+          });
+        } else {
+          const submit = requests.submit.getMockImplementation()!;
+          requests.submit.mockImplementation((dto) => {
+            if (dto.title === 'A') fail(1);
+            return submit(dto);
+          });
+        }
+        await twoUsers(queue);
+        await service.kick();
+        await vi.waitFor(() => expect(items[1]!.status).toBe('done'));
+
+        expect(items[1]!.halves[0]!.outcome).toBe('requested');
+        expect(items[0]!.halves).toEqual([expect.objectContaining({ outcome: 'failed', message: BULK_ITEM_FAILED_MESSAGE })]);
+      },
+    );
+
+    it.each([
+      ['its tries run out', false],
+      ['its requester can no longer sign in', true],
+    ])('closes as failed, not requested, when %s after its own request was cancelled', async (_how, signedOut) => {
+      const { service, start, repository, requests, auth, items, searches, sleeps } = setup({ searchMs: 1 });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+      items[0]!.status = 'running';
+      searches.push({ requestId: 500, title: 'A ebook', start: 0, end: 1, bulkItemId: 1 });
+      searches.push({ requestId: 501, title: 'A audiobook', start: 0, end: 1, bulkItemId: 1 });
+      repository.findRequestStatuses.mockImplementation((ids: number[]) => new Map(ids.map((id) => [id, id === 500 ? 'cancelled' : 'grabbed'])));
+      if (signedOut) auth.findActingUser.mockReturnValue(null as never);
+      else {
+        requests.checkAvailability.mockImplementation(() => {
+          throw new Error('provider down');
+        });
+      }
+      await start().kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.requestId])).toEqual([
+        ['ebook', 'failed', null],
+        ['audiobook', 'requested', 501],
+      ]);
+      expect(sleeps).toContain(BULK_MIN_GAP_MS);
+    });
+
+    it('follows a request made again by hand, not its own cancelled one', async () => {
+      const { service, start, repository, requests, items, searches } = setup({
+        searchMs: 1,
+        availability: () => ({ ...none, existingRequestId: 901, existingRequestStatus: 'searching', alreadySubscribed: true }),
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      items[0]!.status = 'running';
+      searches.push({ requestId: 900, title: 'A ebook', start: 0, end: 1, bulkItemId: 1 });
+      searches.push({ requestId: 901, title: 'A ebook', start: 0, end: 1 });
+      repository.findRequestStatuses.mockImplementation((ids: number[]) => new Map(ids.map((id) => [id, id === 900 ? 'cancelled' : 'grabbed'])));
+      await start().kick();
+
+      expect(requests.submit).not.toHaveBeenCalled();
+      expect(items[0]!.halves.map((half) => [half.outcome, half.reason, half.requestId])).toEqual([['skipped', 'requested', 901]]);
     });
   });
 

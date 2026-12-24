@@ -167,6 +167,20 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
+  it('passes over the items set aside, a running one included', async () => {
+    const owner = await user('aside');
+    await onOwnQueue(async (queue) => {
+      const batchId = await queue.createBatch(owner, 'ebook', [
+        { key: 'x', title: 'X' },
+        { key: 'y', title: 'Y' },
+      ]);
+      const [x, y] = (await queue.findBatch(batchId))!.items;
+      await queue.markRunning(x!.id);
+      expect((await queue.nextItem([x!.id]))!.item.id).toBe(y!.id);
+      expect(await queue.nextItem([x!.id, y!.id])).toBeNull();
+    });
+  });
+
   it('counts the items of a batch still open, and tells a stopped batch from a finished one', async () => {
     const owner = await user('progress');
     const batch = await bulk.createBatch(owner, 'ebook', [
@@ -374,7 +388,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
-  it('finds the requests an item made, never one made by hand, joined, or made by another item', async () => {
+  it('finds the requests an item made, never one made by hand, joined, or made by another item or user', async () => {
     const mine = await user('own-mine');
     const theirs = await user('own-theirs');
     const batchId = await bulk.createBatch(mine, 'both', [
@@ -390,8 +404,13 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const ebook = await madeBy(a!.id, 'ebook');
     const audiobook = await madeBy(a!.id, 'audiobook');
     const other = await madeBy(b!.id, 'ebook');
-    await request(mine, 'ebook', 'searching');
+    const byHand = await request(mine, 'ebook', 'searching');
     const joined = await request(theirs, 'audiobook', 'searching');
+    const unjoined = await request(theirs, 'ebook', 'searching');
+    const theirBatch = await bulk.createBatch(theirs, 'ebook', [{ key: 'own-c', title: 'Own C' }]);
+    const [c] = (await bulk.findBatch(theirBatch))!.items;
+    const theirOwn = await request(theirs, 'ebook', 'searching');
+    await db.update(schema.bookRequests).set({ bulkItemId: c!.id }).where(eq(schema.bookRequests.id, theirOwn));
     await db.insert(schema.bookRequestSubscribers).values({ requestId: joined, userId: mine });
 
     expect(await bulk.findItemRequests(a!.id)).toEqual([
@@ -399,6 +418,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       { id: audiobook, mediaKind: 'audiobook' },
     ]);
     expect(await bulk.findItemRequests(b!.id)).toEqual([{ id: other, mediaKind: 'ebook' }]);
+    expect(await bulk.findItemRequests(c!.id)).toEqual([{ id: theirOwn, mediaKind: 'ebook' }]);
+    const found = (await Promise.all([a, b].map((item) => bulk.findItemRequests(item!.id)))).flat().map((row) => row.id);
+    for (const id of [byHand, joined, unjoined, theirOwn]) expect(found).not.toContain(id);
 
     await db.delete(schema.bookRequestBulkBatches).where(eq(schema.bookRequestBulkBatches.id, batchId));
     const [kept] = await db.select().from(schema.bookRequests).where(eq(schema.bookRequests.id, ebook));
