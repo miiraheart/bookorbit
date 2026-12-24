@@ -35,7 +35,7 @@ function at(key: string, params: Record<string, unknown> = {}): string {
 const NO_CARDS: BookCard[] = []
 const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
 const entries = computed(() => props.state.visible.map((work) => ({ work, row: toShelfRow(work) })))
-const selection = useBulkSelection()
+const selection = useBulkSelection(() => props.state.canRequest)
 const { payloadFor } = useGoodreadsBulkPayloads()
 const pageItems = computed(() => entries.value.map((entry) => payloadFor(entry.row)))
 const listStyle = computed(() =>
@@ -96,8 +96,19 @@ function handleSelect(row: ReturnType<typeof toShelfRow>) {
       </button>
     </div>
     <ul :class="layout === 'grid' ? 'grid w-full items-start' : 'flex items-start gap-6 overflow-x-auto pb-2'" :style="listStyle">
-      <li v-for="entry in entries" :key="entry.work.slug" class="author-work flex min-w-0 flex-col gap-1" :class="itemWidth" data-testid="author-work">
-        <BulkSelectable :selecting="selection.selecting.value" :selected="selection.isSelected(entry.row.key)" :title="entry.work.title" @toggle="handleSelect(entry.row)">
+      <li
+        v-for="entry in entries"
+        :key="entry.work.slug"
+        class="author-work flex min-w-0 flex-col gap-1"
+        :class="itemWidth"
+        data-testid="author-work"
+      >
+        <BulkSelectable
+          :selecting="selection.selecting.value"
+          :selected="selection.isSelected(entry.row.key)"
+          :title="entry.work.title"
+          @toggle="handleSelect(entry.row)"
+        >
           <GoodreadsRemoteCard
             plain
             :row="entry.row"

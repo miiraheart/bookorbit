@@ -67,6 +67,8 @@ const languageOptions = computed(() =>
   READ_ALOUD_QUARTZNET_LANGUAGES.map((code) => ({ code, name: formatLanguageName(code) })).sort((a, b) => a.name.localeCompare(b.name, locale.value)),
 )
 
+let awaitingFirstAnswer = false
+
 watch(
   () => [props.open, props.bookId] as const,
   ([open, bookId]) => {
@@ -79,20 +81,26 @@ watch(
     dismissPrevious.value = false
     selected.value = props.preselect ?? null
     language.value = ''
-    void candidates.load().then(() => {
-      if (pair.value) language.value = pair.value.language ?? ''
-      if (!selected.value) {
-        const best = list.value[0]
-        selected.value = pair.value
-          ? { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
-          : best
-            ? { ebookBookId: best.ebookBookId, ebookFileId: best.ebookFileId }
-            : null
-      }
-    })
+    awaitingFirstAnswer = true
+    void candidates.load()
   },
   { immediate: true },
 )
+
+/** Whichever load answers first after an opening sets the sheet up; a later answer never undoes a choice made since. */
+watch(result, (answer) => {
+  if (!answer || !awaitingFirstAnswer) return
+  awaitingFirstAnswer = false
+  if (pair.value) language.value = pair.value.language ?? ''
+  if (!selected.value) {
+    const best = list.value[0]
+    selected.value = pair.value
+      ? { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
+      : best
+        ? { ebookBookId: best.ebookBookId, ebookFileId: best.ebookFileId }
+        : null
+  }
+})
 
 const runSearch = useDebounceFn((value: string) => candidates.search(value), 300)
 
