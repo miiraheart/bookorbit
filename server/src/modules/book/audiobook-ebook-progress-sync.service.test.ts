@@ -132,6 +132,8 @@ function makeFilesWithoutAudio() {
   return { ...files, primaryFileId: 30, files: files.files.filter((file) => file.format === 'epub') };
 }
 
+const NO_WRITER_NO_ROW = { writtenBy: null, expectedRevision: null };
+
 function makeFixture(audioDuration = 100, syncFiles: ReturnType<typeof makeFiles> = makeFiles(audioDuration)) {
   const bookRepo = {
     findReadAloudSyncMode: vi.fn().mockResolvedValue('auto'),
@@ -139,6 +141,8 @@ function makeFixture(audioDuration = 100, syncFiles: ReturnType<typeof makeFiles
     upsertSyncedEpubProgressIfNewer: vi.fn().mockResolvedValue(true),
     syncKoboReadingStateFromProgress: vi.fn().mockResolvedValue(undefined),
     upsertAudioProgress: vi.fn().mockResolvedValue({ revision: 2 }),
+    findProgress: vi.fn().mockResolvedValue(null),
+    findAudioProgress: vi.fn().mockResolvedValue(null),
   };
   const positionConverter = {
     fragmentToPositions: vi.fn(({ bookFileId, fragment }: { bookFileId: number; fragment: string }) =>
@@ -281,11 +285,124 @@ describe('AudiobookEbookProgressSyncService', () => {
       }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
       expect.objectContaining({ fileId: 30, percentage: 50, positionSeconds: 50, sourceUpdatedAt: SOURCE_TIME }),
     );
     expect(positionConverter.nearestFragmentForPosition).toHaveBeenCalledWith(expect.objectContaining({ bookFileId: 20, sourceBookFileId: 30 }));
+  });
+
+  describe('copies a stale device cannot make', () => {
+    const IPAD_AT = new Date('2026-12-20T21:47:00.000Z');
+    const iphone = { writtenBy: 'session:12', seenAt: null };
+
+    // Two minutes of a 100 second recording is all of it, so this book is long enough to go back in.
+    const makeLongPlaylist = () => {
+      const playlist = makePlaylist();
+      const scale = (item: (typeof playlist.items)[number]) => ({
+        ...item,
+        clipBeginSeconds: item.clipBeginSeconds * 100,
+        clipEndSeconds: item.clipEndSeconds * 100,
+        durationSeconds: item.durationSeconds * 100,
+      });
+      return { ...playlist, durationSeconds: 10_000, items: playlist.items.map(scale) };
+    };
+
+    it('does not drag an audiobook another device took to 99% back to an earlier EPUB position', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeLongPlaylist());
+      const { service, bookRepo } = makeFixture(10_000);
+      bookRepo.findAudioProgress.mockResolvedValue({ percentage: 99, revision: 1334, writtenBy: 'session:11', updatedAt: IPAD_AT });
+
+      await expect(
+        service.syncFromEbookProgress({
+          userId: 7,
+          bookId: 5,
+          bookFileId: 20,
+          percentage: 75,
+          cfi: 'epubcfi(/6/4)',
+          sourceUpdatedAt: SOURCE_TIME,
+          writer: iphone,
+        }),
+      ).resolves.toBe(false);
+
+      expect(bookRepo.upsertAudioProgress).not.toHaveBeenCalled();
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
+
+      bookRepo.findAudioProgress.mockResolvedValue({ percentage: 99, revision: 1334, writtenBy: 'session:12', updatedAt: IPAD_AT });
+      await service.syncFromEbookProgress({
+        userId: 7,
+        bookId: 5,
+        bookFileId: 20,
+        percentage: 75,
+        cfi: 'epubcfi(/6/4)',
+        sourceUpdatedAt: SOURCE_TIME,
+        writer: iphone,
+      });
+      expect(bookRepo.upsertAudioProgress).toHaveBeenCalledOnce();
+    });
+
+    it('carries the move back of the device that took the audiobook to 63%, on the row it was judged on', async () => {
+      const { service, bookRepo } = makeFixture();
+      bookRepo.findAudioProgress.mockResolvedValue({ percentage: 63, revision: 1334, writtenBy: 'session:12', updatedAt: IPAD_AT });
+
+      await service.syncFromEbookProgress({
+        userId: 7,
+        bookId: 5,
+        bookFileId: 20,
+        percentage: 75,
+        cfi: 'epubcfi(/6/4)',
+        sourceUpdatedAt: SOURCE_TIME,
+        writer: iphone,
+      });
+
+      expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME, { writtenBy: 'session:12', expectedRevision: 1334 });
+    });
+
+    it('does not drag an EPUB another device read to 63% back to an audiobook position at 50%', async () => {
+      const { service, bookRepo } = makeFixture();
+      const stored = {
+        percentage: 63,
+        cfi: null,
+        narrationPercentage: 63,
+        textWrittenBy: 'session:11',
+        narrationWrittenBy: 'session:11',
+        updatedAt: IPAD_AT,
+        textUpdatedAt: IPAD_AT,
+        narrationUpdatedAt: IPAD_AT,
+      };
+      bookRepo.findProgress.mockResolvedValue(stored);
+
+      await expect(
+        service.syncFromAudioProgress({
+          userId: 7,
+          bookId: 5,
+          currentFileId: 10,
+          positionSeconds: 50,
+          percentage: 50,
+          syncKobo: true,
+          writer: iphone,
+        }),
+      ).resolves.toBe(false);
+
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
+      expect(bookRepo.syncKoboReadingStateFromProgress).not.toHaveBeenCalled();
+
+      bookRepo.findProgress.mockResolvedValue({ ...stored, textWrittenBy: 'session:12', narrationWrittenBy: 'session:12' });
+      await service.syncFromAudioProgress({
+        userId: 7,
+        bookId: 5,
+        currentFileId: 10,
+        positionSeconds: 50,
+        percentage: 50,
+        syncKobo: false,
+        writer: iphone,
+      });
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          guard: { writtenBy: 'session:12', expected: { updatedAt: IPAD_AT, textUpdatedAt: IPAD_AT, narrationUpdatedAt: IPAD_AT } },
+        }),
+      );
+    });
   });
 
   it('places audiobook progress on the sentence being spoken when the narration leaves gaps in the audio', async () => {
@@ -321,7 +438,7 @@ describe('AudiobookEbookProgressSyncService', () => {
       service.syncFromEbookProgress({ userId: 7, bookId: 5, bookFileId: 20, percentage: 40, cfi: 'epubcfi(/6/4)', sourceUpdatedAt: SOURCE_TIME }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 500, 50, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 500, 50, SOURCE_TIME, NO_WRITER_NO_ROW);
   });
 
   // A phone that counts narration seconds along the audio: 950 s into a track whose spoken clips add up to 300 s.
@@ -343,7 +460,7 @@ describe('AudiobookEbookProgressSyncService', () => {
       }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 900, 90, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 900, 90, SOURCE_TIME, NO_WRITER_NO_ROW);
   });
 
   it('reports a marker on the narration clock by the sentence it names', async () => {
@@ -383,7 +500,7 @@ describe('AudiobookEbookProgressSyncService', () => {
       }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 75, 75, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 75, 75, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(positionConverter.fragmentToPositions).toHaveBeenCalledWith(
       expect.objectContaining({ bookFileId: 20, sourceBookFileId: 30, fragment: 'after' }),
     );
@@ -411,7 +528,7 @@ describe('AudiobookEbookProgressSyncService', () => {
 
     // The stale marker names 'first' at 10 seconds; the page the reader is on resolves to 'second'.
     expect(positionConverter.nearestFragmentForPosition).toHaveBeenCalledWith(expect.objectContaining({ bookFileId: 20, cfi: 'epubcfi(/6/4)' }));
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
       expect.objectContaining({ fileId: 30, positionSeconds: 50, mediaOverlayFragment: 'OPS/chapter.xhtml#second' }),
     );
@@ -424,7 +541,7 @@ describe('AudiobookEbookProgressSyncService', () => {
       service.syncFromEbookProgress({ userId: 7, bookId: 5, bookFileId: 30, percentage: 75, cfi: 'epubcfi(/6/4)', sourceUpdatedAt: SOURCE_TIME }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 50, 50, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledOnce();
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -472,7 +589,7 @@ describe('AudiobookEbookProgressSyncService', () => {
       }),
     ).resolves.toBe(true);
 
-    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 10, 10, SOURCE_TIME);
+    expect(bookRepo.upsertAudioProgress).toHaveBeenCalledWith(7, 5, 10, 10, 10, SOURCE_TIME, NO_WRITER_NO_ROW);
     expect(bookRepo.upsertSyncedEpubProgressIfNewer).not.toHaveBeenCalled();
   });
 
@@ -553,6 +670,7 @@ describe('AudiobookEbookProgressSyncService sibling EPUBs without an audiobook',
       mediaOverlayFragment: 'OPS/chapter.xhtml#second',
       mediaOverlaySectionIndex: 0,
       sourceUpdatedAt: SOURCE_TIME,
+      guard: { writtenBy: null, expected: null },
     });
   });
 
@@ -584,6 +702,7 @@ describe('AudiobookEbookProgressSyncService sibling EPUBs without an audiobook',
       mediaOverlayFragment: null,
       mediaOverlaySectionIndex: null,
       sourceUpdatedAt: SOURCE_TIME,
+      guard: { writtenBy: null, expected: null },
     });
   });
 
@@ -740,6 +859,7 @@ describe('AudiobookEbookProgressSyncService narration following the text', () =>
       mediaOverlaySectionIndex: 0,
       percentage: 60,
       sourceUpdatedAt: SOURCE_TIME,
+      narrationWrittenBy: null,
     });
   });
 

@@ -18,6 +18,7 @@ import { ITunesProvider } from './itunes/itunes.provider';
 import { fetchKoboHtmlWithCloudscraper } from './kobo/kobo-cloudscraper.fetcher';
 import { KoboProvider } from './kobo/kobo.provider';
 import { LibroFmProvider } from './librofm/librofm.provider';
+import { testHardcoverPace } from '../../../common/test-utils/test-hardcover-pace';
 
 vi.mock('./provider-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./provider-utils')>()),
@@ -262,7 +263,9 @@ describe('api provider markers', () => {
   it('marks a Hardcover hit without its document as degraded', async () => {
     routeEgress(() => json({ data: { search: { results: { hits: [{}], found: 1 } } } }));
 
-    const { record, value } = await runRecorded(() => new HardcoverProvider(new HardcoverClient(), providerConfig).search({ title: 'Dune' }));
+    const { record, value } = await runRecorded(() =>
+      new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig).search({ title: 'Dune' }),
+    );
 
     expect(value).toEqual([]);
     expect(record.degradationReasons.length).toBeGreaterThan(0);
@@ -271,7 +274,7 @@ describe('api provider markers', () => {
   it('marks Hardcover GraphQL errors as failed even alongside data', async () => {
     routeEgress(() => json({ data: { books: [] }, errors: [{ message: 'permission denied' }] }));
 
-    const { record } = await runRecorded(() => new HardcoverProvider(new HardcoverClient(), providerConfig).lookupById('dune'));
+    const { record } = await runRecorded(() => new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig).lookupById('dune'));
 
     expect(record.failureReasons.length).toBeGreaterThan(0);
   });

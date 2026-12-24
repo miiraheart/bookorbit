@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AudiobookManifest, BookDetail } from '@bookorbit/types'
+import type { AudiobookManifest, AudiobookPlaybackState, BookDetail } from '@bookorbit/types'
 import type { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
 import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSession'
@@ -21,7 +21,9 @@ const mocks = vi.hoisted(() => ({
   coverUrl: vi.fn<CoverUrl>(),
   createCoverFillArtworkUrl: vi.fn<(src: string, size?: number) => Promise<string | null>>(),
   revokeObjectURL: vi.fn<(url: string) => void>(),
+  checkForNewerState: vi.fn<() => Promise<AudiobookPlaybackState | null>>(),
 }))
+let reportSuperseded: ((state: AudiobookPlaybackState) => void) | null = null
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
 let activeQueue: { isPlaying: ReturnType<typeof ref<boolean>>; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> } | null = null
 const openSessions: ReturnType<typeof useTtsMediaSession>[] = []
@@ -51,15 +53,21 @@ vi.mock('@/features/book/composables/useCoverVersions', async (importOriginal) =
 vi.mock('@/features/book/lib/cover-fill-artwork', () => ({ createCoverFillArtworkUrl: mocks.createCoverFillArtworkUrl }))
 
 vi.mock('../composables/useAudioProgress', () => ({
-  useAudioProgress: () => ({
-    resumeAssetId: ref<string | null>(null),
-    resumePosition: ref(0),
-    revision: ref(0),
-    loaded: ref(true),
-    load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    update: vi.fn<(assetId: string, positionSeconds: number) => void>(),
-    flush: vi.fn<() => void>(),
-  }),
+  useAudioProgress: (_bookId: number, options: { onSuperseded?: (state: AudiobookPlaybackState) => void }) => {
+    reportSuperseded = options.onSuperseded ?? null
+    return {
+      checkForNewerState: mocks.checkForNewerState,
+      followState: vi.fn<(state: AudiobookPlaybackState) => void>(),
+      keepOwnPosition: vi.fn<(state: AudiobookPlaybackState) => void>(),
+      resumeAssetId: ref<string | null>(null),
+      resumePosition: ref(0),
+      revision: ref(0),
+      loaded: ref(true),
+      load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      update: vi.fn<(assetId: string, positionSeconds: number) => void>(),
+      flush: vi.fn<() => void>(),
+    }
+  },
 }))
 
 vi.mock('../composables/useAudioQueue', () => ({
@@ -244,6 +252,34 @@ function backgroundImageUrls(wrapper: VueWrapper): string[] {
     .filter((url): url is string => url !== undefined)
 }
 
+const NEWER_STATE: AudiobookPlaybackState = {
+  assetId: 'asset-1',
+  positionMs: 1_800_000,
+  percentage: 50,
+  completed: false,
+  capturedAt: '2026-12-20T21:47:00.000Z',
+  revision: 9,
+  manifestRevision: 'manifest-rev-1',
+}
+
+/** The lock screen's button for an action, as last registered. */
+function lockScreen(action: MediaSessionAction) {
+  const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
+  const handler = setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
+  handler()
+}
+
+/** Plays, then pauses for longer than the time after which a resume asks for a newer place. */
+async function playThenPauseForAMinute() {
+  lockScreen('play')
+  await flushPromises()
+  lockScreen('pause')
+  await flushPromises()
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+  activeQueue!.play.mockClear()
+  activeQueue!.pause.mockClear()
+}
+
 let wrapper: VueWrapper | null = null
 
 async function mountView() {
@@ -259,6 +295,8 @@ describe('AudiobookReaderView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     activeQueueLoadError = null
+    reportSuperseded = null
+    mocks.checkForNewerState.mockResolvedValue(null)
     mocks.createCoverFillArtworkUrl.mockResolvedValue(ARTWORK_URL)
     vi.stubGlobal(
       'URL',
@@ -272,6 +310,7 @@ describe('AudiobookReaderView', () => {
     wrapper?.unmount()
     wrapper = null
     for (const session of openSessions.splice(0)) session.clearHandlers()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(navigator, 'mediaSession')
   })
@@ -364,6 +403,7 @@ describe('AudiobookReaderView', () => {
     expect(session.metadata).toMatchObject({ title: 'Read Aloud Book' })
 
     await view.find('button.w-16.bg-white').trigger('click')
+    await flushPromises()
     expect(session.metadata).toMatchObject({ title: 'The Long Orbit' })
     expect(setActionHandler).toHaveBeenCalledWith('seekbackward', expect.any(Function))
     tts.setPlaybackState('playing')
@@ -378,19 +418,18 @@ describe('AudiobookReaderView', () => {
     stubMediaSession()
     serve(bookDetail())
     await mountView()
-    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
-    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
 
-    handler('pause')()
+    lockScreen('pause')
     expect(activeQueue!.play).not.toHaveBeenCalled()
 
-    handler('play')()
+    lockScreen('play')
+    await flushPromises()
     activeQueue!.isPlaying.value = true
-    handler('play')()
+    lockScreen('play')
     expect(activeQueue!.play).toHaveBeenCalledOnce()
     expect(activeQueue!.pause).not.toHaveBeenCalled()
 
-    handler('pause')()
+    lockScreen('pause')
     expect(activeQueue!.pause).toHaveBeenCalledOnce()
   })
 
@@ -398,13 +437,13 @@ describe('AudiobookReaderView', () => {
     stubMediaSession()
     serve(bookDetail())
     await mountView()
-    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
-    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
 
-    handler('play')()
+    lockScreen('play')
+    await flushPromises()
     activeQueueLoadError!.value = 'Failed to load audio file'
     await flushPromises()
-    handler('play')()
+    lockScreen('play')
+    await flushPromises()
 
     expect(activeQueue!.play).toHaveBeenCalledTimes(2)
   })
@@ -413,13 +452,59 @@ describe('AudiobookReaderView', () => {
     stubMediaSession()
     serve(bookDetail())
     await mountView()
-    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
-    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
 
-    handler('play')()
-    handler('pause')()
+    lockScreen('play')
+    await flushPromises()
+    lockScreen('pause')
 
     expect(activeQueue!.play).toHaveBeenCalledOnce()
+    expect(activeQueue!.pause).toHaveBeenCalledOnce()
+  })
+
+  it('offers a newer place instead of playing when the lock screen resumes a long pause', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    await playThenPauseForAMinute()
+    mocks.checkForNewerState.mockResolvedValue(NEWER_STATE)
+
+    lockScreen('play')
+    await flushPromises()
+
+    expect(mocks.checkForNewerState).toHaveBeenCalledOnce()
+    expect(activeQueue!.play).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a lock screen pause', () => lockScreen('pause')],
+    ['closing the audiobook', () => wrapper!.unmount()],
+  ])('drops a resume still asking for a newer place on %s', async (_name, interrupt) => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    await playThenPauseForAMinute()
+    let answer!: (state: AudiobookPlaybackState | null) => void
+    mocks.checkForNewerState.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+    lockScreen('play')
+    await flushPromises()
+    interrupt()
+    answer(null)
+    await flushPromises()
+
+    expect(activeQueue!.play).not.toHaveBeenCalled()
+  })
+
+  it('pauses a file still loading when the server reports a newer place', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    lockScreen('play')
+    await flushPromises()
+    expect(activeQueue!.isPlaying.value).toBe(false)
+
+    reportSuperseded!(NEWER_STATE)
+
     expect(activeQueue!.pause).toHaveBeenCalledOnce()
   })
 })

@@ -24,7 +24,7 @@ import {
   VolumeX,
   X,
 } from '@lucide/vue'
-import type { AudiobookManifest, AudiobookManifestAsset, AudiobookManifestChapter, BookDetail } from '@bookorbit/types'
+import type { AudiobookManifest, AudiobookManifestAsset, AudiobookManifestChapter, AudiobookPlaybackState, BookDetail } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import CoverFill from '@/features/book/components/CoverFill.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
@@ -33,6 +33,8 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { bookCoverPalette } from '@/features/book/lib/book-cover'
 import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSession'
 import { useAudioProgress } from './composables/useAudioProgress'
+import { useNewerPlaybackOffer } from './composables/useNewerPlaybackOffer'
+import NewerPositionDialog from '../epub/components/NewerPositionDialog.vue'
 import { useAudioQueue } from './composables/useAudioQueue'
 import { useAudioSettings } from './composables/useAudioSettings'
 import { useAudioBookmarks, type AudioBookmark } from './composables/useAudioBookmarks'
@@ -76,7 +78,34 @@ const audioFiles = computed<AudiobookManifestAsset[]>(() => manifest.value?.asse
 // ── Progress ──────────────────────────────────────────────────────────────────
 
 const manifestRevision = computed(() => manifest.value?.revision ?? '')
-const progress = useAudioProgress(props.bookId, { trackingEnabled, manifestRevision, assets: audioFiles, onManifestStale: reloadStaleManifest })
+const progress = useAudioProgress(props.bookId, {
+  trackingEnabled,
+  manifestRevision,
+  assets: audioFiles,
+  onManifestStale: reloadStaleManifest,
+  onSuperseded: offerNewerState,
+})
+
+function offerNewerState(state: AudiobookPlaybackState) {
+  newerPlayback.offer(state)
+  pausePlayback()
+}
+
+function currentPlace(): { assetId: string; positionMs: number } | null {
+  const assetId = audioFiles.value[currentFileIndex.value]?.assetId
+  return assetId ? { assetId, positionMs: Math.round(currentPosition.value * 1000) } : null
+}
+
+function goToState(state: AudiobookPlaybackState) {
+  const index = audioFiles.value.findIndex((asset) => asset.assetId === state.assetId)
+  if (index < 0) return
+  const offset = audioFiles.value.slice(0, index).reduce((sum, asset) => sum + (asset.durationMs ?? 0), 0)
+  seekToAbsoluteSeconds((offset + state.positionMs) / 1000)
+}
+
+function currentPercentage(): number {
+  return progressPct.value
+}
 
 async function reloadStaleManifest() {
   try {
@@ -102,6 +131,22 @@ let stopQueueErrorWatch: WatchStopHandle | null = null
 const isPlaying = ref(false)
 const currentPosition = ref(0)
 const currentFileIndex = ref(0)
+const newerPlayback = useNewerPlaybackOffer({
+  progress,
+  isPlaying,
+  here: currentPlace,
+  localPercentage: currentPercentage,
+  goTo: goToState,
+})
+const { newerState, localPercentage: newerLocalPercentage } = newerPlayback
+
+function handleFollowNewerState() {
+  newerPlayback.follow()
+}
+
+function handleKeepOwnPosition() {
+  newerPlayback.stay()
+}
 
 function onFileEnd(assetId: string) {
   if (!queue) return
@@ -248,6 +293,7 @@ const mediaSession = useTtsMediaSession()
 
 onUnmounted(() => {
   mounted = false
+  resumeAttempt++
   stopQueuePlayingWatch?.()
   stopQueuePlayingWatch = null
   stopQueueErrorWatch?.()
@@ -299,17 +345,24 @@ function updateMediaPlaybackState() {
 // loaded, so a pause pressed while it loads must follow the request, not the queue.
 function togglePlay() {
   if (isPlaying.value) pausePlayback()
-  else startPlayback()
+  else void startPlayback()
 }
 
-function startPlayback() {
+// Resuming a long pause first asks the server for a newer place; a pause, a newer press or closing the
+// player meanwhile drops that resume.
+let resumeAttempt = 0
+
+async function startPlayback() {
   if (!queue || isPlaying.value) return
+  const attempt = ++resumeAttempt
+  if (!(await newerPlayback.beforeResume()) || !queue || attempt !== resumeAttempt) return
   queue.play()
   isPlaying.value = true
   session.onActivity()
 }
 
 function pausePlayback() {
+  resumeAttempt++
   if (!queue || !isPlaying.value) return
   queue.pause()
   isPlaying.value = false
@@ -1337,6 +1390,14 @@ onMounted(async () => {
     >
       {{ bubble.label }}
     </div>
+    <NewerPositionDialog
+      :open="newerState !== null"
+      :remotePercentage="newerState?.percentage ?? 0"
+      :localPercentage="newerLocalPercentage"
+      kind="listen"
+      @follow="handleFollowNewerState"
+      @stay="handleKeepOwnPosition"
+    />
   </div>
 </template>
 

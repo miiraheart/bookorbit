@@ -1,5 +1,14 @@
 import { api } from '@/lib/api'
-import type { TtsChapterText, TtsEffectivePreferences, TtsProviderStatus, TtsSynthesisRequest, TtsUserPreferences, TtsVoice } from '@bookorbit/types'
+import type {
+  SaveTtsPositionRequest,
+  TtsChapterText,
+  TtsEffectivePreferences,
+  TtsPosition,
+  TtsProviderStatus,
+  TtsSynthesisRequest,
+  TtsUserPreferences,
+  TtsVoice,
+} from '@bookorbit/types'
 import { toStaticVoiceConfig, type StaticVoiceConfig } from '../lib/voice-presets'
 
 export type { StaticVoiceConfig }
@@ -21,11 +30,6 @@ export interface TtsDbProvider {
   displayOrder: number
   staticVoices: StaticVoiceConfig[] | null
   supportsVoiceDiscovery: boolean
-}
-
-export interface TtsPosition {
-  cfi: string
-  chapterIndex: number | null
 }
 
 export interface TtsBookPrefs {
@@ -123,12 +127,12 @@ export async function getPosition(bookFileId: number): Promise<TtsPosition | nul
   return res.json() as Promise<TtsPosition | null>
 }
 
-export async function savePosition(bookFileId: number, pos: TtsPosition): Promise<void> {
+export async function savePosition(bookFileId: number, pos: SaveTtsPositionRequest): Promise<void> {
   const res = await api(`/api/v1/tts/position/${bookFileId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     keepalive: true,
-    body: JSON.stringify(pos),
+    body: JSON.stringify({ cfi: pos.cfi, chapterIndex: pos.chapterIndex } satisfies SaveTtsPositionRequest),
   })
   await assertOk(res)
 }
