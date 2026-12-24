@@ -5,6 +5,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { Link2, Loader2, Search, TriangleAlert } from '@lucide/vue'
 import { READ_ALOUD_QUARTZNET_LANGUAGES, type UnpairEbookResponse } from '@bookorbit/types'
 
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -222,10 +223,12 @@ function handleClose(): void {
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
         <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ viewOnlyText }}</p>
-        <div v-else-if="!result && candidates.error.value" class="flex flex-wrap items-center gap-2" role="alert" data-testid="pair-load-error">
-          <p class="min-w-0 flex-1 text-sm text-destructive">{{ candidates.error.value }}</p>
-          <Button size="sm" variant="outline" data-testid="pair-load-retry" @click="handleRetryLoad">{{ t('common.retry') }}</Button>
-        </div>
+        <LoadErrorPanel
+          v-else-if="!result && candidates.error.value"
+          :message="candidates.error.value"
+          data-testid="pair-load-error"
+          @retry="handleRetryLoad"
+        />
         <div v-else-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
           <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
         </div>

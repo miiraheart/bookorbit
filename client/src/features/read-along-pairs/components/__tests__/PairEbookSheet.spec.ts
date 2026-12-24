@@ -373,7 +373,7 @@ describe('PairEbookSheet', () => {
     expect(wrapper.get('[data-testid="pair-load-error"]').text()).toContain('Server error')
 
     api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok' }))
-    await wrapper.get('[data-testid="pair-load-retry"]').trigger('click')
+    await wrapper.get('[data-testid="pair-load-error"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="pair-load-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
