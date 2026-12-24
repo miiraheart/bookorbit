@@ -47,7 +47,11 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
     const { feedsOk, feedsFailed, stopReason } = status.value
     if (stopReason) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: stopReason }))
     else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: feedsOk, failed: feedsFailed }))
-    await reload()
+    try {
+      await reload()
+    } catch (reason) {
+      toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.sources.failed`))
+    }
   }
 
   async function start(source?: DiscoverSourceKey): Promise<void> {

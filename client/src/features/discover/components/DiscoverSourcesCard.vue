@@ -134,7 +134,7 @@ function handleProxy(source: DiscoverSourceStatus, url: string) {
         @dragover.prevent
         @drop.prevent="handleDrop(index)"
       >
-        <GripVertical class="mt-0.5 size-4 shrink-0 cursor-grab text-muted-foreground" :aria-label="dt('sources.drag')" />
+        <GripVertical class="mt-0.5 size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
         <span class="w-5 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{{ source.priority }}</span>
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>

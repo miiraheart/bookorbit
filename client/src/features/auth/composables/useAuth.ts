@@ -31,6 +31,7 @@ import { resetBrowseCounts } from '@/composables/useBrowseCounts'
 import { resetBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { clearReleaseSearchCache } from '@/features/book-requests/composables/useReleasePicker'
 import { discoverPageCache } from '@/features/discover/lib/discoverPageCache'
+import { forgetSeenItems } from '@/features/discover/composables/useDiscoverSheet'
 
 const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
@@ -85,6 +86,7 @@ function clearAuth() {
   resetBookRequestSummary()
   clearReleaseSearchCache()
   discoverPageCache.clear()
+  forgetSeenItems()
   if (user.value) forgetGuideHubUser(user.value.id)
   user.value = null
   setAccessToken(null)

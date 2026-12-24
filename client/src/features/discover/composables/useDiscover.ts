@@ -53,10 +53,12 @@ export function useDiscover() {
       const next = await fetchDiscoverTab(tab.value, lang.value)
       if (mine !== generation) return
       page.value = next
-      if (userId !== null) discoverPageCache.savePage(userId, key, next)
+      // Saved only for whoever is still signed in: an answer that comes back after a sign-out is never kept.
+      if (userId !== null && user.value?.id === userId) discoverPageCache.savePage(userId, key, next)
       failed.value = false
     } catch {
-      if (mine === generation && !quiet) failed.value = true
+      // A page painted from the cache stays on screen; only an empty page says it failed.
+      if (mine === generation && !quiet && !kept) failed.value = true
     } finally {
       if (mine === generation) loading.value = false
     }
@@ -70,7 +72,7 @@ export function useDiscover() {
     const tabLoad = loadTab()
     try {
       overview.value = await fetchDiscoverOverview()
-      if (userId !== null) discoverPageCache.saveOverview(userId, overview.value)
+      if (userId !== null && user.value?.id === userId) discoverPageCache.saveOverview(userId, overview.value)
     } catch {
       if (!overview.value) {
         failed.value = true

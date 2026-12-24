@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { coverOf } from '@/features/goodreads/lib/cover'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Circle, CircleDashed, Contrast, ImageOff } from '@lucide/vue'
@@ -16,7 +17,8 @@ type State = 'owned' | 'partial' | 'absent' | 'checking'
  * matching) and the format chips in the bottom right; a book with no cover found says so in the bottom left.
  * Every badge says what it means on hover or long press.
  */
-const props = defineProps<{ item: Pick<DiscoverItem, 'bookIds' | 'holdings' | 'checking' | 'coverUrl'> }>()
+const props = defineProps<{ item: Pick<DiscoverItem, 'bookIds' | 'holdings' | 'checking' | 'coverUrl' | 'coverSrc'> }>()
+const noCover = computed(() => coverOf(props.item) === null)
 
 const { t } = useI18n()
 const dt = (key: string, params: Record<string, unknown> = {}) => t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
@@ -60,7 +62,7 @@ const TONE: Record<State, string> = {
       </TooltipTrigger>
       <TooltipContent>{{ label }}</TooltipContent>
     </Tooltip>
-    <Tooltip v-if="!item.coverUrl">
+    <Tooltip v-if="noCover">
       <TooltipTrigger as-child>
         <span
           class="pointer-events-auto absolute bottom-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm"

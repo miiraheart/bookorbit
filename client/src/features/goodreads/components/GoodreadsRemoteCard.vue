@@ -65,6 +65,7 @@ const dockAction = computed<CardDockAction>(() => {
 })
 
 function handleDockPrimary() {
+  if (props.busy && nextKind.value) return
   if (nextKind.value) emit('request', nextKind.value)
   else emit('open')
 }

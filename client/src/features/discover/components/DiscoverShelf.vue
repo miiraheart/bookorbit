@@ -63,7 +63,7 @@ function handleRequest(item: DiscoverItem, kind: BookRequestMediaKind) {
           <span
             >{{ notice }}
             <RouterLink
-              v-if="shelf.notice?.key === 'noFrenchNew'"
+              v-if="shelf.notice?.key === 'noFrenchNew' && !filling"
               :to="{ name: 'settings-account-discover' }"
               class="underline underline-offset-2 hover:text-foreground"
               data-testid="discover-notice-settings"
