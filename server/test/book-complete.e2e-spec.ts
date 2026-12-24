@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto';
 
-import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { asc, eq, inArray, or, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { Permission } from '@bookorbit/types';
@@ -78,32 +78,40 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
   }
 
   /**
-   * The bulk queue limited to one batch, in the order the real queue takes items, so a test can resume
-   * its own batch without touching the items other tests left in the shared database.
+   * Runs a queue test on the real queue inside a transaction that is rolled back at the end. Every item
+   * left open before it is closed inside the transaction only, so the test sees just the batches it
+   * creates, and nothing other tests or other runs left in the shared database is ever changed.
    */
-  function onlyBatch(batchId: number): BookRequestBulkRepository {
+  async function onOwnQueue(body: (queue: BookRequestBulkRepository) => Promise<void>) {
     const items = schema.bookRequestBulkItems;
-    const batches = schema.bookRequestBulkBatches;
-    return new Proxy(bulk, {
-      get(target, property, receiver) {
-        if (property !== 'nextItem') return Reflect.get(target, property, receiver) as unknown;
-        return async () => {
-          const [row] = await db
-            .select({ item: items, batch: batches })
-            .from(items)
-            .innerJoin(batches, eq(batches.id, items.batchId))
-            .where(and(eq(items.batchId, batchId), inArray(items.status, ['running', 'queued']), sql`${batches.stoppedReason} is null`))
-            .orderBy(sql`case when ${items.status} = 'running' then 0 else 1 end`, asc(items.position))
-            .limit(1);
-          return row ?? null;
-        };
-      },
-    });
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(items)
+          .set({ status: 'done' })
+          .where(inArray(items.status, ['running', 'queued']));
+        await body(new BookRequestBulkRepository(tx as never));
+        tx.rollback();
+      });
+    } catch (error) {
+      if (!(error instanceof TransactionRollbackError)) throw error;
+    }
   }
 
-  async function otherBatchItems(batchId: number) {
+  /** Another user's batch with one item running and one queued, which every queue test must leave as it is. */
+  async function bystander(name: string) {
+    const owner = await user(`${name}-bystander`);
+    const batchId = await bulk.createBatch(owner, 'ebook', [
+      { key: 'o1', title: 'Other 1' },
+      { key: 'o2', title: 'Other 2' },
+    ]);
+    await bulk.markRunning((await bulk.findBatch(batchId))!.items[0]!.id);
+    return batchId;
+  }
+
+  async function itemsOf(batchId: number) {
     const items = schema.bookRequestBulkItems;
-    return db.select({ id: items.id, status: items.status }).from(items).where(ne(items.batchId, batchId)).orderBy(asc(items.id));
+    return db.select().from(items).where(eq(items.batchId, batchId)).orderBy(asc(items.id));
   }
 
   async function request(userId: number, mediaKind: 'ebook' | 'audiobook', status: string) {
@@ -129,27 +137,34 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
 
   it('works a running item first, then queued ones by position then batch, and never a stopped batch', async () => {
     const owner = await user('queue');
-    const first = await bulk.createBatch(owner, 'ebook', [
-      { key: 'a', title: 'A' },
-      { key: 'b', title: 'B' },
-    ]);
-    const second = await bulk.createBatch(owner, 'audiobook', [{ key: 'c', title: 'C' }]);
-    const stopped = await bulk.createBatch(owner, 'ebook', [{ key: 'd', title: 'D' }]);
-    await bulk.stopBatch(stopped, 'selfServeLimit', () => [
-      { mediaKind: 'ebook', outcome: 'skipped', reason: 'selfServeLimit', requestId: null, requestVisible: false, bookId: null, message: null },
-    ]);
+    const others = await bystander('queue');
+    const othersBefore = await itemsOf(others);
 
-    const secondItem = (await bulk.findBatch(second))!.items[0]!;
-    await bulk.markRunning(secondItem.id);
-    expect((await bulk.nextItem())!.item.id).toBe(secondItem.id);
+    await onOwnQueue(async (queue) => {
+      const first = await queue.createBatch(owner, 'ebook', [
+        { key: 'a', title: 'A' },
+        { key: 'b', title: 'B' },
+      ]);
+      const second = await queue.createBatch(owner, 'audiobook', [{ key: 'c', title: 'C' }]);
+      const stopped = await queue.createBatch(owner, 'ebook', [{ key: 'd', title: 'D' }]);
+      await queue.stopBatch(stopped, 'selfServeLimit', () => [
+        { mediaKind: 'ebook', outcome: 'skipped', reason: 'selfServeLimit', requestId: null, requestVisible: false, bookId: null, message: null },
+      ]);
 
-    await bulk.finishItem(secondItem.id, [], null);
-    const next = (await bulk.nextItem())!;
-    expect([next.batch.id, next.item.payload.key]).toEqual([first, 'a']);
+      const secondItem = (await queue.findBatch(second))!.items[0]!;
+      await queue.markRunning(secondItem.id);
+      expect((await queue.nextItem())!.item.id).toBe(secondItem.id);
 
-    const closed = await bulk.findBatch(stopped);
-    expect(closed!.batch.stoppedReason).toBe('selfServeLimit');
-    expect(closed!.items.map((item) => [item.status, item.halves[0]?.reason])).toEqual([['done', 'selfServeLimit']]);
+      await queue.finishItem(secondItem.id, [], null);
+      const next = (await queue.nextItem())!;
+      expect([next.batch.id, next.item.payload.key]).toEqual([first, 'a']);
+
+      const closed = await queue.findBatch(stopped);
+      expect(closed!.batch.stoppedReason).toBe('selfServeLimit');
+      expect(closed!.items.map((item) => [item.status, item.halves[0]?.reason])).toEqual([['done', 'selfServeLimit']]);
+    });
+
+    expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
   it('counts the items of a batch still open, and tells a stopped batch from a finished one', async () => {
@@ -176,19 +191,30 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
   it('takes turns between batches: the next queued item is the earliest position of any batch', async () => {
     const owner = await user('turns');
     const other = await user('turns-other');
-    const long = await bulk.createBatch(owner, 'ebook', [
-      { key: 'l1', title: 'L1' },
-      { key: 'l2', title: 'L2' },
-      { key: 'l3', title: 'L3' },
-    ]);
-    const short = await bulk.createBatch(other, 'ebook', [{ key: 's1', title: 'S1' }]);
-    const order: string[] = [];
-    // Items other tests left queued are worked through too, so only this test's order is compared.
-    for (let turn = 0, next = await bulk.nextItem(); next && turn < 50; turn++, next = await bulk.nextItem()) {
-      if ([long, short].includes(next.batch.id)) order.push(next.item.payload.key);
-      await bulk.finishItem(next.item.id, [], null);
-    }
-    expect(order).toEqual(['l1', 's1', 'l2', 'l3']);
+    const others = await bystander('turns');
+    const othersBefore = await itemsOf(others);
+
+    await onOwnQueue(async (queue) => {
+      const long = await queue.createBatch(owner, 'ebook', [
+        { key: 'l1', title: 'L1' },
+        { key: 'l2', title: 'L2' },
+        { key: 'l3', title: 'L3' },
+      ]);
+      const short = await queue.createBatch(other, 'ebook', [{ key: 's1', title: 'S1' }]);
+      const order: [number, string][] = [];
+      for (let turn = 0, next = await queue.nextItem(); next && turn < 10; turn++, next = await queue.nextItem()) {
+        order.push([next.batch.id, next.item.payload.key]);
+        await queue.finishItem(next.item.id, [], null);
+      }
+      expect(order).toEqual([
+        [long, 'l1'],
+        [short, 's1'],
+        [long, 'l2'],
+        [long, 'l3'],
+      ]);
+    });
+
+    expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
   it('gives up on a complete still under way after a month, and only on that one', async () => {
@@ -267,42 +293,48 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(open).not.toContain(ended);
   });
 
-  it('resumes a batch after a restart, sending again the item caught mid-submit', async () => {
+  it('resumes a batch after a restart, sending first the item caught mid-submit', async () => {
     const owner = await user('resume');
-    const batchId = await bulk.createBatch(owner, 'ebook', [
-      { key: 'x', title: 'X' },
-      { key: 'y', title: 'Y' },
-    ]);
-    const { items } = (await bulk.findBatch(batchId))!;
-    await bulk.markRunning(items[0]!.id);
-    const othersBefore = await otherBatchItems(batchId);
+    const others = await bystander('resume');
+    const othersBefore = await itemsOf(others);
 
-    const sent: string[] = [];
-    const requests = {
-      checkAvailability: (queries: unknown[]) =>
-        Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }))),
-      submit: (dto: { title: string }) => {
-        sent.push(dto.title);
-        return Promise.resolve({ request: { id: 1, userId: owner }, subscribed: dto.title === 'X' });
-      },
-    };
-    const restarted = new BookRequestBulkService(
-      onlyBatch(batchId),
-      requests as never,
-      { findActingUser: () => Promise.resolve(requester(owner, [Permission.BookRequestAccess])) } as never,
-      {} as never,
-      { getBookRequestPreferences: () => Promise.resolve({ defaultLanguage: 'en' }) } as never,
-    );
-    restarted.sleep = () => Promise.resolve();
-    await restarted.kick();
+    await onOwnQueue(async (queue) => {
+      const batchId = await queue.createBatch(owner, 'ebook', [
+        { key: 'x', title: 'X' },
+        { key: 'y', title: 'Y' },
+      ]);
+      const { items } = (await queue.findBatch(batchId))!;
+      // The second item was caught mid-submit, so the queue's running-first rule, not position, sends it first.
+      await queue.markRunning(items[1]!.id);
 
-    expect(sent).toEqual(['X', 'Y']);
-    expect(await otherBatchItems(batchId)).toEqual(othersBefore);
-    const done = await bulk.findBatch(batchId);
-    expect(done!.items.map((item) => [item.status, item.halves[0]?.outcome])).toEqual([
-      ['done', 'requested'],
-      ['done', 'requested'],
-    ]);
+      const sent: string[] = [];
+      const requests = {
+        checkAvailability: (queries: unknown[]) =>
+          Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }))),
+        submit: (dto: { title: string }) => {
+          sent.push(dto.title);
+          return Promise.resolve({ request: { id: 1, userId: owner }, subscribed: dto.title === 'Y' });
+        },
+      };
+      const restarted = new BookRequestBulkService(
+        queue,
+        requests as never,
+        { findActingUser: () => Promise.resolve(requester(owner, [Permission.BookRequestAccess])) } as never,
+        {} as never,
+        { getBookRequestPreferences: () => Promise.resolve({ defaultLanguage: 'en' }) } as never,
+      );
+      restarted.sleep = () => Promise.resolve();
+      await restarted.kick();
+
+      expect(sent).toEqual(['Y', 'X']);
+      const done = await queue.findBatch(batchId);
+      expect(done!.items.map((item) => [item.payload.key, item.status, item.halves[0]?.outcome])).toEqual([
+        ['x', 'done', 'requested'],
+        ['y', 'done', 'requested'],
+      ]);
+    });
+
+    expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
   it('reads links, the plain EPUB and the newest job the way a step needs them', async () => {
