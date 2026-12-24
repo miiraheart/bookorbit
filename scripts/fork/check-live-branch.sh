@@ -8,16 +8,25 @@ set -u
 cd "$(dirname "$0")/../.."
 pattern='audibox/[0-9]+\.[0-9]+|port/[0-9]+\.[0-9]+\.[0-9]+|bookorbit-custom:[0-9]+\.[0-9]+|[0-9]+\.[0-9]+\.[0-9]+-gate[0-9]'
 bare='(^|[^v0-9.])[0-9]+\.[0-9]+\.[0-9]+([^0-9.]|$)'
-# Only files the commit holds: git grep in a checkout, plain grep in the exported copy the server gate judges.
+# Finding nothing is exit 1; anything above is a search that did not read everything (an unreadable file, a folder
+# that is gone), which must never pass for a clean tree.
+search() {
+  "$@"
+  [ $? -le 1 ] || exit 2
+}
+# git grep reads the tracked files of a checkout. The copy the server gate judges has no usable git folder: there plain
+# grep reads everything but installed packages and build output, and the two files that hold the names are left out by
+# their exact path, as git grep does.
 if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-  hits=$(git grep -nE "$pattern" -- . ':!scripts/fork/host/live-branch.sh' ':!scripts/fork/check-live-branch.sh'
-    git grep -nE "$bare" -- scripts/fork/host ':!scripts/fork/host/live-branch.sh')
+  hits=$(search git grep -nE "$pattern" -- . ':!scripts/fork/host/live-branch.sh' ':!scripts/fork/check-live-branch.sh'
+    search git grep -nE "$bare" -- scripts/fork/host ':!scripts/fork/host/live-branch.sh')
 else
-  hits=$(grep -rInE "$pattern" . \
-    --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=coverage \
-    --exclude=live-branch.sh --exclude=check-live-branch.sh
-    grep -rInE "$bare" scripts/fork/host --exclude=live-branch.sh)
+  hits=$(search grep -rInE "$pattern" . --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=coverage
+    search grep -rInE "$bare" ./scripts/fork/host)
 fi
+[ $? = 0 ] || { echo "[FAIL] the search for the live branch and tag did not read every file"; exit 2; }
+[ -s scripts/fork/host/live-branch.sh ] || { echo "[FAIL] no scripts/fork/host/live-branch.sh"; exit 2; }
+hits=$(printf '%s' "$hits" | grep -vE '^\./scripts/fork/(host/live-branch|check-live-branch)\.sh:')
 if [ -n "$hits" ]; then
   echo "The live branch or tag is written out here; read it from scripts/fork/host/live-branch.sh instead:"
   echo "$hits" | sort -u

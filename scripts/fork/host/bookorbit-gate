@@ -46,7 +46,11 @@ git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "
 # The live-branch check comes from live too, like gate.sh: a branch cut before it existed is still judged by it,
 # and it still fails such a branch where that branch writes the live branch out, until live is merged in.
 CHECK_SH="$LOGS/$SHA.check-live-branch.sh"
-git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/check-live-branch.sh" > "$CHECK_SH" 2>/dev/null || CHECK_SH=""
+if ! git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/check-live-branch.sh" > "$CHECK_SH" 2> /dev/null; then
+  # Only a live gate.sh that does not run the check may go without it: the judged commit's own copy never stands in.
+  ! grep -q check-live-branch.sh "$GATE_SH" || { echo "cannot read check-live-branch.sh of $LIVE_BRANCH"; exit 2; }
+  CHECK_SH=""
+fi
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
