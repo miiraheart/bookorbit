@@ -64,7 +64,12 @@ describe('AuthorWorksService', () => {
     ]);
     expect(result.works[0]!.requests).toEqual({ ebook: { id: 3, status: 'approved', selfServe: true } });
     expect(repo.booksByAuthors).toHaveBeenCalledWith([1385, 1450], [1, 2]);
-    expect(hardcover.authors).toHaveBeenCalledWith({ name: { _in: ['China Miéville', 'Mieville, China', 'China Mieville'] } }, ['en'], 'key');
+    expect(hardcover.authors).toHaveBeenCalledWith(
+      { name: { _in: ['China Miéville', 'Mieville, China', 'China Mieville'] } },
+      ['en'],
+      'key',
+      undefined,
+    );
     expect(requests.checkAvailability.mock.calls[0]![0]).toContainEqual({
       title: 'Embassytown',
       author: 'Mieville, China',
@@ -95,9 +100,24 @@ describe('AuthorWorksService', () => {
 
     await service.forAuthor(user, 1385);
 
-    expect(hardcover.ownedBooks).toHaveBeenCalledWith(['9780345454898'], [], 'key');
+    expect(hardcover.ownedBooks).toHaveBeenCalledWith(['9780345454898'], [], 'key', undefined);
     expect(hardcover.authors).toHaveBeenCalledTimes(1);
-    expect(hardcover.authors).toHaveBeenCalledWith({ id: { _eq: 84797 } }, ['en'], 'key');
+    expect(hardcover.authors).toHaveBeenCalledWith({ id: { _eq: 84797 } }, ['en'], 'key', undefined);
+  });
+
+  it('stops asking Hardcover when the page is closed, and keeps nothing from the cut-off lookup', async () => {
+    const { service, hardcover } = setup();
+    const closed = new AbortController();
+    hardcover.authors.mockImplementationOnce(() => {
+      closed.abort();
+      return Promise.reject(closed.signal.reason as Error);
+    });
+
+    await expect(service.forAuthor(user, 1385, closed.signal)).rejects.toThrow();
+    expect(hardcover.authors).toHaveBeenCalledWith(expect.anything(), ['en'], 'key', closed.signal);
+
+    expect(await service.forAuthor(user, 1385)).toMatchObject({ hardcoverAuthorId: 84797, reason: null });
+    expect(hardcover.authors).toHaveBeenCalledTimes(2);
   });
 
   it('answers an empty list with a reason, never an error, and does not keep a failed answer', async () => {
