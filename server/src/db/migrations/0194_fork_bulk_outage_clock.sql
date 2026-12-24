@@ -1,0 +1,1 @@
+ALTER TABLE "book_request_bulk_batches" ADD COLUMN "outage_since" timestamp with time zone;
