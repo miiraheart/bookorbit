@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Loader2, PlugZap } from '@lucide/vue'
@@ -40,8 +40,15 @@ function handleRemove() {
 
 function handleSave() {
   emit('proxy', draft.value.trim())
-  draft.value = ''
 }
+
+// The typed address stays until the source shows it saved, so a refused save loses nothing.
+watch(
+  () => props.source.proxy,
+  (proxy) => {
+    if (proxy) draft.value = ''
+  },
+)
 
 async function handleTest() {
   testing.value = true
@@ -97,6 +104,7 @@ async function handleTest() {
         v-if="resultText"
         class="text-xs"
         :class="result?.challenge || result?.status === null || (result?.status ?? 0) >= 400 ? 'text-destructive' : 'text-muted-foreground'"
+        role="status"
         data-testid="discover-source-test-result"
         >{{ resultText }}</span
       >

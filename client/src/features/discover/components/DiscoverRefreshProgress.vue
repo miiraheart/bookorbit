@@ -34,5 +34,5 @@ const line = computed(() => {
 </script>
 
 <template>
-  <p v-if="line" class="text-xs text-muted-foreground" data-testid="discover-refresh-progress">{{ line }}</p>
+  <p v-if="line" class="text-xs text-muted-foreground" role="status" data-testid="discover-refresh-progress">{{ line }}</p>
 </template>

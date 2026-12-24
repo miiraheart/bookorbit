@@ -198,6 +198,22 @@ describe('BnF Nouveautes Editeurs', () => {
     expect(soon.entries[0].book).toMatchObject({ releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' });
   });
 
+  it("keeps a publisher's earlier announcements when its page fails, and still saves every other one", async () => {
+    const last = { id: '' };
+    const { fetcher, cache, sources } = setup((path) => {
+      const id = new URLSearchParams(path.split('?')[1]).get('refineValue');
+      if (id) last.id = id;
+      if (last.id === '7858' && !path.includes('PARUTION') && !path.includes('SORT_SUBMIT')) return null;
+      return site(path, last);
+    });
+    sources.set(bnfCacheKey({ id: '7858' }), { fetchedAt: '', books: [{ title: 'Kept' }] });
+    await refreshBnfPublishers(fetcher, cache, NOW);
+    const perRun = BNF_LIMITS.publishersPerRun;
+    expect([...sources.keys()]).toEqual(expect.arrayContaining(BNF_PUBLISHERS.slice(0, perRun).map(bnfCacheKey)));
+    expect(sources.get(bnfCacheKey({ id: '7858' }))).toMatchObject({ fetchedAt: NOW.toISOString(), books: [{ title: 'Kept' }] });
+    expect((sources.get(bnfCacheKey({ id: '33748' })) as { books: unknown[] }).books.length).toBeGreaterThan(0);
+  });
+
   it('reads what came out under the "Paru" filter latest first, and what comes next under "A paraitre" soonest first', () => {
     const out = parseBnfResults(page('bnf-harlequin-paru.html'))!;
     expect(out.total).toBe(213);

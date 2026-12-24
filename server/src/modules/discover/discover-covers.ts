@@ -5,7 +5,13 @@ import { safeCover } from './parsers/goodreads-page-utils';
 export const DISCOVER_COVER_ROUTE = '/api/v1/discover/cover';
 
 /** Covers are kept at card size: wide enough for a sharp hero on a phone, small enough to load at once. */
-export const DISCOVER_COVERS = { width: 480, quality: 80, failureTtlMs: 6 * 60 * 60 * 1000, pruneGraceMs: 24 * 60 * 60 * 1000 } as const;
+export const DISCOVER_COVERS = {
+  width: 480,
+  quality: 80,
+  failureTtlMs: 6 * 60 * 60 * 1000,
+  pruneGraceMs: 24 * 60 * 60 * 1000,
+  maxFailuresKept: 5_000,
+} as const;
 
 export const coverFileName = (url: string) => `${createHash('sha1').update(url).digest('hex')}.webp`;
 

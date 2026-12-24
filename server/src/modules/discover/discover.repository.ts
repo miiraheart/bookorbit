@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gte, inArray, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, notExists, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DISCOVER_GENRE_TABS, type DiscoverAwardRole, type DiscoverGenreTab, type DiscoverLanguage, type DiscoverShelf } from '@bookorbit/types';
 
@@ -282,6 +282,16 @@ export class DiscoverRepository {
       )
       .returning({ id: discoverItems.id });
     return rows.length;
+  }
+
+  /** Whether a stored book shows this cover, its own or its French edition's. */
+  async knowsCover(url: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: discoverItems.id })
+      .from(discoverItems)
+      .where(or(eq(discoverItems.coverUrl, url), eq(discoverItems.frCoverUrl, url)))
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** Every cover a stored book may show, its own and its French edition's. */

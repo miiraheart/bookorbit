@@ -6,6 +6,8 @@ import { ConfigService } from '@nestjs/config';
 import sharp from 'sharp';
 
 import { CoverService } from '../cover/cover.service';
+import { DiscoverListsRepository } from './discover-lists.repository';
+import { DiscoverRepository } from './discover.repository';
 import { coverFileName, DISCOVER_COVERS } from './discover-covers';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { safeCover } from './parsers/goodreads-page-utils';
@@ -26,11 +28,16 @@ export class DiscoverCoverService {
   constructor(
     config: ConfigService,
     private readonly covers: CoverService,
+    private readonly items: DiscoverRepository,
+    private readonly lists: DiscoverListsRepository,
   ) {
     this.dir = join(config.get<string>('storage.appDataPath') ?? '/data', 'discover-covers');
   }
 
-  /** The cached file for a cover URL, fetched now if it is not kept yet; null for a foreign host or a failure. */
+  /**
+   * The cached file for a cover URL, fetched now if it is not kept yet; null for a foreign host, a cover no stored
+   * book or list shows (so a reader cannot make the server fetch and keep any image), or a failure.
+   */
   async file(rawUrl: string): Promise<string | null> {
     const url = safeCover(rawUrl);
     if (!url) return null;
@@ -39,6 +46,7 @@ export class DiscoverCoverService {
     if ((this.failedUntil.get(url) ?? 0) > this.now()) return null;
     const running = this.fetching.get(url);
     if (running) return running;
+    if (!(await this.items.knowsCover(url)) && !(await this.lists.knowsCover(url))) return null;
     const next = this.fetch(url, path).finally(() => this.fetching.delete(url));
     this.fetching.set(url, next);
     return next;
@@ -88,6 +96,16 @@ export class DiscoverCoverService {
     return result;
   }
 
+  /** A failed cover is not asked again for a few hours; the list keeps only live entries, at most a few thousand. */
+  private rememberFailure(url: string): void {
+    const now = this.now();
+    if (this.failedUntil.size >= DISCOVER_COVERS.maxFailuresKept) {
+      for (const [kept, until] of this.failedUntil) if (until <= now) this.failedUntil.delete(kept);
+      while (this.failedUntil.size >= DISCOVER_COVERS.maxFailuresKept) this.failedUntil.delete(this.failedUntil.keys().next().value!);
+    }
+    this.failedUntil.set(url, now + DISCOVER_COVERS.failureTtlMs);
+  }
+
   private async fetch(url: string, path: string): Promise<string | null> {
     try {
       const { buffer } = await this.covers.proxyImage(url);
@@ -101,7 +119,7 @@ export class DiscoverCoverService {
       await rename(partial, path);
       return path;
     } catch (err) {
-      this.failedUntil.set(url, this.now() + DISCOVER_COVERS.failureTtlMs);
+      this.rememberFailure(url);
       this.logger.warn(`[discover.cover] [fail] host=${new URL(url).hostname} - ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }

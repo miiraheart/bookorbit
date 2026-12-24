@@ -153,7 +153,8 @@ export class DiscoverBookService {
       this.items.prepare(user, [item], 'all', french),
       item.authors[0] ? this.users.authorIdByName(item.authors[0]) : Promise.resolve(null),
     ]);
-    const described = candidate ?? (stored ? await this.fallback(goodreadsId, stored) : null);
+    // Kept under its own key: a Goodreads read later must not find the other providers' answer under the Goodreads id.
+    const described = candidate ?? (stored ? await this.fallback(`fb:${goodreadsId}`, stored) : null);
     return {
       item: decorated.toItem(pick(item)),
       candidate: described,

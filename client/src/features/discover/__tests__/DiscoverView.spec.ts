@@ -667,6 +667,23 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-shelf-notice"]').text()).toContain('Filling now')
   })
 
+  it('never keeps an answer that comes back after she signed out', async () => {
+    const { user } = useAuth()
+    user.value = { id: 7 } as never
+    let answer!: (page: unknown) => void
+    mocks.fetchTab.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    try {
+      await render()
+      discoverPageCache.clear()
+      user.value = null
+      answer(tabPage())
+      await flushPromises()
+      expect(localStorage.getItem('bookorbit.discover.pages.v2')).toBeNull()
+    } finally {
+      user.value = null
+    }
+  })
+
   it("paints her last answer for a tab at once from this browser's cache, then the fresh one, and never another user's", async () => {
     const { user } = useAuth()
     user.value = { id: 7 } as never

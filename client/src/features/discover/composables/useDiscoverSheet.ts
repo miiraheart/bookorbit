@@ -13,6 +13,11 @@ export function seenItem(key: string | null): DiscoverItem | null {
   return key ? (seen.get(key) ?? null) : null
 }
 
+/** Forgets the books seen, at sign-out, so the next user's sheet never starts from them. */
+export function forgetSeenItems(): void {
+  seen.clear()
+}
+
 /** The request search, filled with a book's title and first author. */
 export function searchFor(item: Pick<DiscoverItem, 'title' | 'authors'>) {
   return { name: 'book-requests', query: { tab: 'search', findTitle: item.title, findAuthor: item.authors[0] ?? '' } }
@@ -53,6 +58,8 @@ export function useDiscoverSheet() {
 
   /** Back when this page opened the sheet, so history stays clean; otherwise the address simply drops the book. */
   function close(): void {
+    const open = openBookId.value
+    if (open) seen.delete(open)
     if (pushed && window.history.state?.back) {
       pushed = false
       router.back()

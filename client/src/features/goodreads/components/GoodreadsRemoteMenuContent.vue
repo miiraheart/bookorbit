@@ -46,6 +46,10 @@ function handleView(kind: BookRequestMediaKind) {
   if (state) void router.push({ name: 'book-request-detail', params: { id: state.id } })
 }
 
+function handleRequest(kind: BookRequestMediaKind) {
+  emit('request', kind)
+}
+
 function handleComplete() {
   emit('complete')
 }
@@ -70,7 +74,7 @@ function handleToggle() {
       :key="`request-${kind}`"
       :disabled="busy"
       :data-testid="`goodreads-menu-request-${kind}`"
-      @click="emit('request', kind)"
+      @click="handleRequest(kind)"
     >
       <component :is="kind === 'ebook' ? BookPlus : Headphones" class="size-4 mr-2" aria-hidden="true" />
       {{ gt(goodreadsRequestKeys(kind).request) }}

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { DISCOVER_SHELF_KEYS, DISCOVER_SOURCE_KEYS } from '@bookorbit/types';
 
@@ -163,6 +163,9 @@ describe('Discover sources', () => {
     expect(refresh.start).toHaveBeenCalledWith(true, null, 'apple-fr');
     for (const refused of ['bogus', 'hardcover', 'paris', 'google-books'])
       await expect(service.refreshSource(refused)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.refreshSource('noosfere')).rejects.toThrow(
+      new ConflictException('noosfere is paused until 2099-01-01T00:00:00.000Z: bot challenge on www.noosfere.org'),
+    );
     expect(refresh.start).toHaveBeenCalledTimes(1);
   });
 

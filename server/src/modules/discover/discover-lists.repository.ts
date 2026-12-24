@@ -79,6 +79,14 @@ export class DiscoverListsRepository {
       .where(eq(discoverLists.id, id));
   }
 
+  /** Whether a stored list card shows this cover. */
+  async knowsCover(url: string): Promise<boolean> {
+    const rows = await this.db.execute<{ known: boolean }>(
+      sql`select exists (select 1 from ${discoverLists} where ${discoverLists.covers} ? ${url}) as known`,
+    );
+    return rows.rows[0]?.known === true;
+  }
+
   /** Every cover a stored list card shows. */
   async coverUrls(): Promise<string[]> {
     const rows = await this.db.execute<{ url: string }>(

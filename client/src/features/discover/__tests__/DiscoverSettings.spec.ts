@@ -193,7 +193,13 @@ describe('Discover settings', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="discover-source-tools-goodreads-charts"] [data-testid="discover-source-proxy-form"]').exists()).toBe(false)
     const tools = () => wrapper.find('[data-testid="discover-source-tools-livraddict"]')
+    const save = mocks.saveSources.getMockImplementation()!
+    mocks.saveSources.mockRejectedValueOnce(new Error('proxy refused'))
     await tools().find('input').setValue('http://gluetun:8888')
+    await tools().find('form').trigger('submit')
+    await flushPromises()
+    expect((tools().find('input').element as HTMLInputElement).value).toBe('http://gluetun:8888')
+    mocks.saveSources.mockImplementation(save)
     await tools().find('form').trigger('submit')
     await flushPromises()
     expect(mocks.saveSources).toHaveBeenLastCalledWith(expect.objectContaining({ proxies: { livraddict: 'http://gluetun:8888' } }))
