@@ -14,7 +14,7 @@ import {
   bnfSortPath,
   type BnfPublisher,
 } from './discover-bnf.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import { isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import type { SourceCache } from './discover-noosfere-feeds';
 import { keptReleases, releaseFeed, releaseTime, splitReleases, stalestKeys, type CachedReleases } from './discover-releases';
@@ -86,18 +86,35 @@ export async function refreshBnfPublishers(fetcher: DiscoverFetcher, cache: Sour
   const session = await openBnfSession(fetcher);
   await setFilter(fetcher, bnfFilterPath(session, 'PARUTION', BNF_PARUTION.out));
   const read = new Map<BnfPublisher, BnfRelease[]>();
-  for (const publisher of due) read.set(publisher, await readBnfPublisher(fetcher, session, publisher, now.getTime()));
+  const failed = new Set<BnfPublisher>();
+  // One publisher whose page fails keeps what it gave before and waits its turn again, so it never holds the others back.
+  const attempt = async (publisher: BnfPublisher, work: () => Promise<BnfRelease[]>): Promise<BnfRelease[]> => {
+    try {
+      return await work();
+    } catch (err) {
+      if (isStop(err)) throw err;
+      failed.add(publisher);
+      return [];
+    }
+  };
+  for (const publisher of due) read.set(publisher, await attempt(publisher, () => readBnfPublisher(fetcher, session, publisher, now.getTime())));
   await setFilter(fetcher, bnfFilterPath(session, 'PARUTION', BNF_PARUTION.coming));
   await setFilter(fetcher, bnfSortPath(session, 0));
-  for (const publisher of due) read.get(publisher)!.push(...(await readBnfComing(fetcher, session, publisher)));
+  for (const publisher of due) {
+    if (failed.has(publisher)) continue;
+    read.get(publisher)!.push(...(await attempt(publisher, () => readBnfComing(fetcher, session, publisher))));
+  }
+  const before = await cache.sources([...failed].map(bnfCacheKey));
   for (const [publisher, books] of read) {
     const kept: CachedReleases = {
       fetchedAt: now.toISOString(),
-      books: books.flatMap((book) => {
-        const tab = bnfTab(publisher, book);
-        const { isbn13, title, author, publisher: name, coverUrl, publishedDate } = book;
-        return tab ? [{ isbn13, title, author, publisher: name, coverUrl, publishedDate, tab }] : [];
-      }),
+      books: failed.has(publisher)
+        ? ((before.get(bnfCacheKey(publisher)) as Partial<CachedReleases> | undefined)?.books ?? [])
+        : books.flatMap((book) => {
+            const tab = bnfTab(publisher, book);
+            const { isbn13, title, author, publisher: name, coverUrl, publishedDate } = book;
+            return tab ? [{ isbn13, title, author, publisher: name, coverUrl, publishedDate, tab }] : [];
+          }),
     };
     await cache.saveSource(bnfCacheKey(publisher), kept, now);
   }
