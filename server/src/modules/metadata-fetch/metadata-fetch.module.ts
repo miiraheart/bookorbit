@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { HardcoverPaceModule } from '../../common/provider-pace/hardcover-pace.module';
 import { MetadataCacheModule } from '../metadata-cache/metadata-cache.module';
 import { MetadataHttpProviderModule } from '../metadata-http-provider/metadata-http-provider.module';
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
@@ -46,7 +47,7 @@ const PROVIDER_CLASSES = [
 ];
 
 @Module({
-  imports: [MetadataPreferencesModule, MetadataCacheModule, MetadataHttpProviderModule],
+  imports: [MetadataPreferencesModule, MetadataCacheModule, MetadataHttpProviderModule, HardcoverPaceModule],
   providers: [
     ...PROVIDER_CLASSES,
     {

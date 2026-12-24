@@ -271,6 +271,7 @@ describe('AudiobookService', () => {
       5,
       saved.percentage,
       new Date('2026-02-01T00:00:00.000Z'),
+      { writtenBy: null, seenAt: null },
     );
   });
 
@@ -310,6 +311,7 @@ describe('AudiobookService', () => {
       5,
       saved.percentage,
       new Date('2026-02-01T00:00:00.000Z'),
+      { writtenBy: null, seenAt: null },
     );
   });
 
@@ -466,7 +468,75 @@ describe('AudiobookService', () => {
     expect(result).toMatchObject({ revision: 4, positionMs: 2_000 });
     expect(repo.createPlaybackState).not.toHaveBeenCalled();
     expect(repo.updatePlaybackState).not.toHaveBeenCalled();
-    expect(bookService.syncEbookProgressForAudiobookPlayback).toHaveBeenCalledWith(makeUser(), 30, 11, 2, 6.63, capturedAt);
+    expect(bookService.syncEbookProgressForAudiobookPlayback).toHaveBeenCalledWith(makeUser(), 30, 11, 2, 6.63, capturedAt, {
+      writtenBy: null,
+      seenAt: null,
+    });
+  });
+
+  describe('a device that never saw the newer position', () => {
+    const iphone = (): RequestUser => ({ ...makeUser(), sessionId: 12, credential: { kind: 'session', sessionId: 12 } });
+
+    async function longBook(writtenBy: string) {
+      const fixture = makeFixture();
+      const files = await fixture.repo.findAudioFiles();
+      fixture.repo.findAudioFiles.mockResolvedValue(files.map((file) => ({ ...file, durationSeconds: 51_114.5 })));
+      const manifest = await fixture.service.getManifest(30, makeUser());
+      fixture.repo.findPlaybackState.mockResolvedValue({
+        ...playbackRow({ percentage: 63.46, manifestRevision: manifest.revision }),
+        currentFileId: 12,
+        positionSeconds: 13_760,
+        revision: 1334,
+        updatedAt: new Date('2026-12-20T21:47:00.000Z'),
+        writtenBy,
+      });
+      fixture.repo.updatePlaybackState.mockResolvedValue({ capturedAt: new Date('2026-12-23T16:14:27.000Z'), revision: 1335 });
+      const write = (extra: Record<string, unknown> = {}) => ({
+        assetId: manifest.assets[0]!.assetId,
+        positionMs: 30_411_500,
+        capturedAt: '2026-12-23T16:14:27.000Z',
+        operationId: 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',
+        baseRevision: 1334,
+        manifestRevision: manifest.revision,
+        ...extra,
+      });
+      return { ...fixture, manifest, write };
+    }
+
+    it('refuses 29.75% over 63% with the 409 a player gets when another device moved the book, and copies nothing', async () => {
+      const { service, repo, bookService, write } = await longBook('session:11');
+
+      const refused = service.putPlaybackState(30, write(), iphone());
+      await expect(refused).rejects.toThrow(ConflictException);
+      await expect(refused).rejects.toMatchObject({
+        response: { errorCode: 'PROGRESS_SUPERSEDED', errorMeta: { percentage: 63.46, positionMs: 13_760_000, revision: 1334 } },
+      });
+      expect(repo.updatePlaybackState).not.toHaveBeenCalled();
+      expect(bookService.syncEbookProgressForAudiobookPlayback).not.toHaveBeenCalled();
+    });
+
+    it('lets the device that saved 63% seek back, naming itself on the row and on the copies', async () => {
+      const { service, repo, bookService, write } = await longBook('session:12');
+
+      await service.putPlaybackState(30, write(), iphone());
+
+      expect(repo.updatePlaybackState).toHaveBeenCalledWith(7, 30, 1334, expect.objectContaining({ writtenBy: 'session:12' }));
+      expect(bookService.syncEbookProgressForAudiobookPlayback).toHaveBeenCalledWith(
+        expect.anything(),
+        30,
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Number),
+        expect.any(Date),
+        { writtenBy: 'session:12', seenAt: null },
+      );
+    });
+
+    it('lets a player that says it saw revision 1334 go back', async () => {
+      const { service, repo, write } = await longBook('session:11');
+      await service.putPlaybackState(30, write({ seenRevision: 1334 }), iphone());
+      expect(repo.updatePlaybackState).toHaveBeenCalled();
+    });
   });
 
   it('rejects stale manifests, unknown assets, and revision conflicts', async () => {
