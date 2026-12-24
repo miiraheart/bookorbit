@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as fetchWithThrottleModule from '../../fetch-with-throttle';
 import { HardcoverClient } from './hardcover.client';
+import { testHardcoverPace } from '../../../../common/test-utils/test-hardcover-pace';
 
 vi.mock('../../fetch-with-throttle', () => ({
   fetchWithThrottle: vi.fn(),
@@ -12,7 +13,7 @@ describe('HardcoverClient', () => {
   const apiKey = 'test-api-key';
 
   beforeEach(() => {
-    client = new HardcoverClient();
+    client = new HardcoverClient(testHardcoverPace());
     vi.clearAllMocks();
   });
 
@@ -20,6 +21,7 @@ describe('HardcoverClient', () => {
     const mockFetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
     mockFetch.mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: () => Promise.resolve({ data: { books: [] } }),
     } as Response);
 
@@ -39,6 +41,7 @@ describe('HardcoverClient', () => {
     const mockFetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
     mockFetch.mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: () => Promise.resolve({ data: { books: [] } }),
     } as Response);
 
@@ -58,6 +61,7 @@ describe('HardcoverClient', () => {
     const mockFetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
     mockFetch.mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: () => Promise.resolve({ data: { books: [] } }),
     } as Response);
 
@@ -139,6 +143,7 @@ describe('HardcoverClient', () => {
     const mockFetch = vi.mocked(fetchWithThrottleModule.fetchWithThrottle);
     mockFetch.mockResolvedValue({
       ok: true,
+      headers: new Headers(),
       json: () => Promise.resolve({ data: { search: { results: { hits: [{ document: { id: 1, title: 'Mort' } }] } } } }),
     } as Response);
 
