@@ -6,7 +6,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
 import { fetchDiscoverRefreshStatus, startDiscoverRefresh } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { shelfFilling, stoppedEarly } from '../lib/discoverFill'
+import { newerFill, shelfFilling, stoppedEarly } from '../lib/discoverFill'
 
 const POLL_MS = 10_000
 
@@ -24,8 +24,8 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
   let stopped = false
 
   const allowed = computed(() => hasPermission(Permission.ManageMetadataConfig))
-  /** The admin's own read of the row once it polled, otherwise the copy that came with the page. */
-  const fill = computed<DiscoverFillProgress | null>(() => status.value ?? overview()?.fill ?? null)
+  /** The admin's own read of the row once it polled, unless the page has since loaded a newer pass. */
+  const fill = computed<DiscoverFillProgress | null>(() => newerFill(status.value, overview()?.fill ?? null))
   const running = computed(() => starting.value || (fill.value?.running ?? false))
   const failedFeeds = computed(() => (overview()?.feeds ?? []).filter((feed) => feed.lastError !== null).length)
   const stoppedPass = computed(() => (stoppedEarly(fill.value) ? fill.value : null))

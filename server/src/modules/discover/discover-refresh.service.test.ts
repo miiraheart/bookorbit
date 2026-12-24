@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { CronTime } from 'cron';
 
@@ -240,7 +241,9 @@ describe('DiscoverRefreshService', () => {
       },
       failure: null,
     });
-    expect(status.doneSources[0]).toBe('goodreads-charts');
+    // Goodreads charts is read twice (charts, then the dated pages after the genres), so it is done only after both.
+    expect(status.doneSources).toContain('goodreads-charts');
+    expect(status.doneSources.indexOf('apple-fr')).toBeLessThan(status.doneSources.indexOf('goodreads-charts'));
   });
 
   it('ends a pass a bot challenge stopped as failed, with the code the Jobs page words', async () => {
@@ -401,12 +404,26 @@ describe('DiscoverRefreshService', () => {
 
   it('runs once at a time', async () => {
     const { service, paths } = setup({ feeds: quietNight });
-    const first = service.start(false);
-    const second = service.start(true);
-    expect(first.running).toBe(true);
-    expect(second.running).toBe(true);
+    expect(await service.launch('nightly', null)).toBe(true);
+    expect(await service.launch('full', null)).toBe(false);
     await vi.waitFor(() => expect(service.status().running).toBe(false));
     expect(paths).toHaveLength(nightlyPaths.length);
+  });
+
+  it('answers the admin with the idle state before any pass, never with nothing', async () => {
+    const { service } = setup({ feeds: quietNight });
+    vi.spyOn(service, 'latest').mockResolvedValue(null);
+    expect(await service.adminStatus()).toMatchObject({ runId: null, running: false, startedAt: null });
+  });
+
+  it('"Refresh now" answers with the pass already running, and refuses when no pass started', async () => {
+    const { service } = setup({ feeds: quietNight });
+    vi.spyOn(service, 'launch').mockResolvedValue(false);
+    const latest = vi.spyOn(service, 'latest');
+    latest.mockResolvedValue({ ...service.status(), runId: 9, running: true });
+    expect(await service.startAndRead(1)).toMatchObject({ runId: 9, running: true });
+    latest.mockResolvedValue({ ...service.status(), runId: 8, running: false });
+    await expect(service.startAndRead(1)).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('reads the Paris list weekly in the pass, and nooSFere and Livraddict never in a pass', async () => {

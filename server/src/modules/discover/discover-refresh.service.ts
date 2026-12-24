@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { DiscoverRefreshStatus } from '@bookorbit/types';
 
 import { CronTime } from 'cron';
@@ -109,16 +109,21 @@ export class DiscoverRefreshService {
     return await this.tracker.latest();
   }
 
-  /** Starts a run in the background and answers at once; a run already going is left alone. */
-  start(full: boolean, requestedBy: number | null = null): DiscoverRefreshStatus {
-    void this.launch(full ? 'full' : 'nightly', requestedBy);
-    return this.status();
+  /** The admin button's read: the newest pass, or the idle state before the first one, so the answer is never empty. */
+  async adminStatus(): Promise<DiscoverRefreshStatus> {
+    return (await this.latest()) ?? this.status();
   }
 
-  /** "Refresh now": starts a full pass (or finds the one running) and answers from its run row once it has one. */
-  async startAndRead(requestedBy: number): Promise<DiscoverRefreshStatus | null> {
-    await this.launch('full', requestedBy);
-    return await this.latest();
+  /**
+   * "Refresh now": starts a full pass and answers from its run row once it has one. With a pass already running it
+   * answers with that one; when no pass started at all (the run could not be written) it says so instead of
+   * answering with the last pass as if it had just begun.
+   */
+  async startAndRead(requestedBy: number): Promise<DiscoverRefreshStatus> {
+    const started = await this.launch('full', requestedBy);
+    const latest = await this.latest();
+    if (latest && (started || latest.running)) return latest;
+    throw new ServiceUnavailableException('The Discover refresh could not start');
   }
 
   /**
@@ -221,19 +226,26 @@ export class DiscoverRefreshService {
         await this.feed(fetcher, chartFeedKey(chart.country, chart.period), () => fetchChartFeed(fetcher, chart.country, chart.period), snapshotDate);
       }
       await french.apple(snapshotDate);
+      await this.tracker.finish('apple-fr');
       const googleKey = await this.sources.googleBooksKey();
       if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
+      await this.tracker.finish('google-books');
       for (const genre of TRENDING_GENRES)
         await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
       for (const period of ['month', 'year'] as const)
         await this.feed(fetcher, datedFeedKey(period), () => fetchDatedFeed(fetcher, period, new Date(startedAt)));
+      await this.tracker.finish('goodreads-charts');
       const fromYear = new Date(deps.now()).getFullYear() - DISCOVER_OPTIONS.awardYearsKept + 1;
       if (plan.periodic) {
         await this.periodic(fetcher);
         await french.wikiPrizes(fromYear);
+        await this.tracker.finish('wikipedia-prizes');
       }
+      await this.tracker.finish('goodreads-genres');
       await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+      await this.tracker.finish('paris');
       await this.topLists(fetcher);
+      await this.tracker.finish('goodreads-lists');
       if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
         await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
           repo: this.repo,
@@ -247,7 +259,10 @@ export class DiscoverRefreshService {
       this.halt(err);
       stopped = true;
     }
-    if (!stopped) work.checks = await this.checkBooks();
+    if (!stopped) {
+      await this.tracker.finishFeeds();
+      work.checks = await this.checkBooks();
+    }
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
     work.orphans = await this.repo.deleteOrphanItems();
   }
@@ -261,6 +276,7 @@ export class DiscoverRefreshService {
     if (this.rules.enabled(NOOSFERE_FEED_KEY)) await french.noosfere(new Date(now));
     if (this.rules.enabled(livraddictFeedKey('fantasy')))
       await french.livraddict(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), now);
+    await this.tracker.finishFeeds();
   }
 
   private frenchPass(fetcher: DiscoverFetcher, lookups?: number): DiscoverFrenchPass {

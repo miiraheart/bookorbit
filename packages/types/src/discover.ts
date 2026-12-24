@@ -330,7 +330,7 @@ export interface DiscoverFillProgress {
   feedsFailed: number;
   /** The feeds the pass expects to read; raised as late feeds become known, never below those read. */
   feedsPlanned: number;
-  /** The source being read now, and the ones this pass has finished, in order. */
+  /** The source being read now (for a pass that stopped, the one it stopped on), and the ones this pass has finished, in order. */
   currentSource: DiscoverSourceKey | null;
   doneSources: DiscoverSourceKey[];
   /** Why it ended early: `challenge`, `throttled`, `paused`, `cap`, `crashed` or `interrupted`; null for a completed pass. */

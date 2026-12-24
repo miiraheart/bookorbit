@@ -103,7 +103,7 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
       feedsOk: run.feedsOk,
       feedsFailed: run.feedsFailed,
       feedsPlanned: Math.max(run.feedsPlanned, run.feedsOk + run.feedsFailed),
-      currentSource: ended ? null : run.currentSource,
+      currentSource: run.currentSource,
       doneSources: run.doneSources,
       errorCode: run.errorCode,
       requests: run.requests,

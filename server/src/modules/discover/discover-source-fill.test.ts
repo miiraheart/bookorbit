@@ -41,6 +41,18 @@ describe('sourceFill', () => {
     expect(sourceFill('goodreads-charts', true, pass(), [{ lastAttemptAt: before, lastError: 'HTTP 503' }])).toEqual({ state: 'done', error: null });
   });
 
+  it('shows the source a pass stopped on as failed with the stop, not as not reached', () => {
+    const stopped = pass({
+      running: false,
+      currentSource: 'goodreads-prizes',
+      errorCode: 'challenge',
+      stopReason: 'Goodreads asked for a check',
+      finishedAt: STARTED,
+    });
+    expect(sourceFill('goodreads-prizes', true, stopped, [])).toEqual({ state: 'failed', error: 'Goodreads asked for a check' });
+    expect(sourceFill('goodreads-lists', true, stopped, [])).toEqual({ state: 'not-reached', error: null });
+  });
+
   it('shows a source a stop cut off as not reached, and nothing for sources the pass does not read', () => {
     const stopped = pass({ running: false, currentSource: null, errorCode: 'challenge', finishedAt: STARTED });
     expect(sourceFill('goodreads-lists', true, stopped, [])).toEqual({ state: 'not-reached', error: null });

@@ -1,4 +1,10 @@
-import { DISCOVER_SHELF_SOURCES, DISCOVER_SLOW_SOURCE_KEYS, type DiscoverFillProgress, type DiscoverShelfKey, type DiscoverSourceKey } from '@bookorbit/types'
+import {
+  DISCOVER_SHELF_SOURCES,
+  DISCOVER_SLOW_SOURCE_KEYS,
+  type DiscoverFillProgress,
+  type DiscoverShelfKey,
+  type DiscoverSourceKey,
+} from '@bookorbit/types'
 
 /** Whether a pass of this kind reads the source: the slow pass reads only the slow sites, the others everything else. */
 function readsSource(fill: DiscoverFillProgress, source: DiscoverSourceKey): boolean {
@@ -21,4 +27,10 @@ export function fillCounts(fill: DiscoverFillProgress): { done: number; total: n
 /** A pass that ended with an error code was cut short; a completed one carries none. */
 export function stoppedEarly(fill: DiscoverFillProgress | null | undefined): boolean {
   return !!fill && !fill.running && fill.errorCode !== null
+}
+
+/** The later of two reads of the pass: a newer run wins, and for the same run the first (the admin's own poll). */
+export function newerFill(polled: DiscoverFillProgress | null, loaded: DiscoverFillProgress | null): DiscoverFillProgress | null {
+  if (!polled || !loaded) return polled ?? loaded
+  return (loaded.runId ?? -1) > (polled.runId ?? -1) ? loaded : polled
 }

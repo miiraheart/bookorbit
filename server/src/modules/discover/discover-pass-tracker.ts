@@ -51,6 +51,8 @@ export class DiscoverPassTracker {
   private state: DiscoverRefreshStatus = { ...IDLE };
   private record: DiscoverPassRecord | null = null;
   private failure: DiscoverRunFailure = null;
+  /** Sources the pass has read from so far; the pass names when each is finished, since it comes back to some. */
+  private started: DiscoverSourceKey[] = [];
 
   constructor(private readonly runs: DiscoverRefreshRunsService) {}
 
@@ -82,6 +84,7 @@ export class DiscoverPassTracker {
     if (this.state.running) return false;
     this.state = { ...IDLE, running: true, startedAt: new Date(now).toISOString(), doneSources: [] };
     this.failure = null;
+    this.started = [];
     return true;
   }
 
@@ -96,12 +99,30 @@ export class DiscoverPassTracker {
     this.state.feedsPlanned = Math.max(this.state.feedsPlanned, feeds, this.state.feedsOk + this.state.feedsFailed);
   }
 
-  /** The pass moves to a feed of `source`: the one before is done, and the page hears of it at once. */
+  /**
+   * The pass moves to a feed of `source`, and the page hears of it at once. Leaving a source does not finish it: the
+   * nightly pass reads Goodreads charts, genres and lists in more than one stretch.
+   */
   async enter(source: DiscoverSourceKey | null, requests: number): Promise<void> {
     if (!source || source === this.state.currentSource) return;
-    this.finishSource();
+    if (!this.started.includes(source)) this.started = [...this.started, source];
     this.state.currentSource = source;
     this.state.requests = requests;
+    await this.write(true);
+  }
+
+  /** The pass has read the last feed of `source` it will read tonight. A source it never reached stays as it is. */
+  async finish(source: DiscoverSourceKey): Promise<void> {
+    if (!this.started.includes(source)) return;
+    this.markDone(source);
+    if (this.state.currentSource === source) this.state.currentSource = null;
+    await this.write(true);
+  }
+
+  /** The feeds are over: every source read is done and none is being read while the book checks run. */
+  async finishFeeds(): Promise<void> {
+    for (const source of this.started) this.markDone(source);
+    this.state.currentSource = null;
     await this.write(true);
   }
 
@@ -131,10 +152,8 @@ export class DiscoverPassTracker {
     });
   }
 
-  private finishSource(): void {
-    const done = this.state.currentSource;
-    if (done && !this.state.doneSources.includes(done)) this.state.doneSources = [...this.state.doneSources, done];
-    this.state.currentSource = null;
+  private markDone(source: DiscoverSourceKey): void {
+    if (!this.state.doneSources.includes(source)) this.state.doneSources = [...this.state.doneSources, source];
   }
 
   /** A site stopped the pass: the run ends failed with the stop's code. */
@@ -152,15 +171,16 @@ export class DiscoverPassTracker {
 
   /**
    * Ends the run, then frees the slot, so no other pass starts before this one's end is written; returns this
-   * pass's own ending. A failed write of the end is logged, never thrown into the pass.
+   * pass's own ending. A stopped or crashed pass keeps the source it was reading as where it stopped. A failed write
+   * of the end is logged, never thrown into the pass.
    */
   async close(now: number, requests: number, kind: DiscoverRefreshRunKind, startedAt: number): Promise<DiscoverRefreshStatus> {
     this.state.requests = requests;
     if (!this.failure) {
-      this.finishSource();
+      for (const source of this.started) this.markDone(source);
+      this.state.currentSource = null;
       this.state.feedsPlanned = this.state.feedsOk + this.state.feedsFailed;
     }
-    this.state.currentSource = null;
     const ended: DiscoverRefreshStatus = {
       ...this.state,
       doneSources: [...this.state.doneSources],

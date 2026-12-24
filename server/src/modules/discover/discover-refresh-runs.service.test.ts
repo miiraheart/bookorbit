@@ -97,12 +97,13 @@ describe('DiscoverRefreshRunsService', () => {
     expect(repo.progress).toHaveBeenCalledWith(9, expect.objectContaining({ currentSource: 'apple-fr' }));
   });
 
-  it('reads the newest pass from its row, never above its plan and with no source once it ended', async () => {
+  it('reads the newest pass from its row, never above its plan, and keeps the source a stopped pass stopped on', async () => {
     const { service, repo } = makeService();
     expect(await service.latestStatus()).toBeNull();
     const started = new Date(NOW);
     repo.latest.mockResolvedValue({
       id: 12,
+      kind: 'full',
       status: 'failed',
       startedAt: started,
       finishedAt: new Date(NOW + 60_000),
@@ -117,13 +118,14 @@ describe('DiscoverRefreshRunsService', () => {
     });
     expect(await service.latestStatus()).toEqual({
       runId: 12,
+      kind: 'full',
       running: false,
       startedAt: started.toISOString(),
       finishedAt: new Date(NOW + 60_000).toISOString(),
       feedsOk: 14,
       feedsFailed: 2,
       feedsPlanned: 16,
-      currentSource: null,
+      currentSource: 'goodreads-lists',
       doneSources: ['goodreads-charts'],
       errorCode: 'challenge',
       requests: 30,

@@ -19,7 +19,8 @@ export function sourceFill(
 ): DiscoverSourceFill | null {
   if (!pass?.startedAt || !enabled) return null;
   if ((pass.kind === 'slow') !== SLOW_SOURCE_KEYS.has(key)) return null;
-  if (pass.currentSource === key) return { state: 'reading', error: null };
+  if (pass.currentSource === key)
+    return pass.running ? { state: 'reading', error: null } : { state: 'failed', error: pass.stopReason ?? pass.errorCode };
   if (pass.doneSources.includes(key)) {
     const since = Date.parse(pass.startedAt);
     const failed = feeds.find((feed) => feed.lastError && feed.lastAttemptAt && feed.lastAttemptAt.getTime() >= since);
