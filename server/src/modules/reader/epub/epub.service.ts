@@ -1,11 +1,25 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { Stats } from 'fs';
 import { stat } from 'fs/promises';
 import type { Readable } from 'stream';
 import * as unzipper from 'unzipper';
 import { XMLParser } from 'fast-xml-parser';
 
-import { BOOK_FILE_MISSING_ERROR_CODE } from '@bookorbit/types';
+import {
+  BOOK_FILE_DAMAGED_ERROR_CODE,
+  BOOK_FILE_MISSING_ERROR_CODE,
+  BOOK_FILE_WRONG_FORMAT_ERROR_CODE,
+  CONTENT_PROBLEM_REAL_FORMAT,
+  type BookFileContentProblem,
+} from '@bookorbit/types';
 import type { EpubBookInfo, EpubManifestItem, EpubMediaOverlayPlaylist, EpubSpineItem, EpubTocItem } from '@bookorbit/types';
 import { BookReadService } from '../../book/book-read.service';
 import { BookService } from '../../book/book.service';
@@ -338,6 +352,26 @@ export function chapterTitleForHref(info: Pick<EpubBookInfo, 'spine' | 'toc'>, c
   return (best as { label: string } | null)?.label ?? null;
 }
 
+/**
+ * Refuses a file named as an EPUB that is not one, with a code the reader acts on: a PDF or a Kindle
+ * book reopens in the reader it really needs, a cut-off file says it cannot be opened.
+ */
+function contentProblemError(problem: BookFileContentProblem): HttpException {
+  const realFormat = CONTENT_PROBLEM_REAL_FORMAT[problem];
+  if (realFormat) {
+    return new ConflictException({
+      message: `This file is a ${realFormat.toUpperCase()} file named .epub`,
+      errorCode: BOOK_FILE_WRONG_FORMAT_ERROR_CODE,
+      errorMeta: { realFormat },
+    });
+  }
+  return new UnprocessableEntityException({
+    message: 'This EPUB file is damaged and cannot be opened',
+    errorCode: BOOK_FILE_DAMAGED_ERROR_CODE,
+    errorMeta: { problem },
+  });
+}
+
 @Injectable()
 export class EpubService {
   private readonly logger = new Logger(EpubService.name);
@@ -477,6 +511,7 @@ export class EpubService {
       const file = await this.bookReadService.findFileById(fileId);
       if (!file || file.bookId !== bookId) throw new NotFoundException(`File ${fileId} not found for book ${bookId}`);
       if (file.format !== 'epub') throw new NotFoundException(`File ${fileId} is not an EPUB file`);
+      if (file.contentProblem) throw contentProblemError(file.contentProblem);
       return { fileId: file.id, absolutePath: file.absolutePath, readerPath: file.absolutePath, fileHash: file.fileHash, sizeBytes: file.sizeBytes };
     }
 

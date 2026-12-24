@@ -79,3 +79,9 @@ export interface EpubMediaOverlayPlaylist {
  * folder is not mounted. Sent with a 404 so a reader can say so instead of a server error.
  */
 export const BOOK_FILE_MISSING_ERROR_CODE = "BOOK_FILE_MISSING";
+
+/** A file named as an EPUB is really a PDF or a Kindle book; `errorMeta.realFormat` names the reader that opens it. Sent with a 409. */
+export const BOOK_FILE_WRONG_FORMAT_ERROR_CODE = "BOOK_FILE_WRONG_FORMAT";
+
+/** A file named as an EPUB is cut off or is not a book file at all; no reader can open it. Sent with a 422. */
+export const BOOK_FILE_DAMAGED_ERROR_CODE = "BOOK_FILE_DAMAGED";

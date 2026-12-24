@@ -11,6 +11,7 @@ export const BULK_RUN_KINDS = [
   "book-move",
   "book-read-aloud",
   "book-story-guide",
+  "book-file-extension",
 ] as const;
 export type BulkRunKind = (typeof BULK_RUN_KINDS)[number];
 

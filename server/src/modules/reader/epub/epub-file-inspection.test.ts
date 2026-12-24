@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { ZipArchive } from 'archiver';
 
-import { inspectEpubFileFields } from './epub-file-inspection';
+import { inspectEpubFileFields, kindleFormatOf } from './epub-file-inspection';
 
 async function zipBytes(entries: Array<[string, string]>): Promise<Buffer> {
   const archive = new ZipArchive({ zlib: { level: 0 } });
@@ -117,5 +117,42 @@ describe('inspectEpubFileFields', () => {
 
     expect(fields.contentProblem).toBeNull();
     expect(fields.mediaOverlayCheckedAt).toBeNull();
+  });
+});
+
+describe('kindleFormatOf', () => {
+  let directory: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'kindle-format-'));
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  async function kindleFile(version: number | null): Promise<string> {
+    const bytes = Buffer.alloc(400, 0);
+    bytes.write('BOOKMOBI', 60, 'latin1');
+    bytes.writeUInt32BE(100, 78);
+    if (version !== null) {
+      bytes.write('MOBI', 116, 'latin1');
+      bytes.writeUInt32BE(version, 136);
+    }
+    const path = join(directory, `book-${version ?? 'none'}.epub`);
+    await writeFile(path, bytes);
+    return path;
+  }
+
+  it('names a KF8-only book azw3', async () => {
+    expect(await kindleFormatOf(await kindleFile(8))).toBe('azw3');
+  });
+
+  it('names an older or hybrid book mobi', async () => {
+    expect(await kindleFormatOf(await kindleFile(6))).toBe('mobi');
+  });
+
+  it('falls back to mobi when the first record has no MOBI header', async () => {
+    expect(await kindleFormatOf(await kindleFile(null))).toBe('mobi');
   });
 });

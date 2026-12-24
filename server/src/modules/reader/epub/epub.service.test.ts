@@ -2,7 +2,7 @@ vi.mock('fs/promises', () => ({ stat: vi.fn() }));
 vi.mock('unzipper', () => ({ Open: { file: vi.fn() } }));
 vi.mock('./epub-zip-entry-stream', () => ({ openEpubZipEntryRange: vi.fn() }));
 
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { BOOK_FILE_MISSING_ERROR_CODE } from '@bookorbit/types';
 import { Test } from '@nestjs/testing';
 import { stat } from 'fs/promises';
@@ -659,6 +659,25 @@ describe('EpubService', () => {
 
     bookReadService.findPrimaryFilesByBookIds.mockResolvedValueOnce([{ format: 'pdf', absolutePath: '/books/file.pdf' }]);
     await expect(service.getBookInfo(5, undefined, user)).rejects.toThrow(new NotFoundException('No primary EPUB file for book 5'));
+  });
+
+  it('refuses a PDF or a Kindle book named .epub with the reader it needs, and a cut-off one as damaged, before opening it', async () => {
+    bookReadService.findFileById.mockResolvedValueOnce({ bookId: 5, format: 'epub', absolutePath: '/books/flowers.epub', contentProblem: 'pdf' });
+    const wrong = await service.getBookInfo(5, 77, user).catch((error: unknown) => error);
+    expect(wrong).toBeInstanceOf(ConflictException);
+    expect((wrong as ConflictException).getResponse()).toMatchObject({ errorCode: 'BOOK_FILE_WRONG_FORMAT', errorMeta: { realFormat: 'pdf' } });
+
+    bookReadService.findFileById.mockResolvedValueOnce({ bookId: 5, format: 'epub', absolutePath: '/books/ifs.epub', contentProblem: 'mobi' });
+    await expect(service.getMediaOverlayPlaylist(5, 78, user)).rejects.toMatchObject({ response: { errorMeta: { realFormat: 'mobi' } } });
+
+    bookReadService.findFileById.mockResolvedValueOnce({ bookId: 5, format: 'epub', absolutePath: '/books/pinker.epub', contentProblem: 'cut-off' });
+    const damaged = await service.getBookInfo(5, 79, user).catch((error: unknown) => error);
+    expect(damaged).toBeInstanceOf(UnprocessableEntityException);
+    expect((damaged as UnprocessableEntityException).getResponse()).toMatchObject({
+      errorCode: 'BOOK_FILE_DAMAGED',
+      errorMeta: { problem: 'cut-off' },
+    });
+    expect(mockOpenFile).not.toHaveBeenCalled();
   });
 
   it('uses explicit fileId path when valid and skips primary-file lookup', async () => {

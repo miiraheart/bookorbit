@@ -1,5 +1,6 @@
 export * from './api-keys';
 export * from './bulk-runs';
+export * from './book-file-extension';
 export * from './audit';
 export * from './auth';
 export * from './comic-metadata';

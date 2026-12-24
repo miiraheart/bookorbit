@@ -9,6 +9,8 @@ export function bulkRunPermission(kind: BulkRunKind): Permission {
       return Permission.LibraryGenerateReadAloud;
     case 'book-story-guide':
       return Permission.LibraryGenerateStoryGuide;
+    case 'book-file-extension':
+      return Permission.ManageLibraries;
     default:
       return Permission.LibraryEditMetadata;
   }

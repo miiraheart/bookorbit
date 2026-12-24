@@ -65,3 +65,23 @@ export async function inspectEpubFileFields(
   const contentProblem = await identifyContentProblem(absolutePath).catch(() => null);
   return { ...fields, contentProblem };
 }
+
+const PDB_RECORD_LIST = 78;
+const MOBI_FILE_VERSION = 36;
+const KF8_VERSION = 8;
+
+/** A Kindle file's real extension: a KF8-only book (MOBI header version 8) is `.azw3`; older and hybrid books are `.mobi`. */
+export async function kindleFormatOf(absolutePath: string): Promise<'mobi' | 'azw3'> {
+  const handle = await open(absolutePath, 'r');
+  try {
+    const recordList = Buffer.alloc(4);
+    await handle.read(recordList, 0, 4, PDB_RECORD_LIST);
+    const firstRecord = recordList.readUInt32BE(0);
+    const header = Buffer.alloc(MOBI_FILE_VERSION + 4);
+    const { bytesRead } = await handle.read(header, 0, header.length, firstRecord);
+    if (bytesRead < header.length || header.toString('latin1', 16, 20) !== 'MOBI') return 'mobi';
+    return header.readUInt32BE(MOBI_FILE_VERSION) === KF8_VERSION ? 'azw3' : 'mobi';
+  } finally {
+    await handle.close();
+  }
+}

@@ -124,6 +124,7 @@ export * from "./ai-url";
 export * from "./ai-jobs";
 export * from "./jobs";
 export * from "./bulk-runs";
+export * from "./book-file-extension";
 export * from "./story-guide-ties";
 export * from "./story-guide-payload";
 export * from "./story-guide-sharing";

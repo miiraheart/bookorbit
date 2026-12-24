@@ -1881,6 +1881,7 @@ export class BookRepository {
         durationSeconds: bookFiles.durationSeconds,
         mediaOverlayAvailable: bookFiles.mediaOverlayAvailable,
         mediaOverlayDurationSeconds: bookFiles.mediaOverlayDurationSeconds,
+        contentProblem: bookFiles.contentProblem,
       })
       .from(bookFiles)
       .innerJoin(books, eq(books.id, bookFiles.bookId))

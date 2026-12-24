@@ -87,7 +87,7 @@ async function fsyncPath(absolutePath: string): Promise<void> {
   }
 }
 
-async function statMoved(absolutePath: string): Promise<MovedFileStat> {
+export async function statMoved(absolutePath: string): Promise<MovedFileStat> {
   const info = await stat(absolutePath, { bigint: true });
   return {
     ino: info.ino,

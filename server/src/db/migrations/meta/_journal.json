@@ -1345,6 +1345,13 @@
       "when": 1797608954504,
       "tag": "0191_fork_book_file_content_problem",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1798067190637,
+      "tag": "0192_fork_book_file_extension_renames",
+      "breakpoints": true
     }
   ]
 }
