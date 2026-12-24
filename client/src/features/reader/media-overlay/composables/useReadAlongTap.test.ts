@@ -64,6 +64,18 @@ describe('useReadAlongTap', () => {
     expect(tapped.filter({ text: 'c.xhtml#s1', sentence: null }, 0, [])).toBe(false)
   })
 
+  it('unlocks the audio while the finger is still on the glass, so the move can play on a phone', () => {
+    const { doc, mo, tap } = setup()
+    useMediaOverlay().start(mo, vi.fn<() => void>(), book)
+    mo.unlock.mockClear()
+
+    expect(tap.capture(doc, 10, 10, 400)).not.toBeNull()
+    expect(mo.unlock).toHaveBeenCalledOnce()
+
+    expect(tap.capture(doc, 10, 10, 20)).toBeNull()
+    expect(mo.unlock).toHaveBeenCalledOnce()
+  })
+
   it('gives the tap back when the tapped text is not narrated', async () => {
     const { doc, mo, tap, onMove } = setup()
     useMediaOverlay().start(mo, vi.fn<() => void>(), book)
