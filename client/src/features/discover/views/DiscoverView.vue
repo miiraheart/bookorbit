@@ -25,7 +25,7 @@ function dt(key: string): string {
 
 const discover = useDiscover()
 const sheet = useDiscoverSheet()
-const refresh = useDiscoverRefresh(() => discover.overview, discover.load)
+const refresh = useDiscoverRefresh(() => discover.overview, discover.load, discover.reloadOverview)
 
 const hero = computed(() => discover.page?.hero ?? [])
 const shelves = computed(() => discover.page?.shelves ?? [])
@@ -129,6 +129,7 @@ function handleBulkSent() {
         :lang="discover.lang"
         :can-request="discover.canRequest"
         :requesting-key="discover.requestingKey"
+        :filling="refresh.filling(shelf.key)"
         @open="handleOpen"
         @request="handleRequest"
       />

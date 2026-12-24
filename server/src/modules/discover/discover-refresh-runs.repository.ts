@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { JobView } from '@bookorbit/types';
+import type { DiscoverSourceKey, JobView } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -14,6 +14,9 @@ export interface DiscoverRunCounts {
   requests: number;
   feedsOk: number;
   feedsFailed: number;
+  feedsPlanned: number;
+  currentSource: DiscoverSourceKey | null;
+  doneSources: DiscoverSourceKey[];
 }
 
 /** Whose runs a Jobs read covers: one admin's plus, when allowed, the scheduled (ownerless) ones; null for all. */
@@ -47,6 +50,12 @@ export class DiscoverRefreshRunsRepository {
       .update(discoverRefreshRuns)
       .set({ ...counts, heartbeatAt: new Date() })
       .where(and(eq(discoverRefreshRuns.id, id), eq(discoverRefreshRuns.status, 'running')));
+  }
+
+  /** The newest pass, running or ended, for the Discover page and Settings. */
+  async latest(): Promise<DiscoverRefreshRun | null> {
+    const [row] = await this.db.select().from(discoverRefreshRuns).orderBy(desc(discoverRefreshRuns.id)).limit(1);
+    return row ?? null;
   }
 
   /** Ends a running run with its counts; one already ended (failed by the sweep, say) keeps its ending. */

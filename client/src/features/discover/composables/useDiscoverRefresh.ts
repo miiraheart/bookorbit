@@ -1,19 +1,21 @@
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { Permission, type DiscoverOverview, type DiscoverRefreshStatus } from '@bookorbit/types'
+import { Permission, type DiscoverFillProgress, type DiscoverOverview, type DiscoverRefreshStatus, type DiscoverShelfKey } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
 import { fetchDiscoverRefreshStatus, startDiscoverRefresh } from '../api/discover.api'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import { newerFill, shelfFilling, stoppedEarly } from '../lib/discoverFill'
 
 const POLL_MS = 10_000
 
 /**
- * The admin "Refresh now": starts a full pass, then watches it until it ends and hands the page
- * back to `reload`. Nothing here runs for a user who may not refresh.
+ * The Discover pass as the page shows it, for everyone: how far the fill is, which shelves are still filling, and
+ * how the last one ended, all read from the pass's run row. An admin also gets "Refresh now" and the site's own
+ * words for a stop. While a pass runs the page looks again every 10 s and reloads once it ends.
  */
-export function useDiscoverRefresh(overview: () => DiscoverOverview | null, reload: () => Promise<void>) {
+export function useDiscoverRefresh(overview: () => DiscoverOverview | null, reload: () => Promise<void>, reloadOverview: () => Promise<void>) {
   const { t } = useI18n()
   const { hasPermission } = usePermissions()
   const status = shallowRef<DiscoverRefreshStatus | null>(null)
@@ -22,30 +24,50 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
   let stopped = false
 
   const allowed = computed(() => hasPermission(Permission.ManageMetadataConfig))
-  const running = computed(() => starting.value || (status.value?.running ?? overview()?.refreshing ?? false))
+  /** The admin's own read of the row once it polled, unless the page has since loaded a newer pass. */
+  const fill = computed<DiscoverFillProgress | null>(() => newerFill(status.value, overview()?.fill ?? null))
+  const running = computed(() => starting.value || (fill.value?.running ?? false))
   const failedFeeds = computed(() => (overview()?.feeds ?? []).filter((feed) => feed.lastError !== null).length)
+  const stoppedPass = computed(() => (stoppedEarly(fill.value) ? fill.value : null))
+
+  function filling(shelf: DiscoverShelfKey): boolean {
+    return shelfFilling(shelf, fill.value)
+  }
 
   function schedule(): void {
     if (stopped || timer !== null) return
     timer = setTimeout(() => void poll(), POLL_MS)
   }
 
+  async function read(): Promise<DiscoverFillProgress | null> {
+    if (allowed.value) {
+      status.value = await fetchDiscoverRefreshStatus()
+      return status.value
+    }
+    await reloadOverview()
+    return overview()?.fill ?? null
+  }
+
   async function poll(): Promise<void> {
     timer = null
+    let latest: DiscoverFillProgress | null
     try {
-      status.value = await fetchDiscoverRefreshStatus()
+      latest = await read()
     } catch {
       schedule()
       return
     }
-    if (status.value.running) {
+    if (latest?.running) {
       schedule()
       return
     }
-    const { feedsOk, feedsFailed, stopReason } = status.value
-    if (stopReason) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: stopReason }))
-    else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: feedsOk, failed: feedsFailed }))
+    if (allowed.value && status.value) announce(status.value)
     await reload()
+  }
+
+  function announce(ended: DiscoverRefreshStatus): void {
+    if (ended.errorCode) toast.warning(t(`${DISCOVER_MESSAGE_ROOT}.refreshStopped`, { reason: ended.stopReason ?? ended.errorCode }))
+    else toast.success(t(`${DISCOVER_MESSAGE_ROOT}.refreshDone`, { ok: ended.feedsOk, failed: ended.feedsFailed }))
   }
 
   async function start(): Promise<void> {
@@ -63,9 +85,9 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
   }
 
   watch(
-    () => overview()?.refreshing === true,
-    (refreshing) => {
-      if (refreshing && allowed.value) schedule()
+    () => overview()?.fill?.running === true,
+    (fillRunning) => {
+      if (fillRunning) schedule()
     },
     { immediate: true },
   )
@@ -74,7 +96,7 @@ export function useDiscoverRefresh(overview: () => DiscoverOverview | null, relo
     if (timer !== null) clearTimeout(timer)
   })
 
-  return reactive({ allowed, running, failedFeeds, status, start })
+  return reactive({ allowed, running, failedFeeds, status, fill, stoppedPass, filling, start })
 }
 
 export type DiscoverRefreshState = ReturnType<typeof useDiscoverRefresh>

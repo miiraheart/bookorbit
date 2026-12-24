@@ -278,4 +278,19 @@ export const FR: DiscoverMessages = {
   refreshFailed: 'Impossible de lancer l’actualisation',
   refreshStopped: 'Actualisation arrêtée : {reason}',
   feedsFailed: '{count, plural, one {# liste en échec la dernière fois} other {# listes en échec la dernière fois}}',
+  fill: {
+    progress: 'Remplissage en cours : {done} listes sur {total}',
+    starting: 'Remplissage en cours : démarrage',
+    reading: 'lecture de {source}',
+    lastStopped: 'Le dernier remplissage s’est arrêté avant la fin. {reason}',
+    shelfFilling: 'Remplissage en cours',
+    states: {
+      reading: 'Lecture en cours',
+      done: 'Terminé dans ce remplissage',
+      failed: 'En échec dans ce remplissage : {error}',
+      failedNoReason: 'En échec dans ce remplissage',
+      waiting: 'En attente de son tour',
+      'not-reached': 'Non atteint : le remplissage s’est arrêté avant',
+    },
+  },
 }

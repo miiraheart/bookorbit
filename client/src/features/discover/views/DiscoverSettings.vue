@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ArrowDown, ArrowUp, Loader2 } from '@lucide/vue'
@@ -10,6 +10,7 @@ import { errorMessage } from '@/lib/api-json'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
+import DiscoverSourceFillState from '../components/DiscoverSourceFillState.vue'
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
 
@@ -50,6 +51,28 @@ onMounted(async () => {
 })
 
 watch(hidden.version, () => void loadHidden())
+
+/** While a Discover pass reads or waits on a source, the rows look again every 10 s so their state moves on. */
+const FILL_POLL_MS = 10_000
+const filling = computed(() => sources.value.some((source) => source.fill?.state === 'reading' || source.fill?.state === 'waiting'))
+let fillTimer: ReturnType<typeof setTimeout> | null = null
+let unmounted = false
+function followFill(): void {
+  if (unmounted || fillTimer !== null || !filling.value) return
+  fillTimer = setTimeout(() => {
+    fillTimer = null
+    void fetchDiscoverSources()
+      .then((list) => (sources.value = list))
+      .catch(() => undefined)
+      .finally(followFill)
+  }, FILL_POLL_MS)
+}
+watch(filling, followFill)
+onUnmounted(() => {
+  unmounted = true
+  if (fillTimer !== null) clearTimeout(fillTimer)
+  fillTimer = null
+})
 
 const googleKey = ref('')
 
@@ -126,6 +149,7 @@ function handleRemoveGoogleKey() {
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium">{{ dt(`sources.names.${source.key}`) }}</p>
             <p class="text-xs text-muted-foreground">{{ stats(source) }}</p>
+            <DiscoverSourceFillState :fill="source.fill" />
             <p v-if="source.key === 'apple-fr'" class="text-xs text-muted-foreground" data-testid="discover-source-private">
               {{ dt('sources.privateUse') }}
             </p>

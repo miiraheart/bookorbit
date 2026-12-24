@@ -513,6 +513,56 @@ describe('DiscoverView', () => {
     }
   })
 
+  it('shows everyone how far a running fill is, what it reads, and which shelves are still filling', async () => {
+    const fill = {
+      runId: 3,
+      kind: 'nightly' as const,
+      running: true,
+      startedAt: '2026-12-18T03:30:00.000Z',
+      finishedAt: null,
+      feedsOk: 11,
+      feedsFailed: 1,
+      feedsPlanned: 80,
+      currentSource: 'goodreads-genres' as const,
+      doneSources: ['goodreads-charts' as const, 'apple-fr' as const],
+      errorCode: null,
+    }
+    mocks.fetchOverview.mockResolvedValue(overview({ fill }))
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-testid="discover-fill-progress"]').text()).toBe(
+      'Filling now: 12 of 80 lists · reading Goodreads genres (weekly, new releases, popular)',
+    )
+    expect(wrapper.find('[data-testid="discover-shelf-top-week"] [data-testid="discover-shelf-filling"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="discover-shelf-award-winners"] [data-testid="discover-shelf-filling"]').text()).toBe('Filling now')
+    expect(wrapper.find('[data-testid="discover-fill-stopped"]').exists()).toBe(false)
+  })
+
+  it('says why the last fill stopped early, in the Jobs page words, and nothing for a fill that completed', async () => {
+    const ended = {
+      runId: 3,
+      kind: 'full' as const,
+      running: false,
+      startedAt: '2026-12-18T03:30:00.000Z',
+      finishedAt: '2026-12-18T03:40:00.000Z',
+      feedsOk: 11,
+      feedsFailed: 1,
+      feedsPlanned: 12,
+      currentSource: null,
+      doneSources: ['goodreads-charts' as const],
+      errorCode: 'challenge',
+    }
+    mocks.fetchOverview.mockResolvedValue(overview({ fill: ended }))
+    const stopped = await render()
+    expect(stopped.wrapper.find('[data-testid="discover-fill-stopped"]').text()).toMatch(/^The last fill stopped early\. Stopped: Goodreads answered with a bot check/)
+    expect(stopped.wrapper.find('[data-testid="discover-fill-progress"]').exists()).toBe(false)
+    expect(stopped.wrapper.find('[data-testid="discover-shelf-filling"]').exists()).toBe(false)
+    stopped.wrapper.unmount()
+
+    mocks.fetchOverview.mockResolvedValue(overview({ fill: { ...ended, errorCode: null } }))
+    const checks = await render()
+    expect(checks.wrapper.find('[data-testid="discover-fill-stopped"]').exists()).toBe(false)
+  })
+
   it('says which sources an admin turned off, with a link to the settings', async () => {
     mocks.fetchTab.mockResolvedValue(tabPage({ disabledSources: ['apple-fr', 'paris'] }))
     const { wrapper } = await render()

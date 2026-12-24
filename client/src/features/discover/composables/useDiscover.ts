@@ -63,6 +63,11 @@ export function useDiscover() {
     await loadTab()
   }
 
+  /** The page frame alone, for the fill line while a pass runs; a failed read keeps the last one. */
+  async function reloadOverview(): Promise<void> {
+    overview.value = await fetchDiscoverOverview()
+  }
+
   function setQuery(next: { tab?: DiscoverTabKey; lang?: DiscoverLanguageFilter }): void {
     const query = { ...route.query, ...next }
     if (query.tab === 'all') delete query.tab
@@ -91,6 +96,7 @@ export function useDiscover() {
 
   return reactive({
     overview,
+    reloadOverview,
     page,
     tab,
     lang,
