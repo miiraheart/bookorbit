@@ -34,7 +34,7 @@ import { buildShelves, tabLists } from './discover-shelves';
 import { LIVRADDICT_BOOKCLUB_FEED_KEY, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 import { listFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS } from './discover-sources.config';
-import { buildTaste, isRead } from './discover-taste';
+import { buildTaste, isRead, type Taste } from './discover-taste';
 import { DiscoverUserRepository } from './discover-user.repository';
 import { DiscoverRepository } from './discover.repository';
 
@@ -82,6 +82,18 @@ const GRID_ORDER: Record<DiscoverGridSort, (a: DiscoverItem, b: DiscoverItem) =>
  */
 function readerListKeys(tab: DiscoverTabKey): string[] {
   return tab === 'all' ? [PARIS_FEED_KEY, LIVRADDICT_BOOKCLUB_FEED_KEY] : [livraddictFeedKey(tab)];
+}
+
+/**
+ * A shelf's books as shown: a personal shelf leaves out what she has read, on Goodreads or in the library (a copy she
+ * holds and read). The shelf on the page and its "See all" grid both use this, so their counts agree.
+ */
+function keptOnShelf(key: DiscoverShelfKey, picks: readonly ShelfPick[], toItem: (p: ShelfPick) => DiscoverItem, taste: Taste): DiscoverItem[] {
+  if (!PERSONAL.has(key)) return picks.map(toItem);
+  return picks
+    .filter((p) => !isRead(taste, p.item))
+    .map(toItem)
+    .filter((item) => !item.bookIds.some((id) => taste.readBookIds.has(id)));
 }
 
 /** A tab's shelves and its "See all" grids. Reads only what the nightly refresh stored. */
@@ -202,9 +214,8 @@ export class DiscoverPageService {
 
   /** Personal shelves leave out books she already holds and has read: the library knows those, the feeds do not. */
   private toShelf(shelf: ShelfDraft & { total: number }, toItem: (p: ShelfPick) => DiscoverItem, input: ShelfInput): DiscoverShelfData {
-    const readHeld = (item: DiscoverItem) => item.bookIds.some((id) => input.taste.readBookIds.has(id));
     const personal = PERSONAL.has(shelf.key);
-    const kept = shelf.picks.map(toItem).filter((item) => !personal || !readHeld(item));
+    const kept = keptOnShelf(shelf.key, shelf.picks, toItem, input.taste);
     const items = personal ? kept.slice(0, PAGE_LIMIT[shelf.shape]) : kept;
     return {
       id: shelf.id,
@@ -233,14 +244,14 @@ export class DiscoverPageService {
     const input = await this.input(user, tab, lang, await this.choices(user.id));
     const shelf = buildShelves(input).find((candidate) => candidate.id === id);
     if (!shelf) throw new NotFoundException(`No Discover shelf ${id} on ${tab}`);
-    const picks = shelf.picks.slice(0, DISCOVER_SHELF_LIMITS.grid).filter((p) => !PERSONAL.has(shelf.key) || !isRead(input.taste, p.item));
+    const picks = shelf.picks.slice(0, DISCOVER_SHELF_LIMITS.grid);
     const decorated = await this.items.prepare(
       user,
       picks.map((p) => p.item),
       tab,
       lang === 'fr',
     );
-    const items = picks.map(decorated.toItem).sort(GRID_ORDER[sort]);
+    const items = keptOnShelf(shelf.key, picks, decorated.toItem, input.taste).sort(GRID_ORDER[sort]);
     return {
       id: shelf.id,
       key: shelf.key,

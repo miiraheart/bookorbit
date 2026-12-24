@@ -198,6 +198,9 @@ describe('DiscoverPageService', () => {
     const forYou = page.shelves.find((shelf) => shelf.key === 'for-you')!;
     expect(forYou.items.map((item) => item.key)).not.toContain('1001');
     expect(forYou.total).toBe(forYou.items.length);
+    const grid = await pages.grid(user, forYou.id, 'fantasy', 'all', 'rank');
+    expect(grid.items.map((item) => item.key)).not.toContain('1001');
+    expect(grid.items).toHaveLength(forYou.total);
     expect(forYou.items.map((item) => item.key)).toContain('1002');
     expect(page.shelves.find((shelf) => shelf.key === 'top-week')!.items.map((item) => item.key)).toContain('1001');
   });
