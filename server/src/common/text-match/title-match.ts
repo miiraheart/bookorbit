@@ -1,5 +1,9 @@
 import { distance } from 'fastest-levenshtein';
 
+import { foldTextForComparison, normalizeTitleText } from '@bookorbit/types';
+
+export { foldTextForComparison, normalizeTitleText };
+
 /**
  * Shared title-comparison primitives.
  *
@@ -59,31 +63,6 @@ const STOPWORDS = new Set([
 
 const MIN_LEVENSHTEIN_SIMILARITY = 0.6;
 const MIN_TOKEN_OVERLAP_RATIO = 0.5;
-
-/**
- * Marks that are optional in practice: accents on Latin, Greek and Cyrillic letters, and Arabic and
- * Hebrew vowel pointing. Every other script keeps its marks, since Devanagari writes vowels as marks
- * and kana voicing tells two words apart.
- */
-const OPTIONAL_MARKS = /([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}])\p{Mn}+/gu;
-
-/** Decomposes, drops optional marks so that "Sōseki" and "Soseki" agree, and lowercases. */
-export function foldTextForComparison(value: string): string {
-  return value.normalize('NFKD').replace(OPTIONAL_MARKS, '$1').toLowerCase();
-}
-
-/**
- * Folds a title to its comparable form: letters, marks and digits of any script, separated by
- * single spaces.
- *
- * Restricting this to `[a-z0-9]` would empty every title written in a non-Latin script, which makes
- * two providers reporting the identical Japanese or Russian title look like different books.
- */
-export function normalizeTitleText(value: string): string {
-  return foldTextForComparison(value)
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim();
-}
 
 export function tokenizeTitleText(value: string): string[] {
   return value.split(' ').filter((token) => token.length > 1 || /^\p{N}$/u.test(token));
