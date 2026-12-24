@@ -1,7 +1,9 @@
 name: Fork gate
 
 # The fork's own checks, on every pull request into a live branch. The same script runs on the
-# server before anything is built or deployed: scripts/fork/gate.sh.
+# server before anything is built or deployed: scripts/fork/gate.sh. Here its two parts run side by
+# side, the checks and the database cases on a Postgres of their own, so the database cases add no
+# time to a run; the "Fork gate" job passes only when both did.
 
 on:
   pull_request:
@@ -17,8 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gate:
-    name: Fork gate
+  checks:
+    name: Fork gate checks
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -30,10 +32,11 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Run the gate
+      - name: Run the gate checks
         shell: bash
         env:
           FORK_GATE_OUT: ${{ runner.temp }}/fork-gate
+          FORK_GATE_PART: checks
           # This run is the check that stands in for the tests the server runner skips or waives: it runs every
           # listed test and waives nothing.
           FORK_GATE_SKIP: ""
@@ -47,3 +50,62 @@ jobs:
           name: fork-gate-logs
           path: ${{ runner.temp }}/fork-gate
           retention-days: 14
+
+  database:
+    name: Fork gate database cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        # The image the live database runs, pinned, as on the server runner.
+        image: pgvector/pgvector@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_USER: bookorbit
+          POSTGRES_PASSWORD: bookorbit
+          POSTGRES_DB: bookorbit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -h 127.0.0.1 -U bookorbit"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js and pnpm
+        uses: ./.github/actions/setup-node-pnpm
+        with:
+          node-version: "24"
+
+      - name: Run the gate database cases
+        shell: bash
+        env:
+          FORK_GATE_OUT: ${{ runner.temp }}/fork-gate-database
+          FORK_GATE_PART: database
+          FORK_GATE_DB_URL: postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e
+        run: bash scripts/fork/gate.sh 4
+
+      - name: Keep the step logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fork-gate-database-logs
+          path: ${{ runner.temp }}/fork-gate-database
+          retention-days: 14
+
+  verdict:
+    name: Fork gate
+    needs: [checks, database]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both parts passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          DATABASE: ${{ needs.database.result }}
+        run: |
+          echo "checks: $CHECKS, database cases: $DATABASE"
+          [ "$CHECKS" = success ] && [ "$DATABASE" = success ]
