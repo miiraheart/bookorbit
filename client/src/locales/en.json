@@ -300,6 +300,7 @@
             "adjusted": "Brightness adjusted so text on this color stays readable.",
             "faint": "This color is faint on light pages, so buttons and marks may be hard to see.",
             "stronger": "Make it stronger",
+            "editInSettings": "Change your color in Settings",
             "preview": {
               "light": "Light",
               "dark": "Dark",

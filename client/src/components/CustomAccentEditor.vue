@@ -27,6 +27,15 @@ const faint = computed(() => fillContrast(color.value, 'light') < 3)
 
 const typed = ref(hex.value)
 const hexError = ref(false)
+/** Spoken from a region that is always there: a region added along with its text is often not read. */
+const announcement = computed(() =>
+  [
+    hexError.value ? t('settings.appearance.theme.accentColor.custom.hexError') : '',
+    faint.value ? t('settings.appearance.theme.accentColor.custom.faint') : '',
+  ]
+    .filter(Boolean)
+    .join(' '),
+)
 watch(hex, (value) => {
   typed.value = value
   hexError.value = false
@@ -187,11 +196,12 @@ const fieldClass =
     <p v-if="paint.adjusted" data-accent-adjusted class="text-xs text-muted-foreground">
       {{ t('settings.appearance.theme.accentColor.custom.adjusted') }}
     </p>
-    <div v-if="faint" data-accent-faint role="status" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+    <div v-if="faint" data-accent-faint class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="min-w-0 flex-1">{{ t('settings.appearance.theme.accentColor.custom.faint') }}</span>
       <Button type="button" variant="outline" size="sm" @click="handleStronger">
         {{ t('settings.appearance.theme.accentColor.custom.stronger') }}
       </Button>
     </div>
+    <p role="status" aria-live="polite" class="sr-only" data-accent-announce>{{ announcement }}</p>
   </div>
 </template>

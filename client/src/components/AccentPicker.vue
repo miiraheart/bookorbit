@@ -15,9 +15,16 @@ const props = withDefaults(
     touch?: boolean
     /** Shows the editor for her own colour once it is chosen; off where it cannot be kept (sign-in). */
     editable?: boolean
+    /** Where there is no room for the editor (the sidebar), points to it in Settings instead. */
+    editLink?: boolean
   }>(),
-  { touch: false, editable: false },
+  { touch: false, editable: false, editLink: false },
 )
+const emit = defineEmits<{ navigate: [] }>()
+
+function handleEditLink() {
+  emit('navigate')
+}
 
 /** Her own colour, light and dark, as the presets' swatches show theirs. */
 const customSwatch = computed(() => {
@@ -72,7 +79,7 @@ const touchBlocks = (() => {
     </div>
     <!-- Fixed 16px cells keep the grid the same width wherever it sits; the pick shows a check, not a
        growing ring, so it never covers its neighbours. -->
-    <div v-else class="grid grid-cols-[repeat(16,1rem)] justify-between gap-x-0.5 gap-y-1.5">
+    <div v-else class="grid grid-cols-[repeat(16,1rem)] justify-between gap-x-0.5 gap-y-2">
       <Tooltip v-for="opt in accentOptions" :key="opt.id">
         <TooltipTrigger as-child>
           <button
@@ -104,5 +111,14 @@ const touchBlocks = (() => {
       {{ t('settings.appearance.theme.accentColor.custom.label') }}
     </button>
     <CustomAccentEditor v-if="editable && customChosen" />
+    <RouterLink
+      v-else-if="editLink && customChosen"
+      :to="{ name: 'settings-appearance-theme' }"
+      data-accent-edit-link
+      class="block rounded-sm px-1.5 text-xs text-foreground underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      @click="handleEditLink"
+    >
+      {{ t('settings.appearance.theme.accentColor.custom.editInSettings') }}
+    </RouterLink>
   </div>
 </template>
