@@ -116,6 +116,16 @@ describe('narration highlight', () => {
     expect(bg('next')).toBe(CLEAR)
   })
 
+  it('lights every word of a sentence the book does not tag in the sentence unit, the spoken one too', () => {
+    const grouped = `<p><span id="g0" class="bo-read-along-sentence" data-bo-sentence-group="g0">You</span> <span id="g1" class="${ACTIVE} bo-read-along-sentence bo-read-along-word" data-bo-sentence-group="g0">barely</span> <span id="g2" class="bo-read-along-sentence" data-bo-sentence-group="g0">knew</span>. <span id="next">Then</span></p>`
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
+    expect(lit('g0')).toBe(true)
+    expect(lit('g1')).toBe(true)
+    expect(bg('g1')).toBe(bg('g0'))
+    expect(lit('g2')).toBe(true)
+    expect(bg('next')).toBe(CLEAR)
+  })
+
   it('lights only the sentence in the sentence unit, never the word on its own', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
     expect(lit('s')).toBe(true)

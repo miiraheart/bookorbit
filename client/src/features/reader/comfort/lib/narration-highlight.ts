@@ -124,7 +124,10 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
     )
   }
   if (unit === 'sentence') {
-    rules.push(`${at(word)} { background-color: transparent !important; text-decoration: none !important; outline: none !important; }`)
+    // A word that is itself one of the words of a sentence the book does not tag stays lit with it.
+    rules.push(
+      `${at(`${word}:not(${sentence})`)} { background-color: transparent !important; text-decoration: none !important; outline: none !important; }`,
+    )
   }
   return rules.join('\n')
 }
