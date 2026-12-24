@@ -34,11 +34,6 @@ interface TapPoint {
   tapId?: number
 }
 
-/** The strip under the book, beside the read-along player: it belongs to the page above it. */
-function isBesidePlayer(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && target.hasAttribute('data-reader-book-area')
-}
-
 export function useFoliateInput(
   getView: () => unknown,
   onMiddleTap: (() => void) | undefined,
@@ -399,10 +394,6 @@ export function useFoliateInput(
 
     const target = e.target as HTMLElement | null
     if (!target) return
-    if (isBesidePlayer(target)) {
-      handleTap({ clientX: e.clientX, clientY: e.clientY })
-      return
-    }
 
     const isInsideView = target === view || (view.contains && typeof view.contains === 'function' && view.contains(target))
     const headerEl = document.querySelector('header')
@@ -423,8 +414,17 @@ export function useFoliateInput(
     }
   }
 
-  function handleWheel(e: WheelEvent) {
-    if (e.ctrlKey || !isBesidePlayer(e.target)) return
+  /**
+   * The strip of the book area beside the read-along player belongs to the page above it. Bound on the
+   * area itself: Safari on a touch screen sends no click to an element nothing listens on.
+   */
+  function handleTapBeside(e: MouseEvent) {
+    if (e.target !== e.currentTarget || Date.now() - lastTouchTime < 500) return
+    handleTap({ clientX: e.clientX, clientY: e.clientY })
+  }
+
+  function handleWheelBeside(e: WheelEvent) {
+    if (e.ctrlKey || e.target !== e.currentTarget) return
     const view = getViewEl()
     view?.renderer?.scrollByWheel?.(e)
     // Read-along listens on the view for the reader's own scrolling, which pauses following.
@@ -468,14 +468,12 @@ export function useFoliateInput(
   window.addEventListener('message', handleWindowMessage)
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleParentClick, true)
-  document.addEventListener('wheel', handleWheel, { passive: true })
 
   function cleanup() {
     window.removeEventListener('message', handleWindowMessage)
     document.removeEventListener('keydown', handleKeydown)
     document.removeEventListener('click', handleParentClick, true)
-    document.removeEventListener('wheel', handleWheel)
   }
 
-  return { attachIframeClicks, suppressNextTapNavigation, setTextTapHandler, cleanup }
+  return { attachIframeClicks, suppressNextTapNavigation, setTextTapHandler, handleTapBeside, handleWheelBeside, cleanup }
 }

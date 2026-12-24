@@ -6,6 +6,7 @@ import { useFoliateAnnotations } from './useFoliateAnnotations'
 import { getSelectionAnchor, useFoliateSelection, type SelectionDetail } from './useFoliateSelection'
 import { useFoliateInput } from './useFoliateInput'
 import { ensureMediaOverlayActiveClass } from '../../media-overlay/lib/media-overlay-highlight'
+import type { MediaOverlayClock } from '../../media-overlay/lib/media-overlay-clock'
 import { scalePublisherFontSizes } from '../lib/publisher-font-sizes'
 import { markBookAlignment } from '../lib/book-alignment'
 import type { EpubBookInfo, EpubReaderSettings } from '@bookorbit/types'
@@ -109,6 +110,8 @@ export interface FoliateMediaOverlay extends EventTarget {
   prev: () => void
   /** Puts narration at a place, paused, loading nothing; false when nothing is narrated from there on. */
   cue: (sectionIndex: number, filter?: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean) => Promise<boolean>
+  /** Where narration stands now, before its audio loads too; null when that is unknown. */
+  place: () => MediaOverlayClock | null
   /** Moves narration by seconds of its audio, across chapters, after any move still under way. */
   seekBy: (seconds: number) => Promise<void>
   /** Whether `filter` accepts a narrated item of the section, without moving narration. */
@@ -466,5 +469,7 @@ export function useFoliate(
     setSelectionInteractionStartHandler: selection.setInteractionStartHandler,
     setAnnotationClickHandler,
     setTextTapHandler: input.setTextTapHandler,
+    handleTapBeside: input.handleTapBeside,
+    handleWheelBeside: input.handleWheelBeside,
   }
 }

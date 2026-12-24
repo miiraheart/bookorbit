@@ -25,6 +25,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
     narrates: vi.fn<() => Promise<boolean>>(async () => true),
     cue: vi.fn<() => Promise<boolean>>(async () => true),
+    place: vi.fn<() => null>(() => null),
   })
 }
 
@@ -138,7 +139,7 @@ describe('read-along mini player display settings', () => {
     }
   })
 
-  it('holds the place of both position rows until the first time arrives, so the book is laid out once', async () => {
+  it('holds the place of both position rows from the start of narration until the first time arrives', async () => {
     const mo = fakeOverlay()
     overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
     const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })

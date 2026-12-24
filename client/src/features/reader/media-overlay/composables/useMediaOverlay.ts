@@ -161,11 +161,15 @@ function onError(e: Event) {
   mediaSession.setPlaybackState('paused')
 }
 
+function setClock(value: MediaOverlayClock | null) {
+  clock.value = value
+  awaitingClock.value = false
+}
+
 function onProgress(e: Event) {
   sleepTimer.checkExpiry()
   const detail = (e as CustomEvent<MediaOverlayClock | null>).detail
-  clock.value = detail
-  awaitingClock.value = false
+  setClock(detail)
   mediaSession.setPositionState(detail ? { duration: detail.duration, position: detail.position, playbackRate: rate.value } : null)
 }
 
@@ -254,6 +258,7 @@ export function useMediaOverlay() {
     const cued = await cueFn()
     if (!cued || isActive.value || transportCount !== mark) return false
     openSession(mo, book, options, false)
+    setClock(mo.place())
     mediaSession.setPlaybackState('paused')
     return true
   }

@@ -13,6 +13,7 @@ export function makeFakeMediaOverlay() {
     seekBy: ReturnType<typeof vi.fn>
     narrates: ReturnType<typeof vi.fn>
     cue: ReturnType<typeof vi.fn>
+    place: ReturnType<typeof vi.fn>
     setRate: ReturnType<typeof vi.fn>
     setVolume: ReturnType<typeof vi.fn>
     unlock: ReturnType<typeof vi.fn>
@@ -26,6 +27,7 @@ export function makeFakeMediaOverlay() {
   mo.seekBy = vi.fn<FoliateMediaOverlay['seekBy']>().mockResolvedValue(undefined)
   mo.narrates = vi.fn<FoliateMediaOverlay['narrates']>().mockResolvedValue(true)
   mo.cue = vi.fn<FoliateMediaOverlay['cue']>().mockResolvedValue(true)
+  mo.place = vi.fn<FoliateMediaOverlay['place']>().mockReturnValue(null)
   mo.setRate = vi.fn<(rate: number) => void>()
   mo.setVolume = vi.fn<(volume: number) => void>()
   mo.unlock = vi.fn<() => void>()

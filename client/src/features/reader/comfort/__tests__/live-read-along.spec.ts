@@ -30,6 +30,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
     narrates: vi.fn<() => Promise<boolean>>(async () => true),
     cue: vi.fn<() => Promise<boolean>>(async () => true),
+    place: vi.fn<() => null>(() => null),
   })
 }
 

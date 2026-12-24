@@ -58,6 +58,7 @@ const PATCHES: Patch[] = [
   { file: 'epub.js', marker: 'false when there is nothing to play yet', anchors: ['resume() {'] },
   { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {'] },
   { file: 'epub.js', marker: 'where narration is, for time left: the position', anchors: ['#clock() {'] },
+  { file: 'epub.js', marker: 'the same for the place held now, loaded or not', anchors: ['place() {'] },
   { file: 'epub.js', marker: 'previous and next step by sentence when the', anchors: ['#sentenceStart(audioIndex, itemIndex) {'] },
   {
     file: 'epub.js',

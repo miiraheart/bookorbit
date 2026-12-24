@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useFoliateInput } from '../useFoliateInput'
 
@@ -772,7 +774,6 @@ describe('useFoliateInput', () => {
       const touch = Object.getOwnPropertyDescriptor(window, 'ontouchstart')
       Reflect.deleteProperty(window as unknown as Record<string, unknown>, 'ontouchstart')
       const band = document.createElement('div')
-      band.setAttribute('data-reader-book-area', '')
       const player = document.createElement('div')
       band.append(player)
       document.body.append(band)
@@ -787,6 +788,8 @@ describe('useFoliateInput', () => {
       view.addEventListener('wheel', heard)
       const onMiddleTap = vi.fn<() => void>()
       const input = useFoliateInput(() => view, onMiddleTap, vi.fn<() => void>(), vi.fn<() => void>())
+      band.addEventListener('click', input.handleTapBeside)
+      band.addEventListener('wheel', input.handleWheelBeside)
       function close() {
         input.cleanup()
         band.remove()
@@ -819,6 +822,16 @@ describe('useFoliateInput', () => {
       expect(onMiddleTap).toHaveBeenCalledTimes(1)
       expect(view.next).not.toHaveBeenCalled()
       close()
+    })
+
+    // Safari on a touch screen sends a click only to an element that listens for one itself. No test here
+    // can show that; this one keeps the listener on the element.
+    it('listens on the book area itself in the reader', () => {
+      const reader = readFileSync(join(__dirname, '../../../ReaderView.vue'), 'utf8')
+      const area = reader.slice(reader.lastIndexOf('<div', reader.indexOf('ref="bookAreaRef"')))
+      const tag = area.slice(0, area.indexOf('>'))
+      expect(tag).toContain('@click="handleTapBeside"')
+      expect(tag).toContain('@wheel.passive="handleWheelBeside"')
     })
 
     it('scrolls the book with a wheel there, and lets the view hear it so following pauses', () => {
