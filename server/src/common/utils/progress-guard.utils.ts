@@ -8,6 +8,7 @@ export const PROGRESS_GUARD_EVENT = 'progress.guard';
 // this small is reading, whoever makes it.
 const BACK_MOVE_TOLERANCE_PERCENT = 0.5;
 const BACK_MOVE_TOLERANCE_SECONDS = 120;
+const START_OVER_PERCENT = 1;
 
 /**
  * Who is writing and what they had seen. `writtenBy` names the sign-in or API key; `seenAt` is the
@@ -91,22 +92,38 @@ export interface GuardContext {
   half: 'audio' | 'text' | 'narration';
   route: string;
   startedAt: number;
+  /** Whether the reader marked the book read, asked only when a write would start it over. */
+  isMarkedRead?: () => Promise<boolean>;
 }
 
-/** `isStaleBackMove`, logging the refusal so the next case can be told apart from a bug. */
-export function refusesStaleBackMove(
+/**
+ * Going back to the start of a finished book is starting it over, which any device may do: no
+ * stale spot sits at the very start of a book someone else finished.
+ */
+async function startsFinishedBookOver(stored: StoredPosition, incoming: IncomingPosition, context: GuardContext): Promise<boolean> {
+  if (incoming.percentage > START_OVER_PERCENT) return false;
+  if ((stored.percentage ?? 0) >= 100) return true;
+  return (await context.isMarkedRead?.()) ?? false;
+}
+
+/**
+ * `isStaleBackMove`, unless the write starts a finished book over, logging the refusal so the
+ * next case can be told apart from a bug.
+ */
+export async function refusesStaleBackMove(
   logger: Pick<Logger, 'log'>,
   stored: StoredPosition | null,
   incoming: IncomingPosition,
   writer: ProgressWriter,
   context: GuardContext,
-): boolean {
-  if (!isStaleBackMove(stored, incoming, writer)) return false;
+): Promise<boolean> {
+  if (!stored || !isStaleBackMove(stored, incoming, writer)) return false;
+  if (await startsFinishedBookOver(stored, incoming, context)) return false;
   const fileId = context.fileId != null ? ` fileId=${context.fileId}` : '';
   logger.log(
     `[${PROGRESS_GUARD_EVENT}] [end] userId=${context.userId} bookId=${context.bookId}${fileId} half=${context.half} route=${context.route}` +
-      ` storedPct=${round(stored?.percentage ?? null)} incomingPct=${round(incoming.percentage)} writer=${writer.writtenBy ?? 'none'}` +
-      ` storedWriter=${stored?.writtenBy ?? 'none'} seen=${writer.seenAt ? 'yes' : 'no'} durationMs=${Date.now() - context.startedAt}` +
+      ` storedPct=${round(stored.percentage)} incomingPct=${round(incoming.percentage)} writer=${writer.writtenBy ?? 'none'}` +
+      ` storedWriter=${stored.writtenBy ?? 'none'} seen=${writer.seenAt ? 'yes' : 'no'} durationMs=${Date.now() - context.startedAt}` +
       ` outcome=superseded - stale backward progress write refused`,
   );
   return true;

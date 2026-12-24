@@ -2639,6 +2639,10 @@ export class BookService {
     }));
   }
 
+  isBookMarkedRead(userId: number, bookId: number): Promise<boolean> {
+    return this.bookRepo.isBookMarkedRead(userId, bookId);
+  }
+
   async getAudioProgress(userId: number, bookId: number, user: RequestUser) {
     await this.verifyBookAccess(bookId, user);
     return this.bookRepo.findAudioProgress(userId, bookId);
@@ -2658,7 +2662,9 @@ export class BookService {
     const stored = previous ? storedAudioPosition(previous) : null;
     // Old clients treat any error here as a failed save and retry it, so a refusal answers as before.
     const incoming = { percentage: dto.percentage, tolerance: backMoveTolerance(null) };
-    if (refusesStaleBackMove(this.logger, stored, incoming, writer, { userId, bookId, half: 'audio', route: 'audio_progress', startedAt })) return;
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, half: 'audio', route: 'audio_progress', startedAt, isMarkedRead } as const;
+    if (await refusesStaleBackMove(this.logger, stored, incoming, writer, context)) return;
     const saved = await this.bookRepo.upsertAudioProgress(userId, bookId, dto.currentFileId, dto.positionSeconds, dto.percentage, new Date(), {
       writtenBy: writer.writtenBy,
       expectedRevision: previous?.revision ?? null,
@@ -2918,7 +2924,7 @@ export class BookService {
     for (let attempt = 0; attempt < 2; attempt++) {
       const now = new Date();
       const text = await this.resolveTextPosition(file.id, dto, previous ?? null);
-      if (previous && this.movesBackUnseen(file, dto, text, previous, writer, startedAt)) return null;
+      if (previous && (await this.movesBackUnseen(file, dto, text, previous, writer, startedAt))) return null;
       const saved = await this.bookRepo.upsertProgress(
         userId,
         file.id,
@@ -2951,14 +2957,14 @@ export class BookService {
    * A text write is judged on the text position and a narration write on the narration marker:
    * a narration write never moves the text back (`resolveTextPosition`).
    */
-  private movesBackUnseen(
+  private async movesBackUnseen(
     file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
     text: { percentage: number; cfi: string | null },
     previous: NonNullable<Awaited<ReturnType<BookRepository['findProgress']>>>,
     writer: ProgressWriter,
     startedAt: number,
-  ): boolean {
+  ): Promise<boolean> {
     const narration = dto.source === 'narration';
     const stored = narration ? storedNarrationPosition(previous) : storedTextPosition(previous);
     const incoming = narration
@@ -2972,6 +2978,7 @@ export class BookService {
       half,
       route: 'reading_progress',
       startedAt,
+      isMarkedRead: () => this.bookRepo.isBookMarkedRead(previous.userId, file.bookId),
     });
   }
 

@@ -2058,6 +2058,15 @@ export class BookRepository {
       .where(inArray(bookFiles.bookId, bookIds));
   }
 
+  async isBookMarkedRead(userId: number, bookId: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ status: userBookStatus.status })
+      .from(userBookStatus)
+      .where(and(eq(userBookStatus.userId, userId), eq(userBookStatus.bookId, bookId)))
+      .limit(1);
+    return row?.status === 'read';
+  }
+
   async findAudioProgress(userId: number, bookId: number) {
     const [row] = await this.db
       .select()

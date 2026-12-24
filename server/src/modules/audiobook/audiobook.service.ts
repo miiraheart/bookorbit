@@ -143,7 +143,7 @@ export class AudiobookService {
       totalDurationMs > 0
         ? Math.max(0, Math.min(measured ? 100 : ESTIMATED_PERCENTAGE_CEILING, (absolutePositionMs / totalDurationMs) * 100))
         : (previous?.percentage ?? 0);
-    const writer = this.judgeWriter(bookId, dto, previous, percentage, totalDurationMs, context, user, startedAt);
+    const writer = await this.judgeWriter(bookId, dto, previous, percentage, totalDurationMs, context, user, startedAt);
     const values = {
       currentFileId: context.files[fileIndex]!.id,
       positionSeconds: positionMs / 1000,
@@ -201,7 +201,7 @@ export class AudiobookService {
    * current row is judged here, since only it would land. The refusal is the 409 a player already
    * gets when another device moved the book, with the newer position in `errorMeta`.
    */
-  private judgeWriter(
+  private async judgeWriter(
     bookId: number,
     dto: PutAudiobookPlaybackStateDto,
     previous: PlaybackRow | null,
@@ -210,13 +210,14 @@ export class AudiobookService {
     context: ManifestContext,
     user: RequestUser,
     startedAt: number,
-  ): ProgressWriter {
+  ): Promise<ProgressWriter> {
     const sawCurrent = previous !== null && dto.seenRevision !== undefined && dto.seenRevision >= previous.revision;
     const writer = progressWriterOf(user, sawCurrent ? previous.updatedAt : null);
     if (!previous || dto.baseRevision !== previous.revision) return writer;
     const incoming = { percentage, tolerance: backMoveTolerance(totalDurationMs / 1000) };
-    const guard = { userId: user.id, bookId, half: 'audio', route: 'playback_state', startedAt } as const;
-    if (!refusesStaleBackMove(this.logger, storedAudioPosition(previous), incoming, writer, guard)) return writer;
+    const isMarkedRead = () => this.bookService.isBookMarkedRead(user.id, bookId);
+    const guard = { userId: user.id, bookId, half: 'audio', route: 'playback_state', startedAt, isMarkedRead } as const;
+    if (!(await refusesStaleBackMove(this.logger, storedAudioPosition(previous), incoming, writer, guard))) return writer;
     const current = this.toPlaybackState(previous, context);
     throw new ConflictException({
       message: 'Playback state superseded by a newer position',

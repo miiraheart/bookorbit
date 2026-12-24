@@ -293,19 +293,20 @@ export class AudiobookEbookProgressSyncService {
     route: string,
     startedAt: number,
   ): Promise<boolean> {
-    const context = { userId, bookId, fileId: target.targetFile.id, route, startedAt };
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, fileId: target.targetFile.id, route, startedAt, isMarkedRead };
     const tolerance = backMoveTolerance(null);
     let stored = await this.bookRepo.findProgress(userId, target.targetFile.id);
     // A write that moved the row between the check and the copy is judged again, once.
     for (let attempt = 0; attempt < 2; attempt++) {
       if (stored) {
         const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
-        if (refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
+        if (await refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
         const narration = { percentage: target.percentage, tolerance };
         const movesNarration = target.positionSeconds != null;
         if (
           movesNarration &&
-          refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' })
+          (await refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' }))
         ) {
           return false;
         }
@@ -340,10 +341,11 @@ export class AudiobookEbookProgressSyncService {
     startedAt: number,
   ): Promise<boolean> {
     const incoming = { percentage: audio.percentage, tolerance: backMoveTolerance(position.audioTotalSeconds) };
-    const context = { userId, bookId, half: 'audio', route: 'ebook_to_audio', startedAt } as const;
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, half: 'audio', route: 'ebook_to_audio', startedAt, isMarkedRead } as const;
     let stored = await this.bookRepo.findAudioProgress(userId, bookId);
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (refusesStaleBackMove(this.logger, stored ? storedAudioPosition(stored) : null, incoming, writer, context)) return false;
+      if (await refusesStaleBackMove(this.logger, stored ? storedAudioPosition(stored) : null, incoming, writer, context)) return false;
       const saved = await this.bookRepo.upsertAudioProgress(
         userId,
         bookId,

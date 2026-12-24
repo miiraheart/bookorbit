@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { backMoveTolerance, isStaleBackMove, parseSeenAt, progressWriterKey, type ProgressWriter } from './progress-guard.utils';
+import {
+  backMoveTolerance,
+  isStaleBackMove,
+  parseSeenAt,
+  progressWriterKey,
+  refusesStaleBackMove,
+  type ProgressWriter,
+} from './progress-guard.utils';
 
 const IPAD = 'session:11';
 const IPHONE = 'session:12';
@@ -83,5 +90,43 @@ describe('parseSeenAt', () => {
     expect(parseSeenAt('2026-12-20T21:47:00.000Z')).toEqual(IPAD_SAVED_AT);
     expect(parseSeenAt(undefined)).toBeNull();
     expect(parseSeenAt('nope')).toBeNull();
+  });
+});
+
+describe('refusesStaleBackMove', () => {
+  const logger = { log: vi.fn<(message: string) => void>() };
+  const context = (isMarkedRead?: () => Promise<boolean>) => ({
+    userId: 1,
+    bookId: 6672,
+    half: 'audio' as const,
+    route: 'test',
+    startedAt: Date.now(),
+    isMarkedRead,
+  });
+
+  it('refuses and logs the stale resume', async () => {
+    await expect(refusesStaleBackMove(logger, ipadPosition, iphoneResume, writer(IPHONE), context())).resolves.toBe(true);
+    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('[progress.guard] [end] userId=1 bookId=6672 half=audio'));
+  });
+
+  it('lets any device start over a book another one finished', async () => {
+    const finished = { ...ipadPosition, percentage: 100 };
+    await expect(refusesStaleBackMove(logger, finished, { percentage: 0, tolerance: 0.5 }, writer(IPHONE), context())).resolves.toBe(false);
+  });
+
+  it('lets any device start over a book marked read, and asks only for a move to the start', async () => {
+    const isMarkedRead = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    await expect(
+      refusesStaleBackMove(logger, ipadPosition, { percentage: 0.4, tolerance: 0.5 }, writer(IPHONE), context(isMarkedRead)),
+    ).resolves.toBe(false);
+    await expect(refusesStaleBackMove(logger, ipadPosition, iphoneResume, writer(IPHONE), context(isMarkedRead))).resolves.toBe(true);
+    expect(isMarkedRead).toHaveBeenCalledOnce();
+  });
+
+  it('still refuses a move to the start of a book nobody finished', async () => {
+    const isMarkedRead = vi.fn<() => Promise<boolean>>().mockResolvedValue(false);
+    await expect(refusesStaleBackMove(logger, ipadPosition, { percentage: 0, tolerance: 0.5 }, writer(IPHONE), context(isMarkedRead))).resolves.toBe(
+      true,
+    );
   });
 });

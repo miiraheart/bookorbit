@@ -149,6 +149,14 @@ describe('Progress guard against stale devices (e2e)', { timeout: 120_000 }, () 
       expect(await getPlayback(ipad)).toMatchObject({ positionMs: 630_000 });
     });
 
+    it('lets a device that never saw the end start over a book another device finished', async () => {
+      expect((await putPlayback(ipad, 1_000_000, 0)).statusCode).toBe(200);
+      const finished = await getPlayback(iphone);
+
+      expect((await putPlayback(iphone, 0, finished.revision)).statusCode).toBe(200);
+      expect(await getPlayback(ipad)).toMatchObject({ positionMs: 0 });
+    });
+
     it('always lets a move forward land', async () => {
       expect((await putPlayback(ipad, 630_000, 0)).statusCode).toBe(200);
       const current = await getPlayback(iphone);
