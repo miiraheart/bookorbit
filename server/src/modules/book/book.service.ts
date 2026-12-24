@@ -732,14 +732,7 @@ export class BookService {
 
   async verifyFileAccess(fileId: number, user: RequestUser): Promise<NonNullable<Awaited<ReturnType<BookRepository['findFileById']>>>> {
     const file = await this.bookRepo.findFileById(fileId);
-    if (!file) throw new NotFoundException(`No file with id ${fileId}`);
-    await this.libraryService.verifyAccess(user, file.libraryId);
-
-    if (!this.isSuperuser(user) && user.contentFilters) {
-      const passes = await this.checkBookPassesContentFilters(file.bookId, user.contentFilters);
-      if (!passes) throw new NotFoundException(`No file with id ${fileId}`);
-    }
-
+    if (!file || !(await this.canSeeBook(file.bookId, file.libraryId, user))) throw new NotFoundException(`No file with id ${fileId}`);
     return file;
   }
 
@@ -2665,9 +2658,7 @@ export class BookService {
   }
 
   async saveAudioProgress(userId: number, bookId: number, dto: UpsertAudioProgressDto, user: RequestUser) {
-    const libraryId = await this.bookRepo.findLibraryIdByBookId(bookId);
-    if (libraryId === null) throw new NotFoundException(`Book ${bookId} not found`);
-    await this.libraryService.verifyAccess(user, libraryId);
+    await this.verifyBookAccess(bookId, user);
     const currentFile = await this.verifyFileAccess(dto.currentFileId, user);
     if (currentFile.bookId !== bookId) {
       throw new BadRequestException(`currentFileId ${dto.currentFileId} does not belong to book ${bookId}`);
@@ -2697,7 +2688,7 @@ export class BookService {
       writer,
     });
     const strongRereadEvidence = previous != null && previous.percentage - dto.percentage >= 10;
-    await this.autoUpdateReadStatusForProgress(userId, { bookId, libraryId }, dto.percentage, {
+    await this.autoUpdateReadStatusForProgress(userId, { bookId, libraryId: currentFile.libraryId }, dto.percentage, {
       origin: 'bookorbit',
       timeZone: this.resolveUserTimeZone(user),
       strongRereadEvidence,

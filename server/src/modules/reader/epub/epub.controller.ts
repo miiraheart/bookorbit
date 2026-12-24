@@ -46,7 +46,8 @@ export class EpubController {
     reply.header('Content-Length', length);
     if (contentRange) reply.header('Content-Range', contentRange);
     if (!contentRange && size > 0) reply.header('X-Content-Length-Full', size);
-    reply.header('Cache-Control', 'private, max-age=3600');
+    // Never kept by the browser, so on a shared browser another account never gets the audio without the access check.
+    reply.header('Cache-Control', 'private, no-store');
     reply.send(body);
   }
 
@@ -64,7 +65,8 @@ export class EpubController {
 
     reply.header('Content-Type', contentType);
     if (size > 0) reply.header('Content-Length', size);
-    reply.header('Cache-Control', 'public, max-age=3600');
+    // The book is behind an access check, so only the reader's own browser may keep it, never a shared cache.
+    reply.header('Cache-Control', 'private, max-age=3600');
     reply.send(stream);
   }
 
