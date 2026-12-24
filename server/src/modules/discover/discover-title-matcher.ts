@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DiscoverChallengeError, hasChallengeMarkers, type DiscoverFetcher } from './discover-fetcher';
+import { isFrenchIsbn } from './parsers/apple-chart.parser';
 import { parseAutocomplete, type AutocompleteBook } from './parsers/goodreads-autocomplete.parser';
 import type { ParsedBook } from './parsers/goodreads-page-utils';
 import type { WikiWinner } from './parsers/wikipedia-prize.parser';
@@ -121,7 +122,7 @@ export class TitleMatcher {
       resolved.push(
         found
           ? { ...own, ...found, title: book.title, coverUrl: book.coverUrl ?? found.coverUrl ?? null, source: 'goodreads' }
-          : { ...own, isbn13: book.isbn13 },
+          : { ...own, ...(isFrenchIsbn(book.isbn13) ? { isbn13: book.isbn13 } : {}) },
       );
     }
     return resolved;
