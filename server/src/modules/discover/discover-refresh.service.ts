@@ -15,7 +15,7 @@ import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { ALL_SOURCES_ON, sourceRules, type SourceRules } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverFrenchRepository } from './discover-french.repository';
-import { checkBooks } from './discover-book-checks';
+import { checkBooks, type BookChecksRun } from './discover-book-checks';
 import { readGenreShelves, readTopLists, type ListRun } from './discover-list-pass';
 import { TitleMatcher } from './discover-title-matcher';
 import {
@@ -212,19 +212,7 @@ export class DiscoverRefreshService {
       await this.halt(err);
       stopped = true;
     }
-    if (!stopped) {
-      const run = {
-        fetchDeps: deps,
-        politeness: this.politeness,
-        pace: this.pace,
-        holdings: this.holdings,
-        store: this.french,
-        stops: this.stops,
-        runId: this.tracker.runId,
-        logger: this.logger,
-      };
-      work.checks = await checkBooks(run);
-    }
+    if (!stopped) work.checks = await checkBooks(this.checksRun());
     await this.history.prune(localDate(startedAt - DISCOVER_HISTORY.keepDays * 86_400_000));
     work.orphans = await this.repo.deleteOrphanItems();
   }
@@ -250,6 +238,20 @@ export class DiscoverRefreshService {
       now,
       this.tracker.runId,
     );
+  }
+
+  /** What the book checks read, taken when they start, as every other step of the pass reads the service's clock. */
+  private checksRun(): BookChecksRun {
+    return {
+      fetchDeps: this.fetchDeps,
+      politeness: this.politeness,
+      pace: this.pace,
+      holdings: this.holdings,
+      store: this.french,
+      stops: this.stops,
+      runId: this.tracker.runId,
+      logger: this.logger,
+    };
   }
 
   private listRun(fetcher: DiscoverFetcher): ListRun {
