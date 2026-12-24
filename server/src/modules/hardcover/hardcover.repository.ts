@@ -524,6 +524,7 @@ export class HardcoverRepository {
         koboContentSourceProgressPercent: null,
         koreaderProgress: null,
         updatedAt: now,
+        textUpdatedAt: now,
       })
       .onConflictDoUpdate({
         target: [schema.readingProgress.bookFileId, schema.readingProgress.userId],
@@ -539,6 +540,7 @@ export class HardcoverRepository {
           koboContentSourceProgressPercent: null,
           koreaderProgress: null,
           updatedAt: now,
+          textUpdatedAt: now,
         },
       })
       .returning({ bookFileId: schema.readingProgress.bookFileId });

@@ -448,6 +448,21 @@ describe('HardcoverRepository', () => {
     expect(progressInsert.returning).toHaveBeenCalledWith({ bookFileId: schema.readingProgress.bookFileId });
   });
 
+  it('upsertImportProgress stamps the text it moves, so a device that saw only the old place cannot undo it', async () => {
+    const { repo, db } = makeRepository();
+    const progressInsert = makeReturningChain({ bookFileId: 500 });
+    db.insert.mockReset();
+    db.insert.mockReturnValue(progressInsert);
+
+    await repo.upsertImportProgress(7, 500, 42);
+
+    const { values, onConflictDoUpdate } = progressInsert;
+    const inserted = values.mock.calls[0][0] as { updatedAt: Date; textUpdatedAt?: Date };
+    const { set } = onConflictDoUpdate.mock.calls[0][0] as { set: { updatedAt: Date; textUpdatedAt?: Date } };
+    expect(inserted.textUpdatedAt).toEqual(inserted.updatedAt);
+    expect(set.textUpdatedAt).toEqual(set.updatedAt);
+  });
+
   it('upsertImportProgress returns false when an existing positive progress row wins the race', async () => {
     const { repo, db } = makeRepository();
     const progressInsert = makeReturningChain({ bookFileId: 500 });
