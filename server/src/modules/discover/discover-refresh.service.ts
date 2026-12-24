@@ -211,10 +211,10 @@ export class DiscoverRefreshService {
         await this.periodic(fetcher);
         await french.wikiPrizes(fromYear);
       }
-      // After the prize winners, so they get their Goodreads lookups before Google Books' new releases take what is left.
+      await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+      // After the prize winners and the Paris list, so they get their Goodreads lookups before Google Books' new releases take what is left.
       const googleKey = await this.sources.googleBooksKey();
       if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
-      await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
       await this.topLists(fetcher);
       if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
         await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {

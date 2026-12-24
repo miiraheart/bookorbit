@@ -20,7 +20,7 @@ const FRENCH_AWARDS = 11;
 const GOOGLE_PAGES = GOOGLE_BOOKS_QUERIES.length * GOOGLE_BOOKS_LIMITS.pages;
 /** Goodreads paths are asked without an origin; every other source by its full address. */
 const isGoodreads = (path: string) => path.startsWith('/');
-const isWinnerLookup = (path: string) => path.startsWith('/book/auto_complete') && !/q=97[89]\d{10}$/.test(path);
+const isTitleLookup = (path: string) => path.startsWith('/book/auto_complete') && !/q=97[89]\d{10}$/.test(path);
 
 /** A full page of French new releases, each ISBN new, so every one asks Goodreads for its edition. */
 function googlePages() {
@@ -104,9 +104,19 @@ describe('Discover request budget', () => {
   it('gives the prize winners their lookups before Google Books new releases take the rest', async () => {
     const night = [...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY)];
     // Apple's charts empty, so lookups are left once Apple's books are matched.
-    const withoutGoogle = (await pathsFor(night, { googleBooks: false, appleCharts: false })).filter(isWinnerLookup).length;
-    const withGoogle = (await pathsFor(night, { appleCharts: false })).filter(isWinnerLookup).length;
+    const withoutGoogle = (await pathsFor(night, { googleBooks: false, appleCharts: false })).filter(isTitleLookup).length;
+    const withGoogle = (await pathsFor(night, { appleCharts: false })).filter(isTitleLookup).length;
     expect(withoutGoogle).toBeGreaterThan(0);
     expect(withGoogle).toBe(withoutGoogle);
+  }, 60_000);
+
+  it('gives the Paris list its lookups before Google Books new releases take the rest', async () => {
+    const night = [...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)];
+    const parisRead = (paths: string[]) => paths.some((path) => path.startsWith('https://opendata.paris.fr/'));
+    const without = await pathsFor(night, { googleBooks: false, appleCharts: false });
+    const withKey = await pathsFor(night, { appleCharts: false });
+    expect(parisRead(without) && parisRead(withKey)).toBe(true);
+    expect(without.filter(isTitleLookup).length).toBeGreaterThan(0);
+    expect(withKey.filter(isTitleLookup).length).toBe(without.filter(isTitleLookup).length);
   }, 60_000);
 });
