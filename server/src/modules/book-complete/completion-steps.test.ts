@@ -141,7 +141,7 @@ describe('nextCompletionStep', () => {
       });
     });
 
-    it('builds again once the right comes back after that refusal, whatever was saved in between', () => {
+    it('builds again once the right comes back after that refusal', () => {
       expect(nextCompletionStep(snapshot({ ...paired, job: refused }))).toEqual({
         kind: 'build',
         ebookBookId: 10,

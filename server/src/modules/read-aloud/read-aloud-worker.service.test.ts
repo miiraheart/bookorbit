@@ -287,6 +287,7 @@ describe('ReadAloudWorkerService', () => {
     await drive(refused.run());
     expect(refused.jobs.fail).toHaveBeenCalledWith(JOB_ID, 'requester_not_permitted', 'no right', null);
     expect(refused.worker.start).not.toHaveBeenCalled();
+    expect(refused.workspace.remove).toHaveBeenCalledWith(JOB_ID);
 
     const changed = setup();
     changed.readAloud.resolveProcessingContext.mockRejectedValue(new ReadAloudJobError('source_changed', 'changed'));
