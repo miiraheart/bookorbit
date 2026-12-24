@@ -162,7 +162,7 @@ describe('DiscoverBookService', () => {
     const detail = await service.book(user(), '1001');
     expect(metadata.searchCandidates).toHaveBeenCalledWith({ isbn: '9782070000000' }, ['google', 'openLibrary']);
     expect(detail).toMatchObject({ detailStatus: 'fetched', candidate: { providerId: 'ol1', pageCount: 280 } });
-    expect(saved).toEqual(['1001']);
+    expect(saved).toEqual(['fb:1001']);
   });
 
   it('opens a book kept by title only by its key, described by ISBN, never asking Goodreads', async () => {
