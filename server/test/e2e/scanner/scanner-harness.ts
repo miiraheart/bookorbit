@@ -2,6 +2,7 @@ export {
   assertNoIntegrityViolations,
   closeE2EContext as closeScannerE2EContext,
   loadLibraryBookState,
+  removeLibrariesUnder,
   seedLibrary,
   triggerAndWaitForLibraryScan,
   triggerLibraryScan,

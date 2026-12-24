@@ -204,6 +204,18 @@ export async function seedLibrary(db: Db, input: SeedLibraryInput): Promise<{ li
   return { libraryId: library.id, libraryFolderId: libraryFolder.id };
 }
 
+/**
+ * Removes the libraries below a test folder, their books with them. Deleting the folder alone leaves
+ * books whose files are gone, and a later scan takes an equal file for one of those, moved.
+ */
+export async function removeLibrariesUnder(db: Db, rootPath: string): Promise<void> {
+  const under = db
+    .select({ id: libraryFolders.libraryId })
+    .from(libraryFolders)
+    .where(sql`starts_with(${libraryFolders.path}, ${rootPath})`);
+  await db.delete(libraries).where(inArray(libraries.id, under));
+}
+
 export async function triggerLibraryScan(ctx: E2EContext, libraryId: number): Promise<number> {
   const response = await ctx.app.inject({
     method: 'POST',

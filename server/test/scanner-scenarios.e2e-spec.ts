@@ -12,6 +12,7 @@ import {
   closeScannerE2EContext,
   createScannerE2EContext,
   loadLibraryBookState,
+  removeLibrariesUnder,
   seedLibrary,
   triggerLibraryScan,
   waitForScanCompletion,
@@ -409,6 +410,7 @@ async function runScenario(context: ScannerE2EContext, scenario: ScannerScenario
     });
     throw err;
   } finally {
+    await removeLibrariesUnder(context.db, fixture.rootPath);
     await fixture.cleanup();
   }
 }
@@ -487,6 +489,7 @@ describe('Scanner structures (e2e)', () => {
           );
           await assertNoIntegrityViolations(context.db);
         } finally {
+          await removeLibrariesUnder(context.db, fixture.rootPath);
           await fixture.cleanup();
         }
       },
@@ -522,6 +525,7 @@ describe('Scanner structures (e2e)', () => {
           expect(state.find((book) => book.folderPath === join(library, 'Emma.epub'))?.filePaths).toEqual([join(library, 'Emma.epub')]);
           await assertNoIntegrityViolations(context.db);
         } finally {
+          await removeLibrariesUnder(context.db, fixture.rootPath);
           await fixture.cleanup();
         }
       },
