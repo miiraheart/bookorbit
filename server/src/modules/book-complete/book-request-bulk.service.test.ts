@@ -534,6 +534,59 @@ describe('BookRequestBulkService', () => {
     }
   });
 
+  it('starts the outage limit again once a book got an answer, so a second outage is waited out in full', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const { service, requests, items, clock } = setup({ searchMs: 1 });
+      const outageMs = BULK_OUTAGE_LIMIT_MS * 0.75;
+      const downSince = new Map<string, number>();
+      requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+        const { title } = queries[0]!;
+        if (!downSince.has(title)) downSince.set(title, clock());
+        if (clock() - downSince.get(title)! < outageMs)
+          throw Object.assign(new DatabaseError('the database system is starting up', 0, 'error'), { code: '57P03' });
+        return queries.map(() => none);
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']), { timeout: 10_000 });
+
+      expect(clock()).toBeGreaterThan(BULK_OUTAGE_LIMIT_MS);
+      expect(items.flatMap((item) => item.halves.map((half) => half.outcome))).toEqual(['requested', 'requested', 'requested', 'requested']);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("holds another user's books for one outage limit, not for one more per book ahead of theirs", async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const { service, requests, items, batches, searches } = setup({ searchMs: 1 });
+      requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+        if (queries[0]!.title !== 'Theirs')
+          throw Object.assign(new DatabaseError('the database system is starting up', 0, 'error'), { code: '57P03' });
+        return queries.map(() => none);
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('Mine 1')] }, USER);
+      await service.enqueue({ action: 'ebook', items: [book('Mine 2')] }, USER);
+      await service.enqueue({ action: 'ebook', items: [book('Theirs')] }, { id: 8 } as never);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items.every((item) => item.status === 'done')).toBe(true), { timeout: 10_000 });
+
+      expect([...batches.values()].map((batch) => batch.userId)).toEqual([7, 7, 8]);
+      expect(items.map((item) => item.halves[0]!.outcome)).toEqual(['failed', 'failed', 'requested']);
+      expect(searches[0]!.start).toBeLessThan(BULK_OUTAGE_LIMIT_MS + 2 * BULK_ITEM_ATTEMPTS * BULK_RETRY_MS);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('goes on with the next book when reading the batch progress hangs', async () => {
     vi.useFakeTimers();
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
