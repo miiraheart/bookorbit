@@ -754,6 +754,19 @@
     "apiKey": "read"
   },
   {
+    "file": "server/src/modules/recommendation/recommendation.controller.ts",
+    "className": "OutsideRecommendationController",
+    "methodName": "getSimilar",
+    "httpMethod": "GET",
+    "path": "/similar-books",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
     "file": "server/src/modules/scanner/scanner.controller.ts",
     "className": "ScannerController",
     "methodName": "scan",

@@ -5,13 +5,13 @@ import { BookCoverStoreModule } from '../book-cover-store/book-cover-store.modul
 import { EmbeddingModule } from '../embedding/embedding.module';
 import { LibraryModule } from '../library/library.module';
 import { UserBookStatusModule } from '../user-book-status/user-book-status.module';
-import { RecommendationController } from './recommendation.controller';
+import { OutsideRecommendationController, RecommendationController } from './recommendation.controller';
 import { RecommendationRepository } from './recommendation.repository';
 import { RecommendationService } from './recommendation.service';
 
 @Module({
   imports: [BookModule, BookCoverStoreModule, LibraryModule, EmbeddingModule, UserBookStatusModule],
-  controllers: [RecommendationController],
+  controllers: [RecommendationController, OutsideRecommendationController],
   providers: [RecommendationService, RecommendationRepository],
   exports: [RecommendationService],
 })
