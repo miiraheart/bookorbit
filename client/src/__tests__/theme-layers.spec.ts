@@ -47,7 +47,10 @@ const compare = (a: Specificity, b: Specificity) => a[0] - b[0] || a[1] - b[1] |
 function specificity(selector: string): Specificity {
   const total: Specificity = [0, 0, 0]
   let rest = selector
+  let outerEnd = 0
   for (const match of selector.matchAll(/:(is|not|has|where)\(/g)) {
+    // A function inside one already measured is counted by the recursion into that one's arguments.
+    if (match.index < outerEnd) continue
     let depth = 1
     let i = match.index + match[0].length
     const start = i
@@ -56,6 +59,7 @@ function specificity(selector: string): Specificity {
       if (selector[i] === ')') depth--
       i++
     }
+    outerEnd = i
     if (match[1] === 'where') continue
     const best = splitTopLevel(selector.slice(start, i - 1))
       .map(specificity)
