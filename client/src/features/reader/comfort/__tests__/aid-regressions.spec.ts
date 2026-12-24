@@ -217,8 +217,27 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
     const chapter = document.implementation.createHTMLDocument('')
     chapter.body.innerHTML = '<p>Several words to embolden here</p>'
-    const place = chapter.createRange()
-    place.setStart(chapter.body.firstChild!.firstChild!, 9)
+    // The CFI read before the change, resolved the way foliate does: in the document as it is when asked.
+    const placeIn = (doc: Document) => {
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+      let left = 'Several '.length
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = node.textContent?.length ?? 0
+        if (left < length) {
+          const range = doc.createRange()
+          range.setStart(node, left)
+          return range
+        }
+        left -= length
+      }
+      return null
+    }
+    const textBefore = (range: Range) => {
+      const before = range.startContainer.ownerDocument!.createRange()
+      before.setStart(range.startContainer.ownerDocument!.body, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      return before.toString()
+    }
     const reanchor = vi.fn<(anchor: Range) => Promise<void>>(async () => {})
     const renderer = Object.assign(new EventTarget(), {
       setAttribute: () => {},
@@ -228,7 +247,7 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     })
     const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
       index: 2,
-      anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? place : null),
+      anchor: (doc: Document) => (doc === chapter && cfi === 'before' ? placeIn(doc) : null),
     }))
     // The place the view reports moves once the text changed, as the collapsed anchor would make it.
     const view = Object.assign(new EventTarget(), {
@@ -264,16 +283,19 @@ describe('switching bold word starts on in the middle of a chapter', () => {
       }),
     )
     api.onChapterLoad(chapter, sectionOnScreen)
-    return { api, wrapper, chapter, place, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
+    return { api, wrapper, chapter, textBefore, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
   }
 
   it('puts the place read before the change back as a reflow does, not as a move that saves progress', async () => {
-    const { api, wrapper, chapter, place, reanchor, resolveNavigation, goTo, redrawAnnotations, view } = mountWithChapter(2)
+    const { api, wrapper, chapter, textBefore, reanchor, resolveNavigation, goTo, redrawAnnotations, view } = mountWithChapter(2)
     api.updateComfort({ bionicReading: true })
     await nextTick()
     expect(chapter.querySelector('b')).not.toBeNull()
     expect(resolveNavigation).toHaveBeenCalledWith('before')
-    expect(reanchor).toHaveBeenCalledWith(place)
+    expect(reanchor).toHaveBeenCalledTimes(1)
+    const anchor = reanchor.mock.calls[0]![0]
+    expect(anchor.startContainer.isConnected).toBe(true)
+    expect(textBefore(anchor)).toBe('Several ')
     expect(goTo).not.toHaveBeenCalled()
     expect(redrawAnnotations).toHaveBeenCalled()
     expect(view.redrawSearchResults).toHaveBeenCalled()
