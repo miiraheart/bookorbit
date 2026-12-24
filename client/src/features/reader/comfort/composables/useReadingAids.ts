@@ -74,28 +74,44 @@ function rowAt(block: Element | null, x: number, y: number): { top: number; bott
   return hit ? { top: hit.top, bottom: hit.bottom } : null
 }
 
-/** The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on each page. */
-function shownPart(el: Element, host: HTMLElement): { left: number; top: number; width: number; height: number } {
+type Box = { left: number; top: number; width: number; height: number }
+
+function boxAround(rects: DOMRect[]): Box | null {
+  const shown = rects.filter((r) => r.width > 0 || r.height > 0)
+  if (shown.length === 0) return null
+  const left = Math.min(...shown.map((r) => r.left))
+  const top = Math.min(...shown.map((r) => r.top))
+  return { left, top, width: Math.max(...shown.map((r) => r.right)) - left, height: Math.max(...shown.map((r) => r.bottom)) - top }
+}
+
+/**
+ * The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on
+ * each page. The page shown is the range of the last relocate, because the book area around the page also
+ * holds the line ends of the pages beside it, in the margins the reader cannot see. Null when the element
+ * is not on that page at all.
+ */
+function shownPart(el: Element, host: HTMLElement, page: Range | null): Box | null {
+  const doc = el.ownerDocument
+  if (page && page.startContainer.isConnected && (page.startContainer.ownerDocument ?? page.startContainer) === doc) {
+    if (!page.intersectsNode(el)) return null
+    const part = doc.createRange()
+    part.selectNodeContents(el)
+    if (part.compareBoundaryPoints(part.START_TO_START, page) < 0) part.setStart(page.startContainer, page.startOffset)
+    if (part.compareBoundaryPoints(part.END_TO_END, page) > 0) part.setEnd(page.endContainer, page.endOffset)
+    const onPage = boxAround(Array.from(part.getClientRects?.() ?? []))
+    if (onPage) return onPage
+  }
   const whole = el.getBoundingClientRect()
-  const offset = frameOffset(el.ownerDocument, host)
+  const offset = frameOffset(doc, host)
   if (!offset) return whole
   const width = host.clientWidth
   const height = host.clientHeight
-  const shown = Array.from(el.getClientRects?.() ?? []).filter(
+  const inHost = Array.from(el.getClientRects?.() ?? []).filter(
     (r) =>
-      (r.width > 0 || r.height > 0) &&
       (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
       (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
   )
-  if (shown.length === 0) return whole
-  const left = Math.min(...shown.map((r) => r.left))
-  const top = Math.min(...shown.map((r) => r.top))
-  return {
-    left,
-    top,
-    width: Math.max(...shown.map((r) => r.right)) - left,
-    height: Math.max(...shown.map((r) => r.bottom)) - top,
-  }
+  return boxAround(inHost) ?? whole
 }
 
 function isVertical(doc: Document): boolean {
@@ -208,7 +224,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if ((options.narrating() || stepped) && sentence?.isConnected) {
-      band.value = bandAround(sentence.ownerDocument, host, shownPart(sentence, host), sentence, focusBlockOf(sentence))
+      const shown = shownPart(sentence, host, lastRange)
+      band.value = shown ? bandAround(sentence.ownerDocument, host, shown, sentence, focusBlockOf(sentence)) : null
       return
     }
     if (pointer?.doc.defaultView) {

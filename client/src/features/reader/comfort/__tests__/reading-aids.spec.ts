@@ -326,6 +326,83 @@ describe('reading aids', () => {
       expect(band!.left + band!.width / 2).toBe(20 + 210)
     })
 
+    describe('on the page shown, not in the margins around it', () => {
+      const rectsOf = new Map<Node, DOMRect>()
+      beforeEach(() => {
+        rectsOf.clear()
+        Object.defineProperty(Range.prototype, 'getClientRects', {
+          configurable: true,
+          value(this: Range) {
+            return [...rectsOf].filter(([node]) => this.intersectsNode(node)).map(([, box]) => box)
+          },
+        })
+      })
+      afterEach(() => {
+        delete (Range.prototype as { getClientRects?: unknown }).getClientRects
+        document.body.style.writingMode = ''
+      })
+
+      function pageFrom(node: Node) {
+        const page = document.createRange()
+        page.setStart(node, 0)
+        page.setEnd(document.body, document.body.childNodes.length)
+        return page
+      }
+
+      it('takes the part of a sentence over a page turn that is on the page, not the line end in the margin above, in vertical text', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        const sentence = document.getElementById('w')!
+        const tail = sentence.firstChild!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(tail, rect(60, -10, 20, 15))
+        rectsOf.set(start, rect(900, 40, 20, 150))
+        sentence.getClientRects = () => [rect(60, -10, 20, 15), rect(900, 40, 20, 150)] as unknown as DOMRectList
+        sentence.getBoundingClientRect = () => rect(60, -10, 860, 200)
+        document.getElementById('b')!.getClientRects = () => [rect(40, -700, 300, 715), rect(880, 30, 300, 560)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        const band = reading.band.value
+        expect(band).toMatchObject({ vertical: true, top: 10 + 30, height: 560 })
+        expect(band!.left + band!.width / 2).toBe(20 + 910)
+      })
+
+      it('veils nothing for a narrated span on the page before, even with its line end in the margin, in vertical text', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span><p id="next">Next</p>')
+        const loose = document.getElementById('loose')!
+        rectsOf.set(loose.firstChild!, rect(240, -30, 20, 35))
+        loose.getBoundingClientRect = () => rect(240, -30, 20, 35)
+        narrated = loose
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(loose)
+        reading.onRelocate(pageFrom(document.getElementById('next')!.firstChild!))
+        expect(reading.band.value).toBeNull()
+      })
+
+      it('veils nothing for a narrated span on the next page in horizontal text', () => {
+        narrating = true
+        document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span>')
+        const loose = document.getElementById('loose')!
+        rectsOf.set(loose.firstChild!, rect(1200, 300, 80, 20))
+        loose.getBoundingClientRect = () => rect(1200, 300, 80, 20)
+        narrated = loose
+        const page = document.createRange()
+        page.setStart(document.getElementById('a')!.firstChild!, 0)
+        page.setEnd(document.getElementById('c')!.firstChild!, 5)
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(loose)
+        reading.onRelocate(page)
+        expect(reading.band.value).toBeNull()
+      })
+    })
+
     it('stands upright in sideways text too', () => {
       document.body.style.writingMode = 'sideways-rl'
       document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
