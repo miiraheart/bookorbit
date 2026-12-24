@@ -436,6 +436,7 @@ exports server/src/modules/reader/epub/epub-media-overlay-capability.ts clearEpu
 exports server/src/modules/reader/epub/epub-media-overlay-timeline.ts READ_ALOUD_MAX_DURATION_DIFF_RATIO
 exports server/src/modules/reader/epub/epub-media-overlay-timeline.ts READ_ALOUD_MAX_DURATION_DIFF_SECONDS
 exports server/src/modules/reader/epub/epub-media-overlay.ts inspectEpubMediaOverlay
+exports server/src/modules/reader/epub/epub.service.ts EPUB_SLOW_RANGE_MS
 exports server/src/modules/reading-help/reading-help.controller.ts READING_HELP_KEEP_ALIVE_MS
 exports server/src/modules/reading-help/reading-help.service.ts READING_HELP_CAREFUL_TIMEOUT_MS
 exports server/src/modules/reading-help/reading-help.service.ts READING_HELP_FAST_TIMEOUT_MS

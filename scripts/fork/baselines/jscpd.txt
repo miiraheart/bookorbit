@@ -495,7 +495,7 @@ server/src/modules/position-converter/epub-dom.service.ts <-> server/src/modules
 server/src/modules/position-converter/position-converter.service.ts <-> server/src/modules/position-converter/position-converter.service.ts 29e5b30d3d55
 server/src/modules/position-converter/position-converter.service.ts <-> server/src/modules/position-converter/position-converter.service.ts 34285fe0a65f
 server/src/modules/reader/epub/epub-media-overlay.ts <-> server/src/modules/reader/epub/epub.service.ts c577c81224dc
-server/src/modules/reader/epub/epub.controller.ts <-> server/src/modules/watch-download/watch-download.controller.ts 6414c0501a36
+server/src/modules/reader/epub/epub.controller.ts <-> server/src/modules/watch-download/watch-download.controller.ts 88d9d9d018db
 server/src/modules/reading-history/reading-history.repository.ts <-> server/src/modules/year-review/year-review.repository.ts e75653c10b14
 server/src/modules/reading-session/reading-session.repository.ts <-> server/src/modules/reading-state/reading-state.repository.ts 6e4a0094d23b
 server/src/modules/reading-session/reading-session.repository.ts <-> server/src/modules/user-statistics/user-statistics.repository.ts 2af755364e9b
