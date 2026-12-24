@@ -151,9 +151,20 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     listen(next as unknown as EventTarget)
   }
 
+  /**
+   * The last narrated sentence, while its chapter is still laid out. An element of a chapter the page
+   * left stays connected to its own document, so `isConnected` alone cannot tell.
+   */
+  function shownSentence(): Element | null {
+    if (!lastSentence?.isConnected) return null
+    const contents = view?.renderer?.getContents?.()
+    if (contents && !contents.some((content) => content.doc === lastSentence?.ownerDocument)) return null
+    return lastSentence
+  }
+
   async function resume() {
     paused.value = false
-    let el = lastSentence?.isConnected ? lastSentence : null
+    let el = shownSentence()
     if (!el) el = await options.reopenCurrent()
     if (el) {
       lastSentence = el
@@ -165,8 +176,9 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
 
   /** Centres the last narrated sentence again, after the layout around it changed. */
   function recentre() {
-    if (paused.value || !options.active() || !lastSentence?.isConnected) return
-    centre(lastSentence, false)
+    const el = shownSentence()
+    if (paused.value || !options.active() || !el) return
+    centre(el, false)
   }
 
   /** Follows again from the next narrated item, forgetting a centring the reader interrupted. */

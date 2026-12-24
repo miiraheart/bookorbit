@@ -12,12 +12,44 @@ function sentenceAt(top: number, height = 40): Element {
 
 function setup(active = true) {
   const scrollToOffset = vi.fn<(offset: number, smooth?: boolean) => boolean>(() => true)
-  const renderer: FollowRenderer = { scrolled: true, size: 800, viewSize: 20_000, getContents: () => [{ index: 3, doc: document }], scrollToOffset }
+  const scrollToAnchor = vi.fn<(anchor: Element) => void>()
+  const renderer: FollowRenderer = {
+    scrolled: true,
+    size: 800,
+    viewSize: 20_000,
+    getContents: () => [{ index: 3, doc: document }],
+    scrollToOffset,
+    scrollToAnchor,
+  }
   const view = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
   const reopenCurrent = vi.fn<() => Promise<Element | null>>(async () => sentenceAt(6000))
   const follow = useReadAlongFollow({ active: () => active, position: () => 'middle', reopenCurrent, reducedMotion: () => false })
   follow.install(view)
-  return { follow, view, scrollToOffset, reopenCurrent }
+  return { follow, view, renderer, scrollToOffset, scrollToAnchor, reopenCurrent }
+}
+
+/** A vertical chapter's scrolled view: the follower cannot centre in it, so the page shows the sentence. */
+function setupVertical(reopened: Element | null = null) {
+  const scrollToAnchor = vi.fn<(anchor: Element) => void>()
+  const renderer: FollowRenderer = {
+    scrolled: true,
+    scrollProp: 'scrollLeft',
+    size: 800,
+    viewSize: 20_000,
+    getContents: () => [{ index: 3, doc: document }],
+    scrollToOffset: () => false,
+    scrollToAnchor,
+  }
+  const view = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
+  const reopenCurrent = vi.fn<() => Promise<Element | null>>(async () => reopened)
+  const follow = useReadAlongFollow({ active: () => true, position: () => 'middle', reopenCurrent, reducedMotion: () => false })
+  follow.install(view)
+  return { follow, view, renderer, scrollToAnchor, reopenCurrent }
+}
+
+/** The page has moved on to another chapter: only `doc` is laid out now. */
+function showOnly(renderer: FollowRenderer, doc: Document) {
+  renderer.getContents = () => [{ index: 4, doc }]
 }
 
 describe('read-along following', () => {
@@ -70,6 +102,41 @@ describe('read-along following', () => {
     expect(follow.paused.value).toBe(false)
   })
 
+  it('reopens the narrated sentence in a vertical chapter when the last one was left behind', async () => {
+    const reopened = sentenceAt(7000)
+    const { follow, view, renderer, scrollToAnchor, reopenCurrent } = setupVertical(reopened)
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    follow.hold()
+    showOnly(renderer, document.implementation.createHTMLDocument('next chapter'))
+    await follow.resume()
+    expect(reopenCurrent).toHaveBeenCalledTimes(1)
+    expect(scrollToAnchor).toHaveBeenCalledTimes(1)
+    expect(scrollToAnchor).toHaveBeenCalledWith(reopened)
+  })
+
+  it('reopens the narrated sentence in a vertical chapter when none was narrated yet', async () => {
+    const reopened = sentenceAt(7000)
+    const { follow, scrollToAnchor, reopenCurrent } = setupVertical(reopened)
+    follow.hold()
+    await follow.resume()
+    expect(reopenCurrent).toHaveBeenCalledTimes(1)
+    expect(scrollToAnchor).toHaveBeenCalledWith(reopened)
+  })
+
+  it('centres the reopened sentence, not one from a chapter no longer shown', async () => {
+    const { follow, view, renderer, scrollToOffset, scrollToAnchor, reopenCurrent } = setup()
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    follow.hold()
+    scrollToOffset.mockClear()
+    const next = document.implementation.createHTMLDocument('next chapter')
+    showOnly(renderer, next)
+    follow.recentre()
+    expect(scrollToOffset).not.toHaveBeenCalled()
+    await follow.resume()
+    expect(reopenCurrent).toHaveBeenCalledTimes(1)
+    expect(scrollToAnchor).not.toHaveBeenCalled()
+  })
+
   it('jumps without animation after a chapter change, and when motion is reduced', () => {
     const { view, scrollToOffset } = setup()
     view.mediaOverlayFollower!.follow(sentenceAt(100), true)
@@ -77,7 +144,7 @@ describe('read-along following', () => {
   })
 
   it('pauses when the reader scrolls by hand, holds still, and resumes from the back button', async () => {
-    const { follow, view, scrollToOffset } = setup()
+    const { follow, view, scrollToOffset, scrollToAnchor } = setup()
     const doc = document.implementation.createHTMLDocument('chapter')
     follow.listen(doc)
     doc.dispatchEvent(new Event('wheel'))
@@ -90,6 +157,7 @@ describe('read-along following', () => {
     expect(scrollToOffset).not.toHaveBeenCalled()
 
     await follow.resume()
+    expect(scrollToAnchor).not.toHaveBeenCalled()
     expect(follow.paused.value).toBe(false)
     expect(scrollToOffset).toHaveBeenLastCalledWith(7000 + 20 - 360, false)
 
