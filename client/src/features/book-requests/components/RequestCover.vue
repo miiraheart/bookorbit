@@ -66,7 +66,7 @@ function handleError() {
       <BookCoverArtwork
         :src="currentSrc"
         :has-cover="currentSrc !== null"
-        :title="title"
+        :title="title ?? ''"
         :is-audio="isAudio"
         :seed="sourceKey ?? title ?? mediaKind"
         :frame-aspect-ratio="frameAspectRatio"

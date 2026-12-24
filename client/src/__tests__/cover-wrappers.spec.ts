@@ -121,4 +121,14 @@ describe('cover parts draw through BookCoverArtwork', () => {
     ]
     expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('mode'))).toEqual(Array(parts.length).fill('fill-crop'))
   })
+
+  it('draws bare art, never an "Untitled" label, when a part does not know the title', () => {
+    const parts = [
+      mount(AchievementBookCover, { props: { bookId: 7 } }),
+      mount(AnnotationBookThumb, { props: { bookId: 7 } }),
+      mount(AiJobCover, { props: { src: '/x.jpg' } }),
+      mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'ebook' } }),
+    ]
+    expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('title'))).toEqual(Array(parts.length).fill(''))
+  })
 })

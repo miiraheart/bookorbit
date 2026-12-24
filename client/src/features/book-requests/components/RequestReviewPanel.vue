@@ -186,7 +186,7 @@ function fileDetail(file: BookRequestReviewFile): string {
               <BookCoverArtwork
                 :src="coverUrl ?? null"
                 :has-cover="true"
-                :title="null"
+                title=""
                 :alt="t('bookRequests.review.importedCover')"
                 :seed="coverUrl ?? 'imported'"
                 mode="fill-crop"

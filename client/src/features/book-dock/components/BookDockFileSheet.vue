@@ -497,7 +497,7 @@ onMounted(() => {
           <BookCoverArtwork
             :src="shownBookDockCoverUrl"
             :has-cover="true"
-            :title="null"
+            title=""
             :seed="`dock-${file.id}`"
             mode="fill-crop"
             :spine="false"
