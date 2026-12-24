@@ -80,21 +80,23 @@ describe('TtsMiniPlayer', () => {
     expect(getVoices).not.toHaveBeenCalled()
   })
 
-  it('measures its toast clearance again when the phone tab bar comes or goes', async () => {
+  it('measures its toast clearance again where the phone tab bar moves it', async () => {
     vi.spyOn(ttsApi, 'getVoices').mockResolvedValue([HEART])
     const { setShown } = useBottomChrome()
     setShown(false)
     let top = 700
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top, height: 60, width: 300 }) as DOMRect)
     useTtsPlayer().playbackState.value = 'playing'
-    mountPlayer()
+    const wrapper = mountPlayer()
     await flushPromises()
     const clearance = () => document.documentElement.style.getPropertyValue('--tts-mini-player-clearance')
-    const before = clearance()
-    top = 632
+    expect(clearance()).toBe(`${window.innerHeight - 700 + 12}px`)
     setShown(true)
     await flushPromises()
-    expect(clearance()).not.toBe(before)
+    top = 632
+    const landed = new Event('transitionend')
+    Object.defineProperty(landed, 'propertyName', { value: 'bottom' })
+    wrapper.get('.tts-mini-player').element.dispatchEvent(landed)
     expect(clearance()).toBe(`${window.innerHeight - 632 + 12}px`)
     setShown(false)
   })

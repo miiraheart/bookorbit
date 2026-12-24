@@ -23,12 +23,16 @@ function handleEnabled(value: boolean) {
 
 const list = ref<HTMLOListElement | null>(null)
 
-/** The row moved under her finger: keep focus on it, on the other arrow once this one is spent. */
-async function keepFocus(id: string, direction: 'up' | 'down') {
+/** The row moved or swapped under her finger: keep focus on it, on the other arrow once this one is spent. */
+async function keepFocus(id: string, control: 'up' | 'down' | 'select') {
   await nextTick()
   const row = list.value?.querySelector(`[data-phone-tab-row="${id}"]`)
-  const same = row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]`)
-  const other = row?.querySelector<HTMLButtonElement>(`[data-move="${direction === 'up' ? 'down' : 'up'}"]`)
+  if (control === 'select') {
+    row?.querySelector('select')?.focus()
+    return
+  }
+  const same = row?.querySelector<HTMLButtonElement>(`[data-move="${control}"]`)
+  const other = row?.querySelector<HTMLButtonElement>(`[data-move="${control === 'up' ? 'down' : 'up'}"]`)
   ;(same && !same.disabled ? same : other)?.focus()
 }
 
@@ -44,8 +48,10 @@ function move(index: number, by: -1 | 1) {
 
 function replace(index: number, event: Event) {
   const next = [...ids.value]
-  next[index] = (event.target as HTMLSelectElement).value
+  const id = (event.target as HTMLSelectElement).value
+  next[index] = id
   setTabs(next)
+  void keepFocus(id, 'select')
 }
 
 function handleReset() {

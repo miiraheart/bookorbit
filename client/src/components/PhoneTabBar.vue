@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
 import { Menu } from '@lucide/vue'
 import { useSidebar } from '@/components/ui/sidebar'
 import { useBottomChrome } from '@/composables/useBottomChrome'
@@ -16,10 +15,9 @@ import { useJobsNeedsYou } from '@/features/jobs/composables/useJobsSummary'
  * fixed to the window clear it through `--bottom-chrome`.
  */
 const { t } = useI18n()
-const route = useRoute()
 const { isMobile, openMobile, setOpenMobile } = useSidebar()
 const { tabs, enabled } = usePhoneTabs()
-const { isOpen: paletteOpen, openPalette } = useCommandPalette()
+const { openPalette } = useCommandPalette()
 const { setShown } = useBottomChrome()
 const needsYou = useJobsNeedsYou()
 const descriptionId = useId()
@@ -36,6 +34,24 @@ function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && !['button', 'checkbox', 'color', 'radio', 'range', 'reset', 'submit', 'file'].includes(target.type)
 }
 
+/**
+ * A field removed while focused (a page left, the palette closed, a rename done) sends no focusout
+ * in most browsers, so while she types, any change to the page asks again whether a field still
+ * has focus.
+ */
+const fieldWatcher = typeof MutationObserver === 'undefined' ? null : new MutationObserver(recheckTyping)
+
+function recheckTyping() {
+  const active = document.activeElement
+  if (active?.isConnected && isTextField(active)) return
+  typing.value = false
+}
+
+watch(typing, (value) => {
+  if (value) fieldWatcher?.observe(document.body, { childList: true, subtree: true })
+  else fieldWatcher?.disconnect()
+})
+
 function handleFocusIn(event: FocusEvent) {
   if (isTextField(event.target)) typing.value = true
 }
@@ -44,21 +60,12 @@ function handleFocusOut(event: FocusEvent) {
   if (!isTextField(event.relatedTarget)) typing.value = false
 }
 
-/** A field removed while focused sends no focusout, so leaving a page or the palette asks again. */
-function recheckTyping() {
-  typing.value = isTextField(document.activeElement)
-}
-
-watch(() => route.fullPath, recheckTyping)
-watch(paletteOpen, (open) => {
-  if (!open) recheckTyping()
-})
-
 onMounted(() => {
   document.addEventListener('focusin', handleFocusIn)
   document.addEventListener('focusout', handleFocusOut)
 })
 onUnmounted(() => {
+  fieldWatcher?.disconnect()
   document.removeEventListener('focusin', handleFocusIn)
   document.removeEventListener('focusout', handleFocusOut)
   setShown(false)

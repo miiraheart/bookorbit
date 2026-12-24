@@ -9,6 +9,10 @@ const SAVE_DEBOUNCE_MS = 400
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let saving: Promise<void> = Promise.resolve()
+/** Saves scheduled or on their way; while none is, her settings are what the server holds. */
+let unsettled = 0
+/** Bumped on sign-out, so a save still on its way stays silent for whoever signs in next. */
+let session = 0
 /** What the server holds for this user, to go back to when a save fails. */
 let lastSaved: { userId: number; prefs: PhoneNavPrefs } | null = null
 
@@ -23,9 +27,9 @@ function writeLocal(prefs: PhoneNavPrefs): void {
   user.value.settings = { ...user.value.settings, phoneNav: stored(prefs) }
 }
 
-async function send(userId: number): Promise<void> {
+async function send(userId: number, asked: number): Promise<void> {
   const { user } = useAuth()
-  if (user.value?.id !== userId) return
+  if (asked !== session || user.value?.id !== userId) return
   const sending = parsePhoneNav(user.value?.settings?.phoneNav)
   let ok = false
   try {
@@ -38,13 +42,16 @@ async function send(userId: number): Promise<void> {
   } catch {
     ok = false
   }
-  if (user.value?.id !== userId) return
+  if (asked !== session || user.value?.id !== userId) return
   if (ok) {
     if (lastSaved?.userId === userId) lastSaved.prefs = sending
     return
   }
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = null
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+    unsettled -= 1
+  }
   if (lastSaved?.userId === userId) writeLocal(lastSaved.prefs)
   toast.error(i18n.global.t('settings.appearance.layout.phoneTabs.saveError'))
 }
@@ -60,12 +67,18 @@ export function usePhoneNavPrefs() {
   function update(next: PhoneNavPrefs): void {
     const userId = user.value?.id
     if (userId === undefined) return
-    if (lastSaved?.userId !== userId) lastSaved = { userId, prefs: prefs.value }
+    if (unsettled === 0 || lastSaved?.userId !== userId) lastSaved = { userId, prefs: prefs.value }
     writeLocal(next)
     if (saveTimer) clearTimeout(saveTimer)
+    else unsettled += 1
+    const asked = session
     saveTimer = setTimeout(() => {
       saveTimer = null
-      saving = saving.then(() => send(userId))
+      saving = saving
+        .then(() => send(userId, asked))
+        .finally(() => {
+          if (asked === session) unsettled -= 1
+        })
     }, SAVE_DEBOUNCE_MS)
   }
 
@@ -76,6 +89,7 @@ export function usePhoneNavPrefs() {
 export function cancelPendingPhoneNavSave(): void {
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = null
+  session += 1
+  unsettled = 0
   lastSaved = null
-  saving = Promise.resolve()
 }

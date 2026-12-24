@@ -107,6 +107,11 @@ function updateToasterClearance() {
   setToasterClearance(clearance)
 }
 
+/** The bar moves the player with a transition, and a move does not resize it: measure where it lands. */
+function handleTransitionEnd(event: TransitionEvent) {
+  if (event.propertyName === 'bottom') updateToasterClearance()
+}
+
 function attachResizeObserver() {
   if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return
   resizeObserver?.disconnect()
@@ -205,6 +210,7 @@ onUnmounted(() => {
       ref="miniPlayerRootRef"
       v-if="isVisible"
       class="tts-mini-player fixed z-50 transition-[bottom,width] duration-300"
+      @transitionend="handleTransitionEnd"
       :class="[containerWidthClass, containerPositionClass, containerHorizontalClass]"
     >
       <div v-if="isMicroMode" class="relative">

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, reactive, ref } from 'vue'
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { BookOpen, Compass, House } from '@lucide/vue'
 import type { PhoneTab } from '@/composables/usePhoneTabs'
 
@@ -12,10 +12,6 @@ const state = vi.hoisted(() => ({
   enabled: { value: true },
   tabs: { value: [] as PhoneTab[] },
 }))
-const paletteOpen = ref(false)
-const route = reactive({ fullPath: '/' })
-
-vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRoute: () => route }))
 
 vi.mock('@/components/ui/sidebar', () => ({
   useSidebar: () => ({
@@ -25,7 +21,7 @@ vi.mock('@/components/ui/sidebar', () => ({
   }),
 }))
 vi.mock('@/features/command-palette/composables/useCommandPalette', () => ({
-  useCommandPalette: () => ({ isOpen: paletteOpen, openPalette: state.openPalette }),
+  useCommandPalette: () => ({ openPalette: state.openPalette }),
 }))
 vi.mock('@/composables/usePhoneTabs', () => ({
   usePhoneTabs: () => ({ enabled: computed(() => state.enabled.value), tabs: computed(() => state.tabs.value) }),
@@ -67,8 +63,6 @@ describe('phone tab bar', () => {
   afterEach(() => {
     document.body.innerHTML = ''
     document.documentElement.style.removeProperty('--bottom-chrome')
-    paletteOpen.value = false
-    route.fullPath = '/'
   })
 
   it('shows her four tabs and More, with the current page marked', () => {
@@ -136,28 +130,20 @@ describe('phone tab bar', () => {
     wrapper.unmount()
   })
 
-  it('comes back after a focused field goes away without a focusout', async () => {
+  it('comes back once a focused field is taken off the page, which sends no focusout', async () => {
     const wrapper = mountBar()
+    const page = document.createElement('section')
     const field = document.createElement('input')
-    document.body.append(field)
+    page.append(field)
+    document.body.append(page)
     field.focus()
-    await wrapper.vm.$nextTick()
+    await flushPromises()
     expect(wrapper.find('nav').exists()).toBe(false)
-    field.remove()
-    route.fullPath = '/books/1'
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('nav').exists()).toBe(true)
-    paletteOpen.value = true
-    const search = document.createElement('input')
-    document.body.append(search)
-    search.focus()
-    await wrapper.vm.$nextTick()
+    page.append(document.createElement('p'))
+    await flushPromises()
     expect(wrapper.find('nav').exists()).toBe(false)
-    search.remove()
-    paletteOpen.value = false
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
+    page.remove()
+    await flushPromises()
     expect(wrapper.find('nav').exists()).toBe(true)
     wrapper.unmount()
   })

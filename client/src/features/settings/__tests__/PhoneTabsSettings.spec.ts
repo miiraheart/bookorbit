@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { House } from '@lucide/vue'
 import type { PhoneTab } from '@/composables/usePhoneTabs'
 
 const tab = (id: string): PhoneTab => ({ id, label: id, icon: House, to: { name: id }, isActive: false, badge: null, signal: null })
 const state = vi.hoisted(() => ({
-  setEnabled: vi.fn<(value: boolean) => Promise<void>>(async () => {}),
-  setTabs: vi.fn<(ids: string[]) => Promise<void>>(async () => {}),
-  resetTabs: vi.fn<() => Promise<void>>(async () => {}),
+  setEnabled: vi.fn<(value: boolean) => void>(),
+  setTabs: vi.fn<(ids: string[]) => void>(),
+  resetTabs: vi.fn<() => void>(),
 }))
 const enabled = ref(true)
 const chosen = ref<string[]>(['dashboard', 'libraries', 'search', 'next-up'])
@@ -29,7 +29,7 @@ import PhoneTabsSettings from '../PhoneTabsSettings.vue'
 
 describe('phone tabs settings', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     enabled.value = true
     chosen.value = ['dashboard', 'libraries', 'search', 'next-up']
   })
@@ -54,6 +54,23 @@ describe('phone tabs settings', () => {
     expect(select.findAll('option').map((option) => option.attributes('value'))).toEqual(['next-up', 'discover', 'statistics'])
     await select.setValue('discover')
     expect(state.setTabs).toHaveBeenCalledWith(['dashboard', 'libraries', 'search', 'discover'])
+  })
+
+  it('keeps focus on the row she moved or swapped', async () => {
+    state.setTabs.mockImplementation((ids: string[]) => {
+      chosen.value = ids
+    })
+    const wrapper = mount(PhoneTabsSettings, { attachTo: document.body })
+    await wrapper.get('[data-phone-tab-row="search"] [data-move="up"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-phone-tab-row="search"] [data-move="up"]').element)
+    await wrapper.get('[data-phone-tab-row="search"] [data-move="up"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-phone-tab-row="search"] [data-move="down"]').element)
+    await wrapper.get('[data-phone-tab-row="next-up"] select').setValue('discover')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-phone-tab-row="discover"] select').element)
+    wrapper.unmount()
   })
 
   it('goes back to the default tabs', async () => {

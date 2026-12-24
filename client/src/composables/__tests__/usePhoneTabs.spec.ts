@@ -104,13 +104,45 @@ describe('usePhoneTabs', () => {
     expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('could not be saved'))
   })
 
-  it('sends nothing for her once she signed out', async () => {
-    const { setEnabled } = usePhoneTabs()
+  it('keeps one save on its way at a time and sends the latest choice after it', async () => {
+    const first = deferred()
+    mocks.api.mockReturnValueOnce(first.promise).mockResolvedValue(new Response('{}', { status: 200 }))
+    const { setEnabled, setTabs } = usePhoneTabs()
     setEnabled(false)
-    cancelPendingPhoneNavSave()
-    user.value = null
+    await vi.advanceTimersByTimeAsync(1000)
+    setTabs(['discover', 'dashboard', 'libraries', 'search'])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(mocks.api).toHaveBeenCalledTimes(1)
+    first.resolve(new Response('{}', { status: 200 }))
     await vi.runAllTimersAsync()
-    expect(mocks.api).not.toHaveBeenCalled()
+    expect(mocks.api).toHaveBeenCalledTimes(2)
+    expect(sentBodies()[1]).toEqual({ settings: { phoneNav: { enabled: false, tabs: ['discover', 'dashboard', 'libraries', 'search'] } } })
+  })
+
+  it('goes back to a choice another device saved since, not to an older one', async () => {
+    mocks.api.mockResolvedValueOnce(new Response('{}', { status: 200 })).mockResolvedValue(new Response('{}', { status: 500 }))
+    const { tabs, setEnabled, setTabs } = usePhoneTabs()
+    setEnabled(false)
+    await vi.runAllTimersAsync()
+    signIn({ phoneNav: { enabled: true, tabs: ['statistics', 'dashboard', 'libraries', 'search'] } })
+    setTabs(['discover', 'dashboard', 'libraries', 'search'])
+    await vi.runAllTimersAsync()
+    expect(ids(tabs.value)).toEqual(['statistics', 'dashboard', 'libraries', 'search'])
+  })
+
+  it('sends nothing for her once she signed out, and a save already on its way stays silent', async () => {
+    const first = deferred()
+    mocks.api.mockReturnValueOnce(first.promise)
+    const { setEnabled, setTabs } = usePhoneTabs()
+    setEnabled(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    setTabs(['discover', 'dashboard', 'libraries', 'search'])
+    cancelPendingPhoneNavSave()
+    signIn()
+    first.resolve(new Response('{}', { status: 500 }))
+    await vi.runAllTimersAsync()
+    expect(mocks.api).toHaveBeenCalledTimes(1)
+    expect(mocks.toastError).not.toHaveBeenCalled()
   })
 
   it('counts open requests on the requests tab, as the sidebar does', () => {
