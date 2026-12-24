@@ -1,5 +1,5 @@
 /**
- * The shared browser helpers for the fork's checks on a release copy (screenshots, reader checks). Runs inside the
+ * The shared browser helpers for the fork's checks on a release copy (screenshots). Runs inside the
  * d3-shots container, where puppeteer lives under /usr/src/app. Refuses to start against anything but a copy.
  * Env: BASE_URL (the copy, http://<name>-app:3000), WUSER and WPW (the test account), OUTDIR (where shots and logs
  * go), PROFILE (optional, a fresh browser profile per run).
@@ -24,7 +24,7 @@ async function launch(width, height, mobile = false) {
   const browser = await puppeteer.launch({
     executablePath: '/usr/bin/google-chrome',
     headless: 'new',
-    userDataDir: '/work/profile-reader-' + (mobile ? 'm' : 'd') + (E.PROFILE ? '-' + E.PROFILE : ''),
+    userDataDir: '/work/profile-shots-' + (mobile ? 'm' : 'd') + (E.PROFILE ? '-' + E.PROFILE : ''),
     args: [
       '--no-sandbox',
       '--disable-dev-shm-usage',

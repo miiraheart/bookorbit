@@ -1,7 +1,8 @@
 # Sourced by the run scripts on the server. Refuses any container that is or touches the live app: a check is
 # pointed at a release copy only (a container named <name>-app on the copy network, never on the live networks).
 LIVE_CONTAINERS="bookorbit bookorbit-db"
-LIVE_NETWORKS="bookorbit_internal t2_proxy"
+# host is the server's own network, from which the live app can be reached.
+LIVE_NETWORKS="bookorbit_internal t2_proxy host"
 
 # hide_text <text>: copies stdin to stdout with every exact occurrence of the text replaced, whatever characters it holds.
 hide_text() {
@@ -12,10 +13,7 @@ hide_text() {
 # copy_guard <app container>: prints why it is refused and returns 1, or returns 0.
 copy_guard() {
   local app="$1" nets name
-  case "$app" in
-    *-app) ;;
-    *) echo "refused: $app is not a copy container (expected <name>-app)"; return 1 ;;
-  esac
+  [[ "$app" =~ ^[a-z0-9][a-z0-9-]*-app$ ]] || { echo "refused: $app is not a copy container (expected <name>-app)"; return 1; }
   for name in $LIVE_CONTAINERS; do
     [ "$app" != "$name" ] && [ "${app%-app}" != "$name" ] || { echo "refused: $app is the live app"; return 1; }
   done

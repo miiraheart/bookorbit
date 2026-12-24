@@ -19,7 +19,7 @@ bash scripts/fork/browser/run-shots.sh rel8-app pr131-file-problems pr131-shots
 
 Every page of the list is shot at 390 and 1440 px, light and dark, English and French, into `smoke/ui-shots/<run>` as `<page>-<width>-<mode>-<language>.png`, with `shots.json` (for each shot: did the page load, which step failed, what the page logged; and what went wrong outside a single shot) and `run.log`. The copy's test account changes language and colour scheme during the run and gets both back after each width; the run fails when they could not be put back.
 
-A shot whose step fails is still taken and counted as a failure, so a page list written for a change that is not in the copy says so instead of passing.
+A shot whose step fails is still taken and counted as a failure, so a page list written for a change that is not in the copy says so instead of passing. For that, wait for the new thing itself (`waitFor`), not for the page around it, and name what must not be there (`absent`).
 
 ## Tests
 

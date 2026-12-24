@@ -56,6 +56,8 @@ async function takeShot(browser, page, entry) {
         .then(() => result.steps.push({ step, ok: true }))
         .catch((error) => result.steps.push({ step, ok: false, error: error.message }))
     }
+    if (entry.page.absent) result.absent = await page.evaluate((css) => !document.querySelector(css), entry.page.absent)
+    result.landed = page.url()
     await browser.shot(page, entry.file)
     result.shot = true
   } catch (error) {
@@ -63,7 +65,7 @@ async function takeShot(browser, page, entry) {
     result.error = error.message
   }
   result.logged = browser.consoleLog[entry.file] ?? []
-  return { ...result, ok: result.shot && !result.navigation && result.waitFor !== false && result.steps.every((step) => step.ok) }
+  return { ...result, ok: result.shot && !result.navigation && result.waitFor !== false && result.absent !== false && result.steps.every((step) => step.ok) }
 }
 
 async function putBack(browser, page, start) {
@@ -87,8 +89,8 @@ async function runWidth(browser, width, shots, results, log) {
       for (const entry of shots) {
         const result = await takeShot(browser, page, entry)
         results.push(result)
-        const { navigation, waitFor, error } = result
-        log(result.ok ? 'ok  ' : 'FAIL', entry.file, result.ok ? '' : JSON.stringify({ navigation, waitFor, error, steps: result.steps.filter((step) => !step.ok) }))
+        const { navigation, waitFor, absent, error } = result
+        log(result.ok ? 'ok  ' : 'FAIL', entry.file, result.ok ? '' : JSON.stringify({ navigation, waitFor, absent, error, steps: result.steps.filter((step) => !step.ok) }))
       }
     } finally {
       problems.push(...(await putBack(browser, page, start)))

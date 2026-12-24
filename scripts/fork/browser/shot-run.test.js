@@ -10,7 +10,7 @@ const SPEC = { name: 'run', pages: [{ name: 'home', path: '/home', languages: ['
 
 /** A browser on an account that keeps its language and colour scheme; each case overrides what goes wrong. */
 function fakeBrowser(account, overrides = {}) {
-  const page = { waitForSelector: async () => {}, click: async () => {}, evaluate: async () => true, keyboard: { press: async () => {} } }
+  const page = { waitForSelector: async () => {}, click: async () => {}, evaluate: async () => true, url: () => 'http://rel8-app:3000/home', keyboard: { press: async () => {} } }
   return {
     consoleLog: {},
     tag: () => {},
@@ -45,6 +45,41 @@ test('a page that did not open fails its shot', async () => {
   const { ok, outcome } = await run(fakeBrowser({ language: 'en', mode: 'light' }, { go: async (_page, to) => (to === '/home' ? 'net::ERR_ABORTED' : null) }))
   assert.strictEqual(ok, false)
   assert.ok(outcome.results.every((result) => !result.ok && result.navigation === 'net::ERR_ABORTED'))
+})
+
+test('a shot fails when what it waits for never shows, a step fails, or something that must be absent is there', async () => {
+  const cases = [
+    [{ waitFor: '.badge' }, { waitForSelector: async () => Promise.reject(new Error('timeout')) }],
+    [{ steps: [{ click: '#gone' }] }, { click: async () => Promise.reject(new Error('no element')) }],
+    [{ steps: [{ scrollTo: '#gone' }] }, { evaluate: async () => false }],
+    [{ absent: '.badge' }, { evaluate: async () => false }],
+  ]
+  for (const [extra, broken] of cases) {
+    const browser = fakeBrowser({ language: 'en', mode: 'light' })
+    const pages = [{ ...SPEC.pages[0], widths: [390], ...extra }]
+    assert.strictEqual((await run(browser, { name: 'run', pages })).ok, true, JSON.stringify(extra))
+    Object.assign((await browser.launch()).page, broken)
+    const { ok, outcome } = await run(browser, { name: 'run', pages })
+    assert.strictEqual(ok, false, JSON.stringify(extra))
+    assert.strictEqual(outcome.results[0].shot, true)
+  }
+})
+
+test('the server guard refuses the live app, a live or host network and a name the browser would refuse', () => {
+  const guard = (app, nets, health = 'healthy') => {
+    const docker = 'docker() { case "$4" in *Networks*) echo "$NETS" ;; *) echo "$HEALTH" ;; esac; }'
+    const script = `. "$1"; ${docker}; copy_guard "$2"`
+    try {
+      execFileSync('bash', ['-c', script, '_', path.join(__dirname, 'copy-guard.sh'), app], { env: { ...process['env'], NETS: nets, HEALTH: health } })
+      return 'allowed'
+    } catch {
+      return 'refused'
+    }
+  }
+  assert.strictEqual(guard('rel8-app', 'smoke-net '), 'allowed')
+  for (const app of ['bookorbit', 'bookorbit-app', 'Rel8-app', 'a_b-app', 'rel8']) assert.strictEqual(guard(app, 'smoke-net '), 'refused', app)
+  for (const nets of ['bookorbit_internal ', 'smoke-net t2_proxy ', 'host ']) assert.strictEqual(guard('rel8-app', nets), 'refused', nets)
+  assert.strictEqual(guard('rel8-app', 'smoke-net ', 'starting'), 'refused')
 })
 
 test('a setting changed by a page step is put back', async () => {

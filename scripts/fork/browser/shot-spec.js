@@ -10,7 +10,8 @@
  *   ]
  * }
  *
- * A step is one of: { "click": css }, { "clickText": text }, { "scrollTo": css }, { "press": key }, { "wait": ms }.
+ * "waitFor" is a css selector that only the thing being shown matches, "absent" one that must match nothing once the
+ * page has loaded and its steps have run. A step is one of: { "click": css }, { "clickText": text }, { "scrollTo": css }, { "press": key }, { "wait": ms }.
  * Every page is shot at both widths, in both colour modes and both languages unless it narrows them with
  * "widths", "modes" or "languages".
  */
@@ -34,6 +35,7 @@ function specProblems(spec) {
     else seen.add(page.name)
     if (typeof page?.path !== 'string' || !page.path.startsWith('/') || page.path.startsWith('//')) problems.push(`${at}.path: a path on the copy, starting with /`)
     if (page?.waitFor !== undefined && typeof page.waitFor !== 'string') problems.push(`${at}.waitFor: a css selector`)
+    if (page?.absent !== undefined && typeof page.absent !== 'string') problems.push(`${at}.absent: a css selector`)
     for (const [key, allowed] of [
       ['widths', Object.keys(WIDTHS).map(Number)],
       ['modes', MODES],

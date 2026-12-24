@@ -1,7 +1,7 @@
 /**
  * What a browser check may point at: a release copy, never the live app. A copy is served by a container named
  * `<name>-app` on port 3000 (for example `http://rel8-app:3000`); the live app is the container `bookorbit`.
- * Pure, so `node --test scripts/fork/browser` checks it without a browser.
+ * Pure, so `node --test scripts/fork/browser/*.test.js` checks it without a browser.
  */
 const LIVE_NAMES = new Set(['bookorbit', 'bookorbit-db'])
 
