@@ -744,19 +744,26 @@ class MediaOverlay extends EventTarget {
     else if (t > item.end + GAP_HOLD_SECONDS) this.#unhighlight(true)
   }
   // BookOrbit: whether the audio has stood still for END_STALL_MS within END_SLACK_SECONDS of the end of
-  // its file or of the file's last clip. Any movement, or another file, starts the wait again.
+  // its file, or of its last clip when no later narration plays on from the same file. Any movement, a
+  // seek under way, or another file starts the wait again.
   #stalledNearEnd(t, last) {
     const now = performance.now()
     const progress = this.#progress
-    if (!progress || progress.time !== t || progress.source !== this.#source) {
+    if (!progress || progress.time !== t || progress.source !== this.#source || this.#audio.seeking) {
       this.#progress = { time: t, at: now, source: this.#source }
       return false
     }
     if (now - progress.at < END_STALL_MS) return false
     const duration = this.#audio.duration
     const nearFileEnd = Number.isFinite(duration) && duration - t <= END_SLACK_SECONDS
-    const nearLastClip = Number.isFinite(last?.end) && last.end - t <= END_SLACK_SECONDS
+    const nearLastClip = Number.isFinite(last?.end) && last.end - t <= END_SLACK_SECONDS && !this.#playsOnInSameFile()
     return nearFileEnd || nearLastClip
+  }
+  // Whether the narration after this file's clips carries on in the same file (a file shared by
+  // chapters), where a stall near the last clip is a stall in the middle of the file.
+  #playsOnInSameFile() {
+    const next = this.#entries[this.#audioIndex + 1] ?? this.#nextSMIL?.entries[0]
+    return next?.src === this.#source
   }
   #startFrames() {
     // BookOrbit: a slow check as well, so a stop at the end is noticed on a hidden page, where neither
