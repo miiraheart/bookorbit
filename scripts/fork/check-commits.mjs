@@ -35,10 +35,13 @@ function vendorWord(message) {
   }
   return null;
 }
-const DASH = /[\u2013\u2014]/;
+const DASH = /[\u2013\u2014\u2015\u2e3a\u2e3b]/;
 // Git reads the last paragraph of a message as trailers when its lines are `key: value` with a key of letters, digits
 // and hyphens, in any case. The subject is never one, so `fix: description` is not mistaken for a trailer.
-const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:\s*\S/;
+// A link (`https://...`) is not one.
+const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:(?!\/\/)\s*\S/;
+// Never anywhere in a message, trailer or not.
+const CO_AUTHOR = /^\s*co-authored-by\s*:/im;
 function trailerLine(lines) {
   const body = lines.slice(1);
   let start = body.length;
@@ -55,12 +58,13 @@ for (const record of records) {
   const cut = record.indexOf("\n");
   const commit = cut < 0 ? record : record.slice(0, cut);
   const message = cut < 0 ? "" : record.slice(cut + 1);
-  const lines = message.replace(/\n+$/, "").split("\n");
+  const lines = message.replace(/\s+$/, "").split("\n");
   const subject = lines[0] ?? "";
   const problems = [];
   if (!SUBJECT.test(subject)) problems.push(`subject is not "type: description" with a type of ${TYPES.join(", ")}`);
   if (subject.length > 50) problems.push(`subject is ${subject.length} characters, more than 50`);
   if (trailerLine(lines)) problems.push(`has a trailer line (Co-authored-by and the like): "${trailerLine(lines)}"`);
+  if (CO_AUTHOR.test(message) && !trailerLine(lines)) problems.push("has a Co-authored-by line");
   if (DASH.test(message)) problems.push("has an em or en dash");
   if (vendorWord(message)) problems.push("names an assistant, model or vendor");
   for (const problem of problems) console.log(`[FAIL] commit ${commit.slice(0, 9)} "${subject}": ${problem}`);
