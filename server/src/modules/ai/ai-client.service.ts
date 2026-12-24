@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AiFailureCode, AiJsonSupport, AiModelPrices, AiSlot, AiUsageOutcome } from '@bookorbit/types';
+import type { AiEffort, AiFailureCode, AiJsonSupport, AiModelPrices, AiSlot, AiUsageOutcome } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { AiAdapter, AiAdapterResult, AiAdapterTarget, AiAdapterUsage, AiMessage, AiProviderError } from './adapters/ai-adapter.interface';
@@ -12,7 +12,9 @@ import { AI_EVENTS, AiEventsService, type AiSlotFailingEvent, type AiSlotHealthy
 import { AiJobsBridge } from './ai-jobs-bridge.service';
 import { extractJson, repairMessage, validateJson } from './ai-json';
 import { AiLedgerRepository } from './ai-ledger.repository';
+import { fitEffort, lowerEffort } from './ai-effort';
 import { AiLimiterAbortedError, AiLimiterService } from './ai-limiter';
+import { AiModelLevels } from './ai-model-levels.service';
 import { aiMonthKey } from './ai-month';
 import { AI_MAX_RESPONSE_BYTES, AiHttpService, AiNetworkError, classifyAiNetworkError, type AiHttpResponse } from './ai-network';
 import { aiProviderTarget } from './ai-provider-target';
@@ -76,6 +78,14 @@ interface Run {
   json: AiJsonSupport | 'none';
   messages: AiMessage[];
   maxOutputTokens: number;
+  /** The level sent: the slot's, else the feature's fitted to the model's levels. */
+  effort: AiEffort | undefined;
+  /** The model lists `effort`, so it is safe to send where every provider must take every parameter. */
+  effortListed: boolean;
+  /** The model's levels, lowest first, or null when unknown or not needed. */
+  levels: AiEffort[] | null;
+  /** A reply was retried because its thinking filled it; any later cut fails rather than splits. */
+  thinkingRetried: boolean;
   /** Every attempt the provider billed for, so retries count toward the job as well as the ledger. */
   spent: { usage: AiAdapterUsage; cost: number | null };
   lengthRetried: boolean;
@@ -123,6 +133,7 @@ export class AiClient {
     private readonly bridge: AiJobsBridge,
     private readonly events: AiEventsService,
     private readonly quota: AiQuotaService,
+    private readonly levels: AiModelLevels,
   ) {}
 
   /** The connection, model and terms a slot uses now; a job records this at start. */
@@ -188,6 +199,12 @@ export class AiClient {
     const connection = (await this.connections.resolve(choice.connectionId)) as ResolvedAiConnection & { id: number };
     const target = aiProviderTarget(connection);
     const quotaWait = (await this.quota.find(connection.id, choice.model)) !== null;
+    const levels = !choice.effort && request.effort ? await this.levels.levelsFor(connection, choice.model).catch(() => null) : null;
+    const fitted = choice.effort
+      ? { effort: choice.effort, listed: false }
+      : request.effort
+        ? fitEffort(request.effort, levels)
+        : { effort: undefined, listed: false };
     return {
       request,
       choice,
@@ -198,6 +215,10 @@ export class AiClient {
       json: !request.schema ? 'none' : choice.jsonMode === 'auto' ? (connection.jsonSupport ?? 'schema') : choice.jsonMode,
       messages: [{ role: 'user', content: userContent(request) }],
       maxOutputTokens: request.maxOutputTokens,
+      effort: fitted.effort,
+      effortListed: fitted.listed,
+      levels,
+      thinkingRetried: false,
       spent: { usage: { input: 0, output: 0, reasoning: 0, cached: 0 }, cost: null },
       lengthRetried: false,
       repaired: false,
@@ -233,8 +254,9 @@ export class AiClient {
       messages: run.messages,
       json: 'none',
       maxOutputTokens: run.maxOutputTokens,
-      effort: choice.effort ?? request.effort,
+      effort: run.effort,
       effortChosen: choice.effort !== undefined,
+      effortListed: run.effortListed,
       omit: this.omitFor(run),
       stream: true,
     });
@@ -400,8 +422,9 @@ export class AiClient {
       json: run.json,
       schema: request.schema,
       maxOutputTokens: run.maxOutputTokens,
-      effort: choice.effort ?? request.effort,
+      effort: run.effort,
       effortChosen: choice.effort !== undefined,
+      effortListed: run.effortListed,
       omit: this.omitFor(run),
     });
 
@@ -450,6 +473,7 @@ export class AiClient {
 
     if (reply.finish === 'length') {
       await this.record(run, attempt, 'length', reply.usage, cost, response.durationMs);
+      if (run.thinkingRetried || thinkingFilled(reply)) return this.onThinkingCut(run);
       const next = Math.min(run.maxOutputTokens * 2, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
       if (run.lengthRetried || next <= run.maxOutputTokens) {
         throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', { connectionId: run.connection.id });
@@ -481,6 +505,31 @@ export class AiClient {
     await this.record(run, attempt, 'ok', reply.usage, cost, response.durationMs);
     await this.clearSlotHealth(run);
     return { done: result(reply.text, json) };
+  }
+
+  /**
+   * A reply whose thinking left the answer no room. A shorter input does not shorten thinking, so it
+   * is never split: it is tried once more, a level lower with the same room where the model lists
+   * one and the slot did not choose the level, else with twice the room, and then it fails.
+   */
+  private onThinkingCut(run: Run): Step {
+    const failed = () =>
+      new AiError('reasoning-overrun', "The model's thinking used the whole output allowance", { connectionId: run.connection.id });
+    if (run.lengthRetried) throw failed();
+    run.lengthRetried = true;
+    run.thinkingRetried = true;
+    const lower = !run.choice.effort && run.effort ? lowerEffort(run.effort, run.levels) : null;
+    if (lower) {
+      this.logger.log(
+        `[ai-client] [thinking] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} from=${run.effort} to=${lower} - Retrying a reply its thinking cut short at a lower level`,
+      );
+      run.effort = lower;
+      return { retry: true };
+    }
+    const next = Math.min(run.maxOutputTokens * 2, run.choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
+    if (next <= run.maxOutputTokens) throw failed();
+    run.maxOutputTokens = next;
+    return { retry: true };
   }
 
   private async onProviderError(run: Run, attempt: Attempt, error: AiProviderError, response: AiHttpResponse): Promise<Step> {
@@ -762,6 +811,16 @@ function isEnabled(settings: AiSettingsSnapshot, feature: string): boolean {
 }
 
 /** Dollars: the provider's own figure when it sends one, else from the slot's prices. */
+/**
+ * The thinking left the answer no room: nine tenths of what a cut reply wrote, or no answer at all.
+ * Reasoning models think about four fifths of their output on a healthy reply, so a lower share is
+ * an answer that ran long.
+ */
+function thinkingFilled(reply: AiAdapterResult): boolean {
+  const { reasoning, output } = reply.usage;
+  return reasoning > 0 && (reasoning * 10 >= output * 9 || reply.text.trim() === '');
+}
+
 function costOf(usage: AiAdapterUsage, prices: AiModelPrices | null): number | null {
   if (usage.cost !== undefined) return usage.cost;
   if (!prices) return null;

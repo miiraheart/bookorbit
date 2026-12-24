@@ -208,6 +208,9 @@ export const aiStepTimings = pgTable(
     /** Units the step ran at once: 1 for a sequential step. */
     lanes: integer('lanes').notNull(),
     durationMs: integer('duration_ms').notNull(),
+    /** Tokens the units were billed, every attempt included; output counts the model's thinking. Null for runs before they were counted. */
+    inputTokens: bigint('input_tokens', { mode: 'number' }),
+    outputTokens: bigint('output_tokens', { mode: 'number' }),
     jobId: uuid('job_id').references(() => aiJobs.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
