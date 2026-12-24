@@ -23,7 +23,7 @@ export const GOOGLE_BOOKS_QUERIES: readonly { tab: DiscoverGenreTab; words: stri
 ];
 
 /**
- * Three pages of 20 (the most the API gives per page) per tab a night, well under the free daily quota
+ * Up to three pages of 20 (the most the API gives per page) per tab a night, stopping at a short page, well under the free daily quota
  * (1,000 requests). A release counts as new for 120 days.
  */
 export const GOOGLE_BOOKS_LIMITS = { maxResults: 20, pages: 3, maxAgeDays: 120, dailyQuota: 1000 } as const;

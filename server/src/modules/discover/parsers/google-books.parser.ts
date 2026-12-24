@@ -21,6 +21,19 @@ interface VolumeInfo {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Whether a `volumes` answer read from `startIndex` holds the last results: a page short of `pageSize`, or the end of `totalItems`. */
+export function isLastGooglePage(body: string, startIndex: number, pageSize: number): boolean {
+  let data: { items?: unknown; totalItems?: unknown } | null;
+  try {
+    data = JSON.parse(body) as typeof data;
+  } catch {
+    return true;
+  }
+  const count = Array.isArray(data?.items) ? data.items.length : 0;
+  const total = typeof data?.totalItems === 'number' ? data.totalItems : null;
+  return count < pageSize || (total !== null && startIndex + count >= total);
+}
+
 /**
  * The books of a `volumes` answer that are French new releases: a French ISBN-13 (978-2, 979-10) and a
  * publication day or month (a bare year is too vague) within `maxAgeDays` of `now`. Anything else gives none.

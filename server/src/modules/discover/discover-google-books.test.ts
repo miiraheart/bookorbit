@@ -12,6 +12,25 @@ import { parseGoogleVolumes } from './parsers/google-books.parser';
 
 const NOW = Date.parse('2026-12-11T03:30:00Z');
 const fixture = readFileSync(join(__dirname, 'test-fixtures', 'google-books-fantasy-fr.json'), 'utf8');
+/** The fixture's volumes padded to a full page with volumes that have no ISBN, so another page may follow. */
+const fullPage = (() => {
+  const data = JSON.parse(fixture) as { items: unknown[] };
+  const filler = [...Array(GOOGLE_BOOKS_LIMITS.maxResults - data.items.length).keys()].map((n) => ({ volumeInfo: { title: `Sans ISBN ${n}` } }));
+  return JSON.stringify({ ...data, totalItems: 1000, items: [...data.items, ...filler] });
+})();
+
+function fetcherAnswering(googlePage: (startIndex: number) => string) {
+  const asked: { path: string; headers?: Record<string, string> }[] = [];
+  const fetcher = {
+    page: (path: string, origin?: { headers?: Record<string, string> }) => {
+      asked.push({ path, headers: origin?.headers });
+      if (!path.startsWith('/books/v1/')) return Promise.resolve('[]');
+      return Promise.resolve(googlePage(Number(new URL(`https://x${path}`).searchParams.get('startIndex'))));
+    },
+  } as unknown as DiscoverFetcher;
+  const store = { matches: () => Promise.resolve(new Map<string, StoredMatch>()), saveMatch: () => Promise.resolve() };
+  return { asked, fetcher, matcher: new TitleMatcher(fetcher, store, () => NOW) };
+}
 
 describe('Google Books French new releases', () => {
   it('keeps French ISBNs published to the day or month within 120 days, with an https cover', () => {
@@ -53,16 +72,8 @@ describe('Google Books French new releases', () => {
   });
 
   it('asks one search per tab in French, newest first, with the key in a header and never in the address', async () => {
-    const asked: { path: string; headers?: Record<string, string> }[] = [];
-    const fetcher = {
-      page: (path: string, origin?: { headers?: Record<string, string> }) => {
-        asked.push({ path, headers: origin?.headers });
-        return Promise.resolve(path.startsWith('/books/v1/') ? fixture : '[]');
-      },
-    } as unknown as DiscoverFetcher;
-    const known = new Map<string, StoredMatch>();
-    const store = { matches: () => Promise.resolve(known), saveMatch: () => Promise.resolve() };
-    const feed = await fetchGoogleBooksFeed(fetcher, 'secret-key', GOOGLE_BOOKS_QUERIES[0], new TitleMatcher(fetcher, store, () => NOW), NOW);
+    const { asked, fetcher, matcher } = fetcherAnswering(() => fullPage);
+    const feed = await fetchGoogleBooksFeed(fetcher, 'secret-key', GOOGLE_BOOKS_QUERIES[0], matcher, NOW);
     const googlePaths = asked.map((ask) => ask.path).filter((path) => path.startsWith('/books/v1/'));
     expect(googlePaths).toEqual([0, 20, 40].map((start) => googleBooksPath(GOOGLE_BOOKS_QUERIES[0].words, start)));
     expect(asked[0].path).toContain('langRestrict=fr');
@@ -75,11 +86,26 @@ describe('Google Books French new releases', () => {
     expect(feed.entries.map((entry) => entry.rank)).toEqual([1, 2]);
   });
 
+  it('stops at a page shorter than a full one, or at the last result', async () => {
+    const short = fetcherAnswering(() => fixture);
+    const feed = await fetchGoogleBooksFeed(short.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], short.matcher, NOW);
+    expect(short.asked.filter((ask) => ask.path.startsWith('/books/v1/'))).toHaveLength(1);
+    expect(feed.entries.map((entry) => entry.book.title)).toEqual(["La Cour de l'Hiver", 'Les Gardiens de Ji']);
+
+    const lastAtTwenty = JSON.stringify({ ...JSON.parse(fullPage), totalItems: GOOGLE_BOOKS_LIMITS.maxResults * 2 });
+    const twoPages = fetcherAnswering(() => lastAtTwenty);
+    await fetchGoogleBooksFeed(twoPages.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], twoPages.matcher, NOW);
+    expect(twoPages.asked.filter((ask) => ask.path.startsWith('/books/v1/'))).toHaveLength(2);
+  });
+
   it('is read only once a key is set', async () => {
     const without = setup({});
     await without.service.run(false);
     expect(without.paths.some((path) => path.includes('googleapis.com'))).toBe(false);
-    const withKey = setup({ googleBooksKey: 'k' });
+    const withKey = setup({
+      googleBooksKey: 'k',
+      override: (path) => (path.startsWith('https://www.googleapis.com/') ? { status: 200, body: fullPage } : null),
+    });
     await withKey.service.run(false);
     expect(withKey.paths.filter((path) => path.includes('googleapis.com'))).toHaveLength(GOOGLE_BOOKS_QUERIES.length * GOOGLE_BOOKS_LIMITS.pages);
     expect(withKey.replaced.find((feed) => feed.feedKey === 'gb:new:horror')?.entries.length).toBe(2);
