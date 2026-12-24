@@ -1,12 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, Permission } from '@bookorbit/types';
 import type { BookRequestAvailability, BulkRequestHalfResult, BulkRequestItemPayload } from '@bookorbit/types';
+import { DatabaseError } from 'pg';
 
 import {
   BULK_ITEM_ATTEMPTS,
   BULK_ITEM_FAILED_MESSAGE,
   BULK_MAX_WAIT_MS,
   BULK_MIN_GAP_MS,
+  BULK_OUTAGE_ALERT_MS,
+  BULK_OUTAGE_LIMIT_MS,
   BULK_PROGRESS_DEADLINE_MS,
   BULK_RETRY_MS,
   BookRequestBulkService,
@@ -264,20 +267,146 @@ describe('BookRequestBulkService', () => {
     expect(searches.map((search) => search.title)).toEqual(['B pair', 'B pair audio']);
   });
 
-  it('keeps a book through an outage of the database or a service, however long, and asks for it once it is back', async () => {
+  it('keeps a book through an outage of the database, however long, and asks for it once it is back', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { service, requests, items, sleeps } = setup({ searchMs: 1 });
-    const outage = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
-    for (let down = 0; down < BULK_ITEM_ATTEMPTS + 3; down++) requests.checkAvailability.mockRejectedValueOnce(outage);
-    service.kick = () => null;
-    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
-    delete (service as { kick?: unknown }).kick;
-    await service.kick();
-    await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+    try {
+      const { service, repository, requests, items, sleeps } = setup({ searchMs: 1 });
+      const outage = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
+      for (let down = 0; down < BULK_ITEM_ATTEMPTS + 3; down++) requests.checkAvailability.mockRejectedValueOnce(outage);
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
 
-    expect(sleeps.filter((ms) => ms === BULK_RETRY_MS)).toHaveLength(BULK_ITEM_ATTEMPTS + 3);
-    expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
-    vi.restoreAllMocks();
+      expect(sleeps.filter((ms) => ms === BULK_RETRY_MS)).toHaveLength(BULK_ITEM_ATTEMPTS + 3);
+      expect(repository.finishItem).toHaveBeenCalledTimes(1);
+      expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('keeps what it asked for when the database drops in the middle of asking, and asks for the rest once it is back', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const made: Record<string, number> = {};
+      const { service, repository, requests, items } = setup({
+        searchMs: 1,
+        availability: (_title, kind) =>
+          made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+      });
+      const firstSubmit = requests.submit.getMockImplementation()!;
+      const dropped = new Error('write failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+      let drops = BULK_ITEM_ATTEMPTS + 1;
+      requests.submit.mockImplementation((dto: { title: string; mediaKind: string }) => {
+        if (dto.mediaKind === 'audiobook' && drops-- > 0) throw dropped;
+        const result = firstSubmit(dto);
+        made[dto.mediaKind] = result.request.id;
+        return result;
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A', { targetBookId: 9 })] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      const ebookCalls = requests.submit.mock.calls.filter(([dto]) => (dto as { mediaKind: string }).mediaKind === 'ebook');
+      expect(ebookCalls).toHaveLength(1);
+      const stored = [...repository.recordHalves.mock.calls, ...repository.finishItem.mock.calls].flatMap(([, halves]) => halves);
+      expect(stored.filter((half) => half.outcome === 'failed')).toEqual([]);
+      expect(repository.finishItem).toHaveBeenCalledTimes(1);
+      expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.requestId])).toEqual([
+        ['ebook', 'requested', made.ebook],
+        ['audiobook', 'requested', made.audiobook],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('closes a book whose asking keeps failing in words that leak nothing, keeping the request it did make', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const made: Record<string, number> = {};
+      const { service, repository, requests, items } = setup({
+        searchMs: 1,
+        availability: (_title, kind) =>
+          made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+      });
+      const firstSubmit = requests.submit.getMockImplementation()!;
+      requests.submit.mockImplementation((dto: { title: string; mediaKind: string }) => {
+        if (dto.mediaKind === 'audiobook') throw new Error('Failed query: insert into book_requests params: secret title');
+        const result = firstSubmit(dto);
+        made[dto.mediaKind] = result.request.id;
+        return result;
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A', { targetBookId: 9 })] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(requests.submit.mock.calls.filter(([dto]) => (dto as { mediaKind: string }).mediaKind === 'audiobook')).toHaveLength(BULK_ITEM_ATTEMPTS);
+      const stored = [...repository.recordHalves.mock.calls, ...repository.finishItem.mock.calls].flatMap(([, halves]) => halves);
+      expect(stored.some((half) => half.message?.includes('secret'))).toBe(false);
+      expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.message])).toEqual([
+        ['ebook', 'requested', null],
+        ['audiobook', 'failed', BULK_ITEM_FAILED_MESSAGE],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('waits out the database dropping while the pair is asked for, without counting it as a try', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const { service, requests, items } = setup({ searchMs: 1 });
+      const dropped = Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' });
+      for (let down = 0; down < BULK_ITEM_ATTEMPTS + 1; down++) requests.submitPair.mockRejectedValueOnce(dropped);
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(requests.submit).not.toHaveBeenCalled();
+      expect(requests.submitPair).toHaveBeenCalledTimes(BULK_ITEM_ATTEMPTS + 2);
+      expect(items[0]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('stops waiting for one book once the database has been out of reach past the limit, and goes on with the next', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const { service, requests, items, clock } = setup({ searchMs: 1 });
+      const outage = Object.assign(new DatabaseError('the database system is starting up', 0, 'error'), { code: '57P03' });
+      requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) => {
+        if (queries[0]!.title === 'A') throw outage;
+        return queries.map(() => none);
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A'), book('B')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items.map((item) => item.status)).toEqual(['done', 'done']), { timeout: 10_000 });
+
+      expect(clock()).toBeGreaterThanOrEqual(BULK_OUTAGE_LIMIT_MS);
+      expect(items[0]!.halves.map((half) => [half.outcome, half.message])).toEqual([
+        ['failed', BULK_ITEM_FAILED_MESSAGE],
+        ['failed', BULK_ITEM_FAILED_MESSAGE],
+      ]);
+      expect(items[1]!.halves.map((half) => half.outcome)).toEqual(['requested', 'requested']);
+      expect(errors.mock.calls.length).toBeGreaterThan(0);
+      const waited = errors.mock.calls.map(([line]) => Number(/waitedMs=(\d+)/.exec(String(line))?.[1]));
+      expect(waited.every((ms) => ms >= BULK_OUTAGE_ALERT_MS)).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('goes on with the next book when reading the batch progress hangs', async () => {

@@ -67,17 +67,19 @@ export function halfFromSubmit(mediaKind: BookRequestMediaKind, result: BookRequ
   return half(mediaKind, { outcome: 'requested', requestId, requestVisible: true });
 }
 
-/** A refusal, read by its code: a library copy is a skip, the self-serve limit stops the batch. */
-export function halfFromError(mediaKind: BookRequestMediaKind, error: unknown): { half: BulkRequestHalfResult; stop: boolean } {
-  const body = error instanceof HttpException ? error.getResponse() : null;
+/**
+ * A refusal, read by its code: a library copy is a skip, the self-serve limit stops the batch. Any
+ * other refusal keeps its own message, which is written for the person who asked.
+ */
+export function halfFromError(mediaKind: BookRequestMediaKind, error: HttpException): { half: BulkRequestHalfResult; stop: boolean } {
+  const body = error.getResponse();
   const code = body && typeof body === 'object' ? (body as { errorCode?: unknown }).errorCode : undefined;
   const meta = body && typeof body === 'object' ? ((body as { errorMeta?: Record<string, unknown> }).errorMeta ?? {}) : {};
   const bookId = typeof meta.bookId === 'number' ? meta.bookId : null;
   if (code === 'SUBMIT_POSSIBLY_OWNED') return { half: half(mediaKind, { reason: 'possiblyOwned', bookId }), stop: false };
   if (code === 'SUBMIT_TARGET_BOOK_HAS_MEDIUM') return { half: half(mediaKind, { reason: 'owned', bookId }), stop: false };
   if (code === 'SUBMIT_SELF_SERVE_LIMIT') return { half: half(mediaKind, { reason: 'selfServeLimit' }), stop: true };
-  const message = error instanceof Error ? error.message : String(error);
-  return { half: half(mediaKind, { outcome: 'failed', message: message.slice(0, 300) }), stop: false };
+  return { half: half(mediaKind, { outcome: 'failed', message: error.message.slice(0, 300) }), stop: false };
 }
 
 /** Every half of an item closed with one reason, for the items left when a batch stops. */

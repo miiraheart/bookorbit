@@ -113,8 +113,8 @@ describe('bulk request skip rules', () => {
       half: expect.objectContaining({ reason: 'selfServeLimit' }),
       stop: true,
     });
-    expect(halfFromError('audiobook', new Error('boom'))).toEqual({
-      half: expect.objectContaining({ outcome: 'failed', message: 'boom' }),
+    expect(halfFromError('audiobook', new BadRequestException('Title is too long'))).toEqual({
+      half: expect.objectContaining({ outcome: 'failed', message: 'Title is too long' }),
       stop: false,
     });
   });

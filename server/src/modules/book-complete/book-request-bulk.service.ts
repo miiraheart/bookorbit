@@ -19,7 +19,7 @@ import type {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { isDependencyOutage } from '../../common/utils/db-error.utils';
+import { isDatabaseUnreachable } from '../../common/utils/db-error.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { withDeadline } from '../../common/utils/with-deadline.utils';
 import { AuthService } from '../auth/auth.service';
@@ -49,13 +49,17 @@ const BULK_POLL_MS = 3_000;
 export const BULK_RETRY_MS = 60_000;
 /** How many times one book is tried after an unexpected failure before it is closed, so a bad book never holds the queue. */
 export const BULK_ITEM_ATTEMPTS = 3;
+/** How long the queue waits out the database being unreachable for one book before that book's tries count again. */
+export const BULK_OUTAGE_LIMIT_MS = 24 * 60 * 60_000;
+/** After this long waiting out one outage, each line about it is an error, so it is seen. */
+export const BULK_OUTAGE_ALERT_MS = 10 * 60_000;
 /** How long reading a batch's progress for its end-of-batch line may take before the queue goes on without it. */
 export const BULK_PROGRESS_DEADLINE_MS = 10_000;
 /** What the batch owner reads for such a book: the error itself only goes to the log. */
 export const BULK_ITEM_FAILED_MESSAGE = 'This book could not be asked for. Try again later.';
 
-/** Following a "complete" failed after its requests went out: they are kept whatever happens next. */
-class CompletionTrackingError extends Error {
+/** A try stopped after some of its requests went out: they are kept whatever happens next. */
+class ItemInterruptedError extends Error {
   constructor(
     readonly halves: BulkRequestHalfResult[],
     readonly cause: unknown,
@@ -63,6 +67,11 @@ class CompletionTrackingError extends Error {
     super(cause instanceof Error ? cause.message : String(cause));
     this.name = cause instanceof Error ? cause.name : 'Error';
   }
+}
+
+/** The request service saying no to this book, as opposed to failing to answer. */
+function isRefusal(error: unknown): error is HttpException {
+  return error instanceof HttpException && error.getStatus() < 500;
 }
 
 function requestedIds(halves: BulkRequestHalfResult[]): number[] {
@@ -90,6 +99,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private readonly attempts = new Map<number, number>();
   /** What a try of an item asked for, kept beside the row's own copy in case saving that copy failed. */
   private readonly made = new Map<number, BulkRequestHalfResult[]>();
+  /** When the database first went out of reach while a bulk item was tried, cleared once it answers. */
+  private readonly outageSince = new Map<number, number>();
   private stopped = false;
   /** Replaced in tests, so pacing runs on a fake clock. */
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
@@ -209,12 +220,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   /**
-   * One book. A refusal from the request service closes it with that refusal. The database or a
-   * service being out of reach is not the book's fault: the queue rests and tries the same book
-   * again, for as long as the outage lasts, without counting it. Anything else is tried again
-   * through the queue's own retry, up to a few times, then closed with a plain message and whatever
-   * requests it had already made, so a bad book never holds the queue for long. The count lives in
-   * memory: a restart gives each book its tries again.
+   * One book. A refusal from the request service closes it with that refusal. The database being
+   * out of reach is not the book's fault: the queue rests and tries the same book again without
+   * counting it, up to a long limit so a state that never clears cannot hold every batch. Anything
+   * else is tried again through the queue's own retry, up to a few times, then closed with a plain
+   * message and whatever requests it had already made, so a bad book never holds the queue for long.
+   * The counts live in memory: a restart gives each book its tries again.
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
@@ -224,11 +235,11 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       this.forget(item.id);
       return requestIds;
     } catch (error) {
-      if (error instanceof CompletionTrackingError) this.made.set(item.id, error.halves);
-      const cause = error instanceof CompletionTrackingError ? error.cause : error;
+      if (error instanceof ItemInterruptedError) this.made.set(item.id, error.halves);
+      const cause = error instanceof ItemInterruptedError ? error.cause : error;
       const errorClass = cause instanceof Error ? cause.name : 'Error';
       const detail = sanitizeLogValue((cause instanceof Error ? cause.message : String(cause)).slice(0, 300));
-      if (cause instanceof HttpException && cause.getStatus() < 500 && !(error instanceof CompletionTrackingError)) {
+      if (isRefusal(cause) && !(error instanceof ItemInterruptedError)) {
         this.logger.warn(
           `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item refused`,
         );
@@ -236,11 +247,18 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         this.forget(item.id);
         return [];
       }
-      if (isDependencyOutage(cause)) {
-        this.logger.warn(
-          `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - a dependency is out of reach, bulk item kept for when it is back`,
-        );
-        throw error;
+      if (isDatabaseUnreachable(cause)) {
+        const since = this.outageSince.get(item.id) ?? startedAt;
+        this.outageSince.set(item.id, since);
+        const waitedMs = this.now() - since;
+        if (waitedMs < BULK_OUTAGE_LIMIT_MS) {
+          const line = `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} waitedMs=${waitedMs} errorClass=${errorClass} error="${detail}" - database out of reach, bulk item kept for when it is back`;
+          if (waitedMs >= BULK_OUTAGE_ALERT_MS) this.logger.error(line);
+          else this.logger.warn(line);
+          throw error;
+        }
+      } else {
+        this.outageSince.delete(item.id);
       }
       const tries = (this.attempts.get(item.id) ?? 0) + 1;
       if (tries < BULK_ITEM_ATTEMPTS) {
@@ -254,14 +272,9 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       this.logger.warn(
         `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
-      if (made.length > 0) {
-        await this.repository.finishItem(item.id, made, null);
-        this.forget(item.id);
-        return requestedIds(made);
-      }
-      await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
+      await this.repository.finishItem(item.id, this.closedHalves(batch, made, BULK_ITEM_FAILED_MESSAGE), null);
       this.forget(item.id);
-      return [];
+      return requestedIds(made);
     }
   }
 
@@ -274,13 +287,17 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private forget(itemId: number): void {
     this.attempts.delete(itemId);
     this.made.delete(itemId);
+    this.outageSince.delete(itemId);
   }
 
   private finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<void> {
-    return this.repository.finishItem(
-      item.id,
-      kindsFor(batch.action).map((mediaKind) => half(mediaKind, { outcome: 'failed', message })),
-      null,
+    return this.repository.finishItem(item.id, this.closedHalves(batch, [], message), null);
+  }
+
+  /** Every half of a closed item: what its tries made, and the rest failed with the message. */
+  private closedHalves(batch: BulkBatchRow, made: BulkRequestHalfResult[], message: string): BulkRequestHalfResult[] {
+    return kindsFor(batch.action).map(
+      (mediaKind) => made.find((kept) => kept.mediaKind === mediaKind) ?? half(mediaKind, { outcome: 'failed', message }),
     );
   }
 
@@ -344,8 +361,9 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         halves.set('ebook', halfFromSubmit('ebook', pair.ebook, user.id));
         halves.set('audiobook', halfFromSubmit('audiobook', pair.audiobook, user.id));
-      } catch {
+      } catch (error) {
         // A refusal of the pair refuses both halves; each is asked for alone to learn which one.
+        if (!isRefusal(error)) throw error;
       }
     }
     for (const kind of wanted) {
@@ -362,6 +380,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         halves.set(kind, halfFromSubmit(kind, result, user.id));
       } catch (error) {
+        if (!isRefusal(error)) {
+          const sofar = kinds.flatMap((done) => halves.get(done) ?? earlier.find((before) => before.mediaKind === done) ?? []);
+          const partial = keepEarlier(earlier, sofar);
+          if (partial.length > 0) await record?.(partial);
+          throw new ItemInterruptedError(partial, error);
+        }
         const refused = halfFromError(kind, error);
         if (refused.half.reason === 'owned' && refused.half.bookId === null) refused.half.bookId = sourceBookId;
         halves.set(kind, refused.half);
@@ -378,7 +402,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const completionId =
       action === 'complete'
         ? await this.startCompletion(payload, ordered, user).catch((error: unknown) => {
-            throw new CompletionTrackingError(ordered, error);
+            throw new ItemInterruptedError(ordered, error);
           })
         : null;
     return { halves: ordered, completionId, stop };
