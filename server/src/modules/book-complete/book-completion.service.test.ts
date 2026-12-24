@@ -126,7 +126,7 @@ describe('BookCompletionService', () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
-    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: null });
     expect(rows.get(1)).toMatchObject({ state: 'pairing', ebookBookId: 10, audiobookBookId: 20 });
   });
 
@@ -280,7 +280,7 @@ describe('BookCompletionService', () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99 });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
-    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: 99 });
     expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: null });
     const lines = log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('[book_completion.pair]'));
     expect(lines[0]).toMatch(/^\[book_completion\.pair\] \[start\] completionId=1 audiobookBookId=20 ebookBookId=10 replacesEbookBookId=99 - /);
@@ -310,6 +310,41 @@ describe('BookCompletionService', () => {
     expect(pairs.pair).not.toHaveBeenCalled();
     expect(builds.build).not.toHaveBeenCalled();
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+  });
+
+  it('stays stopped when the newer pair is removed: only this ebook paired again carries it on', async () => {
+    const { service, pairs, builds, rows } = setup({ requests: available, linked: true, paired: null });
+    rows.set(1, row({ state: 'attention', reason: 'PAIR_CHANGED', ebookBookId: 10, audiobookBookId: 20, updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+  });
+
+  it('never overwrites a pair made after it was read: the next pass decides afresh', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99 });
+    pairs.pair.mockRejectedValueOnce(new ConflictException('The audiobook was paired again in the meantime'));
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'linking', reason: null });
+  });
+
+  it('logs the stored pair it overwrites, even one to an ebook no longer on the shelf', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK, goneBooks: [99] });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: 99 });
+    const end = log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('[book_completion.pair] [end]'));
+    expect(end).toMatch(/replacesEbookBookId=99 durationMs=\d+ replaced=true - /);
+    log.mockRestore();
+  });
+
+  it('asks whether the paired ebook is still there only when it is another ebook', async () => {
+    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10 });
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.bookExists).not.toHaveBeenCalled();
   });
 
   it('carries on at once when the pair it stopped on is changed back', async () => {
@@ -362,7 +397,7 @@ describe('BookCompletionService', () => {
       await service.advance(rows.get(1)!);
       state.user = USER;
       await service.advance(rows.get(1)!);
-      expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER);
+      expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: null });
     });
 
     it('pairs and builds without linking when the requester may not link, and keeps saying linking was skipped', async () => {

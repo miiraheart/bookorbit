@@ -27,6 +27,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     pairedEbookBookId: null,
     pairedAt: null,
     askedAt: ASKED,
+    stoppedOnPairChange: false,
     job: null,
     readAlongMade: false,
     bothLandedAt: null,
@@ -215,6 +216,43 @@ describe('nextCompletionStep', () => {
     expect(
       nextCompletionStep(
         snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, pairedEbookBookId: 99, pairedAt: before }),
+      ),
+    ).toEqual({ kind: 'link', ebookBookId: 10, audiobookBookId: 20 });
+  });
+
+  it('once stopped on a changed pair, carries on only when this ebook is paired again, not when the pair is removed', () => {
+    const stopped = { ...landed, linked: true, stoppedOnPairChange: true };
+    expect(nextCompletionStep(snapshot({ ...stopped, pairedEbookBookId: null }))).toMatchObject({
+      kind: 'settle',
+      state: 'attention',
+      reason: PAIR_CHANGED,
+    });
+    expect(nextCompletionStep(snapshot({ ...stopped, pairedEbookBookId: 99 }))).toMatchObject({
+      kind: 'settle',
+      state: 'attention',
+      reason: PAIR_CHANGED,
+    });
+    expect(nextCompletionStep(snapshot({ ...stopped, pairedEbookBookId: 10 }))).toMatchObject({ kind: 'build' });
+  });
+
+  it('follows its job when import linked, paired, and an editor unlinked the editions after', () => {
+    expect(
+      nextCompletionStep(
+        snapshot({
+          ...landed,
+          linked: false,
+          bothLandedAt: new Date(NOW.getTime() - 2 * LINK_GRACE_MS),
+          pairedEbookBookId: 10,
+          job: { id: 'j', status: 'processing' },
+        }),
+      ),
+    ).toEqual({ kind: 'settle', state: 'building', reason: null, jobId: 'j' });
+  });
+
+  it('still links two shelf books when the audiobook is paired with another ebook', () => {
+    expect(
+      nextCompletionStep(
+        snapshot({ ebookRequest: null, audiobookRequest: null, ebookBookId: 10, audiobookBookId: 20, linked: false, pairedEbookBookId: 99 }),
       ),
     ).toEqual({ kind: 'link', ebookBookId: 10, audiobookBookId: 20 });
   });

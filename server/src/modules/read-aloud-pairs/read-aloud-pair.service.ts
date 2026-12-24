@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   isAudioFormat,
   normalizeReadAlongLanguage,
@@ -87,7 +87,16 @@ export class ReadAloudPairService {
     private readonly builds: ReadAlongPairBuildService,
   ) {}
 
-  async pair(bookId: number, dto: PairEbookRequest, user: RequestUser): Promise<PairEbookResponse> {
+  /**
+   * `expectedEbookBookId`, for callers that decided from a pair they read earlier: the write is refused
+   * when the audiobook's pair is no longer that one, so a choice made in between is never overwritten.
+   */
+  async pair(
+    bookId: number,
+    dto: PairEbookRequest,
+    user: RequestUser,
+    options: { expectedEbookBookId?: number | null } = {},
+  ): Promise<PairEbookResponse> {
     if (dto.ebookBookId === bookId) throw new BadRequestException('An audiobook cannot be paired with itself');
     const chosen = this.chosenLanguage(dto.language);
     await this.books.verifyBookAccess(bookId, user, 'editor');
@@ -111,6 +120,9 @@ export class ReadAloudPairService {
     let isNew = true;
     await this.pairs.update((store) => {
       const previous = store.pairs[String(bookId)];
+      if (options.expectedEbookBookId !== undefined && (previous?.ebookBookId ?? null) !== options.expectedEbookBookId) {
+        throw new ConflictException('The audiobook was paired again in the meantime');
+      }
       isNew = previous?.ebookBookId !== dto.ebookBookId;
       if (dto.dismissPrevious && previous && previous.ebookBookId !== dto.ebookBookId) {
         dismissReadAlongCandidate(store, bookId, previous.ebookBookId);

@@ -206,18 +206,24 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
 
     if (step.kind === 'pair') {
-      const pairIds = `completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} replacesEbookBookId=${step.replacesEbookBookId ?? 'none'}`;
+      const stored = snapshot.storedPairEbookBookId;
+      const replaces = stored !== null && stored !== step.ebookBookId ? stored : null;
+      const pairIds = `completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} replacesEbookBookId=${replaces ?? 'none'}`;
       this.logger.log(`[book_completion.pair] [start] ${pairIds} - pairing for read-along`);
       try {
-        await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
+        await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user, {
+          expectedEbookBookId: stored,
+        });
         await this.save(row, { ...ids, state: 'pairing', reason: step.note });
         this.logger.log(
-          `[book_completion.pair] [end] ${pairIds} durationMs=${this.advanceMs(row)} replaced=${step.replacesEbookBookId !== null} - paired for read-along`,
+          `[book_completion.pair] [end] ${pairIds} durationMs=${this.advanceMs(row)} replaced=${replaces !== null} - paired for read-along`,
         );
       } catch (error) {
         this.logger.log(
           `[book_completion.pair] [fail] completionId=${row.id} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
         );
+        // The pair changed since it was read: the next pass decides afresh.
+        if (error instanceof ConflictException) return;
         await this.save(row, { ...ids, state: 'attention', reason: this.refusal(row, 'PAIR_REFUSED', error) }, true);
       }
       return;
@@ -240,12 +246,15 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   }
 
   /** The ebook the audiobook is paired with, when that book is still there: a pair to a book deleted or merged away is no pair to keep. */
-  private async livePairedEbook(ebookBookId: number | null): Promise<number | null> {
-    if (ebookBookId === null) return null;
-    return (await this.repository.bookExists(ebookBookId)) ? ebookBookId : null;
+  private async livePairedEbook(pairedEbookBookId: number | null, ebookBookId: number | null): Promise<number | null> {
+    if (pairedEbookBookId === null || pairedEbookBookId === ebookBookId) return pairedEbookBookId;
+    return (await this.repository.bookExists(pairedEbookBookId)) ? pairedEbookBookId : null;
   }
 
-  private async snapshot(row: CompletionRow, user: RequestUser | null): Promise<CompletionSnapshot & { epubFileId: number | null }> {
+  private async snapshot(
+    row: CompletionRow,
+    user: RequestUser | null,
+  ): Promise<CompletionSnapshot & { epubFileId: number | null; storedPairEbookBookId: number | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -262,7 +271,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
     const pair = audiobookBookId !== null ? store?.pairs[String(audiobookBookId)] : undefined;
-    const pairedEbookBookId = await this.livePairedEbook(pair?.ebookBookId ?? null);
+    const pairedEbookBookId = await this.livePairedEbook(pair?.ebookBookId ?? null, ebookBookId);
     return {
       ebookBookId: row.ebookBookId,
       audiobookBookId: row.audiobookBookId,
@@ -272,6 +281,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       pairedEbookBookId,
       pairedAt: pairedEbookBookId !== null && pair ? pairedAtOf(pair.pairedAt) : null,
       askedAt: row.createdAt,
+      stoppedOnPairChange: row.state === 'attention' && row.reason === PAIR_CHANGED,
+      storedPairEbookBookId: pair?.ebookBookId ?? null,
       job,
       readAlongMade,
       epubFileId,

@@ -211,6 +211,24 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await completions.findOpenMatching(owner, ask({ requestId: otherAudiobookRequest, bookId: null }))).toBeNull();
   });
 
+  it('never lets a half whose request ended, or a half left with nothing, take a new ask', async () => {
+    const owner = await user('dead-half');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const failed = await request(owner, 'audiobook', 'failed');
+    await completions.create({ userId: owner, title: 'Failed half', ebookBookId: ebook, audiobookRequestId: failed });
+    await completions.create({ userId: owner, title: 'Empty half', audiobookBookId: audiobook });
+    const other = await request(owner, 'ebook', 'searching');
+
+    expect(
+      await completions.findOpenMatching(owner, { ebook: { requestId: null, bookId: ebook }, audiobook: { requestId: null, bookId: audiobook } }),
+    ).toBeNull();
+    expect(
+      await completions.findOpenMatching(owner, { ebook: { requestId: other, bookId: null }, audiobook: { requestId: null, bookId: audiobook } }),
+    ).toBeNull();
+  });
+
   it('gives up on a complete still under way after a month, and only on that one', async () => {
     const owner = await user('expire');
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);

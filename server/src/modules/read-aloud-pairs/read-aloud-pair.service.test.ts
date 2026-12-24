@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
 import { buildReadAlongCorpus, ReadAlongIndexView } from './read-aloud-match-index';
 import type { ReadAlongBookFile, ReadAlongOutputFile } from './read-aloud-match-index.repository';
@@ -98,6 +98,19 @@ describe('ReadAloudPairService.pair', () => {
     await expect(service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'xx' }, EDITOR)).rejects.toBeInstanceOf(BadRequestException);
     const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'fr-FR' }, EDITOR);
     expect(result.pair.language).toBe('fr');
+  });
+
+  it('refuses and writes nothing when the pair is no longer the one the caller read', async () => {
+    const { service, pairs, builds } = setup({ pairs: { '2238': circeEntry } });
+    await expect(service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expectedEbookBookId: null })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(pairs.state.writes).toBe(0);
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2712);
+    expect(builds.buildIfAutomatic).not.toHaveBeenCalled();
+
+    await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expectedEbookBookId: 2712 });
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2614);
   });
 
   it('on change with dismissPrevious, dismisses the old ebook in the same write', async () => {

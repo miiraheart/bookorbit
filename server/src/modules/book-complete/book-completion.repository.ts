@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, gte, inArray, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
@@ -220,8 +220,9 @@ function landedBook(bookColumn: AnyPgColumn, requestColumn: AnyPgColumn): SQL {
 }
 
 /**
- * For one half: whether the row's half is this one, and whether it could be: this one, or its book not
- * known yet (a request still under way) while the ask names no other request.
+ * For one half: whether the row's half is this one, and whether it could be: this one, or, for an ask
+ * that names a book only, a half whose book is not known yet because its request is still under way.
+ * A half left with neither (a request or book deleted since) or whose request ended matches nothing.
  */
 function halfMatch(requestColumn: AnyPgColumn, book: SQL, half: CompletionHalfIds): { same?: SQL; compatible?: SQL } {
   const same = or(
@@ -229,5 +230,7 @@ function halfMatch(requestColumn: AnyPgColumn, book: SQL, half: CompletionHalfId
     half.bookId !== null ? sql`${book} = ${half.bookId}` : undefined,
   );
   if (!same) return {};
-  return { same, compatible: or(same, and(sql`${book} is null`, half.requestId !== null ? isNull(requestColumn) : undefined)) };
+  if (half.requestId !== null) return { same, compatible: same };
+  const underWay = sql`exists (select 1 from book_requests r where r.id = ${requestColumn} and r.status not in ('failed', 'cancelled', 'rejected'))`;
+  return { same, compatible: or(same, and(sql`${book} is null`, underWay)) };
 }
