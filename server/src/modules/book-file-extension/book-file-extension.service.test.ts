@@ -58,6 +58,8 @@ describe('BookFileExtensionService', () => {
       findRow: vi.fn(),
       closePlanned: vi.fn().mockResolvedValue(undefined),
       inFlight: vi.fn().mockResolvedValue([]),
+      historyBatches: vi.fn().mockResolvedValue([]),
+      historyRecords: vi.fn().mockResolvedValue([]),
     };
     executor = { execute: vi.fn(), recover: vi.fn() };
     scope = { editableIds: vi.fn().mockResolvedValue([1]) };
@@ -177,6 +179,40 @@ describe('BookFileExtensionService', () => {
 
       await expect(service.startRun([10], user)).rejects.toThrow('too many');
       expect(repo.setStatus).toHaveBeenCalledWith(501, 'skipped', 'not-renamed');
+    });
+  });
+
+  describe('history', () => {
+    it('shows every batch to an account that manages runs, but offers Undo only where it can edit the library', async () => {
+      const manager = { ...user, isSuperuser: true } as RequestUser;
+      const record = (id: number, batchId: string, libraryId: number) => ({
+        id,
+        batchId,
+        fileId: id,
+        bookId: id,
+        libraryId,
+        title: 'Flowers',
+        oldRelPath: 'Flowers.epub',
+        newRelPath: 'Flowers.pdf',
+        status: 'renamed',
+        code: null,
+        renamedAt: new Date(),
+        undoneAt: null,
+        undoWaiting: false,
+      });
+      repo.historyBatches.mockResolvedValue([
+        { batchId: 'own', createdAt: new Date(), requestedBy: 'mira' },
+        { batchId: 'other', createdAt: new Date(), requestedBy: 'sam' },
+      ]);
+      repo.historyRecords.mockResolvedValue([record(1, 'own', 1), record(2, 'other', 2)]);
+
+      const history = await service.history(manager);
+
+      expect(repo.historyBatches).toHaveBeenCalledWith(null, 20);
+      expect(history.batches.map((batch) => [batch.batchId, batch.canUndo])).toEqual([
+        ['own', true],
+        ['other', false],
+      ]);
     });
   });
 

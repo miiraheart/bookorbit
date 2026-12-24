@@ -219,7 +219,9 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
   }
 
   async history(user: RequestUser): Promise<BookFileExtensionHistory> {
-    const libraryIds = managesBulkRuns(user) ? null : await this.libraryScope.editableIds(user);
+    const editable = await this.libraryScope.editableIds(user);
+    const editableSet = new Set(editable);
+    const libraryIds = managesBulkRuns(user) ? null : editable;
     const batchRows = await this.repo.historyBatches(libraryIds, HISTORY_BATCHES);
     const records = await this.repo.historyRecords(
       batchRows.map((batch) => batch.batchId),
@@ -235,7 +237,7 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
         requestedBy: batch.requestedBy,
         renamed: renamed.length,
         undone: own.filter((record) => record.status === 'undone').length,
-        canUndo: renamed.some((record) => !record.undoWaiting),
+        canUndo: renamed.some((record) => !record.undoWaiting && record.libraryId !== null && editableSet.has(record.libraryId)),
         records: own.map((record) => ({
           id: record.id,
           fileId: record.fileId,

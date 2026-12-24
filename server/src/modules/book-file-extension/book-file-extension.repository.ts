@@ -67,6 +67,7 @@ export interface HistoryRecordRow {
   batchId: string;
   fileId: number | null;
   bookId: number | null;
+  libraryId: number | null;
   title: string | null;
   oldRelPath: string;
   newRelPath: string;
@@ -308,6 +309,7 @@ export class BookFileExtensionRepository {
         batchId: bookFileExtensionRenames.batchId,
         fileId: bookFileExtensionRenames.bookFileId,
         bookId: bookFileExtensionRenames.bookId,
+        libraryId: bookFileExtensionRenames.libraryId,
         title: bookMetadata.title,
         oldRelPath: bookFileExtensionRenames.oldRelPath,
         newRelPath: bookFileExtensionRenames.newRelPath,
