@@ -58,6 +58,8 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
     pool = new Pool(createPostgresClientConfig(process.env.DATABASE_URL!, { max: 4 }));
     db = drizzle(pool, { schema });
     previousRow = await legacyRow();
+    // Other suites on this database may have run an import already; this one starts from a server that never did.
+    await db.delete(schema.readAlongIndexRuns);
     const base = 900_000_000 + Math.floor(Math.random() * 1_000_000) * 10;
     Object.assign(ids, { audio: base, ebook: base + 1, other: base + 2, third: base + 3, fourth: base + 4, suggested: base + 5 });
     touched.push(ids.audio, ids.suggested, ids.other);
@@ -103,17 +105,24 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
     await storage.update((store) => void suggestReadAlongCandidate(store, ids.suggested, ids.fourth), null, [ids.suggested]);
     expect(await db.select().from(schema.readAlongSuggestions).where(eq(schema.readAlongSuggestions.audiobookBookId, ids.suggested))).toHaveLength(1);
 
+    // A write error may be the database for a moment, so the next boot tries again, and the new failure is the one that waits.
     await service.onApplicationBootstrap();
     await service.kick();
-    expect((await runs.latestImportFailure())?.id).toBe(failure!.id);
+    const again = await runs.latestImportFailure();
+    expect(again).toMatchObject({ status: 'failed', errorCode: 'import-write' });
+    expect(again!.id).toBeGreaterThan(failure!.id);
+    expect([await runs.needsYou(failure!.id), await runs.needsYou(again!.id)]).toEqual([false, true]);
   });
 
   it('imports the changed row through the job, every row read back, dismissals in order, the row itself untouched', async () => {
     const { service, runs, storage } = readAlongIndexJob(db);
     const value = blob(
-      { [ids.audio]: entry(ids.ebook, 11, { source: 'accepted' }), [ids.other]: entry(ids.third, 13, { pairedAt: 'someday' }) },
+      {
+        [ids.audio]: entry(ids.ebook, 11, { source: 'accepted' }),
+        [ids.other]: entry(ids.third, 13, { pairedAt: 'someday', language: 'x'.repeat(40) }),
+      },
       { [ids.audio]: [ids.fourth, ids.other, ids.third] },
-      { [ids.audio]: [ids.third] },
+      { [ids.audio]: [ids.fourth, ids.third] },
     );
     await setLegacyRow(value);
 
@@ -126,9 +135,10 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
     );
     expect(done!.report).toMatchObject({
       import: {
-        counts: { pairs: 2, dismissals: 3, suggestions: 1 },
-        written: { pairs: 2, dismissals: 3, suggestions: 1 },
+        counts: { pairs: 2, dismissals: 3, suggestions: 2 },
+        written: { pairs: 2, dismissals: 3, suggestions: 2 },
         pairedAtReplaced: [String(ids.other)],
+        languageDropped: [String(ids.other)],
       },
     });
     expect(await legacyRow()).toBe(value);
@@ -136,9 +146,9 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
     const served = parseReadAlongPairsStore(value);
     const tables = await storage.read([ids.audio, ids.other]);
     expect(tables.pairs[String(ids.audio)]).toEqual({ ...served.pairs[String(ids.audio)], pairedAt: '2026-12-01T10:00:00.000Z' });
-    expect(tables.pairs[String(ids.other)]).toMatchObject({ ebookBookId: ids.third, ebookFileId: 13, fileHash: `hash-${run}`, language: 'fr' });
+    expect(tables.pairs[String(ids.other)]).toMatchObject({ ebookBookId: ids.third, ebookFileId: 13, fileHash: `hash-${run}`, language: null });
     expect(tables.dismissed[String(ids.audio)]).toEqual([ids.fourth, ids.other, ids.third]);
-    expect(tables.suggested[String(ids.audio)]).toEqual([ids.third]);
+    expect(tables.suggested[String(ids.audio)]).toEqual([ids.fourth, ids.third]);
     expect((await storage.read([ids.suggested])).suggested[String(ids.suggested)]).toEqual([ids.fourth]);
 
     await service.onApplicationBootstrap();
@@ -172,6 +182,17 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
           .where(inArray(schema.readAlongPairs.audiobookBookId, many))
       ).length,
     ).toBe(2500);
+
+    const order = Array.from({ length: 1500 }, (_, index) => 700_000_000 + ((index * 7919) % 1500));
+    touched.push(ids.suggested);
+    await storage.update(
+      (store) => {
+        for (const ebookBookId of order) dismissReadAlongCandidate(store, ids.suggested, ebookBookId);
+      },
+      null,
+      [ids.suggested],
+    );
+    expect((await storage.read([ids.suggested])).dismissed[String(ids.suggested)]).toEqual(order);
 
     const refused = await storage
       .update((store) => setReadAlongPair(store, ids.fourth, entry(ids.ebook, 11)), null, [ids.audio])

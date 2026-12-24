@@ -13718,7 +13718,8 @@
       "AI_PRIVACY_CONFIRMATION_REQUIRED": "Confirmez ce qui est envoyé au fournisseur avant d'activer cette fonctionnalité.",
       "AI_SLOT_EMPTY": "Choisissez d'abord une connexion et un modèle pour cet emplacement.",
       "AI_PROVIDER_FAILED": "Le fournisseur est injoignable ou a refusé la demande.",
-      "BOOK_FILE_MISSING": "Le fichier de ce livre est introuvable sur le disque. Il a peut-être été déplacé ou supprimé, ou le dossier de sa bibliothèque n'est pas monté."
+      "BOOK_FILE_MISSING": "Le fichier de ce livre est introuvable sur le disque. Il a peut-être été déplacé ou supprimé, ou le dossier de sa bibliothèque n'est pas monté.",
+      "read_along_pairs_moving": "Les paires de lecture synchronisée sont en cours de transfert vers leur nouveau stockage. Elles restent visibles mais ne peuvent pas être modifiées avant la fin du transfert (page Tâches, Paires de lecture synchronisée)."
     }
   },
   "hardcover": {
@@ -18248,9 +18249,10 @@
         "failedDefault": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé.",
         "reasons": {
           "interrupted": "Plus de nouvelles : le serveur a redémarré pendant l'exécution. « Réessayer » la relance.",
-          "import-unbalanced": "Les comptes des paires enregistrées ne concordaient pas, aucune n'a été transférée. Les anciennes paires sont intactes.",
-          "import-unreadable": "Les paires enregistrées n'ont pas pu être lues, aucune n'a été transférée. Les anciennes paires sont intactes.",
-          "error": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé."
+          "import-unreadable": "Les paires enregistrées n'ont pas pu être lues, aucune n'a été transférée. Les anciennes paires sont intactes ; Réessayer relance le transfert.",
+          "error": "L'index de lecture synchronisée s'est arrêté sur une erreur. Les paires n'ont pas changé.",
+          "import-shortfall": "Les paires transférées ne correspondaient pas aux paires enregistrées, rien n'a été transféré. Les paires restent lues depuis l'ancien stockage ; Réessayer relance le transfert.",
+          "import-write": "Les paires n'ont pas pu être écrites dans leur nouveau stockage, rien n'a été transféré. Les paires restent lues depuis l'ancien stockage ; Réessayer relance le transfert."
         }
       }
     },

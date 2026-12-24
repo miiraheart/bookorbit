@@ -13,7 +13,7 @@ import {
   type ReadAlongPairEntry,
   type ReadAlongPairsStore,
 } from './read-aloud-pairs-store';
-import { ReadAlongPairsStorage, type PairsTx } from './read-along-pairs.storage';
+import { isPairsMoving, ReadAlongPairsStorage, type PairsTx } from './read-along-pairs.storage';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -85,13 +85,26 @@ export class ReadAloudPairsRepository {
     private readonly storage: ReadAlongPairsStorage,
   ) {}
 
-  read(): Promise<ReadAlongPairsStore> {
-    return this.storage.read();
+  /** The audiobooks whose stored pair is this ebook record. */
+  audiobooksPairedWith(ebookBookId: number): Promise<number[]> {
+    return this.storage.audiobooksPairedWith(ebookBookId);
   }
 
-  /** Read-modify-write under the pair lock; only the rows that changed are written. `actorId` is recorded on new dismissals. */
-  update<T>(apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>, actorId: number | null = null): Promise<T> {
-    return this.storage.update(apply, actorId);
+  /** The pairs of these audiobooks, or of every audiobook when none are named. */
+  read(audiobookBookIds?: readonly number[]): Promise<ReadAlongPairsStore> {
+    return this.storage.read(audiobookBookIds);
+  }
+
+  /**
+   * Read-modify-write of these audiobooks (every one when none are named) under the pair lock; only
+   * the rows that changed are written. `actorId` is recorded on new dismissals.
+   */
+  update<T>(
+    apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>,
+    actorId: number | null = null,
+    audiobookBookIds?: readonly number[],
+  ): Promise<T> {
+    return this.storage.update(apply, actorId, audiobookBookIds);
   }
 
   async findFiles(fileIds: readonly number[]): Promise<ReadAlongPairFileRow[]> {
@@ -146,6 +159,8 @@ export class ReadAloudPairsRepository {
    * that lands meanwhile is seen whole. Each removed pair is logged in full before the write.
    */
   async pruneGoneAudiobooks(): Promise<{ removed: PrunedReadAlongPair[]; moved: [number, number][] }> {
+    // Pairs that still wait to move to their tables cannot be changed; the prune runs once they have.
+    if (!(await this.storage.isImported())) return { removed: [], moved: [] };
     const first = await this.findFates(storeKeys(await this.read()), this.db);
     if (![...first.values()].some((fate) => !fate.exists)) return { removed: [], moved: [] };
     return this.update(async (store, tx) => {
@@ -188,7 +203,7 @@ export class ReadAloudPairsRepository {
    * found is reported as needing attention, never dropped.
    */
   async resolvePairs(audiobookBookIds?: readonly number[]): Promise<ResolvedReadAlongPair[]> {
-    const store = await this.read();
+    const store = await this.read(audiobookBookIds);
     const wanted = audiobookBookIds ? new Set(audiobookBookIds) : null;
     const entries = Object.entries(store.pairs)
       .map(([id, entry]) => [Number(id), entry] as const)
@@ -223,17 +238,25 @@ export class ReadAloudPairsRepository {
     repairs: ReadonlyMap<number, ReadAlongPairFileRow>,
   ): Promise<Map<number, ReadAlongPairEntry>> {
     const seen = new Map(entries);
-    return this.update((current) => {
-      const applied = new Map<number, ReadAlongPairEntry>();
-      for (const [id, file] of repairs) {
-        const before = seen.get(id);
-        const now = current.pairs[String(id)];
-        if (!before || !now || now.ebookFileId !== before.ebookFileId || now.ebookBookId !== before.ebookBookId) continue;
-        const next = { ...now, ebookBookId: file.bookId, ebookFileId: file.id };
-        current.pairs[String(id)] = next;
-        applied.set(id, next);
-      }
-      return applied;
+    return this.update(
+      (current) => {
+        const applied = new Map<number, ReadAlongPairEntry>();
+        for (const [id, file] of repairs) {
+          const before = seen.get(id);
+          const now = current.pairs[String(id)];
+          if (!before || !now || now.ebookFileId !== before.ebookFileId || now.ebookBookId !== before.ebookBookId) continue;
+          const next = { ...now, ebookBookId: file.bookId, ebookFileId: file.id };
+          current.pairs[String(id)] = next;
+          applied.set(id, next);
+        }
+        return applied;
+      },
+      null,
+      [...repairs.keys()],
+    ).catch((error: unknown) => {
+      // While the pairs wait to move to their tables they cannot be changed; the repair waits for that, the read goes on.
+      if (isPairsMoving(error)) return new Map<number, ReadAlongPairEntry>();
+      throw error;
     });
   }
 }

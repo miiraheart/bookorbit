@@ -242,7 +242,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const both = ebookBookId !== null && audiobookBookId !== null;
     const [linked, store, epubFileId] = await Promise.all([
       both ? this.repository.areLinked(ebookBookId, audiobookBookId) : Promise.resolve(false),
-      audiobookBookId !== null ? this.pairStore.read() : Promise.resolve(null),
+      audiobookBookId !== null ? this.pairStore.read([audiobookBookId]) : Promise.resolve(null),
       ebookBookId !== null ? this.repository.findPlainEpubFileId(ebookBookId) : Promise.resolve(null),
     ]);
     const job =
@@ -326,11 +326,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private async present(rows: CompletionRow[], viewer: RequestUser): Promise<BookCompletion[]> {
     const requestIds = rows.flatMap((row) => [row.ebookRequestId, row.audiobookRequestId]).filter((id): id is number => id !== null);
     const jobIds = rows.map((row) => row.readAlongJobId).filter((id): id is string => id !== null);
-    const [requests, jobs, store] = await Promise.all([
-      this.repository.findRequests(requestIds),
-      this.repository.findJobStatuses(jobIds),
-      this.pairStore.read(),
-    ]);
+    const [requests, jobs] = await Promise.all([this.repository.findRequests(requestIds), this.repository.findJobStatuses(jobIds)]);
     const landedBookId = (requestId: number | null, bookId: number | null) => {
       const request = requestId !== null ? requests.get(requestId) : undefined;
       return bookId ?? (request?.status === 'available' ? request.matchedBookId : null);
@@ -338,7 +334,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const bookIds = rows
       .flatMap((row) => [landedBookId(row.ebookRequestId, row.ebookBookId), landedBookId(row.audiobookRequestId, row.audiobookBookId)])
       .filter((id): id is number => id !== null);
-    const visible = await this.books.visibleBookTitles([...new Set(bookIds)], viewer);
+    const audiobookIds = rows.map((row) => landedBookId(row.audiobookRequestId, row.audiobookBookId)).filter((id): id is number => id !== null);
+    const [visible, store] = await Promise.all([this.books.visibleBookTitles([...new Set(bookIds)], viewer), this.pairStore.read(audiobookIds)]);
     const half = (requestId: number | null, bookId: number | null) => {
       const request = requestId !== null ? requests.get(requestId) : undefined;
       const landed = landedBookId(requestId, bookId);

@@ -74,6 +74,17 @@ describe('planReadAlongImport', () => {
     expect(plan.counts.pairs).toBe(1);
   });
 
+  it('keeps a pair whose date the database cannot hold, or whose language is longer than any tag, and names it', () => {
+    const plan = planReadAlongImport(
+      blob({ pairs: { 1052: pair(2052, 3052, { pairedAt: '+275760-09-13T00:00:00.000Z', language: 'x'.repeat(40) }) } }),
+      existing,
+      NOW,
+    );
+    expect(plan.pairs).toEqual([expect.objectContaining({ audiobookBookId: 1052, pairedAt: NOW, language: null })]);
+    expect(plan.pairedAtReplaced).toEqual(['1052']);
+    expect(plan.languageDropped).toEqual(['1052']);
+  });
+
   it('plans exactly what the store serves, and names what it sets aside, which stays in the old row', () => {
     const raw = blob({ pairs: { ...livePairs(), 'not-a-number': pair(2001, 3001), 1050: { ebookBookId: 'x' } }, dismissed: { 1001: 'oops' } });
     const plan = planReadAlongImport(raw, existing, NOW);

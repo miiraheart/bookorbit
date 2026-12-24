@@ -99,7 +99,7 @@ export class ReadAloudPairListService {
     const view = await this.index.forUser(user);
     const audio = view.findAudio(bookId);
     if (!audio) throw new BadRequestException('This book has no audiobook file');
-    const [store, [resolved]] = await Promise.all([this.pairs.read(), this.pairs.resolvePairs([bookId])]);
+    const [store, [resolved]] = await Promise.all([this.pairs.read([bookId]), this.pairs.resolvePairs([bookId])]);
     const dismissed = dismissedFor(store, bookId);
     const pair = visiblePair(view, resolved?.pair);
 
@@ -148,10 +148,14 @@ export class ReadAloudPairListService {
       return count;
     };
     if (dryRun) {
-      const paired = apply(await this.pairs.read());
+      const paired = apply(await this.pairs.read(entries.map(({ audioId }) => audioId)));
       return { paired, skipped: targets.length - paired };
     }
-    const paired = await this.pairs.update(apply);
+    const paired = await this.pairs.update(
+      apply,
+      null,
+      entries.map(({ audioId }) => audioId),
+    );
     this.index.invalidate();
     this.logger.log(
       `[read_along.accept_exact] [end] userId=${user.id} libraryId=${libraryId ?? 'all'} paired=${paired} skipped=${targets.length - paired} - exact read-along matches paired`,
@@ -162,7 +166,11 @@ export class ReadAloudPairListService {
   /** The audiobooks paired with this ebook that the user may open too, with the read-along made from it, if any. */
   async pairedAudiobooks(ebookBookId: number, user: RequestUser): Promise<ReadAlongPairedAudiobooksResponse> {
     await this.books.verifyBookAccess(ebookBookId, user);
-    const resolved = (await this.pairs.resolvePairs()).filter(({ pair, state }) => state === 'ok' && pair.ebookBookId === ebookBookId);
+    const paired = await this.pairs.audiobooksPairedWith(ebookBookId);
+    const resolved =
+      paired.length === 0
+        ? []
+        : (await this.pairs.resolvePairs(paired)).filter(({ pair, state }) => state === 'ok' && pair.ebookBookId === ebookBookId);
     if (resolved.length === 0) return { audiobooks: [] };
     const view = await this.index.forUser(user);
     const visible = resolved.flatMap(({ pair }) => {

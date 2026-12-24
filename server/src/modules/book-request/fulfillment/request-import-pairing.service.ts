@@ -157,9 +157,14 @@ export class RequestImportPairingService {
     const probable = matches.map((match) => match.bookId);
     if (probable.length === 0) return { kind: 'none' };
     const audiobook = request.mediaKind === 'audiobook';
-    await this.readAlongPairs.update((store) => {
-      for (const other of probable) suggestReadAlongCandidate(store, audiobook ? bookId : other, audiobook ? other : bookId);
-    });
+    const audiobookIds = audiobook ? [bookId] : probable;
+    await this.readAlongPairs.update(
+      (store) => {
+        for (const other of probable) suggestReadAlongCandidate(store, audiobook ? bookId : other, audiobook ? other : bookId);
+      },
+      null,
+      audiobookIds,
+    );
     return { kind: 'suggested', bookIds: probable };
   }
 

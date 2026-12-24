@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { JobView } from '@bookorbit/types';
 
@@ -11,7 +11,11 @@ import { afterPosition, keysetOrder, microseconds, type JobKey, type JobPosition
 type Db = NodePgDatabase<typeof schema>;
 
 export type ReadAlongIndexTrigger = 'boot' | 'schedule' | 'manual';
-export type ReadAlongIndexRunPageRow = ReadAlongIndexRunRow & { key: JobKey };
+/** `needsYou`: the import failed on the old row as it is, and waits for a person to retry it. */
+export type ReadAlongIndexRunPageRow = ReadAlongIndexRunRow & { key: JobKey; needsYou: boolean };
+
+/** Failures of the import that repeat until a person looks: the same old row fails the same way. */
+export const READ_ALONG_IMPORT_FAILURES = ['import-unreadable', 'import-shortfall', 'import-write'] as const;
 
 export interface ReadAlongIndexRunPageQuery {
   view: JobView;
@@ -23,6 +27,22 @@ export interface ReadAlongIndexRunPageQuery {
 
 const UNFINISHED = ['queued', 'running'];
 const FINISH = sql`${readAlongIndexRuns.finishedAt}`;
+
+/** The newest run that was not cancelled, a failed import not dismissed, while no import has completed. */
+const NEEDS_YOU = sql<boolean>`(
+  ${readAlongIndexRuns.status} = 'failed'
+  AND ${readAlongIndexRuns.errorCode} IN (${sql.join(
+    READ_ALONG_IMPORT_FAILURES.map((code) => sql`${code}`),
+    sql`, `,
+  )})
+  AND ${readAlongIndexRuns.dismissedAt} IS NULL
+  AND NOT EXISTS (SELECT 1 FROM read_along_index_runs c WHERE c.status = 'completed' AND c.report ? 'import')
+  AND NOT EXISTS (
+    SELECT 1 FROM read_along_index_runs n
+    WHERE n.status <> 'cancelled'
+      AND (n.created_at > ${readAlongIndexRuns.createdAt} OR (n.created_at = ${readAlongIndexRuns.createdAt} AND n.id > ${readAlongIndexRuns.id}))
+  )
+)`;
 
 /** Runs of the read-along index job: one queued run at most, claimed by one worker at a time. */
 @Injectable()
@@ -101,6 +121,24 @@ export class ReadAlongIndexRunsRepository {
     return row ?? null;
   }
 
+  /** The newest run that was not cancelled, when it is a failed import. */
+  async latestImportFailure(): Promise<ReadAlongIndexRunRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(readAlongIndexRuns)
+      .where(ne(readAlongIndexRuns.status, 'cancelled'))
+      .orderBy(desc(readAlongIndexRuns.createdAt), desc(readAlongIndexRuns.id))
+      .limit(1);
+    const codes: readonly string[] = READ_ALONG_IMPORT_FAILURES;
+    return row && row.status === 'failed' && row.errorCode !== null && codes.includes(row.errorCode) ? row : null;
+  }
+
+  /** Whether this run is the failed import that waits for a person. */
+  async needsYou(id: number): Promise<boolean> {
+    const [row] = await this.db.select({ needsYou: NEEDS_YOU }).from(readAlongIndexRuns).where(eq(readAlongIndexRuns.id, id));
+    return row?.needsYou === true;
+  }
+
   async find(id: number): Promise<ReadAlongIndexRunRow | null> {
     const [row] = await this.db.select().from(readAlongIndexRuns).where(eq(readAlongIndexRuns.id, id));
     return row ?? null;
@@ -114,20 +152,20 @@ export class ReadAlongIndexRunsRepository {
       .where(inArray(readAlongIndexRuns.id, [...ids]));
   }
 
-  async countForJobs(cutoffAt: Date): Promise<{ running: number; queued: number; failed: number }> {
+  async countForJobs(cutoffAt: Date): Promise<{ running: number; queued: number; failed: number; needsYou: number }> {
     const [row] = await this.db
       .select({
         running: sql<number>`count(*) filter (where ${readAlongIndexRuns.status} = 'running')`.mapWith(Number),
         queued: sql<number>`count(*) filter (where ${readAlongIndexRuns.status} = 'queued')`.mapWith(Number),
         failed: sql<number>`count(*) filter (where ${this.failedShown(cutoffAt)})`.mapWith(Number),
+        needsYou: sql<number>`count(*) filter (where ${NEEDS_YOU})`.mapWith(Number),
       })
       .from(readAlongIndexRuns)
       .where(inArray(readAlongIndexRuns.status, ['running', 'queued', 'failed']));
-    return { running: row?.running ?? 0, queued: row?.queued ?? 0, failed: row?.failed ?? 0 };
+    return { running: row?.running ?? 0, queued: row?.queued ?? 0, failed: row?.failed ?? 0, needsYou: row?.needsYou ?? 0 };
   }
 
   async pageForJobs(query: ReadAlongIndexRunPageQuery): Promise<ReadAlongIndexRunPageRow[]> {
-    if (query.view === 'needs-you') return [];
     return query.view === 'queue' ? this.queuePage(query) : this.settledPage(query);
   }
 
@@ -138,7 +176,7 @@ export class ReadAlongIndexRunsRepository {
     const columns: KeysetColumns = {
       prefix: [
         { kind: 'number', expr: group },
-        { kind: 'number', expr: sql`${readAlongIndexRuns.id}` },
+        { kind: 'number', expr: sql`0` },
       ],
       suffix: [{ kind: 'time', expr: at }],
       id: { kind: 'number', expr: sql`${readAlongIndexRuns.id}` },
@@ -151,7 +189,8 @@ export class ReadAlongIndexRunsRepository {
       )
       .orderBy(...keysetOrder(columns, 'queue'))
       .limit(query.limit);
-    return rows.map(({ run, group: band, since }) => ({ ...run, key: { prefix: [band, run.id], suffix: [since], id: run.id } }));
+    // The place in line is 0: the index has one queued run at most, so it never waits behind its own type.
+    return rows.map(({ run, group: band, since }) => ({ ...run, needsYou: false, key: { prefix: [band, 0], suffix: [since], id: run.id } }));
   }
 
   /** Failed and History by when the run ended, newest first. */
@@ -161,9 +200,10 @@ export class ReadAlongIndexRunsRepository {
       suffix: [],
       id: { kind: 'number', expr: sql`${readAlongIndexRuns.id}` },
     };
-    const shown = query.view === 'failed' ? this.failedShown(query.cutoffAt) : this.historyShown(query.cutoffAt);
+    const shown =
+      query.view === 'needs-you' ? NEEDS_YOU : query.view === 'failed' ? this.failedShown(query.cutoffAt) : this.historyShown(query.cutoffAt);
     const rows = await this.db
-      .select({ run: readAlongIndexRuns, finish: microseconds(FINISH) })
+      .select({ run: readAlongIndexRuns, finish: microseconds(FINISH), needsYou: NEEDS_YOU })
       .from(readAlongIndexRuns)
       .where(
         and(
@@ -174,17 +214,18 @@ export class ReadAlongIndexRunsRepository {
       )
       .orderBy(...keysetOrder(columns, query.view))
       .limit(query.limit);
-    return rows.map(({ run, finish }) => ({ ...run, key: { prefix: [finish], suffix: [], id: run.id } }));
+    return rows.map(({ run, finish, needsYou }) => ({ ...run, needsYou: needsYou === true, key: { prefix: [finish], suffix: [], id: run.id } }));
   }
 
   private failedShown(cutoffAt: Date): SQL {
-    return and(eq(readAlongIndexRuns.status, 'failed'), isNull(readAlongIndexRuns.dismissedAt), sql`${FINISH} > ${cutoffAt}`)!;
+    return and(eq(readAlongIndexRuns.status, 'failed'), isNull(readAlongIndexRuns.dismissedAt), sql`${FINISH} > ${cutoffAt}`, sql`NOT ${NEEDS_YOU}`)!;
   }
 
   private historyShown(cutoffAt: Date): SQL {
     return and(
       inArray(readAlongIndexRuns.status, ['completed', 'failed', 'cancelled']),
       or(ne(readAlongIndexRuns.status, 'failed'), isNotNull(readAlongIndexRuns.dismissedAt), sql`${FINISH} <= ${cutoffAt}`),
+      sql`NOT ${NEEDS_YOU}`,
     )!;
   }
 }

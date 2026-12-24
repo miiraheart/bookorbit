@@ -82,8 +82,8 @@ export class ReadAlongIndexJobSource implements JobSource<ReadAlongIndexJobRow>,
 
   async counts(query: SourceCountQuery, viewer: JobViewer): Promise<JobCounts> {
     if (!viewer.access.all || !coversOwnerless(query.owner)) return { ...NO_COUNTS };
-    const { running, queued, failed } = await this.runs.countForJobs(query.cutoffAt);
-    return { ...NO_COUNTS, queue: running + queued, running, queued, failed };
+    const { running, queued, failed, needsYou } = await this.runs.countForJobs(query.cutoffAt);
+    return { ...NO_COUNTS, queue: running + queued, running, queued, failed, needsYou };
   }
 
   /** The index has no book or library to name; the row's type says what it is. */
@@ -92,6 +92,8 @@ export class ReadAlongIndexJobSource implements JobSource<ReadAlongIndexJobRow>,
   }
 
   actions(row: ReadAlongIndexJobRow): { actions: JobActionKind[]; note: string | null } {
+    // A failed import is not dismissed: until it is retried and completes, the pairs can only be read.
+    if (row.run.needsYou) return { actions: ['retry'], note: null };
     switch (row.run.status) {
       case 'queued':
         return { actions: ['cancel'], note: null };
@@ -125,7 +127,7 @@ export class ReadAlongIndexJobSource implements JobSource<ReadAlongIndexJobRow>,
         ? { id, outcome: 'done', status: 'cancelled' }
         : { id, outcome: 'conflict', status: statusOf((await this.runs.find(run.id)) ?? run) };
     }
-    if (action === 'dismiss' && run.status === 'failed') {
+    if (action === 'dismiss' && run.status === 'failed' && !(await this.runs.needsYou(run.id))) {
       const dismissed = await this.runs.dismiss(run.id);
       return { id, outcome: dismissed ? 'done' : 'skipped', status: 'failed' };
     }
@@ -137,12 +139,12 @@ export class ReadAlongIndexJobSource implements JobSource<ReadAlongIndexJobRow>,
   }
 
   private item(run: ReadAlongIndexRunPageRow): SourceItem {
-    const status = statusOf(run);
+    const status = run.needsYou ? 'needs-you' : statusOf(run);
     return {
       kind: run.trigger,
       shape: 'job',
       status,
-      reason: status === 'failed' ? (run.errorCode ?? 'error') : null,
+      reason: status === 'failed' || status === 'needs-you' ? (run.errorCode ?? 'error') : null,
       phase: status === 'running' ? 'import' : null,
       done: null,
       total: null,

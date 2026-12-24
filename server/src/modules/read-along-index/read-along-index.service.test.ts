@@ -130,6 +130,19 @@ describe('ReadAlongIndexService', () => {
     expect(runs[1]).toMatchObject({ trigger: 'manual', status: 'completed' });
   });
 
+  it('tries again at the next boot after a write error, which may have been the database for a moment', async () => {
+    const { service, runs, writeImport } = setup({ raw: legacy({}) });
+    writeImport.mockRejectedValueOnce(new Error('connection terminated'));
+    await service.onApplicationBootstrap();
+    await service.kick();
+    await service.onApplicationBootstrap();
+    await service.kick();
+    expect(runs.map((run) => [run.status, run.errorCode])).toEqual([
+      ['failed', 'import-write'],
+      ['completed', null],
+    ]);
+  });
+
   it('queues a new run at boot once the old row changed after a failed import', async () => {
     const { service, runs, writeImport, digest } = setup({ raw: legacy({}) });
     writeImport.mockRejectedValueOnce(new ReadAlongImportShortfallError('short'));

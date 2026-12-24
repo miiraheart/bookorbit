@@ -109,15 +109,19 @@ export class ReadAloudPairService {
       language: pairLanguage(view, bookId, dto.ebookBookId, chosen),
     });
     let isNew = true;
-    await this.pairs.update((store) => {
-      const previous = store.pairs[String(bookId)];
-      isNew = previous?.ebookBookId !== dto.ebookBookId;
-      if (dto.dismissPrevious && previous && previous.ebookBookId !== dto.ebookBookId) {
-        dismissReadAlongCandidate(store, bookId, previous.ebookBookId);
-      }
-      undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
-      setReadAlongPair(store, bookId, entry);
-    }, user.id);
+    await this.pairs.update(
+      (store) => {
+        const previous = store.pairs[String(bookId)];
+        isNew = previous?.ebookBookId !== dto.ebookBookId;
+        if (dto.dismissPrevious && previous && previous.ebookBookId !== dto.ebookBookId) {
+          dismissReadAlongCandidate(store, bookId, previous.ebookBookId);
+        }
+        undismissReadAlongCandidate(store, bookId, dto.ebookBookId);
+        setReadAlongPair(store, bookId, entry);
+      },
+      user.id,
+      [bookId],
+    );
     this.index.invalidate();
     this.logger.log(
       `[read_along.pair] [end] bookId=${bookId} ebookBookId=${dto.ebookBookId} ebookFileId=${file.id} userId=${user.id} changed=${isNew} - audiobook paired with an ebook`,
@@ -137,10 +141,14 @@ export class ReadAloudPairService {
   async unpair(bookId: number, user: RequestUser): Promise<UnpairEbookResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     // Visibility is read inside the write: if it fails, the pair stays and the unpair can be retried with its cleanup offer.
-    const { removed, shown } = await this.pairs.update(async (store) => {
-      const entry = removeReadAlongPair(store, bookId);
-      return { removed: entry, shown: entry ? await this.index.visibleAmong(user, [entry.ebookBookId]) : new Set<number>() };
-    });
+    const { removed, shown } = await this.pairs.update(
+      async (store) => {
+        const entry = removeReadAlongPair(store, bookId);
+        return { removed: entry, shown: entry ? await this.index.visibleAmong(user, [entry.ebookBookId]) : new Set<number>() };
+      },
+      null,
+      [bookId],
+    );
     this.index.invalidate();
     const outputs = removed ? await this.files.findReadAlongOutputs([bookId]) : [];
     this.logger.log(
@@ -157,10 +165,14 @@ export class ReadAloudPairService {
     if (ebookBookId === bookId) throw new BadRequestException('An audiobook cannot be paired with itself');
     await this.books.verifyBookAccess(bookId, user, 'editor');
     await this.books.verifyBookAccess(ebookBookId, user);
-    const ids = await this.pairs.update((store) => {
-      dismissReadAlongCandidate(store, bookId, ebookBookId);
-      return dismissedFor(store, bookId);
-    }, user.id);
+    const ids = await this.pairs.update(
+      (store) => {
+        dismissReadAlongCandidate(store, bookId, ebookBookId);
+        return dismissedFor(store, bookId);
+      },
+      user.id,
+      [bookId],
+    );
     this.index.invalidate();
     return { dismissedEbookBookIds: await this.shownOf(ids, user) };
   }
@@ -168,10 +180,14 @@ export class ReadAloudPairService {
   async undismiss(bookId: number, ebookBookId: number, user: RequestUser): Promise<ReadAlongDismissalsResponse> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     await this.books.verifyBookAccess(ebookBookId, user);
-    const ids = await this.pairs.update((store) => {
-      undismissReadAlongCandidate(store, bookId, ebookBookId);
-      return dismissedFor(store, bookId);
-    });
+    const ids = await this.pairs.update(
+      (store) => {
+        undismissReadAlongCandidate(store, bookId, ebookBookId);
+        return dismissedFor(store, bookId);
+      },
+      null,
+      [bookId],
+    );
     this.index.invalidate();
     return { dismissedEbookBookIds: await this.shownOf(ids, user) };
   }

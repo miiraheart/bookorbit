@@ -105,6 +105,12 @@ export function fakePairsRepository(initial: ReadAlongPairsStore = emptyReadAlon
         state.writes += 1;
         return Promise.resolve(result);
       },
+      audiobooksPairedWith: (ebookBookId: number) =>
+        Promise.resolve(
+          Object.entries(state.store.pairs)
+            .filter(([, entry]) => entry.ebookBookId === ebookBookId)
+            .map(([id]) => Number(id)),
+        ),
       resolvePairs: (ids?: readonly number[]) =>
         Promise.resolve(
           Object.entries(state.store.pairs)

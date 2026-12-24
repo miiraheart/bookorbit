@@ -5,9 +5,9 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { JobChangesService } from '../jobs/job-changes.service';
 import {
   READ_ALONG_IMPORT_REPORT_KEY,
+  ReadAlongImportShortfallError,
   ReadAlongPairsStorage,
   UnreadablePairsStoreError,
-  type ReadAlongImportPlan,
 } from '../read-aloud-pairs/read-along-pairs.storage';
 import { ReadAlongIndexRunsRepository, type ReadAlongIndexTrigger } from './read-along-index-runs.repository';
 
@@ -27,8 +27,10 @@ class ReadAlongIndexFailure extends Error {
 
 /**
  * The read-along index job. For now it has one step: reading the old `read_aloud_pairs_v1` settings
- * row into the pair tables, once, with its count checked, the row itself left untouched. A run is
- * queued at boot until that import has completed; nothing reads the pairs before it has.
+ * row into the pair tables, once, every row read back before it commits, the row itself left
+ * untouched. Until it has completed the pairs are served from the old row, read only. A run is queued
+ * at boot until then, except after an import that failed on the same old row: that one waits for a
+ * person to retry it from the Jobs page.
  */
 @Injectable()
 export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -45,8 +47,21 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
   async onApplicationBootstrap(): Promise<void> {
     // One server runs the index; a run still marked running at boot died with the previous process.
     await this.failInterrupted(new Date());
-    if (!(await this.storage.isImported())) await this.request('boot', null);
-    else void this.kick();
+    if (await this.storage.isImported()) {
+      void this.kick();
+      return;
+    }
+    const [failure, digest] = await Promise.all([this.runs.latestImportFailure(), this.storage.legacyDigest()]);
+    const rowDigest = (failure?.report[READ_ALONG_IMPORT_REPORT_KEY] as { rowDigest?: string | null } | undefined)?.rowDigest;
+    // A write error may be the database for a moment, so boot tries again; a shortfall or an unreadable row repeats on the same row.
+    if (failure && failure.errorCode !== 'import-write' && rowDigest !== undefined && rowDigest === digest) {
+      this.logger.warn(
+        `[read_along.index] [end] runId=${failure.id} errorCode=${failure.errorCode} - import failed on this same old row; it waits for a retry from the Jobs page, pairs served read only`,
+      );
+      void this.kick();
+      return;
+    }
+    await this.request('boot', null);
   }
 
   onModuleDestroy(): void {
@@ -95,7 +110,7 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
     const report: Record<string, unknown> = {};
     this.logger.log(`[read_along.index] [start] runId=${runId} - index run started`);
     try {
-      if (!(await this.storage.isImported())) report[READ_ALONG_IMPORT_REPORT_KEY] = await this.importLegacyRow(runId);
+      if (!(await this.storage.isImported())) await this.importLegacyRow(runId, report);
       else report[READ_ALONG_IMPORT_REPORT_KEY] = { alreadyImported: true };
       if (await this.runs.finish(runId, 'completed', report, null)) {
         this.logger.log(`[read_along.index] [end] runId=${runId} durationMs=${Date.now() - startedAt} - index run completed`);
@@ -116,29 +131,33 @@ export class ReadAlongIndexService implements OnApplicationBootstrap, OnModuleDe
   }
 
   /**
-   * Plans every entry of the old row, refuses when the counts do not add up, and writes the plan;
-   * a row already in a table wins, so a second import changes nothing.
+   * Writes the old row into the tables and reads every row back before committing. The old row's
+   * digest goes in the report first, so a failure records which row it failed on.
    */
-  private async importLegacyRow(runId: number): Promise<Record<string, unknown>> {
-    let plan: ReadAlongImportPlan;
+  private async importLegacyRow(runId: number, report: Record<string, unknown>): Promise<void> {
+    const rowDigest = await this.storage.legacyDigest();
+    report[READ_ALONG_IMPORT_REPORT_KEY] = { rowDigest };
+    await this.runs.heartbeat(runId, { ...report });
+    let result: Awaited<ReturnType<ReadAlongPairsStorage['writeImport']>>;
     try {
-      plan = await this.storage.planImport();
+      result = await this.storage.writeImport(new Date());
     } catch (error) {
       if (error instanceof UnreadablePairsStoreError) throw new ReadAlongIndexFailure('import-unreadable', error.detail);
-      throw error;
+      if (error instanceof ReadAlongImportShortfallError) throw new ReadAlongIndexFailure('import-shortfall', error.detail);
+      throw new ReadAlongIndexFailure('import-write', error instanceof Error ? error.message : String(error));
     }
-    if (!plan.balanced) throw new ReadAlongIndexFailure('import-unbalanced', `counts do not add up: ${JSON.stringify(plan.counts)}`);
-    await this.runs.heartbeat(runId, { [READ_ALONG_IMPORT_REPORT_KEY]: { counts: plan.counts } });
-    const written = await this.storage.writeImport(plan);
+    const { plan, written } = result;
     this.logger.log(
-      `[read_along.import] [end] runId=${runId} pairs=${plan.counts.pairs.imported} dismissals=${plan.counts.dismissals.imported} suggestions=${plan.counts.suggestions.imported} written=${written.pairs}/${written.dismissals}/${written.suggestions} unreadable=${plan.unreadable.length} - old pairs row read into tables, row left as it was`,
+      `[read_along.import] [end] runId=${runId} pairs=${written.pairs} dismissals=${written.dismissals} suggestions=${written.suggestions} unreadable=${plan.unreadable.length} pairedAtReplaced=${plan.pairedAtReplaced.length} languageDropped=${plan.languageDropped.length} - old pairs row read into tables and read back, row left as it was`,
     );
-    if (written.pairs !== plan.pairs.length || written.dismissals !== plan.dismissals.length || written.suggestions !== plan.suggestions.length) {
-      this.logger.warn(
-        `[read_along.import] [end] runId=${runId} planned=${plan.pairs.length}/${plan.dismissals.length}/${plan.suggestions.length} written=${written.pairs}/${written.dismissals}/${written.suggestions} - some rows were already in the tables and were kept as they were`,
-      );
-    }
-    return { counts: plan.counts, written, unreadable: plan.unreadable };
+    report[READ_ALONG_IMPORT_REPORT_KEY] = {
+      rowDigest,
+      counts: plan.counts,
+      written,
+      unreadable: plan.unreadable,
+      pairedAtReplaced: plan.pairedAtReplaced,
+      languageDropped: plan.languageDropped,
+    };
   }
 
   private notify(state: boolean): void {
