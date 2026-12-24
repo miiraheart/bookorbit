@@ -9649,7 +9649,12 @@
           "empty": "Aucune session enregistrée",
           "emptyHint": "Ouvrez le livre dans le lecteur, synchronisez un appareil ou ajoutez une session à la main.",
           "continue": "Reprendre ici",
-          "continueAria": "Reprendre ici : {progress} %, séance du {day} à {time}"
+          "continueAria": "Reprendre ici : {progress} %, séance du {day} à {time}",
+          "obstacle": {
+            "noPosition": "Aucune position de fin enregistrée",
+            "noFormat": "Aucun format de livre enregistré",
+            "notOpenable": "Ce format ne s'ouvre pas dans le lecteur"
+          }
         },
         "attempts": {
           "title": "Tentatives",
@@ -9850,6 +9855,7 @@
           "showing": "Affichage de {shown} sessions sur {total}"
         },
         "position": {
+          "moved": "Le livre est maintenant vers {progress} %. L'endroit est proche, pas exact.",
           "continueFailed": "Impossible de replacer le livre à cette séance. Sa position n'a pas changé.",
           "halvesLeft": "Aucun endroit correspondant n'a été trouvé pour {halves}. Cette position n'a pas changé.",
           "halves": {
@@ -9861,18 +9867,19 @@
         "deleteSession": {
           "title": "Supprimer cette séance ?",
           "confirm": "Supprimer la séance",
-          "checking": "Vérification de l'origine de la position du livre...",
-          "unknown": "Impossible de vérifier si la position du livre vient de cette séance. Si vous la supprimez, la position reste où elle est.",
-          "stays": "La position du livre ne vient pas de cette séance. Elle reste où elle est.",
-          "holds": "La position du livre vient de cette séance.",
-          "holdsAlone": "La position du livre vient de cette séance et il n'y en a pas de plus ancienne à reprendre. Elle reste où elle est.",
+          "checking": "Vérification de votre position dans le livre...",
+          "unknown": "Impossible de vérifier si votre position est l'endroit où cette séance s'est terminée. Si vous la supprimez, votre position ne change pas.",
+          "stays": "Votre position n'est pas l'endroit où cette séance s'est terminée. Elle ne change pas.",
+          "holds": "Votre position est l'endroit où cette séance s'est terminée.",
+          "holdsAlone": "Votre position est l'endroit où cette séance s'est terminée, et il n'y a pas de séance plus ancienne à reprendre. Elle ne change pas.",
           "legend": "Où le livre doit-il s'ouvrir ensuite ?",
           "restore": "Revenir à la séance précédente",
           "restoreHint": "{progress} %, atteint le {date}",
           "stay": "Garder la position actuelle",
           "stayHint": "Seule la séance est supprimée.",
-          "restored": "Séance supprimée. Le livre est revenu à {progress} %.",
-          "restoreFailed": "La séance n'a pas été supprimée et la position n'a pas changé. Réessayez."
+          "restored": "Séance supprimée. Le livre est revenu vers {progress} %. L'endroit est proche, pas exact.",
+          "restoreFailed": "La séance n'a pas été supprimée. Vérifiez les choix et réessayez.",
+          "intro": "La séance sera retirée de votre journal de lecture."
         }
       },
       "richDescription": {

@@ -100,6 +100,7 @@ describe('ReadingLogTab continue from a session', () => {
     expect(wrapper.emitted('refetch')).toHaveLength(1)
     expect(mocks.reloadProgress).toHaveBeenCalledOnce()
     expect(mocks.push).toHaveBeenCalledWith({ name: 'reader', params: { bookId: 6672, fileId: 24522 }, query: { format: 'epub' } })
+    expect(mocks.toast.success).toHaveBeenCalledWith('The book is now near 63.5%. The place is near, not exact.')
     expect(mocks.toast.warning).not.toHaveBeenCalled()
   })
 
@@ -153,7 +154,7 @@ describe('ReadingLogTab delete a session', () => {
 
     expect(mocks.api).toHaveBeenCalledWith('/api/v1/books/6672/sessions/1290/delete-and-restore', { method: 'POST' })
     expect(plainDeletes()).toHaveLength(0)
-    expect(mocks.toast.success).toHaveBeenCalledWith(expect.stringContaining('63.5%'))
+    expect(mocks.toast.success).toHaveBeenCalledWith('Session deleted. The book is back near 63.5%. The place is near, not exact.')
     expect(wrapper.emitted('refetch')).toHaveLength(1)
     expect(dialog.props('open')).toBe(false)
   })
@@ -169,8 +170,9 @@ describe('ReadingLogTab delete a session', () => {
     expect(wrapper.emitted('refetch')).toBeUndefined()
   })
 
-  it('says the session is still there when the restore is refused', async () => {
-    routeApi({ '/sessions/1290/deletion': () => respond(HOLDS), '/sessions/1290/delete-and-restore': () => respond({}, 409) })
+  it('keeps the session and asks again when the book moved in the meantime', async () => {
+    const previews = [HOLDS, { holdsPosition: false, previous: null }]
+    routeApi({ '/sessions/1290/deletion': () => respond(previews.shift()), '/sessions/1290/delete-and-restore': () => respond({}, 409) })
     const { wrapper, dialog } = await askToDelete(1290)
 
     dialog.vm.$emit('confirm', true)
@@ -178,6 +180,7 @@ describe('ReadingLogTab delete a session', () => {
 
     expect(mocks.toast.error).toHaveBeenCalledOnce()
     expect(wrapper.find('button[data-session-id="1290"]').exists()).toBe(true)
+    expect(dialog.props()).toMatchObject({ open: true, busy: false, preview: { holdsPosition: false } })
   })
 
   it('tells the dialog when the check failed', async () => {

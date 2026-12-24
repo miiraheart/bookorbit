@@ -245,6 +245,7 @@ async function handleContinueSession(sessionId: number) {
     toast.error(t('book.detail.readingLog.position.continueFailed'))
     return
   }
+  toast.success(t('book.detail.readingLog.position.moved', { progress: moved.percentage.toFixed(1) }))
   showMoved(moved.left)
   await router.push({ name: 'reader', params: { bookId, fileId: moved.fileId }, query: { format: moved.format } })
 }
@@ -275,19 +276,21 @@ async function handleConfirmDeleteSession(restorePrevious: boolean) {
   try {
     if (!restorePrevious) {
       await deleteSession(sessionId)
+      deletingId.value = null
       return
     }
     const restored = await deleteAndRestore(sessionId)
     if (!restored) {
       toast.error(t('book.detail.readingLog.deleteSession.restoreFailed'))
+      await handleDeleteSession(sessionId)
       return
     }
+    deletingId.value = null
     toast.success(t('book.detail.readingLog.deleteSession.restored', { progress: restored.percentage.toFixed(1) }))
     showMoved(restored.left)
     await reload({ silent: true })
   } finally {
     deletionBusy.value = false
-    deletingId.value = null
   }
 }
 

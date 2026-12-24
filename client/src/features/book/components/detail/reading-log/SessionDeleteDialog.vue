@@ -28,7 +28,7 @@ watch(
 
 const previous = computed(() => (props.preview?.holdsPosition ? props.preview.previous : null))
 
-const description = computed(() => {
+const verdict = computed(() => {
   if (props.previewFailed) return t('book.detail.readingLog.deleteSession.unknown')
   if (!props.preview) return t('book.detail.readingLog.deleteSession.checking')
   if (!props.preview.holdsPosition) return t('book.detail.readingLog.deleteSession.stays')
@@ -56,13 +56,14 @@ function handleCancel() {
   <ConfirmDialog
     :open="open"
     :title="t('book.detail.readingLog.deleteSession.title')"
-    :description="description"
+    :description="t('book.detail.readingLog.deleteSession.intro')"
     :confirm-label="t('book.detail.readingLog.deleteSession.confirm')"
     :busy="busy"
     :confirm-disabled="!preview && !previewFailed"
     @confirm="handleConfirm"
     @cancel="handleCancel"
   >
+    <p role="status" class="mt-4 text-sm text-foreground">{{ verdict }}</p>
     <fieldset v-if="previous" class="mt-4 space-y-2" :disabled="busy">
       <legend class="mb-2 text-sm font-medium text-foreground">{{ t('book.detail.readingLog.deleteSession.legend') }}</legend>
       <label

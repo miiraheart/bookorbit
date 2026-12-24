@@ -6,7 +6,7 @@ import type { BookReadingSession, ReadingAttempt, ReadingSessionSourceBucket } f
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
 import { formatColorVar } from '@/features/book/lib/format-colors'
-import { buildReadingCheckpointRoute, canContinueFromSession } from '@/lib/reading-checkpoint'
+import { buildReadingCheckpointRoute, continueObstacle } from '@/lib/reading-checkpoint'
 import { Button } from '@/components/ui/button'
 import { compareReadingOrder } from '@/features/book/lib/reading-attempt-order'
 import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
@@ -43,11 +43,10 @@ const ROW_GRID =
   'grid items-center gap-x-2.5 grid-cols-[4.5rem_3.25rem_2.75rem_minmax(0,1fr)_3rem_1.5rem] ' +
   '@[30rem]/ledger:grid-cols-[5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_1.5rem] ' +
   '@[36rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_1.5rem] ' +
-  '@[48rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_10.5rem_1.5rem]'
+  '@[54rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_10.5rem_1.5rem]'
 // The source column makes room for a device name only when a listed session has one.
 const ROW_GRID_WITH_DEVICE =
   `${ROW_GRID} @[42rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_10rem_1.5rem] ` +
-  '@[48rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_4.75rem_10.5rem_1.5rem] ' +
   '@[54rem]/ledger:grid-cols-[5.5rem_3.5rem_3rem_3.5rem_minmax(0,1fr)_3.25rem_10rem_10.5rem_1.5rem]'
 
 const BUCKET_TOKEN: Record<ReadingSessionSourceBucket, string> = {
@@ -239,6 +238,11 @@ function handleContinueClick(event: MouseEvent) {
   if (Number.isInteger(sessionId)) emit('continueSession', sessionId)
 }
 
+function obstacleText(session: BookReadingSession): string {
+  const obstacle = continueObstacle(session)
+  return obstacle ? t(`book.detail.readingLog.ledger.obstacle.${obstacle}`) : ''
+}
+
 function continueLabel(session: BookReadingSession): string {
   return t('book.detail.readingLog.ledger.continueAria', {
     progress: session.endProgress?.toFixed(1),
@@ -331,7 +335,7 @@ function handleLoadMore() {
         <span class="hidden text-[10px] font-semibold uppercase tracking-wider text-muted-foreground @[36rem]/ledger:block">{{
           t('book.detail.readingLog.ledger.colSource')
         }}</span>
-        <span class="hidden @[48rem]/ledger:block" />
+        <span class="hidden @[54rem]/ledger:block" />
         <span />
       </div>
 
@@ -430,13 +434,13 @@ function handleLoadMore() {
               </span>
             </span>
             <span
-              v-if="canContinueFromSession(row.session)"
-              class="order-last col-span-full flex justify-end pb-1.5 @[48rem]/ledger:order-none @[48rem]/ledger:col-span-1 @[48rem]/ledger:py-0.5"
+              v-if="continueObstacle(row.session) === null"
+              class="order-last col-span-full flex justify-end pb-1.5 @[54rem]/ledger:order-none @[54rem]/ledger:col-span-1 @[54rem]/ledger:py-0.5"
             >
               <Button
                 size="sm"
                 variant="outline"
-                class="h-9 px-3 text-xs @[48rem]/ledger:h-6 @[48rem]/ledger:px-2 @[48rem]/ledger:text-[11px]"
+                class="h-9 px-3 text-xs @[54rem]/ledger:h-6 @[54rem]/ledger:px-2 @[54rem]/ledger:text-[11px]"
                 :data-continue-session-id="row.session.id"
                 :disabled="continuingId != null"
                 :aria-label="continueLabel(row.session)"
@@ -447,7 +451,13 @@ function handleLoadMore() {
                 {{ t('book.detail.readingLog.ledger.continue') }}
               </Button>
             </span>
-            <span v-else class="hidden @[48rem]/ledger:block" />
+            <span
+              v-else
+              :data-continue-obstacle="row.session.id"
+              class="order-last col-span-full pb-1 text-right text-[11px] leading-4 text-muted-foreground @[54rem]/ledger:order-none @[54rem]/ledger:col-span-1 @[54rem]/ledger:pb-0"
+            >
+              {{ obstacleText(row.session) }}
+            </span>
             <span class="flex items-center justify-end">
               <button
                 :data-session-id="row.session.id"

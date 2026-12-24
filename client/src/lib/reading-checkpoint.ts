@@ -36,11 +36,14 @@ export function resolveReaderResumeTarget(checkpointValue: unknown, savedCfi: st
   }
 }
 
-/** Whether the server can move the book to where this session ended, whichever half it was made on. */
-export function canContinueFromSession(session: Pick<BookReadingSession, 'endProgress' | 'format'>): boolean {
+export type ContinueObstacle = 'noPosition' | 'noFormat' | 'notOpenable'
+
+/** What keeps the book from being moved to where this session ended, or null when nothing does. */
+export function continueObstacle(session: Pick<BookReadingSession, 'endProgress' | 'format'>): ContinueObstacle | null {
   const format = session.format?.trim().toLowerCase()
-  if (session.endProgress === null || !format) return false
-  return isAudioFormat(format) || (READER_OPENABLE_FORMATS.has(format) && getFormatGroup(format) === 'epub')
+  if (session.endProgress === null) return 'noPosition'
+  if (!format) return 'noFormat'
+  return isAudioFormat(format) || READER_OPENABLE_FORMATS.has(format) ? null : 'notOpenable'
 }
 
 export function buildReadingCheckpointRoute(bookId: number, session: BookReadingSession): RouteLocationRaw | null {

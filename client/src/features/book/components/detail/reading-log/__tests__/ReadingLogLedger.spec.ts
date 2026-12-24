@@ -157,19 +157,27 @@ describe('ReadingLogLedger', () => {
     expect(wrapper.emitted('deleteSession')).toEqual([[1]])
   })
 
-  it('offers to continue from every session that ended somewhere, in the text or in the audiobook', async () => {
+  it('offers to continue from every session it can open, and says why the others have no button', async () => {
     const wrapper = mountLedger({
       sessions: [
         makeSession({ id: 1290, format: 'm4b', endProgress: 30, source: 'ios' }),
         makeSession({ id: 1289, endProgress: 63.46 }),
         makeSession({ id: 3, endProgress: null }),
         makeSession({ id: 4, format: 'pdf' }),
+        makeSession({ id: 5, format: 'cbz' }),
+        makeSession({ id: 6, format: 'kepub' }),
+        makeSession({ id: 7, format: null }),
       ],
-      total: 4,
+      total: 7,
     })
     const buttons = wrapper.findAll('button[data-continue-session-id]')
 
-    expect(buttons.map((button) => button.attributes('data-continue-session-id'))).toEqual(['1290', '1289'])
+    expect(buttons.map((button) => button.attributes('data-continue-session-id'))).toEqual(['1290', '1289', '4', '5'])
+    expect(wrapper.findAll('[data-continue-obstacle]').map((reason) => [reason.attributes('data-continue-obstacle'), reason.text()])).toEqual([
+      ['3', 'No end position was recorded'],
+      ['6', 'This format does not open in the reader'],
+      ['7', 'No book format was recorded'],
+    ])
     expect(buttons[1]!.text()).toBe('Continue from here')
     expect(buttons[1]!.attributes('aria-label')).toContain('63.5%')
 

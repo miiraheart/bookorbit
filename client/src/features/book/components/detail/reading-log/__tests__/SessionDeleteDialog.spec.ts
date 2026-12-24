@@ -24,7 +24,7 @@ describe('SessionDeleteDialog', () => {
 
   it('preselects going back to the previous session and names its place', async () => {
     const { wrapper, confirm } = mountDialog({ holdsPosition: true, previous: PREVIOUS })
-    expect(confirm.props('description')).toContain('comes from this session')
+    expect(wrapper.get('[role="status"]').text()).toBe('Your place is where this session ended.')
     expect((wrapper.find('input[value="restore"]').element as HTMLInputElement).checked).toBe(true)
     expect(wrapper.text()).toContain('63.5%')
 
@@ -41,13 +41,13 @@ describe('SessionDeleteDialog', () => {
   })
 
   it.each([
-    ['the position is not from this session', { holdsPosition: false, previous: null }, false, 'does not come from this session'],
-    ['there is nothing to go back to', { holdsPosition: true, previous: null }, false, 'no earlier one'],
+    ['the position is not from this session', { holdsPosition: false, previous: null }, false, 'is not where this session ended'],
+    ['there is nothing to go back to', { holdsPosition: true, previous: null }, false, 'no earlier session'],
     ['the check failed', null, true, 'could not be checked'],
   ])('says the position stays when %s', (_case, preview, failed, words) => {
     const { wrapper, confirm } = mountDialog(preview, failed)
-    expect(confirm.props('description')).toContain(words)
-    expect(confirm.props('description')).toContain('stays where it is')
+    expect(wrapper.get('[role="status"]').text()).toContain(words)
+    expect(wrapper.get('[role="status"]').text()).toContain('stays where it is')
     expect(confirm.props('confirmDisabled')).toBe(false)
     expect(wrapper.find('input').exists()).toBe(false)
 
