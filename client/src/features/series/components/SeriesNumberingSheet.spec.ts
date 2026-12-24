@@ -66,6 +66,32 @@ describe('SeriesNumberingSheet', () => {
     expect(wrapper.emitted('update:open')).toEqual([[false]])
   })
 
+  it('lets a person number a book whose series name holds a number, such as Mob Psycho 100', async () => {
+    const attachTo = document.createElement('div')
+    document.body.appendChild(attachTo)
+    mount(SeriesNumberingSheet, { attachTo, props: { open: true, seriesId: 7367, seriesName: 'Mob Psycho 100' } })
+    await flushPromises()
+
+    const input = rows()[2]!.querySelector<HTMLInputElement>('input[type="text"]')!
+    input.value = '3'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const box = rows()[2]!.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect([box.disabled, box.checked]).toEqual([false, true])
+  })
+
+  it('says so when no book is left to number', async () => {
+    apiMock.mockImplementation(() => Promise.resolve(json({ ...LIST, total: 0, items: [] })))
+    const attachTo = document.createElement('div')
+    document.body.appendChild(attachTo)
+    mount(SeriesNumberingSheet, { attachTo, props: { open: true, seriesId: 7367, seriesName: 'The Wheel of Time' } })
+    await flushPromises()
+
+    expect(rows()).toHaveLength(0)
+    expect(document.body.textContent).toContain('No book to number here')
+  })
+
   it('ticks a book once a valid position is typed for it', async () => {
     const attachTo = document.createElement('div')
     document.body.appendChild(attachTo)

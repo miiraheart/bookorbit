@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Info } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { SERIES_INDEX_MAX_LENGTH, SERIES_UNNUMBERED_LIMIT, type SeriesIndexSuggestion } from '@bookorbit/types'
+import EmptyState from '@/components/EmptyState.vue'
 import FormSheet from '@/components/FormSheet.vue'
 import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { Button } from '@/components/ui/button'
@@ -127,13 +128,14 @@ async function handleSubmit() {
         <Skeleton v-for="n in 4" :key="n" class="h-14 w-full" />
       </div>
       <LoadErrorPanel v-else-if="unnumbered.failed.value" :message="t('series.numbering.loadFailed')" @retry="handleRetry" />
+      <EmptyState v-else-if="rows.length === 0" :title="t('series.numbering.empty')" :hint="t('series.numbering.emptyHint')" />
       <ul v-else class="flex flex-col divide-y divide-border">
         <li v-for="row in rows" :key="row.bookId" class="flex items-start gap-3 py-3" data-testid="series-numbering-row">
           <input
             v-model="row.checked"
             type="checkbox"
             class="mt-1 size-4 shrink-0 rounded-xs border-input accent-primary"
-            :disabled="row.book.singleVolumeName || !isRowValueValid(row)"
+            :disabled="!isRowValueValid(row)"
             :aria-label="t('series.numbering.include', { title: row.title ?? t('series.detail.untitled') })"
           />
           <div class="min-w-0 flex-1">
@@ -142,7 +144,7 @@ async function handleSubmit() {
               <Info class="mt-px size-3.5 shrink-0" aria-hidden="true" />
               {{ t('series.numbering.singleVolumeName') }}
             </p>
-            <div v-else class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               <input
                 :value="row.value"
                 type="text"
@@ -166,7 +168,9 @@ async function handleSubmit() {
               >
                 {{ t('series.numbering.suggestion', { value: suggestion.value, text: suggestion.evidence }) }}
               </button>
-              <span v-if="row.book.suggestions.length === 0" class="text-xs text-muted-foreground">{{ t('series.numbering.noSuggestion') }}</span>
+              <span v-if="row.book.suggestions.length === 0 && !row.book.singleVolumeName" class="text-xs text-muted-foreground">{{
+                t('series.numbering.noSuggestion')
+              }}</span>
             </div>
           </div>
         </li>

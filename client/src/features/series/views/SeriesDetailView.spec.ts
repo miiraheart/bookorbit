@@ -274,7 +274,11 @@ function mountView() {
         EntityNotFound: true,
         SeriesCompletionBar: true,
         SeriesGapBanner: true,
-        SeriesNumberingSheet: { name: 'SeriesNumberingSheet', template: '<div data-testid="numbering-sheet-stub" />', emits: ['saved', 'update:open'] },
+        SeriesNumberingSheet: {
+          name: 'SeriesNumberingSheet',
+          template: '<div data-testid="numbering-sheet-stub" />',
+          emits: ['saved', 'update:open'],
+        },
       },
     },
   })

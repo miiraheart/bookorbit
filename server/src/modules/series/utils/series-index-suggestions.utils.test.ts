@@ -96,6 +96,9 @@ const ROWS: Row[] = [
   { title: 'Mistborn [03]', folder: '', series: 'Mistborn', values: ['3'] },
   { title: 'Dune Book 1 & Book 2', folder: 'Dune Book 1 & Book 2', series: 'Dune', values: [] },
   { title: 'Dune #1 and #2', folder: '', series: 'Dune', values: [] },
+  // A longer series name that starts with this one, and a folder word found only inside another word.
+  { title: 'Shadows of Self (Mistborn Era 2, Book 2)', folder: 'Book 2 - Shadows of Self', series: 'Mistborn', values: ['2'] },
+  { title: 'The Heart of the Matter', folder: '12 Art', series: 'Greene', values: [] },
   { title: 'The Expanse Book 1 - Leviathan Wakes', folder: '02 Leviathan Wakes', series: 'The Expanse', values: ['1', '2'] },
 ];
 
@@ -105,6 +108,15 @@ describe('suggestSeriesIndexes', () => {
 
     expect(result.suggestions.map((suggestion) => suggestion.value)).toEqual(row.values);
     expect(result.singleVolumeName).toBe(row.singleVolumeName ?? false);
+  });
+
+  it('does not let a title that names a longer series vouch for the folder number', () => {
+    const { suggestions } = suggestSeriesIndexes({
+      title: 'Shadows of Self (Mistborn Era 2, Book 2)',
+      folderName: 'Book 2 - Shadows of Self',
+      seriesName: 'Mistborn',
+    });
+    expect(suggestions).toEqual([{ value: '2', sources: ['folder'], evidence: 'Book 2' }]);
   });
 
   it('names every source that agrees on a number and quotes what it read', () => {
