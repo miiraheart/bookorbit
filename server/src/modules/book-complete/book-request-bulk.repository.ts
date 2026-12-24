@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNotNull, isNull, min, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
 
@@ -16,9 +16,10 @@ export type BulkItemRow = typeof bookRequestBulkItems.$inferSelect;
 export class BookRequestBulkRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async createBatch(userId: number, action: BulkRequestAction, items: BulkRequestItemPayload[]): Promise<number> {
+  /** `outageSince` is the queue's running outage clock, so a batch made during an outage waits no longer than the others. */
+  async createBatch(userId: number, action: BulkRequestAction, items: BulkRequestItemPayload[], outageSince: Date | null = null): Promise<number> {
     return this.db.transaction(async (tx) => {
-      const [batch] = await tx.insert(bookRequestBulkBatches).values({ userId, action }).returning({ id: bookRequestBulkBatches.id });
+      const [batch] = await tx.insert(bookRequestBulkBatches).values({ userId, action, outageSince }).returning({ id: bookRequestBulkBatches.id });
       await tx.insert(bookRequestBulkItems).values(items.map((payload, position) => ({ batchId: batch.id, position, payload })));
       return batch.id;
     });
@@ -73,6 +74,37 @@ export class BookRequestBulkRepository {
       .from(schema.bookRequests)
       .where(and(inArray(schema.bookRequests.id, requestIds), eq(schema.bookRequests.userId, userId)));
     return new Set(rows.map((row) => row.id));
+  }
+
+  /** When the outage the queue is waiting out began, as its open batches hold it. Null when none is open or none waits. */
+  async findOutageSince(): Promise<Date | null> {
+    const [row] = await this.db
+      .select({ since: min(bookRequestBulkBatches.outageSince) })
+      .from(bookRequestBulkBatches)
+      .where(this.isOpen());
+    return row?.since ?? null;
+  }
+
+  /** Puts the queue's outage clock on every open batch, so it outlives whichever of them ends first. */
+  async markOutage(since: Date): Promise<void> {
+    await this.db.update(bookRequestBulkBatches).set({ outageSince: since }).where(this.isOpen());
+  }
+
+  async clearOutage(): Promise<void> {
+    await this.db.update(bookRequestBulkBatches).set({ outageSince: null }).where(isNotNull(bookRequestBulkBatches.outageSince));
+  }
+
+  /** A batch that was not stopped and still has a book to ask for. */
+  private isOpen() {
+    return and(
+      isNull(bookRequestBulkBatches.stoppedReason),
+      exists(
+        this.db
+          .select({ id: bookRequestBulkItems.id })
+          .from(bookRequestBulkItems)
+          .where(and(eq(bookRequestBulkItems.batchId, bookRequestBulkBatches.id), inArray(bookRequestBulkItems.status, ['running', 'queued']))),
+      ),
+    );
   }
 
   async markRunning(itemId: number): Promise<void> {

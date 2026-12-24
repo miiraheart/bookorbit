@@ -188,6 +188,38 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await bulk.batchProgress(stopped)).toEqual({ open: 0, stoppedReason: 'selfServeLimit' });
   });
 
+  it('keeps one outage clock on every open batch, whichever of them ends first', async () => {
+    const owner = await user('outage');
+    const others = await bystander('outage');
+    const since = new Date('2026-12-24T10:00:00.000Z');
+    const clockOf = async (queue: BookRequestBulkRepository, id: number) => (await queue.findBatch(id))!.batch.outageSince;
+
+    await onOwnQueue(async (queue) => {
+      expect(await queue.findOutageSince()).toBeNull();
+      const first = await queue.createBatch(owner, 'ebook', [{ key: 'a', title: 'A' }]);
+      const second = await queue.createBatch(owner, 'ebook', [{ key: 'b', title: 'B' }]);
+      const stopped = await queue.createBatch(owner, 'ebook', [{ key: 'c', title: 'C' }]);
+      await queue.stopBatch(stopped, 'selfServeLimit', () => []);
+
+      await queue.markOutage(since);
+      expect(await Promise.all([first, second, stopped].map((id) => clockOf(queue, id)))).toEqual([since, since, null]);
+      expect(await queue.findOutageSince()).toEqual(since);
+
+      const [item] = (await queue.findBatch(first))!.items;
+      await queue.finishItem(item!.id, [], null);
+      expect(await queue.findOutageSince()).toEqual(since);
+      await queue.stopBatch(second, 'selfServeLimit', () => []);
+      expect(await queue.findOutageSince()).toBeNull();
+
+      const later = await queue.createBatch(owner, 'ebook', [{ key: 'd', title: 'D' }], since);
+      expect(await clockOf(queue, later)).toEqual(since);
+      await queue.clearOutage();
+      expect(await Promise.all([first, second, later].map((id) => clockOf(queue, id)))).toEqual([null, null, null]);
+    });
+
+    expect((await bulk.findBatch(others))!.batch.outageSince).toBeNull();
+  });
+
   it('takes turns between batches: the next queued item is the earliest position of any batch', async () => {
     const owner = await user('turns');
     const other = await user('turns-other');

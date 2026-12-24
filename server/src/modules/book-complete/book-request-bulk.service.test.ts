@@ -36,21 +36,38 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
   let nextRequestId = 100;
   const batches = new Map<
     number,
-    { id: number; userId: number; action: 'ebook' | 'audiobook' | 'both' | 'complete'; stoppedReason: string | null; createdAt: Date }
+    {
+      id: number;
+      userId: number;
+      action: 'ebook' | 'audiobook' | 'both' | 'complete';
+      stoppedReason: string | null;
+      outageSince: Date | null;
+      createdAt: Date;
+    }
   >();
   const items: FakeItem[] = [];
   const searches: { requestId: number; title: string; start: number; end: number }[] = [];
   const searchMs = options.searchMs ?? 40_000;
 
+  const openBatches = () =>
+    [...batches.values()].filter((batch) => !batch.stoppedReason && items.some((item) => item.batchId === batch.id && item.status !== 'done'));
   const repository = {
-    createBatch: vi.fn((userId: number, action: 'ebook' | 'audiobook' | 'both' | 'complete', payloads: BulkRequestItemPayload[]) => {
-      const id = batches.size + 1;
-      batches.set(id, { id, userId, action, stoppedReason: null, createdAt: new Date(0) });
-      payloads.forEach((payload, position) =>
-        items.push({ id: items.length + 1, batchId: id, position, payload, status: 'queued', halves: [], completionId: null }),
-      );
-      return id;
+    findOutageSince: vi.fn(() => {
+      const known = openBatches().flatMap((batch) => batch.outageSince?.getTime() ?? []);
+      return known.length > 0 ? new Date(Math.min(...known)) : null;
     }),
+    markOutage: vi.fn((since: Date) => Promise.resolve(openBatches().forEach((batch) => (batch.outageSince = since)))),
+    clearOutage: vi.fn(() => Promise.resolve(batches.forEach((batch) => (batch.outageSince = null)))),
+    createBatch: vi.fn(
+      (userId: number, action: 'ebook' | 'audiobook' | 'both' | 'complete', payloads: BulkRequestItemPayload[], outageSince: Date | null = null) => {
+        const id = batches.size + 1;
+        batches.set(id, { id, userId, action, stoppedReason: null, outageSince, createdAt: new Date(0) });
+        payloads.forEach((payload, position) =>
+          items.push({ id: items.length + 1, batchId: id, position, payload, status: 'queued', halves: [], completionId: null }),
+        );
+        return id;
+      },
+    ),
     findBatch: vi.fn((id: number) => {
       const batch = batches.get(id);
       return batch ? { batch, items: items.filter((item) => item.batchId === id) } : null;
@@ -115,15 +132,20 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
   const auth = { findActingUser: vi.fn(() => USER) };
   const completions = { start: vi.fn(() => 500) };
   const preferences = { getBookRequestPreferences: vi.fn(() => ({ defaultLanguage: 'en' })) };
-  const service = new BookRequestBulkService(repository as never, requests as never, auth as never, completions as never, preferences as never);
   const sleeps: number[] = [];
-  service.sleep = (ms: number) => {
-    sleeps.push(ms);
-    clock += ms;
-    return Promise.resolve();
+  /** A server started on this same queue and clock, knowing only what the queue stored. */
+  const start = () => {
+    const service = new BookRequestBulkService(repository as never, requests as never, auth as never, completions as never, preferences as never);
+    service.sleep = (ms: number) => {
+      sleeps.push(ms);
+      clock += ms;
+      return Promise.resolve();
+    };
+    service.now = () => clock;
+    return service;
   };
-  service.now = () => clock;
-  return { service, repository, requests, completions, preferences, auth, items, batches, searches, sleeps, clock: () => clock };
+  const service = start();
+  return { service, start, repository, requests, completions, preferences, auth, items, batches, searches, sleeps, clock: () => clock };
 }
 
 const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
@@ -585,6 +607,107 @@ describe('BookRequestBulkService', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  describe('a restart during an outage', () => {
+    const down = () => {
+      throw Object.assign(new DatabaseError('the database system is starting up', 0, 'error'), { code: '57P03' });
+    };
+    /** Runs the queue until it has slept `ms` on its clock, then ends that server. */
+    const runFor = async (run: ReturnType<typeof setup>, service: BookRequestBulkService, ms: number) => {
+      const until = run.clock() + ms;
+      const sleep = service.sleep;
+      service.sleep = async (wait) => {
+        await sleep(wait);
+        if (run.clock() >= until) service.onModuleDestroy();
+      };
+      await service.kick();
+      await vi.waitFor(() => expect(run.clock()).toBeGreaterThanOrEqual(until), { timeout: 10_000 });
+      await wait(5);
+    };
+    const queue = async (service: BookRequestBulkService, titles: string[], user = USER) => {
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: titles.map((title) => book(title)) }, user);
+      delete (service as { kick?: unknown }).kick;
+    };
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('goes on with the limit it had, never a new one', async () => {
+      const run = setup({ searchMs: 1 });
+      run.requests.checkAvailability.mockImplementation(down);
+      await queue(run.service, ['A']);
+      await runFor(run, run.service, BULK_OUTAGE_LIMIT_MS * 0.75);
+      expect(run.items[0]!.status).toBe('running');
+
+      await run.start().kick();
+      await vi.waitFor(() => expect(run.items[0]!.status).toBe('done'), { timeout: 10_000 });
+
+      expect(run.clock()).toBeGreaterThanOrEqual(BULK_OUTAGE_LIMIT_MS);
+      expect(run.clock()).toBeLessThan(BULK_OUTAGE_LIMIT_MS + 2 * BULK_ITEM_ATTEMPTS * BULK_RETRY_MS);
+    });
+
+    it('gives a batch made during the outage the running clock, also once the batch before it is closed', async () => {
+      const run = setup({ searchMs: 1 });
+      run.requests.checkAvailability.mockImplementation(down);
+      await queue(run.service, ['A']);
+      await runFor(run, run.service, BULK_OUTAGE_LIMIT_MS * 0.75);
+      await queue(run.service, ['B'], { id: 8 } as never);
+      expect(run.batches.get(2)!.outageSince).toEqual(run.batches.get(1)!.outageSince);
+      expect(run.batches.get(2)!.outageSince).not.toBeNull();
+      run.batches.get(1)!.stoppedReason = 'selfServeLimit';
+
+      await run.start().kick();
+      await vi.waitFor(() => expect(run.items[1]!.status).toBe('done'), { timeout: 10_000 });
+
+      expect(run.clock()).toBeLessThan(BULK_OUTAGE_LIMIT_MS + 2 * BULK_ITEM_ATTEMPTS * BULK_RETRY_MS);
+    });
+
+    it('starts clean when no batch is open, whatever a closed one still holds', async () => {
+      const run = setup({ searchMs: 1 });
+      await queue(run.service, ['Old']);
+      Object.assign(run.batches.get(1)!, { stoppedReason: 'selfServeLimit', outageSince: new Date(-10 * BULK_OUTAGE_LIMIT_MS) });
+      const restarted = run.start();
+      await restarted.kick();
+
+      run.requests.checkAvailability.mockImplementation(down);
+      await queue(restarted, ['A']);
+      await restarted.kick();
+      await vi.waitFor(() => expect(run.items[1]!.status).toBe('done'), { timeout: 10_000 });
+
+      expect(run.clock()).toBeGreaterThanOrEqual(BULK_OUTAGE_LIMIT_MS);
+    });
+
+    it('forgets the outage once a book got an answer', async () => {
+      const run = setup({ searchMs: 1 });
+      let tries = 0;
+      run.requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) =>
+        tries++ < 5 ? down() : queries.map(() => none),
+      );
+      await queue(run.service, ['A', 'B']);
+      await run.service.kick();
+      await vi.waitFor(() => expect(run.items.every((item) => item.status === 'done')).toBe(true));
+
+      expect(run.repository.markOutage).toHaveBeenCalledTimes(5);
+      expect([...run.batches.values()].map((batch) => batch.outageSince)).toEqual([null]);
+    });
+
+    it('keeps the queue going when the clock itself cannot be saved', async () => {
+      const run = setup({ searchMs: 1 });
+      run.repository.markOutage.mockRejectedValue(new Error('down'));
+      run.repository.clearOutage.mockRejectedValue(new Error('down'));
+      run.requests.checkAvailability.mockImplementationOnce(down);
+      await queue(run.service, ['A', 'B']);
+      await run.service.kick();
+      await vi.waitFor(() => expect(run.items.every((item) => item.status === 'done')).toBe(true));
+
+      expect(run.items.map((item) => item.halves[0]!.outcome)).toEqual(['requested', 'requested']);
+    });
   });
 
   it('goes on with the next book when reading the batch progress hangs', async () => {

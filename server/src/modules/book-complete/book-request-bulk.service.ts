@@ -104,8 +104,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private readonly made = new Map<number, BulkRequestHalfResult[]>();
   /** Media a try of an item sent and got no answer for: a request of theirs found next time is that try's own. */
   private readonly unanswered = new Map<number, Set<BookRequestMediaKind>>();
-  /** When the database first went out of reach for the queue, cleared once any item gets an answer. */
+  /** When the database first went out of reach for the queue, cleared once any item gets an answer. Kept on the open batches too. */
   private outageSince: number | null = null;
+  /** Whether the clock a former run of the server stored has been read. */
+  private outageRead = false;
   private stopped = false;
   /** Replaced in tests, so pacing runs on a fake clock. */
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
@@ -137,7 +139,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         errorCode: GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE,
       });
     }
-    const batchId = await this.repository.createBatch(user.id, payload.action, payload.items);
+    const batchId = await this.repository.createBatch(
+      user.id,
+      payload.action,
+      payload.items,
+      this.outageSince === null ? null : new Date(this.outageSince),
+    );
     this.logger.log(
       `[book_request.bulk] [start] batchId=${batchId} userId=${user.id} action=${payload.action} items=${payload.items.length} - bulk request queued`,
     );
@@ -185,6 +192,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   private async drain(): Promise<void> {
+    if (!this.outageRead) {
+      this.outageSince = (await this.repository.findOutageSince())?.getTime() ?? null;
+      this.outageRead = true;
+    }
     while (!this.stopped) {
       const next = await this.repository.nextItem();
       if (!next) {
@@ -234,14 +245,15 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
    * batch: past it, each book gets the few tries below until the database answers. Anything
    * else is tried again through the queue's own retry, up to a few times, then closed with a plain
    * message and whatever requests it had already made, so a bad book never holds the queue for long.
-   * The counts live in memory: a restart gives each book its tries again.
+   * The counts live in memory: a restart gives each book its tries again, while the outage limit is
+   * stored and goes on where it was.
    */
   private async process(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const startedAt = this.now();
     await this.repository.markRunning(item.id);
     try {
       const requestIds = await this.processRunning(batch, item);
-      this.outageSince = null;
+      await this.endOutage();
       this.forget(item.id);
       return requestIds;
     } catch (error) {
@@ -257,12 +269,14 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item refused`,
         );
         await this.finishFailed(batch, item, cause.message.slice(0, 300));
-        this.outageSince = null;
+        await this.endOutage();
         this.forget(item.id);
         return [];
       }
       if (isDatabaseUnreachable(cause)) {
         this.outageSince ??= startedAt;
+        // Saved on every try: the database is failing, so an earlier save may not have held.
+        await this.repository.markOutage(new Date(this.outageSince)).catch(() => undefined);
         const waitedMs = this.now() - this.outageSince;
         if (waitedMs < BULK_OUTAGE_LIMIT_MS) {
           const line = `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} waitedMs=${waitedMs} errorClass=${errorClass} error="${detail}" - database out of reach, bulk item kept for when it is back`;
@@ -271,7 +285,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           throw error;
         }
       } else {
-        this.outageSince = null;
+        await this.endOutage();
       }
       const tries = (this.attempts.get(item.id) ?? 0) + 1;
       if (tries < BULK_ITEM_ATTEMPTS) {
@@ -295,6 +309,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private earlierHalves(item: BulkItemRow): BulkRequestHalfResult[] {
     const saved = item.halves.length > 0 ? item.halves : [];
     return keepEarlier(saved, this.made.get(item.id) ?? saved);
+  }
+
+  /** Cleared on every answer, so a clock that could not be cleared before, or that a new batch took meanwhile, goes too. */
+  private async endOutage(): Promise<void> {
+    this.outageSince = null;
+    await this.repository.clearOutage().catch(() => undefined);
   }
 
   private forget(itemId: number): void {

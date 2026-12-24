@@ -22,6 +22,8 @@ export const bookRequestBulkBatches = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     action: varchar('action', { length: 16 }).$type<BulkRequestAction>().notNull(),
     stoppedReason: varchar('stopped_reason', { length: 32 }).$type<BulkSkipReason>(),
+    /** When the outage of the database this batch is waiting out began: the queue's one clock, kept on every open batch. */
+    outageSince: timestamp('outage_since', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('book_request_bulk_batches_user_idx').on(t.userId)],
