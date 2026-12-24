@@ -83,7 +83,9 @@ jobs:
       # (scripts/fork/gate-image/Dockerfile): audiobook chapter writes, PDF covers and DjVu pages need them.
       - name: Install ffmpeg, poppler and djvulibre
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils djvulibre-bin
+        run: |
+          sudo apt-get update || echo "::warning::apt-get update failed for a package source"
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils djvulibre-bin
 
       - name: Run the gate database cases
         shell: bash
