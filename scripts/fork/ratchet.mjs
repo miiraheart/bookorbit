@@ -4,7 +4,10 @@
 // Usage: node scripts/fork/ratchet.mjs <tool> <report.json>           check
 //        node scripts/fork/ratchet.mjs <tool> <report.json> --update  rewrite the baseline (a change of its own)
 // FORK_GATE_TRUSTED_BASELINES names a folder holding the live branch's baselines: a judged baseline that holds a
-// line the live one does not fails, so a change cannot excuse its own new finding by writing it down.
+// line the live one does not fails, so a change cannot excuse its own new finding by writing it down. The one way
+// through: a commit of the change carries a line `Ratchet: <reason>` (10 characters or more). Each line it lets in
+// is printed as [RATCHET] with the reason, and counted in the summary. FORK_GATE_COMMITS names the change's commit
+// list (`git log -z --format='%H%n%B'`, as for check-commits.mjs); without it the comparison stays strict.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,17 +92,50 @@ for (const line of added) console.log(`[FAIL] new ${tool} finding: ${line}`);
 for (const line of gone) console.log(`[FAIL] ${tool} finding fixed, remove it from ${baselinePath}: ${line}`);
 failed = added.length > 0 || gone.length > 0;
 
+/** The reasons the change's commits give for a baseline to gain lines: each `Ratchet: <reason>` line. */
+function ratchetReasons(commitsPath) {
+  if (!commitsPath) {
+    console.log("note: no commit list (FORK_GATE_COMMITS unset), so no Ratchet: line can let the baseline gain a line");
+    return [];
+  }
+  if (!existsSync(commitsPath)) {
+    console.log(`[FAIL] the commit list ${commitsPath} (FORK_GATE_COMMITS) cannot be read`);
+    failed = true;
+    return [];
+  }
+  const reasons = [];
+  for (const record of readFileSync(commitsPath, "utf8").split("\0")) {
+    const text = record.replace(/^\n+/, "");
+    const message = text.includes("\n") ? text.slice(text.indexOf("\n") + 1) : "";
+    for (const [, reason] of message.matchAll(/^Ratchet: (\S.*)$/gm)) {
+      if (reason.trim().length >= 10) reasons.push(reason.trim());
+      else console.log(`note: "Ratchet: ${reason}" is not taken, a reason needs 10 characters or more`);
+    }
+  }
+  return reasons;
+}
+
+let ratcheted = 0;
 const trustedDir = process.env.FORK_GATE_TRUSTED_BASELINES;
+const reasons = ratchetReasons(process.env.FORK_GATE_COMMITS);
 if (trustedDir) {
   const trusted = read(join(trustedDir, `${tool}.txt`));
   if (trusted === null) console.log(`note: the live branch has no ${tool} baseline yet, so this one is taken as it is`);
   else {
-    for (const line of beyond(baseline, trusted)) {
-      console.log(`[FAIL] ${baselinePath} gained a line the live branch does not have: ${line}`);
+    const gained = beyond(baseline, trusted);
+    for (const line of gained) {
+      if (reasons.length) console.log(`[RATCHET] ${baselinePath} gains: ${line} (Ratchet: ${reasons.join("; ")})`);
+      else console.log(`[FAIL] ${baselinePath} gained a line the live branch does not have: ${line}`);
+    }
+    if (reasons.length) ratcheted = gained.length;
+    else if (gained.length) {
+      console.log('only a commit line "Ratchet: <why the baseline gains it>" (10 characters or more) lets it in');
       failed = true;
     }
   }
 } else console.log("note: no live baseline to compare with (FORK_GATE_TRUSTED_BASELINES unset)");
 
-console.log(`${tool}: ${current.length} findings, ${baseline.length} in the baseline, ${added.length} new, ${gone.length} fixed`);
+console.log(
+  `${tool}: ${current.length} findings, ${baseline.length} in the baseline, ${added.length} new, ${gone.length} fixed, ${ratcheted} ratchet additions`,
+);
 process.exit(failed ? 1 : 0);
