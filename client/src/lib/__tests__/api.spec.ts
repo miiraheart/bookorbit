@@ -128,7 +128,7 @@ describe('api wrapper', () => {
       const theirs = signedToken(600, 4)
       const calls = refreshAnswers(theirs)
 
-      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toThrow('Session expired')
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
       expect(calls.filter((call) => call.includes(theirs))).toEqual([])
     })
 
