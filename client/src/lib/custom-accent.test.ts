@@ -13,6 +13,7 @@ import {
   hexToCustomAccent,
   inSrgbGamut,
   maxSrgbChroma,
+  normalizedCustomAccent,
   strengthenAccent,
 } from './custom-accent'
 
@@ -67,7 +68,8 @@ describe('a reader’s own accent colour', () => {
 
   it('paints a colour beyond what sRGB holds as the presets paint theirs, and greys only what a screen shows grey', () => {
     expect(inSrgbGamut({ h: 180, c: 0.18, l: 0.52 })).toBe(false)
-    expect(customAccentPaint({ h: 180, c: 0.18, l: 0.52 }).light.primary).toEqual({ h: 180, c: 0.18, l: 0.52 })
+    // The brightness may still move a step so its text reads; the intensity and the hue stay as chosen.
+    expect(customAccentPaint({ h: 180, c: 0.18, l: 0.52 }).light.primary).toMatchObject({ h: 180, c: 0.18 })
     expect(customAccentPaint({ h: 180, c: 0.18, l: 0.52 }).neutral).toBe(false)
     expect(customAccentPaint({ h: 180, c: 0.37, l: 0.9 }).neutral).toBe(maxSrgbChroma(0.9, 180) < 0.03)
   })
