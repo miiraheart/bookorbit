@@ -17,7 +17,7 @@ devDependencies server/package.json source-map-support
 devDependencies server/package.json supertest
 devDependencies server/package.json ts-node
 devDependencies server/package.json tsconfig-paths
-duplicates server/src/modules/cover/providers/cover-provider.ts DUCKDUCKGO_PROVIDER_KEY+DEFAULT_COVER_PROVIDER_KEY
+duplicates server/src/modules/cover/providers/cover-provider.ts DEFAULT_COVER_PROVIDER_KEY+DUCKDUCKGO_PROVIDER_KEY
 duplicates server/src/modules/hardcover/hardcover-id.utils.ts parseHardcoverBookId+parseHardcoverEditionId
 exports client/src/components/ui/dropdown-menu/index.ts DropdownMenuGroup
 exports client/src/components/ui/dropdown-menu/index.ts DropdownMenuPortal
@@ -332,6 +332,8 @@ exports server/src/modules/discover/discover-night-plan.ts awardPlan
 exports server/src/modules/discover/discover-night-plan.ts nightsBetween
 exports server/src/modules/discover/discover-night-plan.ts periodicDue
 exports server/src/modules/discover/discover-page.service.ts isDiscoverTab
+exports server/src/modules/discover/discover-refresh-job-source.ts DISCOVER_REFRESH_FAILED_VISIBLE_MS
+exports server/src/modules/discover/discover-refresh-runs.service.ts DISCOVER_REFRESH_JOB_TYPE
 exports server/src/modules/discover/discover-refresh.test-helpers.ts datedPaths
 exports server/src/modules/discover/discover-refresh.test-helpers.ts pageFor
 exports server/src/modules/discover/discover-refresh.test-helpers.ts trendingPaths

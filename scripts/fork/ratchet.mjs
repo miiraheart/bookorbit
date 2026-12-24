@@ -24,7 +24,8 @@ const findings = {
         }
         const items = Array.isArray(value) ? value : Object.values(value);
         for (const item of items) {
-          const name = Array.isArray(item) ? item.map((part) => part.name).join("+") : (item?.name ?? String(item));
+          // Duplicates in a stable order, and an enum or namespace member with its parent, so two do not share a line.
+          const name = Array.isArray(item) ? item.map((part) => part.name).sort().join("+") : (item?.namespace ? `${item.namespace}.${item.name}` : (item?.name ?? String(item)));
           lines.push(`${type} ${issue.file} ${name}`);
         }
       }
