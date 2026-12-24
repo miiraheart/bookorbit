@@ -278,6 +278,27 @@ describe('PositionConverterService percentages', () => {
     await expect(service.cfiToPercentage({ bookFileId: 1, cfi: 'nothing' })).resolves.toBeNull();
   });
 
+  describe('a percentage that falls on a space, which has no place of its own', () => {
+    const placeIn = (paragraph: string, percentage: number) => {
+      const chapter = parseChapterDocument(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body><p>${paragraph}</p></body></html>`,
+      );
+      return makeSizedService([100], [chapter]).percentageToPositions({ bookFileId: 1, percentage });
+    };
+
+    it('steps to the sentence after it', async () => {
+      await expect(placeIn('<span>Ab.</span> <span>Cd.</span>', 50)).resolves.toEqual(
+        expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2/4/1:0)', koreaderProgress: '/body/DocFragment[1]/body/p/span[2]/text().0' }),
+      );
+    });
+
+    it.each([95, 100])('takes the last letter when nothing follows at %s percent, the end of the book', async (percentage) => {
+      await expect(placeIn('<span>Ab.</span> <span>Cd.</span> ', percentage)).resolves.toEqual(
+        expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2/4/1:2)', koreaderProgress: '/body/DocFragment[1]/body/p/span[2]/text().2' }),
+      );
+    });
+  });
+
   it('starts the next section exactly on its boundary and skips sections without weight', async () => {
     const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
 
@@ -295,6 +316,15 @@ describe('PositionConverterService percentages', () => {
     await expect(place([picture, SOURCE_CHAPTER], 10)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1 }));
     await expect(place([SOURCE_CHAPTER, picture], 90)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 0 }));
     await expect(place([picture], 90)).resolves.toEqual({ status: 'failed', reason: 'no_text', chapterIndex: 0 });
+  });
+
+  it('takes the last letter before a picture page that ends the book', async () => {
+    const page = (body: string) => parseChapterDocument(`<html xmlns="http://www.w3.org/1999/xhtml"><head/><body>${body}</body></html>`);
+    const service = makeSizedService([100, 100], [page('<p><span>Ab.</span> </p>'), page('<img src="end.jpg"/>')]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage: 100 })).resolves.toEqual(
+      expect.objectContaining({ chapterIndex: 0, cfi: 'epubcfi(/6/2!/4/2/2/1:2)', koreaderProgress: '/body/DocFragment[1]/body/p/span/text().2' }),
+    );
   });
 
   it.each([NaN, -1, 100.5])('refuses %s, which is not a percentage', async (percentage) => {
