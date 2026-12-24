@@ -366,7 +366,7 @@ describe('narration highlight', () => {
   )
 
   it('draws every highlight mark at least 3:1 from the white page a book keeps when the reader leaves its colours', () => {
-    for (const swatch of HIGHLIGHT_SWATCHES) {
+    for (const { value: swatch } of HIGHLIGHT_SWATCHES) {
       for (const style of ['filled', 'underline', 'outline', 'bold'] as const) {
         render(WORD_BOOK, null, { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: swatch })
         for (const mark of markColours(style)) expect(contrastRatio(mark, '#ffffff'), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)

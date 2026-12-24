@@ -13,7 +13,7 @@ function pressed(target: HTMLElement, key: string, init: KeyboardEventInit = {})
 /** jsdom counts any focus as keyboard focus; a click leaves a button focused without it. */
 function focusedByPointer(element: HTMLElement): void {
   const matches = element.matches.bind(element)
-  element.matches = (selector: string) => (selector === ':focus-visible' ? false : matches(selector))
+  element.matches = ((selector: string) => (selector === ':focus-visible' ? false : matches(selector))) as typeof element.matches
 }
 
 /** The keyboard always lands on the focused element, so the control under test has focus. */
