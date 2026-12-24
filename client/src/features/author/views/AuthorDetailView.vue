@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
@@ -53,9 +52,8 @@ const router = useRouter()
 const mainRef = ref<HTMLElement | null>(null)
 useScrollRestoreOnActivate(mainRef)
 const { isSuperuser } = usePermissions()
-const { width: windowWidth } = useWindowSize()
 
-const { portraitCoverSize, gridGap } = useDisplaySettings()
+const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 const { hasPermissionInAnyLibrary } = useLibraryPermissions()
 
@@ -462,20 +460,6 @@ const mergeDialogDescription = computed(() => {
   return t('author.detail.mergeDialog.description')
 })
 
-const isMobileLayout = computed(() => windowWidth.value < 640)
-const authorBookCoverSize = computed(() => {
-  const configuredSize = Number(portraitCoverSize.value)
-  const normalizedSize = Number.isFinite(configuredSize) && configuredSize > 0 ? configuredSize : 130
-  if (!isMobileLayout.value) return normalizedSize
-  return Math.min(normalizedSize, 110)
-})
-const authorBookGridGap = computed(() => {
-  const configuredGap = Number(gridGap.value)
-  const normalizedGap = Number.isFinite(configuredGap) && configuredGap > 0 ? configuredGap : 20
-  if (!isMobileLayout.value) return normalizedGap
-  return Math.min(normalizedGap, 12)
-})
-
 function handleLibraryChange(value: number | null) {
   libraryId.value = value
 }
@@ -847,8 +831,8 @@ defineOptions({ name: 'AuthorDetailView' })
           <VirtualBookGrid
             v-if="authorBooksViewMode === 'grid' && books.length > 0"
             :books="books"
-            :cover-size="authorBookCoverSize"
-            :grid-gap="authorBookGridGap"
+            :cover-size="portraitCoverSize"
+            :grid-gap="portraitGridGap"
             @action="handleBookAction"
             @update:book="handleBookUpdate"
           />

@@ -66,7 +66,7 @@ vi.mock('@/features/book/composables/useScrollRestoreOnActivate', () => ({
 vi.mock('@/composables/useDisplaySettings', () => ({
   useDisplaySettings: () => ({
     portraitCoverSize: ref(140),
-    gridGap: ref(16),
+    portraitGridGap: ref(18),
   }),
 }))
 
@@ -144,6 +144,8 @@ vi.mock('../composables/useAuthorMetadataPreview', () => ({
 const VirtualBookGridStub = defineComponent({
   name: 'VirtualBookGrid',
   props: {
+    coverSize: { type: Number, default: null },
+    gridGap: { type: Number, default: null },
     books: {
       type: Array,
       required: true,
@@ -318,6 +320,19 @@ describe('AuthorDetailView', () => {
   }
 
   describe('series collapse toggle', () => {
+    it('sizes the book cards by the cover size setting at every width, as the other book grids do', async () => {
+      const width = window.innerWidth
+      window.innerWidth = 390
+      try {
+        const wrapper = await mountView()
+        const grid = wrapper.findComponent({ name: 'VirtualBookGrid' })
+        expect(grid.props('coverSize')).toBe(140)
+        expect(grid.props('gridGap')).toBe(18)
+      } finally {
+        window.innerWidth = width
+      }
+    })
+
     it('starts from the saved author pages preference', async () => {
       mocks.collapsePreference = true
 
