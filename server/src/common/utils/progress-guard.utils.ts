@@ -62,15 +62,19 @@ export interface IncomingPosition {
  * that resumes from an old local spot and plays sends fresh stamps, so time cannot tell it apart
  * from a reader turning back: only whether it had the newer position can. Moving forward always
  * lands, and so does a move back by the device that wrote the newer position or saw it.
+ *
+ * It judges only between two sign-ins it can name. A position saved before writers were recorded,
+ * or moved by KOReader, a Kobo or an import, says nothing about who saw it, and those writers keep
+ * their own freshness rules; the time checks alone decide there, as they did before.
  */
 export function isStaleBackMove(stored: StoredPosition | null, incoming: IncomingPosition, writer: ProgressWriter): boolean {
-  if (!stored || stored.percentage == null) return false;
+  if (!stored || stored.percentage == null || stored.writtenBy === null || writer.writtenBy === null) return false;
   // Clients count percentages differently for the same page, so a text position the CFI places at
   // or past the stored one is not a move back, whatever its percentage.
   const order = incoming.cfi && stored.cfi ? compareCfi(incoming.cfi, stored.cfi) : null;
   if (order !== null && order >= 0) return false;
   if (incoming.percentage >= stored.percentage - incoming.tolerance) return false;
-  if (writer.writtenBy !== null && writer.writtenBy === stored.writtenBy) return false;
+  if (writer.writtenBy === stored.writtenBy) return false;
   if (writer.seenAt && stored.stamp && writer.seenAt.getTime() >= stored.stamp.getTime()) return false;
   return true;
 }

@@ -70,6 +70,14 @@ function positionStamp(data: Record<string, unknown>): number {
   return Math.max(text ?? 0, narration ?? 0)
 }
 
+/**
+ * The newest stamp on the row, its own included: the server judges a move back against the later
+ * of the row's stamp and the position's, and a rewrite that touches only the row moves the first.
+ */
+function rowStamp(data: Record<string, unknown>): number {
+  return Math.max(positionStamp(data), serverTime(data.updatedAt) ?? 0)
+}
+
 export function formatTimeRemaining(minutes: number): string {
   if (!Number.isFinite(minutes) || minutes < 0) return ''
   if (minutes < 1) return '< 1 min'
@@ -162,7 +170,7 @@ export function useReaderProgress(
       (typeof data.percentage === 'number' && data.percentage > 0)
     applyServerProgress(data)
     knownServerStamp = positionStamp(data)
-    seenServerStamp = knownServerStamp
+    seenServerStamp = rowStamp(data)
     knownNarrationFragment = normalizeString(data.mediaOverlayFragment)
   }
 
@@ -361,7 +369,7 @@ export function useReaderProgress(
     if (stamp <= knownServerStamp) return null
     if (normalizeString(data.cfi) === cfi.value && normalizeString(data.mediaOverlayFragment) === mediaOverlayFragment.value) {
       knownServerStamp = stamp
-      seenServerStamp = Math.max(seenServerStamp, stamp)
+      seenServerStamp = Math.max(seenServerStamp, rowStamp(data))
       knownNarrationFragment = mediaOverlayFragment.value
       return null
     }
@@ -374,7 +382,7 @@ export function useReaderProgress(
     saveTimer = null
     applyServerProgress(position.data)
     knownServerStamp = Math.max(knownServerStamp, position.stamp)
-    seenServerStamp = Math.max(seenServerStamp, position.stamp)
+    seenServerStamp = Math.max(seenServerStamp, rowStamp(position.data))
     knownNarrationFragment = normalizeString(position.data.mediaOverlayFragment)
     adoptingNewerPosition = true
     try {
@@ -387,7 +395,7 @@ export function useReaderProgress(
   /** Keeps this reader's page over the one it turned down, and saves it so other devices follow. */
   async function keepCurrentPosition(position: NewerPosition, source: 'text' | 'narration' = 'text') {
     knownServerStamp = Math.max(knownServerStamp, position.stamp)
-    seenServerStamp = Math.max(seenServerStamp, position.stamp)
+    seenServerStamp = Math.max(seenServerStamp, rowStamp(position.data))
     knownNarrationFragment = normalizeString(position.data.mediaOverlayFragment)
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = null

@@ -1117,6 +1117,20 @@ describe('useReaderProgress against a newer position on another device', () => {
     expect(Date.parse(sentWrite(2).editedAt!)).toBeGreaterThanOrEqual(Date.parse('2026-12-23T16:15:01.000Z'))
   })
 
+  it('says it saw the row stamp when a rewrite moved only the row', async () => {
+    const progress = useReaderProgress(1, 42, ref(0))
+    mockApi.mockResolvedValueOnce(
+      makeOkResponse({ percentage: 63, cfi: 'epubcfi(/6/40)', textUpdatedAt: OPENED_STAMP, updatedAt: '2026-12-21T08:00:00.000Z' }),
+    )
+    await progress.load()
+
+    mockApi.mockResolvedValueOnce(savedResponse('2026-12-23T16:14:02.000Z'))
+    progress.onRelocate({ cfi: 'epubcfi(/6/20)', fraction: 0.3 } as never)
+    await vi.advanceTimersByTimeAsync(2500)
+
+    expect(sentWrite(1)).toMatchObject({ seenAt: '2026-12-21T08:00:00.000Z' })
+  })
+
   it('offers the position the server kept instead of its save, and does not count the save as its own', async () => {
     const onSuperseded = vi.fn<(position: NewerPosition, source: 'text' | 'narration') => void>()
     const progress = useReaderProgress(1, 42, ref(0), 0, { onSuperseded })

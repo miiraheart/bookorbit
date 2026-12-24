@@ -35,8 +35,14 @@ describe('isStaleBackMove', () => {
     expect(isStaleBackMove(ipadPosition, { percentage: 63.2, tolerance: 0.5 }, writer(IPHONE))).toBe(false);
   });
 
-  it('never matches two unknown writers', () => {
-    expect(isStaleBackMove({ ...ipadPosition, writtenBy: null }, iphoneResume, writer(null))).toBe(true);
+  // No sign-in is on record for a position saved before writers were kept, or moved by KOReader, a
+  // Kobo or an import: nothing says who saw it, so the time checks alone decide, as before.
+  it('does not judge a position no sign-in is on record for', () => {
+    expect(isStaleBackMove({ ...ipadPosition, writtenBy: null }, iphoneResume, writer(IPHONE))).toBe(false);
+  });
+
+  it('does not judge a write from a path that names no sign-in, which keeps its own freshness rules', () => {
+    expect(isStaleBackMove(ipadPosition, iphoneResume, writer(null))).toBe(false);
   });
 
   it('lets anything land where nothing was saved', () => {
