@@ -405,6 +405,40 @@
             "label": "Stato di blocco",
             "hint": "Icona di blocco dei metadati in alto a destra: arancione quando bloccato, verde quando sbloccato"
           }
+        },
+        "formatBadgeStyle": {
+          "title": "Stile etichetta formato",
+          "hint": "Definisce come mostrare l'etichetta per i libri disponibili in più formati. Un libro con un solo formato mostra sempre la classica pillola semplice.",
+          "options": {
+            "primary": {
+              "label": "Formato principale",
+              "hint": "Singola pillola con il formato di apertura."
+            },
+            "bubble": {
+              "label": "Bolla con conteggio",
+              "hint": "La pillola principale con un piccolo conteggio degli altri formati nell'angolo."
+            },
+            "underline": {
+              "label": "Sottolineatura",
+              "hint": "La pillola principale con una barra sottostante composta da un segmento colorato per ciascun altro formato."
+            },
+            "pips": {
+              "label": "Tacche",
+              "hint": "La pillola principale con una tacca colorata sopra di essa per ciascuno degli altri formati."
+            },
+            "seal": {
+              "label": "Anello",
+              "hint": "Un anello con un segmento per ciascun formato e il conteggio al suo interno."
+            },
+            "dots": {
+              "label": "Punti",
+              "hint": "Un punto colorato per ciascun formato. Passa il mouse sulla copertina per l'elenco completo."
+            },
+            "kinds": {
+              "label": "Lettura e ascolto",
+              "hint": "Il formato principale, seguito dalle icone delle funzionalità supportate dal libro."
+            }
+          }
         }
       },
       "layout": {
@@ -10481,6 +10515,8 @@
         "unknown": "Libro"
       },
       "badges": {
+        "summary": "Formati: {formats}",
+        "summaryLinked": "Formati: {formats}. Libri collegati: {linked}",
         "linkedFormat": "{format} in {library}",
         "more": "+{count}"
       },

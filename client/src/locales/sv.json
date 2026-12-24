@@ -404,6 +404,40 @@
             "label": "Låsstatus",
             "hint": "Metadata låsikonen uppe till höger - orange när den är låst, grön när den låses upp"
           }
+        },
+        "formatBadgeStyle": {
+          "title": "Utseende på formatmärket",
+          "hint": "Välj hur formatmärket visas för böcker med flera format. För böcker med ett enda format visas alltid ett enkelt märke.",
+          "options": {
+            "primary": {
+              "label": "Huvudformat",
+              "hint": "Ett märke med det format som öppnas från kortet."
+            },
+            "bubble": {
+              "label": "Antalsbubbla",
+              "hint": "Märket för huvudformatet med antalet övriga format i ena hörnet."
+            },
+            "underline": {
+              "label": "Understrykning",
+              "hint": "Märket för huvudformatet med ett streck under, uppdelat i ett färgat segment per övrigt format."
+            },
+            "pips": {
+              "label": "Färgprickar",
+              "hint": "Märket för huvudformatet med en färgad punkt ovanför för varje annat format."
+            },
+            "seal": {
+              "label": "Sigill",
+              "hint": "En ring med ett segment per format och antalet i mitten."
+            },
+            "dots": {
+              "label": "Prickar",
+              "hint": "En färgad prick per format. Håll pekaren över omslaget för att se hela listan."
+            },
+            "kinds": {
+              "label": "Läsa och lyssna",
+              "hint": "Huvudformatet följt av ikoner för hur boken kan användas."
+            }
+          }
         }
       },
       "layout": {
@@ -10504,6 +10538,8 @@
         "unknown": "Bok"
       },
       "badges": {
+        "summary": "Format: {formats}",
+        "summaryLinked": "Format: {formats}. Länkade böcker: {linked}",
         "linkedFormat": "{format} i {library}",
         "more": "+{count}"
       },
@@ -10610,7 +10646,8 @@
         "full": "{max, plural, one {En bok kan ha högst # utgåva. Ta bort en utgåva först.} other {En bok kan ha högst # utgåvor. Ta bort några utgåvor först.}}",
         "notEditable": "En av böckerna är grupperad med en utgåva som du saknar rätt att redigera."
       },
-      "othersNotAffected": "Andra utgåvor av de valda böckerna påverkas inte."
+      "othersNotAffected": "Andra utgåvor av de valda böckerna påverkas inte.",
+      "formatsWithEditions": "Format: {formats}. Andra utgåvor: {editions}"
     },
     "bulkRefresh": {
       "failed": "Det gick inte att uppdatera metadata",

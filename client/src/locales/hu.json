@@ -404,6 +404,40 @@
             "label": "Zárolás állapota",
             "hint": "Metaadat-zárolás ikon a jobb felső sarokban - zárolva narancssárga, feloldva zöld"
           }
+        },
+        "formatBadgeStyle": {
+          "title": "Formátumjelvény stílusa",
+          "hint": "Meghatározza, hogyan jelenjen meg a jelvény a több formátummal rendelkező könyveknél. Az egy formátumú könyveknél mindig a sima kapszula látható.",
+          "options": {
+            "primary": {
+              "label": "Elsődleges formátum",
+              "hint": "Egyetlen kapszula a kártya által megnyitott formátummal."
+            },
+            "bubble": {
+              "label": "Számlálóbuborék",
+              "hint": "Az elsődleges kapszula a sarkában a többi formátum darabszámával."
+            },
+            "underline": {
+              "label": "Aláhúzott",
+              "hint": "Az elsődleges kapszula egy alatta lévő sávval, formátumonként egy-egy színes szegmenssel."
+            },
+            "pips": {
+              "label": "Szegmensek",
+              "hint": "Az elsődleges kapszula egy-egy felette lévő színes szegmenssel a többi formátumhoz."
+            },
+            "seal": {
+              "label": "Pecsét",
+              "hint": "Egy körgyűrű formátumonkénti szegmensekkel, a közepén a darabszámmal."
+            },
+            "dots": {
+              "label": "Jelölőpontok",
+              "hint": "Az elsődleges kapszula egy-egy felette lévő színes jelölőponttal a többi formátumhoz."
+            },
+            "kinds": {
+              "label": "Olvasás és hallgatás",
+              "hint": "Az elsődleges formátum, majd a könyv funkcióit jelző ikonok."
+            }
+          }
         }
       },
       "layout": {
@@ -10614,6 +10648,8 @@
         "unknown": "Könyv"
       },
       "badges": {
+        "summary": "Formátumok: {formats}",
+        "summaryLinked": "Formátumok: {formats}. Párosított könyvek: {linked}",
         "linkedFormat": "{format} itt: {library}",
         "more": "+{count}"
       },
@@ -10720,7 +10756,8 @@
         "full": "{max, plural, one {Egy könyvnek legfeljebb # kiadása lehet. Előbb távolíts el egyet.} other {Egy könyvnek legfeljebb # kiadása lehet. Előbb távolíts el néhányat.}}",
         "notEditable": "Ezen könyvek egyike olyan kiadással van csoportosítva, amelyet nem szerkeszthetsz."
       },
-      "othersNotAffected": "A kijelölt könyvek többi kiadását ez nem érinti."
+      "othersNotAffected": "A kijelölt könyvek többi kiadását ez nem érinti.",
+      "formatsWithEditions": "Formátumok: {formats}. További kiadások: {editions}"
     },
     "bulkRefresh": {
       "failed": "A metaadatok frissítése sikertelen volt",

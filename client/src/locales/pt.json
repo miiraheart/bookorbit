@@ -405,6 +405,40 @@
             "label": "Status de bloqueio",
             "hint": "Ícone de bloqueio de metadados no canto superior direito - laranja quando bloqueado, verde quando desbloqueado"
           }
+        },
+        "formatBadgeStyle": {
+          "title": "Formatar estilo do emblema",
+          "hint": "Como o distintivo mostra um livro que tem vários formatos. Um livro com um formato sempre mostra sua pílula comum.",
+          "options": {
+            "primary": {
+              "label": "Formato principal",
+              "hint": "Um miniatura com o formato que a card abre."
+            },
+            "bubble": {
+              "label": "Bolha de contagem",
+              "hint": "A pílula primária com uma pequena contagem dos outros formatos em seu canto."
+            },
+            "underline": {
+              "label": "Sublinhado",
+              "hint": "A miniatura primária com uma barra debaixo dela, um segmento colorido por outro formato."
+            },
+            "pips": {
+              "label": "Posição",
+              "hint": "A miniatura primária com um pip colorido acima dele para um outro formato."
+            },
+            "seal": {
+              "label": "Proteger",
+              "hint": "Um anel com um segmento por formato e a contagem dentro."
+            },
+            "dots": {
+              "label": "Pontos",
+              "hint": "Um ponto colorido por formato. Passe o mouse sobre a capa para a lista completa."
+            },
+            "kinds": {
+              "label": "Ler e ouvir",
+              "hint": "O formato principal, e então ícones para o que o livro pode fazer."
+            }
+          }
         }
       },
       "layout": {
@@ -10516,6 +10550,8 @@
         "unknown": "Livro"
       },
       "badges": {
+        "summary": "Formatos: {formats}",
+        "summaryLinked": "Formatos: {formats}. Livros vinculados: {linked}",
         "linkedFormat": "{format} em {library}",
         "more": "+{count}"
       },
