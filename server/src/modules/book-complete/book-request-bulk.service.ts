@@ -304,6 +304,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   ): Promise<ItemOutcome> {
     const payload = await this.withDefaultLanguage(sent, user);
     const kinds = kindsFor(action);
+    // Read before anything is asked for: a failed read then never loses a request this try made.
+    const ended = await this.endedRequests(earlier);
     const availability = await this.requests.checkAvailability(
       kinds.map((kind) => availabilityQuery(payload, kind)),
       user,
@@ -358,7 +360,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const ordered = keepEarlier(
       earlier,
       kinds.map((kind) => halves.get(kind)!),
-      await this.endedRequests(earlier),
+      ended,
     );
     await record?.(ordered);
     const completionId =
@@ -370,10 +372,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     return { halves: ordered, completionId, stop };
   }
 
-  /** Which of the requests earlier tries made have since ended, so a retry no longer follows them. */
+  /** Which of the requests earlier tries made have since ended or been deleted, so a retry no longer follows them. */
   private async endedRequests(earlier: readonly BulkRequestHalfResult[]): Promise<Set<number>> {
-    const statuses = await this.repository.findRequestStatuses(requestedIds([...earlier]));
-    return new Set([...statuses].filter(([, status]) => ENDED_REQUEST_STATUSES.has(status)).map(([id]) => id));
+    const ids = requestedIds([...earlier]);
+    const statuses = await this.repository.findRequestStatuses(ids);
+    return new Set(
+      ids.filter((id) => {
+        const status = statuses.get(id);
+        return status === undefined || ENDED_REQUEST_STATUSES.has(status);
+      }),
+    );
   }
 
   /**
