@@ -177,11 +177,9 @@ function initQueue(startAssetId: string, startPosition: number) {
   queue.setVolume(settings.volume.value)
   stopQueuePlayingWatch?.()
   stopQueuePlayingWatch = watch(
-    queue.isPlaying,
-    (playing) => {
-      if (isPlaying.value !== playing) {
-        isPlaying.value = playing
-      }
+    queue.playRequested,
+    (requested) => {
+      isPlaying.value = requested
     },
     { immediate: true },
   )
@@ -202,7 +200,7 @@ function initQueue(startAssetId: string, startPosition: number) {
 
 function syncRefs() {
   if (!queue) return
-  isPlaying.value = queue.isPlaying.value
+  isPlaying.value = queue.playRequested.value
   currentPosition.value = queue.position()
   currentFileIndex.value = queue.currentIndex.value
   if (queue.loadError.value && !error.value) {
@@ -341,7 +339,7 @@ function updateMediaPlaybackState() {
 
 // ── Controls ──────────────────────────────────────────────────────────────────
 
-// The view's isPlaying is the play request, set at once; the queue's turns true only once the file has
+// The view's isPlaying is the play request, set at once; the queue's own turns true only once the file has
 // loaded, so a pause pressed while it loads must follow the request, not the queue.
 function togglePlay() {
   if (isPlaying.value) pausePlayback()
@@ -602,7 +600,7 @@ function setSleepTimer(minutes: number) {
     if (sleepTimerRemaining.value <= 0) {
       clearInterval(sleepTimerInterval!)
       sleepTimerInterval = null
-      queue?.pause()
+      pausePlayback()
     }
   }, 1000)
 }

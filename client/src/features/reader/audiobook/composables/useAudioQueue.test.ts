@@ -185,6 +185,35 @@ describe('useAudioQueue media error recovery', () => {
     expect(queue.isPlaying.value).toBe(false)
   })
 
+  it('keeps the play request while the next file loads, though the file before reports its stop, until paused', () => {
+    const queue = useAudioQueue(7, [file, { ...file, assetId: 'aud_next' }], vi.fn())
+    queue.goToAsset(file.assetId, 0)
+    queue.play()
+    queue.nextFile()
+    queue.play()
+    const before = mocks.howls.find((howl) => (howl.options.src as string[])[0] === contentUrl)!
+    ;(before.options.onstop as () => void)()
+
+    expect(queue.isPlaying.value).toBe(false)
+    expect(queue.playRequested.value).toBe(true)
+    queue.pause()
+    expect(queue.playRequested.value).toBe(false)
+  })
+
+  it('keeps a pause pressed before the browser reports that playback started', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 0)
+    const howl = mocks.howls[0]!
+    howl.emitLoad()
+    queue.play()
+    queue.pause()
+    ;(howl.options.onplay as () => void)()
+    ;(howl.options.onpause as () => void)()
+
+    expect(queue.playRequested.value).toBe(false)
+    expect(queue.isPlaying.value).toBe(false)
+  })
+
   it('does not resume playback if the user pauses while credentials refresh', async () => {
     const pending = deferred()
     mocks.refresh.mockReturnValue(pending.promise)

@@ -25,7 +25,12 @@ const mocks = vi.hoisted(() => ({
 }))
 let reportSuperseded: ((state: AudiobookPlaybackState) => void) | null = null
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
-let activeQueue: { isPlaying: ReturnType<typeof ref<boolean>>; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> } | null = null
+let activeQueue: {
+  isPlaying: ReturnType<typeof ref<boolean>>
+  playRequested: ReturnType<typeof ref<boolean>>
+  play: ReturnType<typeof vi.fn>
+  pause: ReturnType<typeof vi.fn>
+} | null = null
 const openSessions: ReturnType<typeof useTtsMediaSession>[] = []
 
 vi.mock('vue-i18n', () => ({
@@ -73,7 +78,7 @@ vi.mock('../composables/useAudioProgress', () => ({
 vi.mock('../composables/useAudioQueue', () => ({
   useAudioQueue: () => ({
     currentIndex: ref(0),
-    ...(activeQueue = { isPlaying: ref(false), play: vi.fn<() => void>(), pause: vi.fn<() => void>() }),
+    ...(activeQueue = { isPlaying: ref(false), playRequested: ref(false), play: vi.fn<() => void>(), pause: vi.fn<() => void>() }),
     loadError: (activeQueueLoadError = ref<string | null>(null)),
     activateIndex: vi.fn<(index: number, positionSeconds: number) => void>(),
     seek: vi.fn<(positionSeconds: number) => void>(),
@@ -310,6 +315,7 @@ describe('AudiobookReaderView', () => {
     wrapper?.unmount()
     wrapper = null
     for (const session of openSessions.splice(0)) session.clearHandlers()
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(navigator, 'mediaSession')
@@ -489,6 +495,42 @@ describe('AudiobookReaderView', () => {
     lockScreen('play')
     await flushPromises()
     interrupt()
+    answer(null)
+    await flushPromises()
+
+    expect(activeQueue!.play).not.toHaveBeenCalled()
+  })
+
+  it('still pauses after a track change, when the stop of the track before arrives while the next one loads', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    lockScreen('play')
+    await flushPromises()
+    activeQueue!.playRequested.value = true
+    activeQueue!.isPlaying.value = true
+    await flushPromises()
+    lockScreen('nexttrack')
+    activeQueue!.isPlaying.value = false
+    await flushPromises()
+
+    lockScreen('pause')
+
+    expect(activeQueue!.pause).toHaveBeenCalledOnce()
+  })
+
+  it('drops a resume still asking for a newer place when the sleep timer runs out', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    const view = await mountView()
+    await playThenPauseForAMinute()
+    let answer!: (state: AudiobookPlaybackState | null) => void
+    mocks.checkForNewerState.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    ;(view.vm as unknown as { setSleepTimer: (minutes: number) => void }).setSleepTimer(1)
+
+    lockScreen('play')
+    vi.advanceTimersByTime(60_000)
     answer(null)
     await flushPromises()
 
