@@ -166,6 +166,16 @@ describe('verifyAgainstRequest', () => {
     expect(outcome).toMatchObject({ passed: false, score: 0 });
   });
 
+  it('holds a file at 3.1 for a request of 3.10', () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.10' }),
+      metadata({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.1' }),
+      null,
+    );
+
+    expect(outcome).toMatchObject({ passed: false, score: 0 });
+  });
+
   it('reads 3.5 after the series name in an imported title that states no position', () => {
     const imported = metadata({ title: 'The Empyrean 3.5: Threshing Day', authors: ['Rebecca Yarros'], seriesName: null, seriesIndex: null });
     const asked = (seriesIndex: string) =>

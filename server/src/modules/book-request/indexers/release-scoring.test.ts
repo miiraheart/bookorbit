@@ -223,7 +223,7 @@ describe('scoreRelease', () => {
   });
 
   it('removes the match points from a different volume of the requested series', () => {
-    const asked = request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 });
+    const asked = request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' });
     const wrongVolume = scoreRelease(release({ title: 'Example Title 3 - Author Name [M4B]', format: 'm4b' }), asked);
     const requestedVolume = scoreRelease(release({ title: 'Example Title 1 - Author Name [M4B]', format: 'm4b' }), asked);
     const unnumbered = scoreRelease(release({ title: 'Example Title - Author Name [M4B]', format: 'm4b' }), asked);
@@ -236,7 +236,7 @@ describe('scoreRelease', () => {
 
   /** A tracker that states the series outright is believed over a number guessed out of the name. */
   describe('a series position the source states', () => {
-    const asked = request({ title: 'Be Still My Vampire Heart', authors: ['Kerrelyn Sparks'], seriesName: 'Love at Stake', seriesIndex: 3 });
+    const asked = request({ title: 'Be Still My Vampire Heart', authors: ['Kerrelyn Sparks'], seriesName: 'Love at Stake', seriesIndex: '3' });
     const title = 'Kerrelyn Sparks - Be Still My Vampire Heart [M4B]';
 
     it('removes the match points from a stated different volume', () => {
@@ -272,46 +272,53 @@ describe('scoreRelease', () => {
      * half-numbered book only ever matches its own position, so 3 and 3.5 never stand for each other.
      */
     describe('a half-numbered book', () => {
-      const scoredFor = (seriesIndex: number, position: string) =>
+      const scoredFor = (seriesIndex: string, position: string) =>
         scoreRelease(
           release({ title: 'Rebecca Yarros - Threshing Day [M4B]', format: 'm4b', series: [{ name: 'The Empyrean', position }] }),
           request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }),
         );
 
       it('keeps the points of a stated 3.5 for a 3.5 request, alone or in a pack', () => {
-        expect(pointsFor(scoredFor(3.5, '3.5'), 'authorMatch')).toBe(61);
-        expect(pointsFor(scoredFor(3.5, '1-2, 3.5'), 'authorMatch')).toBe(61);
-        expect(pointsFor(scoredFor(3.5, '3.5-5'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3.5', '3.5'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3.5', '1-2, 3.5'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3.5', '3.5-5'), 'authorMatch')).toBe(61);
       });
 
       it('removes them from a stated 3 for a 3.5 request, and from a pack that does not name 3.5', () => {
-        expect(pointsFor(scoredFor(3.5, '3'), 'titleMatch')).toBe(0);
-        expect(pointsFor(scoredFor(3.5, '2.5'), 'titleMatch')).toBe(0);
-        expect(pointsFor(scoredFor(3.5, '1-4'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3.5', '3'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3.5', '2.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3.5', '1-4'), 'titleMatch')).toBe(0);
       });
 
       it('removes them from a stated 3.5 for a request of 3, however it was filed', () => {
-        expect(pointsFor(scoredFor(3, '3.5'), 'titleMatch')).toBe(0);
-        expect(pointsFor(scoredFor(3, '1-2, 3.5'), 'titleMatch')).toBe(0);
-        expect(pointsFor(scoredFor(3, '3.5-5'), 'titleMatch')).toBe(0);
-        expect(pointsFor(scoredFor(3, '4'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3', '3.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3', '1-2, 3.5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3', '3.5-5'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3', '4'), 'titleMatch')).toBe(0);
+      });
+
+      it('keeps 3.1 and 3.10 apart', () => {
+        expect(pointsFor(scoredFor('3.10', '3.1'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3.1', '3.10'), 'titleMatch')).toBe(0);
+        expect(pointsFor(scoredFor('3.10', '3.10'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3.10', '1-2, 3.10'), 'authorMatch')).toBe(61);
       });
 
       it('keeps a whole number equal to itself however it is written', () => {
-        expect(pointsFor(scoredFor(3, '3'), 'authorMatch')).toBe(61);
-        expect(pointsFor(scoredFor(3, '3.0'), 'authorMatch')).toBe(61);
-        expect(pointsFor(scoredFor(3, '1-3'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3', '3'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3', '3.0'), 'authorMatch')).toBe(61);
+        expect(pointsFor(scoredFor('3', '1-3'), 'authorMatch')).toBe(61);
       });
 
       it('reads 3.5 after the series name in a release name that states no position', () => {
-        const named = (seriesIndex: number) =>
+        const named = (seriesIndex: string) =>
           scoreRelease(
             release({ title: 'The Empyrean 3.5 - Threshing Day - Rebecca Yarros [M4B]', format: 'm4b' }),
             request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }),
           );
 
-        expect(pointsFor(named(3.5), 'authorMatch')).toBeGreaterThan(0);
-        expect(pointsFor(named(3), 'titleMatch')).toBe(0);
+        expect(pointsFor(named('3.5'), 'authorMatch')).toBeGreaterThan(0);
+        expect(pointsFor(named('3'), 'titleMatch')).toBe(0);
       });
     });
 
@@ -327,7 +334,7 @@ describe('scoreRelease', () => {
   it('does not mistake a publication year after the series name for a volume', () => {
     const scored = scoreRelease(
       release({ title: 'Example Title 2020 - Author Name [EPUB]' }),
-      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 }),
+      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }),
     );
 
     expect(pointsFor(scored, 'authorMatch')).toBe(61);
