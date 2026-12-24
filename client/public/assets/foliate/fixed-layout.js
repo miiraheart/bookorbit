@@ -275,8 +275,7 @@ export class FixedLayout extends HTMLElement {
       // turns back) and reports the new location, so a phone held upright follows read aloud onto it.
       if (side) this.#side = side
       this.#render(side)
-      this.#reportLocation(reason)
-      return
+      return this.#reportLocation(reason)
     }
     this.#index = index
     const spread = this.#spreads[index]

@@ -14,7 +14,7 @@ const PATCHES: Patch[] = [
   {
     file: 'fixed-layout.js',
     marker: 'going to the other page of the open spread',
-    anchors: ['if (side) this.#side = side', 'this.#reportLocation(reason)'],
+    anchors: ['if (side) this.#side = side', 'return this.#reportLocation(reason)'],
   },
   { file: 'epub.js', marker: 'the length of each overlay (`media:duration`', anchors: ['for (const [ref, els] of refines) {'] },
   { file: 'epub.js', marker: 'a tenth of a second of silence, played inside', anchors: ['let silentClipURL'] },
