@@ -144,7 +144,9 @@ function initQueue(startAssetId: string, startPosition: number) {
   stopQueueErrorWatch = watch(
     queue.loadError,
     (message) => {
-      if (message && !error.value) error.value = message
+      if (!message) return
+      isPlaying.value = false
+      if (!error.value) error.value = message
     },
     { immediate: true },
   )
@@ -293,20 +295,22 @@ function updateMediaPlaybackState() {
 
 // ── Controls ──────────────────────────────────────────────────────────────────
 
+// The view's isPlaying is the play request, set at once; the queue's turns true only once the file has
+// loaded, so a pause pressed while it loads must follow the request, not the queue.
 function togglePlay() {
-  if (queue?.isPlaying.value) pausePlayback()
+  if (isPlaying.value) pausePlayback()
   else startPlayback()
 }
 
 function startPlayback() {
-  if (!queue || queue.isPlaying.value) return
+  if (!queue || isPlaying.value) return
   queue.play()
   isPlaying.value = true
   session.onActivity()
 }
 
 function pausePlayback() {
-  if (!queue?.isPlaying.value) return
+  if (!queue || !isPlaying.value) return
   queue.pause()
   isPlaying.value = false
 }

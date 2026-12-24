@@ -171,6 +171,20 @@ describe('useAudioQueue media error recovery', () => {
     expect(queue.loadError.value).toBeNull()
   })
 
+  it('does not start a file that was waiting to load when the user pauses first', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 0)
+    const howl = mocks.howls[0]!
+    howl.stateValue = 'unloaded'
+
+    queue.play()
+    queue.pause()
+    howl.emitLoad()
+
+    expect(howl.plays).toBe(0)
+    expect(queue.isPlaying.value).toBe(false)
+  })
+
   it('does not resume playback if the user pauses while credentials refresh', async () => {
     const pending = deferred()
     mocks.refresh.mockReturnValue(pending.promise)

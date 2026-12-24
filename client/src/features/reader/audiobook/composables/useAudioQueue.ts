@@ -180,7 +180,9 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
     playRequested = true
     if (recoveryPending) return
     if (h.state() === 'unloaded') {
-      h.once('load', () => h.play())
+      h.once('load', () => {
+        if (playRequested) h.play()
+      })
       h.load()
     } else {
       h.play()

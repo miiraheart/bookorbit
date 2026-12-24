@@ -391,4 +391,33 @@ describe('AudiobookReaderView', () => {
     handler('pause')()
     expect(activeQueue!.pause).toHaveBeenCalledOnce()
   })
+
+  it('drops a play request that ended in a load failure, so the next press plays', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
+    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
+
+    handler('play')()
+    activeQueueLoadError!.value = 'Failed to load audio file'
+    await flushPromises()
+    handler('play')()
+
+    expect(activeQueue!.play).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses from the lock screen while the file is still loading', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
+    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
+
+    handler('play')()
+    handler('pause')()
+
+    expect(activeQueue!.play).toHaveBeenCalledOnce()
+    expect(activeQueue!.pause).toHaveBeenCalledOnce()
+  })
 })

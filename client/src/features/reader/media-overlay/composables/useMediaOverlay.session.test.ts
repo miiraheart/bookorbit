@@ -33,12 +33,19 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 describe('useMediaOverlay session', () => {
   const player = useMediaOverlay()
   let session: ReturnType<typeof stubMediaSession>
+  const openedTts: ReturnType<typeof useTtsMediaSession>[] = []
+  const openTts = () => {
+    const tts = useTtsMediaSession()
+    openedTts.push(tts)
+    return tts
+  }
 
   beforeEach(() => {
     session = stubMediaSession()
   })
 
   afterEach(() => {
+    for (const tts of openedTts.splice(0)) tts.clearHandlers()
     player.stop()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(navigator, 'mediaSession')
@@ -85,7 +92,7 @@ describe('useMediaOverlay session', () => {
     player.start(mo, () => undefined, book, { chapterTitle: async () => 'Chapter one' })
     mo.dispatchEvent(highlight('c.xhtml#s1-w0', 'c.xhtml#s1'))
     await settle()
-    const tts = useTtsMediaSession()
+    const tts = openTts()
     const ttsPlay = vi.fn<() => void>()
     tts.setMetadata({ ...book, title: 'Spoken book' })
     tts.registerHandlers({
@@ -106,11 +113,10 @@ describe('useMediaOverlay session', () => {
     tts.setPlaybackState('playing')
     expect(session.metadata?.title).toBe('Spoken book')
     expect(session.setActionHandler.mock.calls.filter(([action, handler]) => action === 'play' && handler === ttsPlay)).toHaveLength(2)
-    tts.clearHandlers()
   })
 
   it('opens a cued narration without taking the lock screen from a player that is playing', async () => {
-    const tts = useTtsMediaSession()
+    const tts = openTts()
     const ttsPlay = vi.fn<() => void>()
     tts.setMetadata({ ...book, title: 'Spoken book' })
     tts.registerHandlers({ play: ttsPlay, pause: vi.fn<() => void>(), previoustrack: vi.fn<() => void>(), nexttrack: vi.fn<() => void>() })
@@ -122,7 +128,6 @@ describe('useMediaOverlay session', () => {
     expect(session.metadata?.title).toBe('Spoken book')
     expect(session.playbackState).toBe('playing')
     expect(session.setActionHandler.mock.calls.filter(([action]) => action === 'play').at(-1)?.[1]).toBe(ttsPlay)
-    tts.clearHandlers()
   })
 
   it('pauses narration that is still loading when another player takes the speakers', () => {
@@ -146,7 +151,7 @@ describe('useMediaOverlay session', () => {
     mo.dispatchEvent(new CustomEvent('progress', { detail: clock }))
     session.setPositionState.mockClear()
 
-    const tts = useTtsMediaSession()
+    const tts = openTts()
     tts.setMetadata({ ...book, title: 'Spoken book' })
     releaseTitle('Chapter of the paused book')
     await settle()
@@ -155,6 +160,5 @@ describe('useMediaOverlay session', () => {
     expect(session.metadata?.title).toBe('Spoken book')
     expect(session.setPositionState).toHaveBeenCalledTimes(1)
     expect(session.setPositionState).toHaveBeenCalledWith()
-    tts.clearHandlers()
   })
 })
