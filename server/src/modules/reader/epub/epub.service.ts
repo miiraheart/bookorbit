@@ -492,6 +492,18 @@ export class EpubService {
     }
   }
 
+  /** Never rejects: the answer is settled by then, and nothing awaits the close after a sent range. */
+  private async closeBookFile(file: FileHandle, ids: string, startedAt: number): Promise<void> {
+    try {
+      await file.close();
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error));
+      this.logger.warn(
+        `[epub.media_overlay_range] [fail] ${ids} durationMs=${Date.now() - startedAt} errorClass=${failure.name} error="${sanitizeLogValue(failure.message.slice(0, 200))}" - closing book file failed`,
+      );
+    }
+  }
+
   /**
    * `filePath` is a playlist resource href as the router decoded it, or as a Watch ticket holds it.
    * It is compared with the playlist's hrefs as it is, never decoded again, so a name holding a
@@ -510,6 +522,7 @@ export class EpubService {
     if (!requestedPath) throw new ForbiddenException('Invalid path');
 
     const resolved = await this.resolveEpubFile(bookId, fileId, user);
+    const ids = `bookId=${bookId} fileId=${resolved.fileId ?? 'none'}`;
     const rangeField = `range=${rangeHeader ? `"${sanitizeLogValue(rangeHeader)}"` : 'none'}`;
     // One descriptor serves the stat, the directory, the header and the bytes, so a copy replaced by a
     // rename meanwhile never lends its cached offsets to the new file.
@@ -544,9 +557,9 @@ export class EpubService {
       let body: Readable | Buffer = Buffer.alloc(0);
       if (length > 0) {
         const stream = await openEpubZipEntryRange(file, entry, start, end, await media.dataStart(file));
-        const fields = `bookId=${bookId} fileId=${resolved.fileId ?? 'none'} ${rangeField} bytes=${length} size=${size} stored=${entry.compressionMethod === COMPRESSION_STORED}`;
+        const fields = `${ids} ${rangeField} bytes=${length} size=${size} stored=${entry.compressionMethod === COMPRESSION_STORED}`;
         body = watchEpubRange(stream, (outcome) => {
-          void file.close();
+          void this.closeBookFile(file, ids, startedAt);
           this.logRange(fields, startedAt, outcome);
         });
         sending = true;
@@ -563,12 +576,12 @@ export class EpubService {
       if (!(error instanceof HttpException)) {
         const failure = error instanceof Error ? error : new Error(String(error));
         this.logger.warn(
-          `[epub.media_overlay_range] [fail] bookId=${bookId} fileId=${resolved.fileId ?? 'none'} ${rangeField} durationMs=${Date.now() - startedAt} errorClass=${failure.name} error="${sanitizeLogValue(failure.message.slice(0, 200))}" - media-overlay range failed`,
+          `[epub.media_overlay_range] [fail] ${ids} ${rangeField} durationMs=${Date.now() - startedAt} errorClass=${failure.name} error="${sanitizeLogValue(failure.message.slice(0, 200))}" - media-overlay range failed`,
         );
       }
       throw error;
     } finally {
-      if (!sending) await file.close();
+      if (!sending) await this.closeBookFile(file, ids, startedAt);
     }
   }
 
