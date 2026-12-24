@@ -174,6 +174,7 @@ describe('media-overlay audio over HTTP', () => {
     try {
       await app.inject({ method: 'GET', url: '/epub/1/media-overlay' });
       const open = vi.spyOn(unzipper.Open, 'file');
+      const openThroughDescriptor = vi.spyOn(unzipper.Open, 'custom');
       try {
         for (const audio of AUDIO) {
           for (const range of ['bytes=0-1', 'bytes=100-', 'bytes=5000-5999']) {
@@ -186,9 +187,10 @@ describe('media-overlay audio over HTTP', () => {
             ).toBe(true);
           }
         }
-        expect(open).toHaveBeenCalledTimes(1);
+        expect(open.mock.calls.length + openThroughDescriptor.mock.calls.length).toBe(1);
       } finally {
         open.mockRestore();
+        openThroughDescriptor.mockRestore();
       }
     } finally {
       bookReadService.findPrimaryFilesByBookIds.mockResolvedValue([{ format: 'epub', absolutePath: join(root, 'narrated.epub'), sizeBytes: null }]);
@@ -208,7 +210,7 @@ describe('media-overlay audio over HTTP', () => {
       await vi.waitFor(() => expect(lines.some(ours)).toBe(true));
       const line = lines.find(ours)!;
       expect(line).toMatch(
-        /^\[epub\.media_overlay_range\] \[end\] bookId=1 fileId=none range="bytes=12000-15999" bytes=4000 size=20000 stored=false firstByteMs=\d+ - slow media-overlay range request$/,
+        /^\[epub\.media_overlay_range\] \[end\] bookId=1 fileId=none range="bytes=12000-15999" bytes=4000 size=20000 stored=false firstByteMs=\d+ durationMs=\d+ sent=4000 aborted=false - slow media-overlay range request$/,
       );
     } finally {
       service.slowRangeMs = threshold;

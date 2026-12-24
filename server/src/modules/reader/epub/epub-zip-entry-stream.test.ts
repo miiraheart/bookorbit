@@ -1,11 +1,11 @@
 import { randomBytes } from 'crypto';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { copyFile, mkdtemp, open, rename, rm, stat, writeFile, type FileHandle } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ZipArchive } from 'archiver';
 import * as unzipper from 'unzipper';
 
-import { openEpubZipEntryRange } from './epub-zip-entry-stream';
+import { epubZipEntryDataOffset, openEpubZipDirectory, openEpubZipEntryRange } from './epub-zip-entry-stream';
 
 async function readAll(stream: NodeJS.ReadableStream): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -17,6 +17,7 @@ describe('openEpubZipEntryRange', () => {
   let root!: string;
   let archivePath!: string;
   let files!: unzipper.File[];
+  let file!: FileHandle;
   // Large enough to inflate in many chunks, and compressible so the deflated entry is really deflated.
   const audio = Buffer.concat(Array.from({ length: 64 }, (_, index) => Buffer.concat([randomBytes(512), Buffer.alloc(4096, index)])));
 
@@ -37,9 +38,11 @@ describe('openEpubZipEntryRange', () => {
     await complete;
     await writeFile(archivePath, Buffer.concat(chunks));
     files = (await unzipper.Open.file(archivePath)).files;
+    file = await open(archivePath, 'r');
   });
 
   afterAll(async () => {
+    await file?.close();
     await rm(root, { recursive: true, force: true });
   });
 
@@ -52,7 +55,7 @@ describe('openEpubZipEntryRange', () => {
   });
 
   it.each(['stored.mp3', 'deflated.mp3'])('reads the whole of %s', async (name) => {
-    const body = await readAll(await openEpubZipEntryRange(archivePath, entry(name), 0, audio.length - 1));
+    const body = await readAll(await openEpubZipEntryRange(file, entry(name), 0, audio.length - 1));
 
     expect(body.equals(audio)).toBe(true);
   });
@@ -64,8 +67,8 @@ describe('openEpubZipEntryRange', () => {
     ['the last byte', audio.length - 1, audio.length - 1],
     ['the tail', audio.length - 5_000, audio.length - 1],
   ])('reads %s of a stored and a deflated entry alike', async (_case, start, end) => {
-    const stored = await readAll(await openEpubZipEntryRange(archivePath, entry('stored.mp3'), start, end));
-    const deflated = await readAll(await openEpubZipEntryRange(archivePath, entry('deflated.mp3'), start, end));
+    const stored = await readAll(await openEpubZipEntryRange(file, entry('stored.mp3'), start, end));
+    const deflated = await readAll(await openEpubZipEntryRange(file, entry('deflated.mp3'), start, end));
 
     const expected = audio.subarray(start, end + 1);
     expect(stored.equals(expected)).toBe(true);
@@ -73,18 +76,18 @@ describe('openEpubZipEntryRange', () => {
   });
 
   it('rejects a range outside the entry', async () => {
-    await expect(openEpubZipEntryRange(archivePath, entry('stored.mp3'), 0, audio.length)).rejects.toThrow(RangeError);
-    await expect(openEpubZipEntryRange(archivePath, entry('stored.mp3'), 10, 9)).rejects.toThrow(RangeError);
+    await expect(openEpubZipEntryRange(file, entry('stored.mp3'), 0, audio.length)).rejects.toThrow(RangeError);
+    await expect(openEpubZipEntryRange(file, entry('stored.mp3'), 10, 9)).rejects.toThrow(RangeError);
   });
 
   it('refuses an encrypted entry instead of serving its ciphertext', async () => {
     const encrypted = { ...entry('stored.mp3'), flags: entry('stored.mp3').flags | 0x01 } as unzipper.File;
 
-    await expect(openEpubZipEntryRange(archivePath, encrypted, 0, 9)).rejects.toThrow('Encrypted zip entry');
+    await expect(openEpubZipEntryRange(file, encrypted, 0, 9)).rejects.toThrow('Encrypted zip entry');
   });
 
   it('stops inflating once a stream is destroyed', async () => {
-    const stream = await openEpubZipEntryRange(archivePath, entry('deflated.mp3'), 0, audio.length - 1);
+    const stream = await openEpubZipEntryRange(file, entry('deflated.mp3'), 0, audio.length - 1);
     const closed = new Promise<void>((resolve) => stream.once('close', () => resolve()));
 
     for await (const chunk of stream) {
@@ -94,5 +97,32 @@ describe('openEpubZipEntryRange', () => {
 
     await closed;
     expect(stream.destroyed).toBe(true);
+  });
+
+  it('lists the entries through the descriptor it is given', async () => {
+    const zip = await openEpubZipDirectory(file, (await file.stat()).size);
+
+    expect(zip.files.map((item) => item.path)).toEqual(['mimetype', 'OEBPS/Audio/stored.mp3', 'OEBPS/Audio/deflated.mp3']);
+  });
+
+  // A copy replaced by a rename after it was opened must never lend its offsets to the new file's bytes.
+  it('reads the copy it opened, even once another file has replaced its path', async () => {
+    const copyPath = join(root, 'copy.epub');
+    await copyFile(archivePath, copyPath);
+    const opened = await open(copyPath, 'r');
+    try {
+      const replacement = join(root, 'replacement.epub');
+      await writeFile(replacement, Buffer.alloc((await stat(copyPath)).size, 0x50));
+      await rename(replacement, copyPath);
+
+      const zip = await openEpubZipDirectory(opened, (await opened.stat()).size);
+      const stored = zip.files.find((item) => item.path === 'OEBPS/Audio/stored.mp3')!;
+      const deflated = zip.files.find((item) => item.path === 'OEBPS/Audio/deflated.mp3')!;
+      expect(await epubZipEntryDataOffset(opened, stored)).toBeGreaterThan(stored.offsetToLocalFileHeader);
+      expect((await readAll(await openEpubZipEntryRange(opened, stored, 100, 5_099))).equals(audio.subarray(100, 5_100))).toBe(true);
+      expect((await readAll(await openEpubZipEntryRange(opened, deflated, 100, 5_099))).equals(audio.subarray(100, 5_100))).toBe(true);
+    } finally {
+      await opened.close();
+    }
   });
 });
