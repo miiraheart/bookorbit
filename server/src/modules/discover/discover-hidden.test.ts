@@ -146,6 +146,34 @@ describe('Hidden authors in any script', () => {
     expect(read.hiddenAuthors.every((entry) => entry.key.length > 0)).toBe(true);
     expect(hiddenBy(read)(item(['村上春樹']))).toBe(true);
   });
+
+  it('keeps hiding an author whose name grows past 300 characters when keyed', () => {
+    const name = '\u0958'.repeat(200);
+    expect(name.length).toBe(200);
+    expect(name.normalize('NFKD').length).toBeGreaterThan(300);
+    const read = normalizePreferences({ hiddenAuthors: [{ key: 'old', label: name, hiddenAt: AT }] });
+    expect(read.hiddenAuthors).toHaveLength(1);
+    expect(read.hiddenAuthors[0].key.length).toBeLessThanOrEqual(300);
+    expect(hiddenBy(read)(item([name]))).toBe(true);
+    const saved = withHiddenEntry(normalizePreferences(null), 'authors', { key: name, label: name }, AT);
+    expect(hiddenBy(saved)(item([name]))).toBe(true);
+    expect(withoutHiddenEntry(saved, 'authors', saved.hiddenAuthors[0].key).hiddenAuthors).toEqual([]);
+  });
+
+  it('keeps the newest of two stored spellings of one author last', () => {
+    const LATER = '2026-12-18T10:00:00.000Z';
+    const read = normalizePreferences({
+      hiddenAuthors: [
+        { key: 'Ann Author', label: 'Ann Author', hiddenAt: AT },
+        { key: 'bob author', label: 'Bob Author', hiddenAt: AT },
+        { key: 'ann author', label: 'Ann Author', hiddenAt: LATER },
+      ],
+    });
+    expect(read.hiddenAuthors).toEqual([
+      { key: 'bob author', label: 'Bob Author', hiddenAt: AT },
+      { key: 'ann author', label: 'Ann Author', hiddenAt: LATER },
+    ]);
+  });
 });
 
 describe('Saving hidden books and authors', () => {

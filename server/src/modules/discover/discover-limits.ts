@@ -67,7 +67,11 @@ function isHiddenEntry(value: unknown): value is DiscoverHiddenEntry {
 /** Stored hidden entries, each key once, newest kept last. */
 function hiddenEntries(value: unknown): DiscoverHiddenEntry[] {
   const entries = Array.isArray(value) ? value.filter(isHiddenEntry) : [];
-  const byKey = new Map(entries.map((entry) => [entry.key, { key: entry.key, label: entry.label, hiddenAt: entry.hiddenAt }]));
+  const byKey = new Map<string, DiscoverHiddenEntry>();
+  for (const entry of entries) {
+    byKey.delete(entry.key);
+    byKey.set(entry.key, { key: entry.key, label: entry.label, hiddenAt: entry.hiddenAt });
+  }
   return [...byKey.values()].slice(-HIDDEN_LIMIT);
 }
 
