@@ -38,6 +38,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref || 'audibox/3.12.0' }}
         run: |
+          set -o pipefail
           git fetch --quiet --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
           mkdir -p "$RUNNER_TEMP/baselines"
           if [ -n "$(git ls-tree -r --name-only "origin/$BASE_REF" scripts/fork/baselines)" ]; then

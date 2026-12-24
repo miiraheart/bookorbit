@@ -16,6 +16,8 @@ export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 export BO_TEST_MAX_WORKERS="$WORKERS"
 OUT="${FORK_GATE_OUT:-/tmp/fork-gate-$$}"
 mkdir -p "$OUT"
+# The server runner's plain node:24 container has no pnpm command: the jscpd step and the database cases need one.
+command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
 failed=0
 n=0
 step() {
@@ -41,6 +43,7 @@ step "unwired code (knip)"     . sh -c './node_modules/.bin/knip --no-suppressio
   node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
 step "feature boundaries (dependency-cruiser)" . sh -c 'npx depcruise client/src server/src --config .dependency-cruiser.cjs --output-type json > "$1/depcruise.json" 2> "$1/depcruise.err"; node scripts/fork/ratchet.mjs depcruise "$1/depcruise.json"' _ "$OUT"
 step "copy-paste (jscpd)"      . sh -c 'pnpm -s check:duplicates --output "$1/jscpd" > "$1/jscpd.out" 2>&1; node scripts/fork/ratchet.mjs jscpd "$1/jscpd/jscpd-report.json"' _ "$OUT"
+step "ratchet cases"           . bash scripts/fork/test-ratchet.sh
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
@@ -127,7 +130,6 @@ database_cases() {
   local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
   rm -rf -- "${dir:?}"
   mkdir -p "$dir" "$dir/data"
-  command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
   export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
     JWT_REFRESH_EXPIRES_IN=7d APP_URL=http://localhost:6263
   for f in $(awk -F'\t' '!/^#/ && NF {print $1}' "$list" | sort -u); do
