@@ -121,7 +121,20 @@ export function getAuditTargetView(
 }
 
 export type AuditFactKey =
-  'format' | 'size' | 'download' | 'dockFile' | 'rejected' | 'failed' | 'cleaned' | 'skipped' | 'remaining' | 'sharingLevel' | 'viaApiKey'
+  | 'format'
+  | 'size'
+  | 'download'
+  | 'dockFile'
+  | 'batch'
+  | 'bulkAction'
+  | 'books'
+  | 'rejected'
+  | 'failed'
+  | 'cleaned'
+  | 'skipped'
+  | 'remaining'
+  | 'sharingLevel'
+  | 'viaApiKey'
 
 /** The facts an event's meta carries, as plain values the drawer labels. */
 export function getAuditFacts(entry: AuditLogEntry): Array<{ key: AuditFactKey; value: string | number }> {
@@ -135,6 +148,11 @@ export function getAuditFacts(entry: AuditLogEntry): Array<{ key: AuditFactKey; 
     add('size', meta.sizeBytes)
     add('download', meta.downloadId)
     add('dockFile', meta.bookDockFileId)
+  }
+  if (entry.action === AuditAction.BookRequestCreate) {
+    add('batch', meta.batchId)
+    add('bulkAction', meta.action)
+    add('books', meta.books)
   }
   if (entry.action === AuditAction.BookRequestReject) {
     add('rejected', meta.rejected)

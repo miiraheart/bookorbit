@@ -583,5 +583,31 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       expect(rows.some((row) => row.id === collapsing)).toBe(false);
       expect(rows.find((row) => row.id === further)).toMatchObject({ state: 'ready', ebookBookId: otherEbook.bookId });
     });
+
+    it('leaves a row that already follows its read-along job to that job when the editions become one book', async () => {
+      const owner = await user('merge-d');
+      const where = await library();
+      const kept = await book(where, [{ format: 'm4b' }]);
+      const source = await book(where, [{ format: 'epub' }]);
+      const building = await completion(owner, source.bookId, kept.bookId, 'building');
+      const reviewer = await user('merge-d2');
+      const inReview = await completion(reviewer, source.bookId, kept.bookId, 'review');
+
+      await merge(kept.bookId, source.bookId);
+
+      const rows = await rowsOf([building, inReview]);
+      expect(rows.find((row) => row.id === building)).toMatchObject({
+        ebookBookId: kept.bookId,
+        audiobookBookId: kept.bookId,
+        state: 'building',
+        reason: null,
+      });
+      expect(rows.find((row) => row.id === inReview)).toMatchObject({
+        ebookBookId: kept.bookId,
+        audiobookBookId: kept.bookId,
+        state: 'review',
+        reason: null,
+      });
+    });
   });
 });

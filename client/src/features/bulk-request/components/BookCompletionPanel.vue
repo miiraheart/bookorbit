@@ -28,25 +28,27 @@ let stopped = false
 
 const anyOpen = computed(() => completions.value.some(completionOpen))
 
-/** The first read failed and nothing is shown yet; a later failed read keeps what is shown. */
+/** The first read failed and nothing is shown yet; a later failed read keeps what is shown, marked as not refreshed. */
 const failed = shallowRef(false)
-
-let reading = false
+const stale = shallowRef(false)
+const reading = shallowRef(false)
 
 /** One read at a time, and one timer: a retry pressed while a read is on its way does nothing. */
 async function load(): Promise<void> {
-  if (reading) return
-  reading = true
+  if (reading.value) return
+  reading.value = true
   if (timer !== null) clearTimeout(timer)
   timer = null
   try {
     completions.value = await fetchBookCompletions()
     failed.value = false
+    stale.value = false
   } catch {
     // What is shown stays; with nothing shown yet, the person is told and may read again.
     failed.value = completions.value.length === 0
+    stale.value = completions.value.length > 0
   } finally {
-    reading = false
+    reading.value = false
   }
   if (!stopped && anyOpen.value) timer = setTimeout(() => void load(), POLL_MS)
 }
@@ -85,7 +87,7 @@ onUnmounted(() => {
 
 <template>
   <section v-if="failed" class="rounded-xl border border-border bg-card" data-testid="book-completions-error">
-    <LoadErrorPanel :message="bt('completionsFailed')" @retry="handleRetry" />
+    <LoadErrorPanel :message="bt('completionsFailed')" :busy="reading" @retry="handleRetry" />
   </section>
   <section v-else-if="completions.length > 0" class="space-y-2 rounded-xl border border-border bg-card p-4" data-testid="book-completions">
     <div class="flex items-start gap-2">
@@ -93,6 +95,7 @@ onUnmounted(() => {
       <div class="min-w-0">
         <h2 class="text-sm font-semibold text-foreground">{{ bt('completions.title') }}</h2>
         <p class="text-xs text-muted-foreground">{{ bt('completions.description') }}</p>
+        <p v-if="stale" class="text-xs text-muted-foreground" role="status" data-testid="book-completions-stale">{{ bt('completionsStale') }}</p>
       </div>
     </div>
     <ul class="divide-y divide-border">

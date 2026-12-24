@@ -12,6 +12,9 @@ interface CompletionRow {
   updated_at: Date;
 }
 
+/** A row already following its read-along job: the job, not a person, takes it on from here. */
+const FOLLOWING_A_JOB: readonly BookCompletionState[] = ['building', 'review'];
+
 const PROGRESS: readonly BookCompletionState[] = ['failed', 'attention', 'waiting', 'linking', 'pairing', 'building', 'review', 'ready'];
 
 /** The more advanced of two "complete" rows: further along, then the one touched last, then the newer. */
@@ -32,7 +35,8 @@ async function dropFor(tx: Tx, loserId: number, keeperId: number): Promise<void>
  * "Complete" rows and bulk items on a book merge. Each half that named the merged-away book names
  * the kept one. Two rows of a user that now track the same pair are one: the more advanced stays.
  * A row whose ebook and audiobook are now the same book gives way to (or replaces) another row
- * tracking that book; alone and unfinished, it asks a person, as there is nothing left to link.
+ * tracking that book; alone and unfinished, it asks a person, as there is nothing left to link,
+ * unless it already follows its read-along job.
  * Bulk items carry book ids in JSON only: those are rewritten.
  */
 export async function mergeBookCompletionRows(tx: Tx, targetBookId: number, sourceBookId: number): Promise<void> {
@@ -78,7 +82,7 @@ export async function mergeBookCompletionRows(tx: Tx, targetBookId: number, sour
       await dropFor(tx, keeper === best ? same.id : best.id, keeper.id);
       if (keeper === best) continue;
     }
-    if (!BOOK_COMPLETION_TERMINAL_STATES.includes(same.state)) {
+    if (!BOOK_COMPLETION_TERMINAL_STATES.includes(same.state) && !FOLLOWING_A_JOB.includes(same.state)) {
       await tx.execute(sql`update book_completions set state = 'attention', reason = 'EDITIONS_MERGED', updated_at = now() where id = ${same.id}`);
     }
   }

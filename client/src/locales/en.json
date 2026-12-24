@@ -6899,6 +6899,15 @@
       "size": "Size",
       "download": "Download",
       "dockFile": "Library Dock file",
+      "batch": "Batch",
+      "bulkAction": "Asked for",
+      "books": "Books",
+      "bulkActions": {
+        "ebook": "Ebook",
+        "audiobook": "Audiobook",
+        "both": "Ebook and audiobook",
+        "complete": "Complete, with read-along"
+      },
       "rejected": "Rejected",
       "failed": "Failed",
       "cleaned": "Cleaned",

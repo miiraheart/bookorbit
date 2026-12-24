@@ -150,6 +150,16 @@ describe('audit display helpers', () => {
     expect(getAuditFacts(makeEntry())).toEqual([])
   })
 
+  it('shows the batch, what was asked and how many books for a bulk request, and nothing extra for a single request', () => {
+    const bulk = makeEntry({ action: AuditAction.BookRequestCreate, meta: { batchId: 41, action: 'complete', books: 12 } })
+    expect(getAuditFacts(bulk)).toEqual([
+      { key: 'batch', value: 41 },
+      { key: 'bulkAction', value: 'complete' },
+      { key: 'books', value: 12 },
+    ])
+    expect(getAuditFacts(makeEntry({ action: AuditAction.BookRequestCreate }))).toEqual([])
+  })
+
   it('names the API key an action was taken with', () => {
     const viaKey = makeEntry({ meta: { viaApiKey: 'Backup script' } })
     expect(getAuditFacts(viaKey)).toEqual([{ key: 'viaApiKey', value: 'Backup script' }])

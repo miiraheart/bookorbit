@@ -272,7 +272,7 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
   });
 
-  it('keeps merged editions waiting for a person through an account or right lost and given back', async () => {
+  it('keeps merged editions waiting for a person through a lost account or a lost right', async () => {
     const longAgo = new Date(NOW.getTime() - 7 * 60 * 60_000);
     const merged = { state: 'attention' as const, reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, updatedAt: longAgo };
     const gone = setup({ requests: available, linked: true, user: null });

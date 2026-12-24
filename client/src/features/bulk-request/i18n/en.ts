@@ -17,6 +17,7 @@ export const EN = {
   tooMany: 'At most {max} books at a time',
   failed: 'Could not send the bulk request',
   completionsFailed: 'Could not load the progress of your complete books',
+  completionsStale: 'Could not refresh, showing the last known progress',
   sheet: {
     title: {
       ebook: 'Requesting ebooks',
@@ -90,7 +91,7 @@ export const EN = {
       REQUEST_CANCELLED: 'A request was cancelled.',
       REQUEST_REJECTED: 'A request was rejected.',
       NOT_LINKED: 'The two editions were not linked as the same work. Link them on the book page.',
-      EDITIONS_MERGED: 'The ebook and the audiobook were merged into one book, so there is nothing left to link or pair.',
+      EDITIONS_MERGED: 'The ebook and the audiobook were merged into one book. Make its read-along from that book’s Files tab, or use Get complete on it again.',
       NOT_LINKED_LANGUAGE: 'Not linked: the editions are in different languages.',
       NOT_LINKED_EDITION: 'Not linked: the editions differ (volume or abridgement).',
       NOT_LINKED_TITLE: 'Not linked: the titles differ.',

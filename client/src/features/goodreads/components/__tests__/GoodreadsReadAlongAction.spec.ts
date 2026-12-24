@@ -87,21 +87,30 @@ describe('GoodreadsReadAlongAction', () => {
     expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
   })
 
-  it('keeps the note without the permission and asks nothing of the server', async () => {
+  it('shows nothing without the permission and asks nothing of the server', async () => {
     granted.clear()
     const wrapper = await mountAction()
 
-    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toBe('Your account cannot pair books or make read-alongs.')
+    expect(wrapper.find('[data-testid="goodreads-read-along-note"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-create-read-along"]').exists()).toBe(false)
     expect(api.fetchCandidates).not.toHaveBeenCalled()
   })
 
-  it('falls back to the note when the pair cannot be read', async () => {
-    api.fetchCandidates.mockRejectedValue(new Error('offline'))
+  it('says so when the pair cannot be read, and reads it again on retry', async () => {
+    api.fetchCandidates.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(candidates({ pair: null }))
     const wrapper = await mountAction()
 
-    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toBe(
-      'Could not read whether this audiobook is paired. Reload the page to try again.',
+    expect(wrapper.get('[data-testid="goodreads-read-along-note"]').text()).toContain(
+      'Could not check whether this audiobook is paired with an ebook.',
     )
     expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="goodreads-read-along-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchCandidates).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="goodreads-read-along-note"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-pair-ebook"]').exists()).toBe(true)
   })
 })

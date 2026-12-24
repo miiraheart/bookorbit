@@ -60,11 +60,42 @@ describe('BookCompletionPanel', () => {
     await flushPromises()
     const retry = wrapper.get('[data-testid="book-completions-error"] button')
     await retry.trigger('click')
+    expect(retry.attributes('disabled')).toBeDefined()
     await retry.trigger('click')
     await retry.trigger('click')
     expect(fetchBookCompletions).toHaveBeenCalledTimes(2)
     answer([completion])
     await flushPromises()
+    expect(wrapper.find('[data-testid="book-completions-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="book-completion"]')).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it('keeps what is shown when a later read fails, says it is not refreshed, and clears that once a read works', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const building = { ...completion, state: 'building', readAlong: 'building' } as unknown as BookCompletion
+      vi.mocked(fetchBookCompletions)
+        .mockReset()
+        .mockResolvedValueOnce([building])
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce([completion])
+      const wrapper = render()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="book-completions-stale"]').exists()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(15_000)
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid="book-completion"]')).toHaveLength(1)
+      expect(wrapper.find('[data-testid="book-completions-error"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="book-completions-stale"]').text()).toBe(i18n.global.t('bulkRequest.completionsStale'))
+
+      await vi.advanceTimersByTimeAsync(15_000)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="book-completions-stale"]').exists()).toBe(false)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
