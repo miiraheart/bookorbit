@@ -188,6 +188,29 @@ export class PositionConverterService {
     };
   }
 
+  /**
+   * The place a percentage of the text stands for, found the way the web reader finds it: the
+   * sections weigh what their files do. Within a section the reader goes by the laid out page,
+   * which only a screen has, so the share of its characters stands in and the place is near, not exact.
+   */
+  async percentageToPositions(params: { bookFileId: number; percentage: number }): Promise<FragmentToPositionsOutcome> {
+    if (!Number.isFinite(params.percentage) || params.percentage < 0 || params.percentage > 100) {
+      return { status: 'failed', reason: 'invalid_percentage' };
+    }
+    const sizes = await this.epubDom.getSpineSizes(params.bookFileId);
+    const section = sizes ? this.sectionAtPercentage(sizes, params.percentage) : null;
+    if (!section) return { status: 'failed', reason: 'spine_unavailable' };
+
+    const { chapterIndex, fraction } = section;
+    const doc = await this.epubDom.getChapter(params.bookFileId, chapterIndex);
+    if (!doc) return { status: 'failed', reason: 'chapter_unavailable', chapterIndex };
+
+    const cp = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), Math.max(0, doc.index.collapsedCpLength - 1));
+    const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
+    if (!cfi) return { status: 'failed', reason: 'cfi_generation_failed', chapterIndex };
+    return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
+  }
+
   async nearestFragmentForPosition(params: {
     bookFileId: number;
     cfi?: string | null;
@@ -233,6 +256,18 @@ export class PositionConverterService {
     const best = bestBefore ?? bestAfter;
     if (!best) return { status: 'failed', reason: 'candidate_fragment_not_found', chapterIndex: resolved.chapterIndex };
     return { status, fragment: best.fragment, chapterIndex: resolved.chapterIndex };
+  }
+
+  private sectionAtPercentage(sizes: number[], percentage: number): { chapterIndex: number; fraction: number } | null {
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    if (total <= 0) return null;
+    const target = (percentage / 100) * total;
+    let before = 0;
+    for (const [chapterIndex, size] of sizes.entries()) {
+      if (size > 0 && target < before + size) return { chapterIndex, fraction: (target - before) / size };
+      before += size;
+    }
+    return { chapterIndex: sizes.findLastIndex((size) => size > 0), fraction: 1 };
   }
 
   private mapEquivalentChapterPoint(source: ChapterDocument, target: ChapterDocument, sourceCp: number): number | null {

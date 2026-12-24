@@ -249,3 +249,51 @@ describe('PositionConverterService reading progress points', () => {
     });
   });
 });
+
+describe('PositionConverterService percentages', () => {
+  function makeSizedService(sizes: number[] | null, chapters: Array<ReturnType<typeof parseChapterDocument> | null>) {
+    const epubDom = {
+      getSpineSizes: vi.fn().mockResolvedValue(sizes),
+      getChapter: vi.fn((_bookFileId: number, chapterIndex: number) => Promise.resolve(chapters[chapterIndex] ?? null)),
+    };
+    return new PositionConverterService(epubDom as never);
+  }
+
+  it('opens the first section at 0 percent and the last one at 100 percent', async () => {
+    const service = makeSizedService([100, 300], [SOURCE_CHAPTER, STORYTELLER_CHAPTER]);
+
+    const start = await service.percentageToPositions({ bookFileId: 1, percentage: 0 });
+    const end = await service.percentageToPositions({ bookFileId: 1, percentage: 100 });
+
+    expect(start).toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 0, cfi: expect.any(String) }));
+    expect(end).toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1, cfi: expect.any(String) }));
+  });
+
+  it('starts the next section exactly on its boundary and skips sections without weight', async () => {
+    const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual(expect.objectContaining({ chapterIndex: 2 }));
+  });
+
+  it.each([NaN, -1, 100.5])('refuses %s, which is not a percentage', async (percentage) => {
+    const service = makeSizedService([100], [SOURCE_CHAPTER]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage })).resolves.toEqual({ status: 'failed', reason: 'invalid_percentage' });
+  });
+
+  it('says why when the file or its sections cannot be read', async () => {
+    await expect(makeSizedService(null, []).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'spine_unavailable',
+    });
+    await expect(makeSizedService([0, 0], []).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'spine_unavailable',
+    });
+    await expect(makeSizedService([100], [null]).percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'chapter_unavailable',
+      chapterIndex: 0,
+    });
+  });
+});

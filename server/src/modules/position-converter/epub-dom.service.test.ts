@@ -104,6 +104,29 @@ describe('EpubDomService', () => {
     });
   });
 
+  it('gives each spine section the weight the web reader counts it with', async () => {
+    const weightedPath = join(dir, 'weighted.epub');
+    await buildEpub(weightedPath, { contentOpf: CONTENT_OPF.replace('<itemref idref="ch1"/>', '<itemref idref="ch1" linear="no"/>') });
+
+    expect(await new EpubDomService(makeDb(epubPath) as never).getSpineSizes(1)).toEqual([Buffer.byteLength(CH1), Buffer.byteLength(CH2)]);
+    expect(await new EpubDomService(makeDb(weightedPath) as never).getSpineSizes(1)).toEqual([0, Buffer.byteLength(CH2)]);
+  });
+
+  it('turns a percentage of the text into the place the web reader opens for it', async () => {
+    const converter = new PositionConverterService(new EpubDomService(makeDb(epubPath) as never));
+    const total = Buffer.byteLength(CH1) + Buffer.byteLength(CH2);
+    const middleOfSecond = ((Buffer.byteLength(CH1) + Buffer.byteLength(CH2) / 2) / total) * 100;
+
+    const place = await converter.percentageToPositions({ bookFileId: 1, percentage: middleOfSecond });
+
+    expect(place).toEqual({
+      status: 'repaired',
+      cfi: 'epubcfi(/6/4!/4/2/1:10)',
+      koreaderProgress: '/body/DocFragment[2]/body/p/text().10',
+      chapterIndex: 1,
+    });
+  });
+
   it('resolves chapters by spine index through the service and caches them', async () => {
     const db = makeDb(epubPath);
     const service = new EpubDomService(db as never);
