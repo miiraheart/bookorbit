@@ -266,9 +266,9 @@ describe('BookFileExtensionService', () => {
         { id: 2, libraryId: 3 },
         { id: 3, libraryId: 4 },
       ]);
-      executor.recover.mockImplementation(async () => {
+      executor.recover.mockImplementation(() => {
         expect(release).not.toHaveBeenCalled();
-        return 'committed';
+        return Promise.resolve('committed');
       });
 
       await service.onApplicationBootstrap();
