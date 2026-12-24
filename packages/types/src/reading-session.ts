@@ -82,3 +82,13 @@ export interface BookReadingSessionListResponse {
 
 // The positions a book keeps: the page, the sentence of a read-along, and the audiobook.
 export type ReadingPositionHalf = "text" | "narration" | "audio";
+
+export interface ContinueFromSessionResponse {
+  // The file to open, at the percentage the session ended on.
+  fileId: number;
+  format: string;
+  percentage: number;
+  moved: ReadingPositionHalf[];
+  // Halves of the book no matching place was found for. They stay where they were.
+  left: ReadingPositionHalf[];
+}

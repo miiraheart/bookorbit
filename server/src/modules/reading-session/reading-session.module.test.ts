@@ -11,6 +11,7 @@ import { ReadingSessionController } from './reading-session.controller';
 import { ReadingSessionModule } from './reading-session.module';
 import { ReadingSessionRepository } from './reading-session.repository';
 import { ReadingSessionService } from './reading-session.service';
+import { SessionPositionService } from './session-position.service';
 
 describe('ReadingSessionModule', () => {
   it('registers expected imports, controller, and providers', () => {
@@ -21,7 +22,11 @@ describe('ReadingSessionModule', () => {
       KoreaderDeviceDirectoryModule,
     ]);
     expect(Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, ReadingSessionModule)).toEqual([ReadingSessionController, BookReadingSessionController]);
-    expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ReadingSessionModule)).toEqual([ReadingSessionService, ReadingSessionRepository]);
+    expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ReadingSessionModule)).toEqual([
+      ReadingSessionService,
+      SessionPositionService,
+      ReadingSessionRepository,
+    ]);
     expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, ReadingSessionModule)).toEqual([ReadingSessionService]);
   });
 });

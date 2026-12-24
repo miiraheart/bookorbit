@@ -30,6 +30,13 @@ import { readingSessionStatsSource } from './reading-session-stats-source';
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+export interface SessionPosition {
+  id: number;
+  bookFileId: number | null;
+  format: string | null;
+  endProgress: number | null;
+}
+
 export interface BookReadingSessionPage extends BookReadingSessionListResponse {
   /** Stored session id of each listed KOReader session, by row id. Internal: never sent to clients. */
   koreaderSessionIds: Map<number, string>;
@@ -678,6 +685,22 @@ export class ReadingSessionRepository {
     const koreaderSessionIds = new Map(rows.filter((r) => r.source === 'koreader').map((r) => [r.id, r.sessionId]));
 
     return { items, total, page, pageSize, stats, koreaderSessionIds };
+  }
+
+  /** Where a session of this reader left the book, or null when it is not theirs. */
+  async findSessionPosition(userId: number, bookId: number, sessionId: number): Promise<SessionPosition | null> {
+    const [row] = await this.db
+      .select({
+        id: readingSessions.id,
+        bookFileId: readingSessions.bookFileId,
+        format: readingSessionFormatSql(),
+        endProgress: readingSessions.endProgress,
+      })
+      .from(readingSessions)
+      .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
+      .where(and(eq(readingSessions.id, sessionId), eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId)))
+      .limit(1);
+    return row ?? null;
   }
 
   async deleteSessionByBook(userId: number, bookId: number, sessionId: number, timeZone = 'UTC'): Promise<{ found: boolean }> {

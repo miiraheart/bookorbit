@@ -84,12 +84,15 @@ import {
   userBookStatus,
 } from '../../db/schema';
 import type { BookFileAudioTimelineRow, NewBookFileAudioTimelineRow } from '../../db/schema';
+import type { AudioPosition, ChosenTextPlace } from './audiobook-ebook-progress-sync.service';
 
 type Db = NodePgDatabase<typeof schema>;
 type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 type MetadataUpdateExecutor = Pick<Db, 'delete' | 'insert' | 'select' | 'update'>;
 type MetadataReadExecutor = Pick<Db, 'select'>;
 type JsonObj = Record<string, unknown>;
+/** A transaction another repository opened, for a position that must land with its write. */
+export type BookPositionTx = Pick<Db, 'insert' | 'delete'>;
 type BookRepositoryTx = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
 
 type CollapsedRawRow = {
@@ -3052,6 +3055,76 @@ export class BookRepository {
       .delete(koreaderProgressResets)
       .where(and(eq(koreaderProgressResets.userId, params.userId), eq(koreaderProgressResets.bookFileId, params.fileId)));
     return true;
+  }
+
+  /**
+   * Puts every half of a book on a position its reader chose, together or not at all. Nothing
+   * stored is weighed against it, and all halves carry one stamp and the one who chose, so a
+   * device still holding an older place is judged against this one.
+   */
+  async saveChosenPosition(
+    params: {
+      userId: number;
+      bookId: number;
+      texts: ChosenTextPlace[];
+      audio: AudioPosition | null;
+      chosenAt: Date;
+      writtenBy: string | null;
+    },
+    tx?: BookPositionTx,
+  ): Promise<void> {
+    if (!tx) return this.db.transaction((own) => this.saveChosenPosition(params, own));
+    const { userId, bookId, texts, audio, chosenAt, writtenBy } = params;
+    for (const text of texts) {
+      const position = {
+        cfi: text.cfi,
+        pageNumber: null,
+        percentage: this.clampProgressPercentage(text.percentage),
+        koreaderProgress: this.normalizeKoreaderProgress(text.koreaderProgress),
+        koboLocationSource: null,
+        koboLocationType: null,
+        koboLocationValue: null,
+        koboContentSourceProgressPercent: null,
+        updatedAt: chosenAt,
+        textUpdatedAt: chosenAt,
+        textWrittenBy: writtenBy,
+        ...(text.narration
+          ? {
+              positionSeconds: text.narration.positionSeconds,
+              mediaOverlayFragment: text.narration.mediaOverlayFragment,
+              mediaOverlaySectionIndex: text.narration.mediaOverlaySectionIndex,
+              narrationPercentage: this.clampProgressPercentage(text.narration.percentage),
+              narrationUpdatedAt: chosenAt,
+              narrationWrittenBy: writtenBy,
+            }
+          : {}),
+      };
+      await tx
+        .insert(readingProgress)
+        .values({ userId, bookFileId: text.fileId, ...position })
+        .onConflictDoUpdate({ target: [readingProgress.bookFileId, readingProgress.userId], set: position });
+      await tx
+        .delete(koreaderProgressResets)
+        .where(and(eq(koreaderProgressResets.userId, userId), eq(koreaderProgressResets.bookFileId, text.fileId)));
+    }
+    if (!audio) return;
+    const position = {
+      currentFileId: audio.currentFileId,
+      positionSeconds: audio.positionSeconds,
+      percentage: this.clampProgressPercentage(audio.percentage),
+      capturedAt: chosenAt,
+      operationId: null,
+      manifestRevision: null,
+      updatedAt: chosenAt,
+      writtenBy,
+    };
+    await tx
+      .insert(audiobookProgress)
+      .values({ userId, bookId, ...position })
+      .onConflictDoUpdate({
+        target: [audiobookProgress.userId, audiobookProgress.bookId],
+        set: { ...position, revision: sql`${audiobookProgress.revision} + 1` },
+      });
   }
 
   /**

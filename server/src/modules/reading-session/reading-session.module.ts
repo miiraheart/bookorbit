@@ -8,11 +8,12 @@ import { BookReadingSessionController } from './book-reading-session.controller'
 import { ReadingSessionController } from './reading-session.controller';
 import { ReadingSessionRepository } from './reading-session.repository';
 import { ReadingSessionService } from './reading-session.service';
+import { SessionPositionService } from './session-position.service';
 
 @Module({
   imports: [BookModule, AchievementModule, UserStatisticsModule, KoreaderDeviceDirectoryModule],
   controllers: [ReadingSessionController, BookReadingSessionController],
-  providers: [ReadingSessionService, ReadingSessionRepository],
+  providers: [ReadingSessionService, SessionPositionService, ReadingSessionRepository],
   exports: [ReadingSessionService],
 })
 export class ReadingSessionModule {}
