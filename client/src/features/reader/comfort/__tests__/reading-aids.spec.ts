@@ -294,6 +294,38 @@ describe('reading aids', () => {
       expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
     })
 
+    it('veils nothing for a narrated sentence outside any paragraph on a page below the view in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span>')
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('loose')!
+      sentence.getBoundingClientRect = () => rect(240, 1900, 20, 200)
+      reading.onSentence(sentence)
+      expect(reading.band.value).toBeNull()
+      sentence.getBoundingClientRect = () => rect(240, 100, 20, 200)
+      reading.onSentence(sentence)
+      document.body.style.writingMode = ''
+      expect(reading.band.value).toMatchObject({ vertical: true, top: 0, height: 600 })
+    })
+
+    it('stands on the part of a narrated sentence on the page shown when it runs over a page turn in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, -600, 300, 500), rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getClientRects = () => [rect(240, -300, 20, 200), rect(200, 20, 20, 150)] as unknown as DOMRectList
+      sentence.getBoundingClientRect = () => rect(200, -300, 60, 470)
+      reading.onSentence(sentence)
+      const band = reading.band.value
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band!.left + band!.width / 2).toBe(20 + 210)
+    })
+
     it('stands upright in sideways text too', () => {
       document.body.style.writingMode = 'sideways-rl'
       document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList

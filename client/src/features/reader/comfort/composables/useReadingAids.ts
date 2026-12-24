@@ -74,6 +74,30 @@ function rowAt(block: Element | null, x: number, y: number): { top: number; bott
   return hit ? { top: hit.top, bottom: hit.bottom } : null
 }
 
+/** The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on each page. */
+function shownPart(el: Element, host: HTMLElement): { left: number; top: number; width: number; height: number } {
+  const whole = el.getBoundingClientRect()
+  const offset = frameOffset(el.ownerDocument, host)
+  if (!offset) return whole
+  const width = host.clientWidth
+  const height = host.clientHeight
+  const shown = Array.from(el.getClientRects?.() ?? []).filter(
+    (r) =>
+      (r.width > 0 || r.height > 0) &&
+      (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
+      (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
+  )
+  if (shown.length === 0) return whole
+  const left = Math.min(...shown.map((r) => r.left))
+  const top = Math.min(...shown.map((r) => r.top))
+  return {
+    left,
+    top,
+    width: Math.max(...shown.map((r) => r.right)) - left,
+    height: Math.max(...shown.map((r) => r.bottom)) - top,
+  }
+}
+
 function isVertical(doc: Document): boolean {
   return Boolean(doc.body && /^(vertical|sideways)/.test(doc.defaultView?.getComputedStyle(doc.body).writingMode ?? ''))
 }
@@ -135,7 +159,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
   function placeVertical(
     doc: Document,
     host: HTMLElement,
-    line: { left: number; width: number; y: number },
+    line: { left: number; width: number; y: number; top: number; bottom: number },
     block: Element | null,
   ): RulerBand | null {
     const offset = frameOffset(doc, host)
@@ -143,7 +167,11 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const left = offset.x + line.left
     if (left + line.width <= 0 || (host.clientWidth > 0 && left >= host.clientWidth)) return null
     const row = rowAt(block, line.left + line.width / 2, line.y)
-    if (!row) return { vertical: true, top: 0, height: host.clientHeight, left, width: line.width }
+    if (!row) {
+      // With no block to give the column, the text's own box says whether it is on the page shown.
+      if (host.clientHeight > 0 && (offset.y + line.bottom < 0 || offset.y + line.top >= host.clientHeight)) return null
+      return { vertical: true, top: 0, height: host.clientHeight, left, width: line.width }
+    }
     const top = offset.y + row.top
     const height = row.bottom - row.top
     // Paged vertical text turns its pages up and down: a column on a page turned away sits above or below.
@@ -162,7 +190,12 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const thickness = lineHeightOf(lineOf) * MIN_BAND_LINES
     if (isVertical(doc)) {
       const width = Math.max(box.width, thickness)
-      return placeVertical(doc, host, { left: box.left - (width - box.width) / 2, width, y: box.top + Math.min(box.height, 1) / 2 }, block)
+      return placeVertical(
+        doc,
+        host,
+        { left: box.left - (width - box.width) / 2, width, y: box.top + Math.min(box.height, 1) / 2, top: box.top, bottom: box.top + box.height },
+        block,
+      )
     }
     const height = Math.max(box.height, thickness)
     return place(doc, host, { top: box.top - (height - box.height) / 2, height, x: box.left + Math.min(box.width, 1) / 2 }, block)
@@ -175,7 +208,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if ((options.narrating() || stepped) && sentence?.isConnected) {
-      band.value = bandAround(sentence.ownerDocument, host, sentence.getBoundingClientRect(), sentence, focusBlockOf(sentence))
+      band.value = bandAround(sentence.ownerDocument, host, shownPart(sentence, host), sentence, focusBlockOf(sentence))
       return
     }
     if (pointer?.doc.defaultView) {
