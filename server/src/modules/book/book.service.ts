@@ -158,6 +158,18 @@ import { inspectEpubMediaOverlayFields, mediaOverlayCapabilityFromFields } from 
 import { readAloudDurationsMatch } from '../reader/epub/epub-media-overlay-timeline';
 import { computeFileHash } from '../scanner/lib/hash';
 import { compareCfi } from '../position-converter/cfi.utils';
+import {
+  backMoveTolerance,
+  progressRowMoved,
+  progressStampsOf,
+  progressWriterOf,
+  refusesStaleBackMove,
+  storedAudioPosition,
+  storedNarrationPosition,
+  storedTextPosition,
+  UNKNOWN_WRITER,
+  type ProgressWriter,
+} from '../../common/utils/progress-guard.utils';
 import { PositionConverterService } from '../position-converter/position-converter.service';
 import { BookAliasService } from '../book-alias/book-alias.service';
 
@@ -414,19 +426,17 @@ export class BookService {
     return code === 'ENOENT' || code === 'ENOTDIR';
   }
 
+  /**
+   * The content filters are applied only after the library check, so a book outside the user's
+   * libraries is refused the same way whether or not it matches their filters.
+   */
   private async verifyLibraryAccessForBookIds(
     bookIds: number[],
     user: RequestUser,
     required: AccessLevel = 'viewer',
-    contentFilters?: ContentFilterRules,
   ): Promise<{ id: number; libraryId: number }[]> {
     const uniqueBookIds = [...new Set(bookIds)];
-    const rows: { id: number; libraryId: number }[] = [];
-    for (const ids of chunk(uniqueBookIds, BOOK_ID_QUERY_CHUNK)) {
-      rows.push(
-        ...(contentFilters ? await this.bookRepo.findLibraryIdsByBookIds(ids, contentFilters) : await this.bookRepo.findLibraryIdsByBookIds(ids)),
-      );
-    }
+    const rows = await this.findLibraryIdsInChunks(uniqueBookIds);
     if (rows.length !== uniqueBookIds.length) {
       throw new NotFoundException('One or more books were not found');
     }
@@ -435,6 +445,22 @@ export class BookService {
       user,
       required,
     );
+    if (!this.isSuperuser(user) && user.contentFilters) {
+      const visible = await this.findLibraryIdsInChunks(uniqueBookIds, user.contentFilters);
+      if (visible.length !== uniqueBookIds.length) {
+        throw new NotFoundException('One or more books were not found');
+      }
+    }
+    return rows;
+  }
+
+  private async findLibraryIdsInChunks(bookIds: number[], contentFilters?: ContentFilterRules): Promise<{ id: number; libraryId: number }[]> {
+    const rows: { id: number; libraryId: number }[] = [];
+    for (const ids of chunk(bookIds, BOOK_ID_QUERY_CHUNK)) {
+      rows.push(
+        ...(contentFilters ? await this.bookRepo.findLibraryIdsByBookIds(ids, contentFilters) : await this.bookRepo.findLibraryIdsByBookIds(ids)),
+      );
+    }
     return rows;
   }
 
@@ -752,7 +778,7 @@ export class BookService {
 
   async verifySelectedBooks(bookIds: number[], user: RequestUser): Promise<void> {
     try {
-      await this.verifyLibraryAccessForBookIds(bookIds, user, 'viewer', this.isSuperuser(user) ? undefined : user.contentFilters);
+      await this.verifyLibraryAccessForBookIds(bookIds, user);
     } catch (error) {
       if (error instanceof ForbiddenException) throw new NotFoundException('One or more books were not found');
       throw error;
@@ -862,6 +888,7 @@ export class BookService {
         userId: user.id,
         q: dto.query.q,
         timeZone,
+        contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
       });
       const rowCount = await this.bookRepo.countWhere(where);
       if (rowCount === 0) throw new BadRequestException('No books matched export selection');
@@ -935,6 +962,7 @@ export class BookService {
         userId: user.id,
         q: dto.query.q,
         timeZone,
+        contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
       });
       const rowCount = await this.bookRepo.countWhere(where);
       if (rowCount === 0) throw new BadRequestException('No books matched export selection');
@@ -2627,6 +2655,10 @@ export class BookService {
     }));
   }
 
+  isBookMarkedRead(userId: number, bookId: number): Promise<boolean> {
+    return this.bookRepo.isBookMarkedRead(userId, bookId);
+  }
+
   async getAudioProgress(userId: number, bookId: number, user: RequestUser) {
     await this.verifyBookAccess(bookId, user);
     return this.bookRepo.findAudioProgress(userId, bookId);
@@ -2640,8 +2672,19 @@ export class BookService {
     if (currentFile.bookId !== bookId) {
       throw new BadRequestException(`currentFileId ${dto.currentFileId} does not belong to book ${bookId}`);
     }
+    const startedAt = Date.now();
+    const writer = progressWriterOf(user);
     const previous = await this.bookRepo.findAudioProgress(userId, bookId);
-    const saved = await this.bookRepo.upsertAudioProgress(userId, bookId, dto.currentFileId, dto.positionSeconds, dto.percentage);
+    const stored = previous ? storedAudioPosition(previous) : null;
+    // Old clients treat any error here as a failed save and retry it, so a refusal answers as before.
+    const incoming = { percentage: dto.percentage, tolerance: backMoveTolerance(null) };
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, half: 'audio', route: 'audio_progress', startedAt, isMarkedRead } as const;
+    if (await refusesStaleBackMove(this.logger, stored, incoming, writer, context)) return;
+    const saved = await this.bookRepo.upsertAudioProgress(userId, bookId, dto.currentFileId, dto.positionSeconds, dto.percentage, new Date(), {
+      writtenBy: writer.writtenBy,
+      expectedRevision: previous?.revision ?? null,
+    });
     if (!saved) return;
     await this.audiobookEbookProgressSync?.syncFromAudioProgress({
       userId,
@@ -2651,6 +2694,7 @@ export class BookService {
       percentage: dto.percentage,
       syncKobo: this.hasPermission(user, Permission.KoboSync),
       sourceUpdatedAt: saved.capturedAt,
+      writer,
     });
     const strongRereadEvidence = previous != null && previous.percentage - dto.percentage >= 10;
     await this.autoUpdateReadStatusForProgress(userId, { bookId, libraryId }, dto.percentage, {
@@ -2670,6 +2714,7 @@ export class BookService {
     positionSeconds: number,
     percentage: number,
     sourceUpdatedAt: Date,
+    writer: ProgressWriter,
   ): Promise<void> {
     await this.audiobookEbookProgressSync?.syncFromAudioProgress({
       userId: user.id,
@@ -2679,6 +2724,7 @@ export class BookService {
       percentage,
       syncKobo: this.hasPermission(user, Permission.KoboSync),
       sourceUpdatedAt,
+      writer,
     });
   }
 
@@ -2803,30 +2849,27 @@ export class BookService {
     return { seconds: position, totalSeconds: total };
   }
 
-  async saveProgress(userId: number, fileId: number, request: SaveProgressDto, user: RequestUser) {
+  /**
+   * Saves a position and carries it to the book's other formats. False when nothing was saved: the
+   * row moved after `editedAt`, or the write would take a position back from a place this device
+   * never reached or saw (`seenAt`), which is how a device resuming an old local spot erased the
+   * newer position another device had saved.
+   */
+  async saveProgress(
+    userId: number,
+    fileId: number,
+    request: SaveProgressDto,
+    user: RequestUser,
+    editedAt?: Date,
+    seenAt?: Date | null,
+  ): Promise<boolean> {
+    const startedAt = Date.now();
     const file = await this.verifyFileAccess(fileId, user);
     const dto = await this.withNarrationPercentage(file, request);
-    const previous = await this.bookRepo.findProgress(userId, fileId);
-    const now = new Date();
-    const text = await this.resolveTextPosition(fileId, dto, previous ?? null);
-    await this.bookRepo.upsertProgress(
-      userId,
-      fileId,
-      text.cfi,
-      text.pageNumber,
-      text.percentage,
-      // Omitted, these keep the narration marker the file holds; only an explicit null clears it.
-      dto.positionSeconds,
-      dto.mediaOverlayFragment,
-      dto.mediaOverlaySectionIndex,
-      dto.koboLocationSource ?? null,
-      dto.koboLocationType ?? null,
-      dto.koboLocationValue ?? null,
-      dto.koboContentSourceProgressPercent ?? null,
-      dto.koreaderProgress ?? null,
-      dto.source === 'narration' ? { percentage: dto.percentage, updatedAt: now } : null,
-      text.moved ? now : null,
-    );
+    const writer = progressWriterOf(user, seenAt);
+    const landed = await this.landProgress(userId, file, dto, writer, editedAt, startedAt);
+    if (!landed) return false;
+    const { previous, now, text } = landed;
     if (progressStage(previous?.percentage) !== progressStage(text.percentage)) this.bookChanges?.notify({ userId });
     // Everything downstream reads the position the file now holds, not the one the client sent.
     // A narration write that did not move the text position must not move a Kobo bookmark, an
@@ -2858,6 +2901,7 @@ export class BookService {
       mediaOverlaySectionIndex: dto.source === 'text' ? null : (dto.mediaOverlaySectionIndex ?? null),
       sourceUpdatedAt: now,
       syncSiblingEpubs: text.moved,
+      writer,
     });
     if (dto.source !== 'narration') {
       await this.audiobookEbookProgressSync?.advanceNarrationToText({
@@ -2868,6 +2912,7 @@ export class BookService {
         cfi: text.cfi,
         koreaderProgress: text.cfi ? null : (dto.koreaderProgress ?? null),
         sourceUpdatedAt: now,
+        writtenBy: writer.writtenBy,
       });
     }
     const strongRereadEvidence = previous != null && previous.percentage - text.percentage >= 10;
@@ -2875,6 +2920,81 @@ export class BookService {
       origin: 'bookorbit',
       timeZone: this.resolveUserTimeZone(user),
       strongRereadEvidence,
+    });
+    return true;
+  }
+
+  /**
+   * Writes the position on the row as it was judged. When another write moved the row in between,
+   * it is read and judged again once, so a move forward is not reported as refused for losing a race.
+   */
+  private async landProgress(
+    userId: number,
+    file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
+    dto: SaveProgressDto,
+    writer: ProgressWriter,
+    editedAt: Date | undefined,
+    startedAt: number,
+  ) {
+    let previous = await this.bookRepo.findProgress(userId, file.id);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const now = new Date();
+      const text = await this.resolveTextPosition(file.id, dto, previous ?? null);
+      if (previous && (await this.movesBackUnseen(file, dto, text, previous, writer, startedAt))) return null;
+      const saved = await this.bookRepo.upsertProgress(
+        userId,
+        file.id,
+        text.cfi,
+        text.pageNumber,
+        text.percentage,
+        // Omitted, these keep the narration marker the file holds; only an explicit null clears it.
+        dto.positionSeconds,
+        dto.mediaOverlayFragment,
+        dto.mediaOverlaySectionIndex,
+        dto.koboLocationSource ?? null,
+        dto.koboLocationType ?? null,
+        dto.koboLocationValue ?? null,
+        dto.koboContentSourceProgressPercent ?? null,
+        dto.koreaderProgress ?? null,
+        dto.source === 'narration' ? { percentage: dto.percentage, updatedAt: now } : null,
+        text.moved ? now : null,
+        editedAt,
+        { writtenBy: writer.writtenBy, expected: previous ? progressStampsOf(previous) : null },
+      );
+      if (saved) return { previous, now, text };
+      const latest = await this.bookRepo.findProgress(userId, file.id);
+      if (!progressRowMoved(previous, latest)) return null;
+      previous = latest;
+    }
+    return null;
+  }
+
+  /**
+   * A text write is judged on the text position and a narration write on the narration marker:
+   * a narration write never moves the text back (`resolveTextPosition`).
+   */
+  private async movesBackUnseen(
+    file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
+    dto: SaveProgressDto,
+    text: { percentage: number; cfi: string | null },
+    previous: NonNullable<Awaited<ReturnType<BookRepository['findProgress']>>>,
+    writer: ProgressWriter,
+    startedAt: number,
+  ): Promise<boolean> {
+    const narration = dto.source === 'narration';
+    const stored = narration ? storedNarrationPosition(previous) : storedTextPosition(previous);
+    const incoming = narration
+      ? { percentage: dto.percentage, tolerance: backMoveTolerance(file.mediaOverlayDurationSeconds) }
+      : { percentage: text.percentage, cfi: text.cfi, tolerance: backMoveTolerance(null) };
+    const half = narration ? 'narration' : 'text';
+    return refusesStaleBackMove(this.logger, stored, incoming, writer, {
+      userId: previous.userId,
+      bookId: file.bookId,
+      fileId: file.id,
+      half,
+      route: 'reading_progress',
+      startedAt,
+      isMarkedRead: () => this.bookRepo.isBookMarkedRead(previous.userId, file.bookId),
     });
   }
 
@@ -2905,6 +3025,7 @@ export class BookService {
       mediaOverlaySectionIndex: locators.mediaOverlaySectionIndex ?? null,
       sourceUpdatedAt: locators.sourceUpdatedAt,
       syncSiblingEpubs: locators.syncSiblingEpubs,
+      writer: UNKNOWN_WRITER,
     });
     await this.audiobookEbookProgressSync?.advanceNarrationToText({
       userId,
@@ -3086,7 +3207,7 @@ export class BookService {
     const startedAt = Date.now();
     this.logger.log(`[${event}] [start] userId=${user.id} count=${bookIds.length} rating=${rating ?? 'null'} - bulk set rating started`);
     const uniqueIds = [...new Set(bookIds)];
-    await this.verifyLibraryAccessForBookIds(uniqueIds, user, 'viewer', this.isSuperuser(user) ? undefined : user.contentFilters);
+    await this.verifyLibraryAccessForBookIds(uniqueIds, user);
     const updatableIds: number[] = [];
     for (const ids of chunk(uniqueIds, BOOK_ID_QUERY_CHUNK)) {
       const lockedIds = await this.bookMetadataLockService.getBookIdsWithLockedField(ids, 'rating');
@@ -3664,12 +3785,16 @@ export class BookService {
     if (libraryId === null) return 'not-found';
     try {
       await this.libraryService.verifyAccessLevel(user, libraryId, 'editor');
-      return 'ok';
     } catch (error) {
       if (error instanceof ForbiddenException) return 'no-access';
       if (error instanceof NotFoundException) return 'not-found';
       throw error;
     }
+    // Checked again when the item's turn comes: the filters may hide the book after it was picked.
+    if (!this.isSuperuser(user) && user.contentFilters && !(await this.checkBookPassesContentFilters(bookId, user.contentFilters))) {
+      return 'not-found';
+    }
+    return 'ok';
   }
 
   /** One book of a bulk metadata refresh; a provider or write failure is a failed item, never a throw. */
