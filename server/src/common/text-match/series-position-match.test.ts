@@ -29,6 +29,7 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('The Empyrean 1.12.3', 'The Empyrean')).toBe('1');
     expect(inferSeriesPositionFromTitle('The Empyrean 1,2 [EPUB]', 'The Empyrean')).toBe('1');
     expect(inferSeriesPositionFromTitle('The Empyrean 3,5 - Threshing Day', 'The Empyrean')).toBe('3');
+    expect(inferSeriesPositionFromTitle('The Empyrean 3.5,4 [EPUB]', 'The Empyrean')).toBe('3.5');
   });
 
   it('reads no position from numbers that are not one', () => {
@@ -37,7 +38,7 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('Dune 64kbps [M4B]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 1080p', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune v2.0 [M4B]', 'Dune')).toBeNull();
-    expect(inferSeriesPositionFromTitle('Dune 1.5 GB [M4B]', 'Dune')).toBe('1');
+    expect(inferSeriesPositionFromTitle('Dune 1.5 GB [M4B]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 2 1.5GB', 'Dune')).toBe('2');
     expect(inferSeriesPositionFromTitle('The Empyrean 2024 Edition', 'The Empyrean')).toBeNull();
     expect(inferSeriesPositionFromTitle('The Empyrean 2024.05 [EPUB]', 'The Empyrean')).toBeNull();

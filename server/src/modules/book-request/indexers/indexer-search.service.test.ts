@@ -268,6 +268,20 @@ describe('IndexerSearchService', () => {
     expect(result.releases.find((item) => item.guid === 'book3')?.score).toBeLessThan(50);
   });
 
+  it('keeps a request for 3.10 apart from a release stated 3.1', async () => {
+    const stated = (guid: string, position: string) =>
+      release({ guid, title: 'Author Name - A Novella [EPUB]', series: [{ name: 'Example Series', position }] });
+    const torznab = { search: vi.fn().mockResolvedValue([stated('other', '3.1'), stated('asked', '3.10')]) };
+    const { service } = makeService([indexer()], { torznab });
+
+    const result = await service.search(
+      request({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.10' }),
+    );
+
+    expect(result.releases.map((item) => item.guid)).toEqual(['asked', 'other']);
+    expect(result.releases.find((item) => item.guid === 'other')?.score).toBeLessThan(50);
+  });
+
   it('keeps a whole-number request away from the half-numbered novella beside it', async () => {
     const torznab = {
       search: vi
