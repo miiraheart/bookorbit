@@ -212,6 +212,15 @@ describe('GoodreadsView', () => {
     expect(wrapper.findAll('[data-testid="goodreads-held-row"]')).toHaveLength(1)
   })
 
+  it('keeps the shelf and its books when the source already shown is clicked again', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('[data-testid="goodreads-source-me"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="goodreads-tab-read"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
+  })
+
   it('opens the Goodreads page of a book that is not in the library', async () => {
     const wrapper = await mountView()
     const router = wrapper.vm.$router
