@@ -192,7 +192,7 @@ function handleStop() {
             :aria-expanded="showPanel"
             @click="togglePanel"
           >
-            <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" />
+            <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" :title="currentBook.title" />
             <Headphones v-else class="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           </button>
 

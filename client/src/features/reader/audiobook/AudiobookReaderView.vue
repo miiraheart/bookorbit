@@ -926,7 +926,7 @@ onMounted(async () => {
             />
             <!-- Cover -->
             <div class="absolute inset-0 rounded-2xl overflow-hidden ring-1 ring-white/10 shadow-2xl">
-              <CoverFill v-if="coverSrc" :src="coverSrc" :alt="displayTitle" loading="eager" />
+              <CoverFill v-if="coverSrc" :src="coverSrc" :alt="displayTitle" :title="displayTitle" loading="eager" />
               <BookCoverPlaceholder
                 v-else
                 :title="detail.title"

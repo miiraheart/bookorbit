@@ -6,6 +6,8 @@ import HistoryCover from '@/features/reading-history/components/HistoryCover.vue
 import AnnotationBookThumb from '@/features/annotations/components/AnnotationBookThumb.vue'
 import AiJobCover from '@/features/ai/components/AiJobCover.vue'
 import RequestCover from '@/features/book-requests/components/RequestCover.vue'
+import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
+import CoverFill from '@/features/book/components/CoverFill.vue'
 
 vi.mock('@/features/book/composables/useCoverVersions', () => ({
   useCoverVersions: () => ({ coverUrl: (id: number) => `/covers/${id}.jpg` }),
@@ -83,6 +85,20 @@ describe('cover parts draw through BookCoverArtwork', () => {
     expect(art.props('title')).toBe('Dune')
   })
 
+  it('book cover image, with the caller sizing its frame', () => {
+    const wrapper = mount(BookCoverImage, { props: { bookId: 7, alt: 'Dune' }, attrs: { class: 'h-12 w-8' } })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-12', 'w-8']))
+    const art = wrapper.getComponent(BookCoverArtwork)
+    expect(art.props('src')).toBe('/covers/7.jpg')
+    expect(art.props('alt')).toBe('Dune')
+  })
+
+  it('player cover, letterboxed on its own blurred art', () => {
+    const art = mount(CoverFill, { props: { src: '/covers/7.jpg', alt: 'Dune' } }).getComponent(BookCoverArtwork)
+    expect(art.props('src')).toBe('/covers/7.jpg')
+    expect(art.props('mode')).toBe('blurred-fit')
+  })
+
   it('small cover parts keep cropping to their frame whatever the reader picked for book cards', () => {
     const item = {
       id: 1,
@@ -101,6 +117,7 @@ describe('cover parts draw through BookCoverArtwork', () => {
       mount(AnnotationBookThumb, { props: { bookId: 7 } }),
       mount(AiJobCover, { props: { src: '/x.jpg' } }),
       mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'ebook' } }),
+      mount(BookCoverImage, { props: { bookId: 7 } }),
     ]
     expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('mode'))).toEqual(Array(parts.length).fill('fill-crop'))
   })
@@ -113,5 +130,15 @@ describe('cover parts draw through BookCoverArtwork', () => {
       mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'ebook' } }),
     ]
     expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('title'))).toEqual(Array(parts.length).fill(''))
+  })
+
+  it('player cover names the book on its placeholder', () => {
+    const art = mount(CoverFill, { props: { src: '/covers/7.jpg', title: 'Dune' } }).getComponent(BookCoverArtwork)
+    expect(art.props('title')).toBe('Dune')
+    expect(
+      mount(CoverFill, { props: { src: '/covers/7.jpg' } })
+        .getComponent(BookCoverArtwork)
+        .props('title'),
+    ).toBe('')
   })
 })

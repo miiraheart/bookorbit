@@ -139,7 +139,8 @@ export default defineConfigWithVueTs(
   },
 
   // A picture has one home per kind: a book's cover is BookCoverArtwork, a cover being picked or shown
-  // full size is CoverCandidateImage, a provider's icon is ProviderIcon. The list below is every file
+  // full size is CoverCandidateImage, a provider's icon is ProviderIcon, an author's picture is
+  // AuthorPortrait. The list below is every file
   // allowed to draw an <img>; adding to it is a change of its own, with its reason.
   {
     files: ['src/**/*.vue'],
@@ -148,14 +149,7 @@ export default defineConfigWithVueTs(
       'src/components/UserAvatar.vue',
       'src/features/book/components/BookCoverArtwork.vue',
       'src/features/book/components/CoverCandidateImage.vue',
-      // Older cover parts, still to be rebuilt on BookCoverArtwork (own bead).
-      'src/features/book/components/BookCoverImage.vue',
-      'src/features/book/components/CoverFill.vue',
-      // Author pictures, still to be brought onto AuthorPortrait (own bead).
       'src/features/author/components/AuthorPortrait.vue',
-      'src/features/author/components/AuthorHeader.vue',
-      'src/features/author/components/AuthorMatchRow.vue',
-      'src/features/author/components/AuthorMatchDetail.vue',
       // Comic pages in the reader and the pictures of the what's new notes are not book covers.
       'src/features/reader/cbz/CbzReaderView.vue',
       'src/features/reader/cbz/components/ComicNoteDialog.vue',

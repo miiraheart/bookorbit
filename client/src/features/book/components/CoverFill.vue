@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import BookCoverArtwork from './BookCoverArtwork.vue'
+
+/** A player's cover: the whole picture letterboxed on its own blurred art, whatever the frame's shape. */
 withDefaults(
   defineProps<{
     src: string
     alt?: string
+    /** Named on the placeholder when the cover fails; none draws bare art. */
+    title?: string | null
     loading?: 'lazy' | 'eager'
   }>(),
   {
     alt: '',
+    title: null,
     loading: 'lazy',
   },
 )
@@ -14,14 +20,16 @@ withDefaults(
 
 <template>
   <span class="relative isolate block h-full w-full overflow-hidden rounded-[inherit] bg-muted">
-    <img
+    <BookCoverArtwork
       :src="src"
-      alt=""
-      aria-hidden="true"
-      class="absolute inset-0 h-full w-full scale-125 object-cover blur-xl brightness-75 motion-reduce:transition-none"
+      :has-cover="true"
+      :title="title ?? ''"
+      :alt="alt"
+      :seed="src"
+      mode="blurred-fit"
+      backdrop-class="blur-xl brightness-75"
       :loading="loading"
-      decoding="async"
+      :spine="false"
     />
-    <img :src="src" :alt="alt" class="relative z-10 h-full w-full object-contain motion-reduce:transition-none" :loading="loading" decoding="async" />
   </span>
 </template>

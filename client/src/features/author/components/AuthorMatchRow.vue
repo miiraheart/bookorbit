@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
-import { providerBadgeStyle, toDisplayCoverUrl, hideOnError } from '@/features/book/lib/metadata-fetch'
+import { providerBadgeStyle } from '@/features/book/lib/metadata-fetch'
 import MetadataCacheBadge from '@/features/metadata-cache/components/MetadataCacheBadge.vue'
 import type { AuthorMatchEntry } from '../composables/useAuthorMatchPicker'
 import { authorInitials } from '../lib/author-identity'
 import { authorProviderLabel, candidateLifeYears } from '../lib/author-metadata-match'
+import AuthorPortrait from './AuthorPortrait.vue'
 
 const props = defineProps<{
   entry: AuthorMatchEntry
@@ -19,7 +20,7 @@ const emit = defineEmits<{ select: [AuthorMatchEntry] }>()
 const { t } = useI18n()
 
 const candidate = computed(() => props.entry.candidate)
-const imageUrl = computed(() => toDisplayCoverUrl(candidate.value.imageUrl))
+const portraitSubject = computed(() => ({ id: 0, name: candidate.value.name, imageUrl: candidate.value.imageUrl ?? null, coverBookId: null }))
 const initials = computed(() => authorInitials(candidate.value.name))
 const lifeLine = computed(() => {
   const { born, died } = candidateLifeYears(candidate.value)
@@ -44,8 +45,11 @@ function handleSelect() {
     @click="handleSelect"
   >
     <span class="relative block size-11 overflow-hidden rounded-md bg-muted ring-1 ring-border">
-      <img v-if="imageUrl" :src="imageUrl" alt="" class="size-full object-cover" loading="lazy" @error="hideOnError" />
-      <span v-else class="grid size-full place-items-center text-sm font-semibold text-primary" aria-hidden="true">{{ initials }}</span>
+      <AuthorPortrait :author="portraitSubject" :cover-fallback="false">
+        <template #monogram>
+          <span class="grid size-full place-items-center text-sm font-semibold text-primary" aria-hidden="true">{{ initials }}</span>
+        </template>
+      </AuthorPortrait>
     </span>
     <span class="min-w-0">
       <span class="block text-[13px] leading-snug font-semibold [overflow-wrap:anywhere] text-foreground">{{ candidate.name }}</span>

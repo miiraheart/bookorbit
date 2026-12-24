@@ -182,7 +182,7 @@ function handleActionChange(value: string | number): void {
           <span
             v-for="(book, index) in books.slice(0, 3)"
             :key="book.id"
-            class="grid h-[34px] w-6 place-items-center overflow-hidden rounded-[3px] border border-border bg-muted"
+            class="isolate grid h-[34px] w-6 place-items-center overflow-hidden rounded-[3px] border border-border bg-muted"
             :class="index > 0 ? '-ms-3.5 shadow-[-2px_0_3px_oklch(0_0_0/0.25)]' : ''"
           >
             <BookCoverImage v-if="book.hasCover" :book-id="book.id" class="h-full w-full object-cover" alt="" />
