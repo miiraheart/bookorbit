@@ -1,4 +1,4 @@
-import { parseSeriesIndex, type SeriesIndex } from '@bookorbit/types';
+import { parseSeriesIndex, type SeriesCatalogEntryKind, type SeriesIndex, type SeriesReleasePrecision } from '@bookorbit/types';
 
 import { mainAuthors, type HardcoverContributor } from '../../common/utils/hardcover-credits.utils';
 
@@ -37,9 +37,6 @@ export interface HardcoverSeriesAnswer {
   book_series: HardcoverSeriesBookRow[];
 }
 
-export type CatalogEntryKind = 'main' | 'prequel' | 'novella' | 'companion' | 'compilation' | 'edition';
-export type ReleasePrecision = 'day' | 'month' | 'year' | 'none';
-
 /** One book of a series as the catalogue keeps it. */
 export interface CatalogEntryDraft {
   providerBookId: string;
@@ -49,9 +46,9 @@ export interface CatalogEntryDraft {
   coverUrl: string | null;
   isbn13s: string[];
   position: SeriesIndex | null;
-  kind: CatalogEntryKind;
+  kind: SeriesCatalogEntryKind;
   releaseDate: string | null;
-  releasePrecision: ReleasePrecision;
+  releasePrecision: SeriesReleasePrecision;
   released: boolean;
 }
 
@@ -70,14 +67,14 @@ export function pickHardcoverSeries(candidates: readonly HardcoverSeriesAnswer[]
 }
 
 /** What a stored date says: a first of January is a year, a first of the month a month. */
-export function releasePrecisionOf(date: string | null): ReleasePrecision {
+export function releasePrecisionOf(date: string | null): SeriesReleasePrecision {
   if (!date) return 'none';
   if (date.endsWith('-01-01')) return 'year';
   return date.endsWith('-01') ? 'month' : 'day';
 }
 
 /** Out once the last day its date could mean has passed: a year-only date counts after 31 December. */
-export function isReleased(date: string | null, precision: ReleasePrecision, today: Date): boolean {
+export function isReleased(date: string | null, precision: SeriesReleasePrecision, today: Date): boolean {
   if (!date || precision === 'none') return false;
   const [year, month] = date.split('-').map(Number) as [number, number];
   const lastDay =
@@ -132,7 +129,7 @@ export function toCatalogEntries(series: HardcoverSeriesAnswer, today: Date): Ca
       .map(([, row]) => normalisedTitle(row.book.title)),
   );
 
-  const entry = (row: HardcoverSeriesBookRow, position: SeriesIndex | null, kind: CatalogEntryKind): CatalogEntryDraft => {
+  const entry = (row: HardcoverSeriesBookRow, position: SeriesIndex | null, kind: SeriesCatalogEntryKind): CatalogEntryDraft => {
     const precision = releasePrecisionOf(row.book.release_date);
     return {
       providerBookId: String(row.book.id),

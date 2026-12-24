@@ -10,6 +10,9 @@ import {
   closeAuthorizationMatrixE2EContext,
   createAuthorizationMatrixE2EContext,
   createLibraryWithFolder,
+  authHeader,
+  createUserAndLogin,
+  grantLibraryAccess,
   type AuthorizationMatrixE2EContext,
 } from './e2e/authorization-matrix/authorization-matrix-harness';
 
@@ -229,5 +232,111 @@ describe('Series catalogue storage (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     const counts = await runs.countForJobs({ id: 1, ownerless: true }, new Date(0));
     expect(counts.queued).toBeGreaterThanOrEqual(1);
     await runs.cancel(queued.id);
+  });
+
+  it('answers the full series to one reader: a copy in no series counts, a library they cannot open does not', async () => {
+    const [ebooks, audiobooks] = await Promise.all(
+      ['ebooks', 'audiobooks'].map((name) => createLibraryWithFolder(ctx, { name: `series-page-${name}-${randomUUID()}` })),
+    );
+    const [series] = await ctx.db
+      .insert(schema.bookSeries)
+      .values({ name: 'The Wheel of Time', normalizedName: `the wheel of time ${randomUUID()}` })
+      .returning({ id: schema.bookSeries.id });
+    const [author] = await ctx.db
+      .insert(schema.authors)
+      .values({ name: `Robert Jordan${randomUUID().replace(/[^a-f]/g, '')}` })
+      .returning({ id: schema.authors.id, name: schema.authors.name });
+    const addBook = async (
+      library: typeof ebooks,
+      title: string,
+      options: { index?: string | null; hardcoverId?: string; anonymous?: boolean } = {},
+    ) => {
+      const [book] = await ctx.db
+        .insert(schema.books)
+        .values({
+          libraryId: library!.libraryId,
+          libraryFolderId: library!.libraryFolderId,
+          folderPath: `${library!.folderPath}/${randomUUID()}`,
+          status: 'present',
+        })
+        .returning({ id: schema.books.id });
+      await ctx.db.insert(schema.bookMetadata).values({ bookId: book!.id, title, hardcoverId: options.hardcoverId ?? null });
+      if (!options.anonymous) await ctx.db.insert(schema.bookAuthors).values({ bookId: book!.id, authorId: author!.id, displayOrder: 0 });
+      if (options.index !== undefined) {
+        await ctx.db.insert(schema.bookSeriesMemberships).values({ bookId: book!.id, seriesId: series!.id, seriesIndex: options.index });
+      }
+      return book!.id;
+    };
+    const ebook = await addBook(ebooks, 'The Eye of the World', { index: '1' });
+    const audiobook = await addBook(audiobooks, 'The Eye of the World');
+    const byId = await addBook(ebooks, 'La grande chasse', { index: null, hardcoverId: 'book-wot-2' });
+    const crown = await addBook(audiobooks, 'A Crown of Swords', { index: null });
+    const anonymous = await addBook(audiobooks, 'Lord of Chaos', { anonymous: true });
+
+    const titled = (id: string, position: string, title: string) => ({ ...entry(id, position), title, authors: [author!.name] });
+    await catalog.writeEntries(
+      series!.id,
+      [
+        titled('wot-1', '1', 'The Eye of the World'),
+        titled('wot-2', '2', 'The Great Hunt'),
+        titled('wot-3', '3', 'The Dragon Reborn'),
+        titled('wot-6', '6', 'Lord of Chaos'),
+        titled('wot-7', '7', 'A Crown of Swords'),
+      ],
+      { lastReleasedPosition: '7', releasedMainCount: 5, announcedCount: 0, nextReleaseDate: null },
+    );
+    await catalog.saveLink(series!.id, {
+      state: 'linked',
+      providerSeriesId: '1097',
+      providerSlug: null,
+      candidates: null,
+      finished: true,
+      nextRefreshAt: null,
+      errorCode: null,
+      fetched: true,
+    });
+
+    const [both, ebooksOnly, neither, filtered] = await Promise.all([1, 2, 3, 4].map(() => createUserAndLogin(ctx)));
+    await grantLibraryAccess(ctx, both!.userId, ebooks!.libraryId);
+    await grantLibraryAccess(ctx, both!.userId, audiobooks!.libraryId);
+    await grantLibraryAccess(ctx, ebooksOnly!.userId, ebooks!.libraryId);
+    await grantLibraryAccess(ctx, filtered!.userId, ebooks!.libraryId);
+    await grantLibraryAccess(ctx, filtered!.userId, audiobooks!.libraryId);
+    const [tag] = await ctx.db
+      .insert(schema.tags)
+      .values({ name: `hidden-${randomUUID()}` })
+      .returning({ id: schema.tags.id });
+    await ctx.db.insert(schema.bookTags).values([crown, audiobook, anonymous].map((bookId) => ({ bookId, tagId: tag!.id })));
+    await ctx.db.insert(schema.userContentFilterTags).values({ userId: filtered!.userId, tagId: tag!.id, filterType: 'exclude' });
+    await ctx.db.insert(schema.userBookStatus).values({ userId: both!.userId, bookId: audiobook, status: 'read' });
+    const read = (user: typeof both, query = '') =>
+      ctx.app.inject({ method: 'GET', url: `/api/v1/series/${series!.id}/catalog${query}`, headers: authHeader(user!.accessToken) });
+
+    const full = await read(both);
+    expect(full.statusCode).toBe(200);
+    expect(full.json()).toMatchObject({
+      summary: { state: 'linked', total: 5, owned: 3, missing: 1, toCheck: 1 },
+      items: [
+        { kind: 'owned', book: { id: ebook }, otherCopies: 1, read: true, match: 'unconfirmed' },
+        { kind: 'owned', book: { id: byId }, otherCopies: 0, read: false, match: 'exact' },
+        { kind: 'missing', entry: { position: '3', title: 'The Dragon Reborn' } },
+        { kind: 'check', candidates: [{ bookId: anonymous, title: 'Lord of Chaos' }] },
+        { kind: 'owned', book: { id: crown }, match: 'unconfirmed' },
+      ],
+    });
+
+    expect((await read(ebooksOnly)).json()).toMatchObject({
+      summary: { owned: 2, missing: 3 },
+      items: [{ kind: 'owned', otherCopies: 0, read: false }, { kind: 'owned' }, { kind: 'missing' }, { kind: 'missing' }, { kind: 'missing' }],
+    });
+    expect((await read(filtered)).json()).toMatchObject({
+      summary: { owned: 2, missing: 3, toCheck: 0 },
+      items: [{ otherCopies: 0 }, {}, {}, {}, {}],
+    });
+    expect((await read(both, '?page=1&size=3')).json()).toMatchObject({
+      total: 5,
+      items: [{ kind: 'check' }, { kind: 'owned', book: { id: crown } }],
+    });
+    expect((await read(neither)).statusCode).toBe(404);
   });
 });

@@ -1,3 +1,6 @@
+import type { BookCard } from "./book";
+import type { SeriesIndex } from "./series-index";
+
 /** Where a series stands with its provider series: tied to one, several possible, none found, or the provider off. */
 export type SeriesCatalogLinkState = "linked" | "ambiguous" | "not_found" | "disabled";
 
@@ -36,4 +39,59 @@ export interface SeriesCatalogReviewPage {
   items: SeriesCatalogReviewItem[];
   /** Pass as `after` for the next page; null on the last. */
   nextAfter: number | null;
+}
+
+export type SeriesCatalogEntryKind = "main" | "prequel" | "novella" | "companion" | "compilation" | "edition";
+export type SeriesReleasePrecision = "day" | "month" | "year" | "none";
+
+/** One book of a series as the provider lists it, whether or not a copy is owned. */
+export interface SeriesCatalogEntryView {
+  id: number;
+  providerBookId: string;
+  slug: string | null;
+  title: string;
+  authors: string[];
+  coverUrl: string | null;
+  position: SeriesIndex | null;
+  kind: SeriesCatalogEntryKind;
+  releaseDate: string | null;
+  releasePrecision: SeriesReleasePrecision;
+}
+
+/** `exact`: an id or an ISBN ties the copy to the book. `unconfirmed`: its title, number or folder does. */
+export type SeriesOwnedMatch = "exact" | "unconfirmed";
+
+/** One place in the full series list. */
+export type SeriesSlot =
+  /** `read` when any owned copy is read, so an audiobook counts for the ebook shown. */
+  | { kind: "owned"; entry: SeriesCatalogEntryView; book: BookCard; otherCopies: number; read: boolean; match: SeriesOwnedMatch }
+  /** A copy in the library may be this book and may not: it is neither owned nor missing until someone looks. */
+  | { kind: "check"; entry: SeriesCatalogEntryView; candidates: { bookId: number; title: string }[] }
+  | { kind: "missing"; entry: SeriesCatalogEntryView }
+  | { kind: "upcoming"; entry: SeriesCatalogEntryView }
+  /** A book filed in this series that the provider's list does not name. */
+  | { kind: "extra"; book: BookCard };
+
+/** Main books already out: `owned + missing + toCheck` is always `total`. */
+export interface SeriesCatalogSummary {
+  /** `unchecked` until the first read. */
+  state: SeriesCatalogLinkState | "unchecked";
+  checkedAt: string | null;
+  total: number;
+  owned: number;
+  missing: number;
+  toCheck: number;
+  /** Main books, prequels and novellas named but not out, and not owned. */
+  upcoming: number;
+  /** Box sets, other editions and unnumbered records left out of the list unless asked for or owned. */
+  hidden: number;
+}
+
+/** `GET /series/:seriesId/catalog?page&size&all`. */
+export interface SeriesCatalogPage {
+  summary: SeriesCatalogSummary;
+  items: SeriesSlot[];
+  total: number;
+  page: number;
+  size: number;
 }

@@ -143,6 +143,8 @@ export type SeriesDetail = {
    * chapters or issues. Absent from servers without `series-index-suggestions`.
    */
   unnumberedCount?: number;
+  /** The full list of the series' books has been read, so `GET /series/:id/catalog` has one to show. */
+  hasCatalog?: boolean;
   /** Chapter and issue books the user has read. Absent from servers without `series-units`. */
   chapterReadCount?: number;
 };

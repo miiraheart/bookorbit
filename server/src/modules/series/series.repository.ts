@@ -87,6 +87,7 @@ export type SeriesNextBookRow = {
 type SeriesDetailRow = {
   id: number;
   name: string;
+  catalogRefreshedAt: Date | null;
   bookCount: number;
   workCount: number;
   readCount: number;
@@ -305,6 +306,7 @@ export class SeriesRepository {
       .select({
         id: bookSeries.id,
         name: bookSeries.name,
+        catalogRefreshedAt: bookSeries.catalogRefreshedAt,
         expectedBookCount: bookSeries.expectedBookCount,
         expectedBookCountSource: bookSeries.expectedBookCountSource,
         bookCount: sql<number>`count(distinct ${books.id})::int`,
@@ -343,6 +345,7 @@ export class SeriesRepository {
     return {
       id: row.id,
       name: row.name,
+      catalogRefreshedAt: row.catalogRefreshedAt ?? null,
       bookCount: row.bookCount,
       workCount: row.workCount,
       readCount: row.readCount,

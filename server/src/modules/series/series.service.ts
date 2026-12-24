@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
-import type { BooksPage, SeriesBooksPage, SeriesDetail, SeriesNextBookResponse, SeriesPage, SeriesSummary, SeriesUnitCounts } from '@bookorbit/types';
+import type { BookCard, SeriesBooksPage, SeriesDetail, SeriesNextBookResponse, SeriesPage, SeriesSummary, SeriesUnitCounts } from '@bookorbit/types';
 import {
   READER_OPENABLE_FORMATS,
   SERIES_GAP_PREVIEW_LIMIT,
@@ -216,44 +216,13 @@ export class SeriesService {
         })
       : { ownedVolumeCount: detail.bookCount, readVolumeCount: detail.readCount };
 
-    let items: BooksPage['items'] = [];
-    if (bookPage.bookIds.length > 0) {
-      const cardData = await this.bookReadService.findCardsByBookIds(bookPage.bookIds, user.id);
-      const cards = assembleBookCards(
-        cardData.rows,
-        cardData.authorRows,
-        cardData.fileRows,
-        cardData.genreRows,
-        cardData.progressRows,
-        cardData.statusRows,
-        cardData.narratorRows,
-        cardData.tagRows,
-        cardData.seriesMembershipRows,
+    const items = await this.cardsInSeries(seriesId, bookPage.bookIds, user.id);
+    if (dto.collapseLinked === true && items.length > 0) {
+      const visibleLibraryIds = await this.resolveLibraryIds(user);
+      await this.bookReadService.attachCardLinks(
+        items,
+        this.seriesRepo.buildVisibleBooksWhere(visibleLibraryIds, user.isSuperuser ? undefined : user.contentFilters),
       );
-      await this.coverStore.enrichCardFaces(cards);
-      if (dto.collapseLinked === true) {
-        const visibleLibraryIds = await this.resolveLibraryIds(user);
-        await this.bookReadService.attachCardLinks(
-          cards,
-          this.seriesRepo.buildVisibleBooksWhere(visibleLibraryIds, user.isSuperuser ? undefined : user.contentFilters),
-        );
-      }
-      const orderMap = new Map(bookPage.bookIds.map((id, i) => [id, i]));
-      items = cards
-        .map((card) => {
-          const contextualSeries = (card.seriesMemberships ?? []).find((membership) => membership.seriesId === seriesId);
-          return contextualSeries
-            ? {
-                ...card,
-                seriesId: contextualSeries.seriesId,
-                seriesName: contextualSeries.seriesName,
-                seriesIndex: contextualSeries.seriesIndex,
-                seriesUnit: contextualSeries.unit ?? null,
-                seriesVolumeIndex: seriesRunOf(contextualSeries.unit, contextualSeries.volumeIndex),
-              }
-            : card;
-        })
-        .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
     }
 
     const seriesInfo: SeriesDetail = {
@@ -271,6 +240,7 @@ export class SeriesService {
       chapterGaps,
       chapterGapPositions,
       unnumberedCount: countUnnumbered(members),
+      ...(detail.catalogRefreshedAt ? { hasCatalog: true } : {}),
     };
 
     return {
@@ -281,6 +251,43 @@ export class SeriesService {
       size,
       seriesInfo,
     };
+  }
+
+  /**
+   * The cards of these books in the order asked, each saying its place in this series; a book filed
+   * elsewhere keeps its own. The caller has checked that the user can see them.
+   */
+  async cardsInSeries(seriesId: number, bookIds: number[], userId: number): Promise<BookCard[]> {
+    if (bookIds.length === 0) return [];
+    const cardData = await this.bookReadService.findCardsByBookIds(bookIds, userId);
+    const cards = assembleBookCards(
+      cardData.rows,
+      cardData.authorRows,
+      cardData.fileRows,
+      cardData.genreRows,
+      cardData.progressRows,
+      cardData.statusRows,
+      cardData.narratorRows,
+      cardData.tagRows,
+      cardData.seriesMembershipRows,
+    );
+    await this.coverStore.enrichCardFaces(cards);
+    const orderMap = new Map(bookIds.map((id, i) => [id, i]));
+    return cards
+      .map((card) => {
+        const contextualSeries = (card.seriesMemberships ?? []).find((membership) => membership.seriesId === seriesId);
+        return contextualSeries
+          ? {
+              ...card,
+              seriesId: contextualSeries.seriesId,
+              seriesName: contextualSeries.seriesName,
+              seriesIndex: contextualSeries.seriesIndex,
+              seriesUnit: contextualSeries.unit ?? null,
+              seriesVolumeIndex: seriesRunOf(contextualSeries.unit, contextualSeries.volumeIndex),
+            }
+          : card;
+      })
+      .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
   }
 
   /**

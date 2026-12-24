@@ -1693,6 +1693,19 @@
   {
     "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
     "className": "SeriesCatalogController",
+    "methodName": "page",
+    "httpMethod": "GET",
+    "path": "/series/:seriesId/catalog",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series-catalog/series-catalog.controller.ts",
+    "className": "SeriesCatalogController",
     "methodName": "link",
     "httpMethod": "GET",
     "path": "/series/:seriesId/catalog/link",
