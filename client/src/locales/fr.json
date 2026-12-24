@@ -15521,6 +15521,7 @@
     "newerPositionDialog": {
       "title": "Reprendre depuis un autre appareil ?",
       "description": "Ce livre a été lu jusqu'à {remote} sur un autre appareil alors qu'il était ouvert ici à {local}.",
+      "descriptionListen": "Ce livre a été écouté jusqu'à {remote} sur un autre appareil alors qu'il était ouvert ici à {local}.",
       "follow": "Aller à {pct}",
       "stay": "Rester à {pct}"
     },
