@@ -44,8 +44,8 @@ function vendorWord(message) {
   return null;
 }
 const DASH = /[\u2013\u2014\u2015\u2e3a\u2e3b]/;
-// The one trailer a message may carry: the reason for a guard change (check-guard-changes.mjs).
-const GUARD = /^Guard: \S/;
+// The trailers a message may carry: the reason for a guard change and for a ratchet addition (check-guard-changes.mjs).
+const GUARD = /^(Guard|Ratchet): \S/;
 // Never anywhere in a message, trailer or not.
 const CO_AUTHOR = /^\s*co-authored-by\s*:/im;
 // Git runs with no configuration and outside any repository, so nothing the judged code wrote can change its reading.

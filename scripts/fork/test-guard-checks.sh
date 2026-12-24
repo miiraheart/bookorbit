@@ -40,6 +40,9 @@ check "commit: a key-like line inside prose is not a trailer (16)" "$(commit_ver
 check "commit: a trailer block before a --- line is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nReviewed-by: someone\n---\nmore text')" 'fail: has a trailer line (Co-authored-by and the like): "Reviewed-by: someone"'
 check "commit: a trailer as git reads it is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nSigned-off-by: x\nprose one\nprose two\nprose three')" 'fail: has a trailer line (Co-authored-by and the like): "Signed-off-by: x"'
 check "commit: the Guard line passes" "$(commit_verdict $'fix: gate\n\nGuard: the reason for this change')" pass
+check "commit: a final Ratchet paragraph passes" "$(commit_verdict $'fix: rename\n\nRatchet: the rename brings two old clones back')" pass
+check "commit: Guard and Ratchet in one final paragraph pass" "$(commit_verdict $'fix: knip upgrade\n\nGuard: the new knip reads more files\nRatchet: the new knip finds two old exports')" pass
+check "commit: another trailer beside Ratchet is still found" "$(commit_verdict $'fix: rename\n\nRatchet: the rename brings two old clones back\nReviewed-by: someone')" 'fail: has a trailer line (Co-authored-by and the like): "Reviewed-by: someone"'
 check "commit: a co-author line mid-message is found" "$(commit_verdict $'fix: cache\n\nco-authored-by: x <x@x>\nand prose')" "fail: has a Co-authored-by line"
 check "commit: an em dash is found" "$(commit_verdict "fix: cache $(printf '\342\200\224') now")" "fail: has an em or en dash"
 check "commit: a vendor name is found" "$(commit_verdict "fix: written with $(echo Pynhqr | rot13)")" "fail: names an assistant, model or vendor"
@@ -135,6 +138,87 @@ new_repo
 echo 'console.log(2)' > "$REPO/client/scripts/validate-locales.mjs"
 commit_change
 check "guard: the wording check script is machinery (9)" "$(guard_run)" "$REFUSED"
+
+# ---- ratchet additions: a new baseline entry under a Ratchet line travels with the code that causes it ----
+KNIP=scripts/fork/baselines/knip.txt
+PALETTE=client/scripts/palette-colour-baseline.json
+RATCHET_MSG=$'fix: rename the tools folder\n\nRatchet: the rename moves an old finding to a new path'
+new_repo
+echo 'binaries package.json lua' >> "$REPO/$KNIP"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a new baseline line with a Ratchet line travels with the code" "$(guard_run)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
+check "ratchet: it is printed under its heading" "$(grep -A1 '^ratchet additions:$' "$REPO.out" | tail -1)" "$KNIP: binaries package.json lua"
+check "ratchet: the host run notes the description was not checked" "$(grep -c '^note: no pull request description (FORK_GATE_PR_BODY unset)' "$REPO.out")" 1
+printf '%s\r\n' "Ratchet additions:" "- \`binaries package.json lua\`" > "$REPO.body"
+check "ratchet: a description listing it as a list item passes" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
+printf '%s\n' "* $KNIP: binaries package.json lua" > "$REPO.body"
+check "ratchet: a description listing it with its file passes" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
+printf '%s\n' "Renames the tools folder." > "$REPO.body"
+check "ratchet: a description that does not list it fails" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "1 Guard changes: none in 2 changed files, 1 ratchet additions, refused"
+check "ratchet: the refusal names the missing line" "$(grep -c "^\[FAIL\] the pull request description does not list 1 ratchet additions.*($KNIP: binaries package.json lua)" "$REPO.out")" 1
+printf '%s\n' "- binaries package.json luajit" "binaries package.json lua and more" > "$REPO.body"
+check "ratchet: a line holding it inside a longer one does not list it" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "1 Guard changes: none in 2 changed files, 1 ratchet additions, refused"
+check "ratchet: a description that cannot be read fails" "$(FORK_GATE_PR_BODY="$REPO.nobody" guard_verdict)" "1 Guard changes: none in 2 changed files, 1 ratchet additions, refused"
+
+new_repo
+echo 'binaries package.json lua' >> "$REPO/$KNIP"
+app_change
+commit_change
+check "ratchet: a new baseline line without a Ratchet line is mixed" "$(guard_run)" "$REFUSED"
+check "ratchet: the refusal says mixed" "$(grep -c '^\[FAIL\] mixed with other work' "$REPO.out")" 1
+
+new_repo
+echo 'binaries package.json lua' >> "$REPO/$KNIP"
+app_change
+commit_change $'fix: rename\n\nRatchet: too short'
+check "ratchet: a reason under 10 characters is refused" "$(guard_run)" "$REFUSED"
+check "ratchet: it is named as not taken" "$(grep -c '^note: "Ratchet: too short" is not taken' "$REPO.out")" 1
+
+new_repo
+echo 'binaries package.json luajit' >> "$REPO/$KNIP"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a repeat of an existing line is a raised count, mixed" "$(guard_run)" "$REFUSED"
+
+new_repo
+echo 'binaries package.json lua' >> "$REPO/$KNIP"
+echo 'binaries package.json luajit' >> "$REPO/$KNIP"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a new line beside a raised count is a guard change" "$(guard_run)" "$REFUSED"
+
+new_repo
+inplace 's/"bg-red-500": 2/"bg-red-500": 2, "text-red-500": 1/' "$REPO/$PALETTE"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a new key in a JSON baseline travels with the code" "$(guard_run)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
+check "ratchet: the key is printed with its file" "$(grep -A1 '^ratchet additions:$' "$REPO.out" | tail -1)" "$PALETTE: files/a.vue/text-red-500"
+
+new_repo
+inplace 's/"bg-red-500": 2/"bg-red-500": 3/' "$REPO/$PALETTE"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a higher number for a JSON key is a raised count, mixed" "$(guard_run)" "$REFUSED"
+
+new_repo
+echo 'src/x.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a known-failures entry stays a guard change" "$(guard_run)" "$REFUSED"
+
+new_repo
+inplace "s/^const FORK_WITHOUT_JOB_YET: Record<string, string> = {$/&\\
+  'src\/modules\/d\/d.service.ts': 'bookorbit-fork-74i',/; s/^const FORK_DEBT_CEILING = 2;/const FORK_DEBT_CEILING = 3;/" "$REPO/$JOB_FILE"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a job list entry stays a guard change" "$(guard_run)" "$REFUSED"
+
+new_repo
+echo '{}' > "$REPO/knip.json"
+echo 'binaries package.json lua' >> "$REPO/$KNIP"
+commit_change $'chore: knip upgrade\n\nGuard: the new knip reads more files\nRatchet: the new knip finds one old finding'
+check "ratchet: a checker upgrade with its new findings is not mixed" "$(guard_run)" "0 Guard changes: 1 files, 1 ratchet additions, on their own with their reason"
 
 new_repo
 echo 'src/y.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
@@ -253,7 +337,7 @@ git clone -q "$W/upstream" "$W/fork"
 for repo in upstream fork; do git clone -q --bare "$W/$repo" "$W/$repo.git" && git -C "$W/$repo.git" config uploadpack.allowFilter true &&
   git -C "$W/$repo.git" config uploadpack.allowAnySHA1InWant true; done
 git -C "$W/fork.git" update-ref refs/pull/1/merge "$(git -C "$W/fork" rev-parse refs/pull/1/merge)"
-awk '/^      - name: List the change.s commits/ { found = 1 } found && /^        run: \|/ { run = 1; next } run && /^      - name:/ { exit } run { print substr($0, 11) }' "$WORKFLOW" |
+awk '/^      - name: List the change.s commits/ { found = 1 } found && /^        run: \|/ { run = 1; next } run && /^      [^ ]/ { exit } run { print substr($0, 11) }' "$WORKFLOW" |
   sed "s#https://github.com/bookorbit/bookorbit.git#file://$W/upstream.git#" > "$W/step.sh"
 PR_HEAD=$(git -C "$W/fork" rev-parse pr)
 for event in pull_request workflow_dispatch; do
@@ -271,6 +355,21 @@ for event in pull_request workflow_dispatch; do
   check "workflow $event: the live branch's checkers are handed over" "$(cat "$C.tmp/checkers/check-commits.mjs" 2>/dev/null)" 'console.log("live")'
   check "workflow $event: the gate is told where they are" "$(cut -d= -f1 "$C.env" | paste -sd, -)" "FORK_GATE_COMMITS,FORK_GATE_DIFF,FORK_GATE_TRUSTED_CHECKERS"
 done
+
+# ---- the workflow hands the pull request description over in a file, never through the shell's command line ----
+body_step() { awk '/^      - name: Keep the pull request description/ { found = 1 } found && /^        run: \|/ { run = 1; next } run && /^      [^ ]/ { exit } run { print substr($0, 11) }' "$WORKFLOW"; }
+check "workflow: the description step runs on pull requests only" \
+  "$(awk '/^      - name: Keep the pull request description/ { found = 1; next } found { print; exit }' "$WORKFLOW")" "        if: github.event_name == 'pull_request'"
+check "workflow: the description comes through the environment" "$(grep -c '^          PR_BODY: \${{ github.event.pull_request.body }}$' "$WORKFLOW")" 1
+body_step > "$W/body.sh"
+check "workflow: the description is never written into the step" "$(grep -c 'github.event' "$W/body.sh")" 0
+BODY="Ratchet additions:
+- \`binaries package.json lua\` \$(touch $W/ran) \"quoted\" 'single' \\ end"
+mkdir -p "$W/body.tmp" && : > "$W/body.env"
+(PR_BODY=$BODY RUNNER_TEMP="$W/body.tmp" GITHUB_ENV="$W/body.env" bash --noprofile --norc -eo pipefail "$W/body.sh") > "$W/body.out" 2>&1
+check "workflow: the description step runs" "$?" 0
+check "workflow: the description is kept as written, nothing in it run" "$([ "$(cat "$W/body.tmp/pr-body")" = "$BODY" ] && [ ! -e "$W/ran" ] && echo same)" same
+check "workflow: the gate is told where the description is" "$(cat "$W/body.env")" "FORK_GATE_PR_BODY=$W/body.tmp/pr-body"
 
 # ---- the host runner uses the same options (it cannot run here: it needs the server) ----
 for file in "$HOST_GATE" "$WORKFLOW"; do

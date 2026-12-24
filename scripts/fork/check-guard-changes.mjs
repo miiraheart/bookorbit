@@ -13,6 +13,12 @@
 //     of a known-failures line, the whole line of a text baseline, a key of a JSON baseline, or the value of a list
 //     in one), per file and per list, so moving an allowance from one file or list to another is an addition, and
 //     rewording the reason of a known failure is not.
+// The one exception: a new entry in a ratchet baseline (a line a text baseline did not hold at all, a key a JSON
+// baseline did not have) may travel with the code change that causes it when a commit of the change carries a line
+// `Ratchet: <reason>` (10 characters or more, read as ratchet.mjs reads it). Each one is printed under "ratchet
+// additions", and the pull request description must list it on a line of its own: the runner writes the description
+// to the file FORK_GATE_PR_BODY names; without it (the host runner) the check notes that it was not made. A count
+// raised in a baseline stays a guard change.
 // A change holding a guard change must (1) have a commit whose message carries a line `Guard: <reason>`, and (2)
 // change nothing else apart from the rules and skills that describe it (*.md, .agents/**) and the dependency
 // manifests a new checker needs (package.json, pnpm-lock.yaml).
@@ -35,6 +41,7 @@ const GATE_MACHINERY = [
   /^client\/src\/__tests__\/ui-registry\.spec\.ts$/,
 ];
 const KNOWN_FAILURES = /^scripts\/fork\/known-[^/]+-failures\.txt$/;
+const RATCHETED = [/^scripts\/fork\/baselines\/[^/]+\.txt$/, /^client\/scripts\/[^/]+-baseline\.json$/];
 const ADD_ONLY = [KNOWN_FAILURES, /^scripts\/fork\/baselines\//, /^client\/scripts\/[^/]+-baseline\.json$/];
 const JUDGED = process.env.FORK_GATE_JUDGED;
 const JOB_LISTS = "server/src/modules/architecture/background-work.test.ts";
@@ -157,15 +164,28 @@ function entries(text, json, columns) {
   return counts;
 }
 
-const raisedIn = (old, now) => [...now].filter(([key, n]) => n > (old.get(key) ?? 0)).map(([key]) => key);
 const named = (keys) => `${keys[0]}${keys.length > 1 ? ` and ${keys.length - 1} more` : ""}`;
 
-function raisesEntries(file) {
+/** The entries a list or baseline gains: new ones it did not hold at all, and ones whose count went up. */
+function gainedEntries(file) {
   const { before, after } = versions(file);
   const json = file.path.endsWith(".json");
   const columns = KNOWN_FAILURES.test(file.path);
-  const raised = raisedIn(entries(before, json, columns), entries(after, json, columns));
-  return raised.length ? `adds to a list of excused failures or a baseline (${named(raised)})` : null;
+  const [old, now] = [entries(before, json, columns), entries(after, json, columns)];
+  const gained = [...now].filter(([key, n]) => n > (old.get(key) ?? 0)).map(([key]) => key);
+  const fresh = gained.filter((key) => !old.has(key));
+  return { gained, fresh: fresh.map((key) => (json ? key.replace(/^\//, "") : key)), raised: fresh.length < gained.length };
+}
+
+/** The reasons the commits give for a baseline to gain an entry, read as ratchet.mjs reads them. */
+function ratchetReasons(messages) {
+  const reasons = [];
+  for (const message of messages)
+    for (const [, reason] of message.matchAll(/^Ratchet: (\S.*)$/gm)) {
+      if (reason.trim().length >= 10) reasons.push(reason.trim());
+      else console.log(`note: "Ratchet: ${reason}" is not taken, a reason needs 10 characters or more`);
+    }
+  return reasons;
 }
 
 /** The two lists and the ceiling of background-work.test.ts, and the rest of the file with them taken out. */
@@ -204,11 +224,19 @@ function jobCheckChange(file) {
   return null;
 }
 
-/** Why a changed file is a guard change, or null when it is not. */
-function guardReason(file) {
+/** Why a changed file is a guard change, or null when it is not. New baseline entries under a reason go to `ratchet`. */
+function guardReason(file, ratchet) {
   if (GATE_MACHINERY.some((pattern) => pattern.test(file.path))) return "changes the gate or a checker";
   try {
-    if (ADD_ONLY.some((pattern) => pattern.test(file.path))) return raisesEntries(file);
+    if (ADD_ONLY.some((pattern) => pattern.test(file.path))) {
+      const { gained, fresh, raised } = gainedEntries(file);
+      if (!gained.length) return null;
+      if (ratchet.allowed && !raised && RATCHETED.some((pattern) => pattern.test(file.path))) {
+        ratchet.additions.push(...fresh.map((entry) => ({ path: file.path, entry })));
+        return null;
+      }
+      return `adds to a list of excused failures or a baseline (${named(gained)})`;
+    }
     if (file.path === JOB_LISTS) return jobCheckChange(file);
   } catch (error) {
     return `cannot read the old and new list: ${error.message}`;
@@ -228,21 +256,54 @@ const parsed = parseDiff(diff);
 if (parsed.error) refuse(parsed.error);
 const { files } = parsed;
 if (diff.trim() && files.size === 0) refuse("the diff is not empty but names no file");
-const guard = [...files.values()].map((file) => [file.path, guardReason(file)]).filter(([, reason]) => reason);
-if (guard.length === 0) {
-  console.log(`Guard changes: none in ${files.size} changed files`);
-  process.exit(0);
-}
-const problems = [];
-const others = [...files.keys()].filter((path) => !guard.some(([g]) => g === path) && !DESCRIBING.some((pattern) => pattern.test(path)));
-if (others.length) problems.push(`mixed with other work: a guard change comes on its own. Move these to their own change: ${others.join(", ")}`);
 const messages = readFileSync(commitsPath, "utf8")
   .split("\0")
   .map((record) => record.replace(/^\n+/, ""))
   .map((record) => (record.includes("\n") ? record.slice(record.indexOf("\n") + 1) : ""));
+const ratchet = { allowed: ratchetReasons(messages).length > 0, additions: [] };
+const guard = [...files.values()].map((file) => [file.path, guardReason(file, ratchet)]).filter(([, reason]) => reason);
+const problems = [];
+
+/** A line of the description as it is compared: no carriage return, list marker, backticks or extra spaces. */
+const plain = (line) =>
+  line
+    .replace(/\r/g, "")
+    .trim()
+    .replace(/^([-*+]|\d+[.)])\s+/, "")
+    .replace(/`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+if (ratchet.additions.length) {
+  console.log("ratchet additions:");
+  for (const { path, entry } of ratchet.additions) console.log(`${path}: ${entry}`);
+  const bodyPath = process.env.FORK_GATE_PR_BODY;
+  if (!bodyPath) console.log("note: no pull request description (FORK_GATE_PR_BODY unset), so the ratchet additions were not checked against it");
+  else if (!existsSync(bodyPath)) problems.push(`the pull request description ${bodyPath} (FORK_GATE_PR_BODY) cannot be read`);
+  else {
+    const listed = new Set(readFileSync(bodyPath, "utf8").split("\n").map(plain));
+    const missing = ratchet.additions.filter(({ path, entry }) => !listed.has(entry) && !listed.has(`${path}: ${entry}`));
+    if (missing.length)
+      problems.push(
+        `the pull request description does not list ${missing.length} ratchet additions, each on a line of its own as printed above ` +
+          `(${missing.map(({ path, entry }) => `${path}: ${entry}`).join("; ")}). ` +
+          "Editing the description starts no new run and a re-run reads the old one: push again after editing it",
+      );
+  }
+}
+const additions = ratchet.additions.length ? `, ${ratchet.additions.length} ratchet additions` : "";
+if (guard.length === 0) {
+  for (const problem of problems) console.log(`[FAIL] ${problem}`);
+  console.log(`Guard changes: none in ${files.size} changed files${additions}${problems.length ? ", refused" : ""}`);
+  process.exit(problems.length ? 1 : 0);
+}
+const ratcheted = new Set(ratchet.additions.map(({ path }) => path));
+const others = [...files.keys()].filter(
+  (path) => !guard.some(([g]) => g === path) && !ratcheted.has(path) && !DESCRIBING.some((pattern) => pattern.test(path)),
+);
+if (others.length) problems.push(`mixed with other work: a guard change comes on its own. Move these to their own change: ${others.join(", ")}`);
 if (!messages.some((message) => /^Guard: \S.{9,}/m.test(message)))
   problems.push('no reason: one of its commits needs a line "Guard: <why this change to the gate is right>" (10 characters or more)');
 for (const [path, reason] of guard) console.log(`guard change: ${path} (${reason})`);
 for (const problem of problems) console.log(`[FAIL] ${problem}`);
-console.log(`Guard changes: ${guard.length} files, ${problems.length ? "refused" : "on their own with their reason"}`);
+console.log(`Guard changes: ${guard.length} files${additions}, ${problems.length ? "refused" : "on their own with their reason"}`);
 process.exit(problems.length ? 1 : 0);

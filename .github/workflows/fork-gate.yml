@@ -75,6 +75,18 @@ jobs:
           fi
           echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
 
+      # The pull request's description, which must list each ratchet addition (check-guard-changes.mjs). It comes
+      # through the environment into a file, so no text in it is ever read as part of a command. The event holds
+      # the description as it was when the run started: a re-run reads that same text.
+      - name: Keep the pull request description
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body"
+          echo "FORK_GATE_PR_BODY=$RUNNER_TEMP/pr-body" >> "$GITHUB_ENV"
+
       - name: Run the gate checks
         shell: bash
         env:
