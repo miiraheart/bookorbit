@@ -6,7 +6,7 @@
 # The commit must be in the server's repository (push it to the server first). Two runs go at once, each in a worktree
 # of its own (wt-typecheck and wt-typecheck-2, each with its lock): a caller takes the first free one and waits while
 # both are busy. Dependencies are installed from the lockfile only when it changed since that worktree's last run, and
-# hardlinked from the shared pnpm store, so the second worktree costs little disk.
+# copied from the shared pnpm store (about 2.3 GB a worktree).
 # This is not a verdict: nothing goes live on it. Only bookorbit-gate judges a commit.
 set -u
 ARG="${1:?commit}"
@@ -53,15 +53,22 @@ NAME=$(basename "$WT")
 if [ ! -e "$WT/.git" ]; then
   git -C "$REPO" worktree add --quiet --detach "$WT" "$SHA" || { echo "cannot create $WT"; exit 2; }
 fi
-git -C "$WT" checkout --quiet --force --detach "$SHA" || { echo "cannot check out $SHA"; exit 2; }
+WTGIT="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/worktrees/$NAME"
+[ "$(cat "$WTGIT/gitdir" 2> /dev/null)" = "$WT/.git" ] || { echo "the git folder of $WT is not $WTGIT"; exit 2; }
+# Host git on the worktree reads its git folder from the repository, never through the worktree's own .git file, and
+# runs no hooks or monitor: the test containers can write in the worktree.
+wtgit() {
+  git --git-dir="$WTGIT" --work-tree="$WT" -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+}
+wtgit checkout --quiet --force --detach "$SHA" || { echo "cannot check out $SHA"; exit 2; }
 
 hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
 if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
-  # One mount over the worktree and the store: two bind mounts are two filesystems to link(), and pnpm then falls back
-  # to copying every package (2.3 GB a worktree) instead of hardlinking it.
+  # Only the worktree and the store are mounted, never the forks folder: the install runs the commit's own scripts, which
+  # must not reach the gate logs, the host commands or the repository. Two mounts cannot share hardlinks, so it copies.
   docker run --rm $FORK_DOCKER_CAPS --name "typecheck-install-$NAME" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    -v "$FORK_HOME:$FORK_HOME" -w "$WT" node:24 \
-    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$LOGS/$SHA.install.log" 2>&1 \
+    -v "$WT:$WT" -v "$STORE:$STORE" -w "$WT" node:24 \
+    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method copy > "$LOGS/$SHA.install.log" 2>&1 \
     || { tail -30 "$LOGS/$SHA.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
   echo "$hash" > "$WT/node_modules/.lockfile-hash"
 fi

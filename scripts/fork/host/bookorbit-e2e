@@ -19,7 +19,14 @@ SPECS="$*"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 # The e2e worktree first, then a heavy slot: a run waiting for the worktree never sits on a slot, and every caller takes
 # the two in the same order (one that already holds the worktree sets BOOKORBIT_E2E_LOCKED=1).
-if [ "${BOOKORBIT_E2E_LOCKED:-0}" != 1 ]; then
+# A caller's word that it holds the lock counts only when one of this process's open files is that lock.
+holds_e2e_lock() {
+  local fd lock
+  lock=$(readlink -f "$FORK_HOME/wt-pr29.lock" 2> /dev/null) || return 1
+  for fd in /proc/$$/fd/*; do [ "$(readlink -f "$fd" 2> /dev/null)" = "$lock" ] && return 0; done
+  return 1
+}
+if [ "${BOOKORBIT_E2E_LOCKED:-0}" != 1 ] || ! holds_e2e_lock; then
   exec 7>> "$FORK_HOME/wt-pr29.lock"
   flock -n 7 || { echo "another e2e run holds the e2e worktree; waiting" >&2; flock 7; }
   export BOOKORBIT_E2E_LOCKED=1
@@ -52,31 +59,39 @@ cd /tmp || exit 2
 if [ ! -e "$WT/.git" ]; then
   git -C "$REPO" worktree add --quiet --detach "$WT" "$SHA" || { echo "cannot create $WT"; exit 2; }
 fi
+WTGIT="$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/worktrees/$(basename "$WT")"
+[ "$(cat "$WTGIT/gitdir" 2> /dev/null)" = "$WT/.git" ] || { echo "the git folder of $WT is not $WTGIT"; exit 2; }
+# Host git on the worktree reads its git folder from the repository, never through the worktree's own .git file, and
+# runs no hooks or monitor: the test containers can write in the worktree.
+wtgit() {
+  git --git-dir="$WTGIT" --work-tree="$WT" -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+}
 # With force: a red run that was cut short leaves its base copies staged, and a plain checkout would keep them.
-git -C "$WT" checkout --quiet --force --detach "$SHA" || { echo "cannot check out $SHA"; exit 2; }
-restore() { git -C "$WT" checkout --quiet --force --detach "$SHA" > /dev/null 2>&1; }
+wtgit checkout --quiet --force --detach "$SHA" || { echo "cannot check out $SHA"; exit 2; }
+restore() { wtgit checkout --quiet --force --detach "$SHA" > /dev/null 2>&1; }
 trap 'restore; docker stop "$DB" > /dev/null 2>&1' EXIT
 hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
 if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
   docker run --rm $FORK_DOCKER_CAPS --name "scratch-$TAG-e2e-install" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    -v "$FORK_HOME:$FORK_HOME" -w "$WT" node:24 \
-    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$OUT/$RUN.install.log" 2>&1 \
+    -v "$WT:$WT" -v "$STORE:$STORE" -w "$WT" node:24 \
+    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method copy > "$OUT/$RUN.install.log" 2>&1 \
     || { tail -30 "$OUT/$RUN.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
   echo "$hash" > "$WT/node_modules/.lockfile-hash"
 fi
 if [ -n "${BASE_SPECS_FROM:-}" ]; then
   for f in $BASE_FILES; do
     if git -C "$REPO" cat-file -e "$BASE_SPECS_FROM:$f" 2> /dev/null; then
-      git -C "$WT" checkout --quiet "$BASE_SPECS_FROM" -- "$f" || exit 1
+      wtgit checkout --quiet "$BASE_SPECS_FROM" -- "$f" || exit 1
     else
-      { git -C "$WT" rm --quiet --cached -- "$f" && unlink "$WT/$f"; } || exit 1
+      { wtgit rm --quiet --cached -- "$f" && unlink "$WT/$f"; } || exit 1
     fi
   done
   echo "RED: $BASE_FILES from $BASE_SPECS_FROM"
 fi
-echo "commit $(git -C "$WT" rev-parse --short HEAD), specs: $SPECS"
+echo "commit $(wtgit rev-parse --short HEAD), specs: $SPECS"
 # A database left by a run that was killed holds the name: stop it (it removes itself).
 docker stop "$DB" > /dev/null 2>&1
+for _ in $(seq 1 30); do docker inspect "$DB" > /dev/null 2>&1 || break; sleep 1; done
 docker run -d --rm --label "$FORK_HEAVY_LABEL" --cpus=1 --memory=2g --memory-swap=2g --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U bookorbit -q 2> /dev/null && break; sleep 2; done
 sleep 3
@@ -109,12 +124,12 @@ verdict=$(node -e '
     const passed = file ? file.assertionResults.filter((a) => a.status === "passed").length : 0;
     if (passed === 0) console.log(`${spec} passed no test (${file ? file.assertionResults.length + " skipped or failed" : "not run"})`);
   }
-' "$OUT/$RUN.json" $SPECS)
+' "$OUT/$RUN.json" $SPECS) || verdict="cannot read the test report"
 if [ -n "$verdict" ]; then
   echo "$verdict" | sed 's/^/[FAIL] /'
   [ "$rc" != 0 ] || rc=1
 fi
 echo "exit $rc, log $LOG"
 restore
-git -C "$WT" status --short | head -5
+wtgit status --short | head -5
 exit $rc

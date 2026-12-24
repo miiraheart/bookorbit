@@ -4,17 +4,18 @@
 #
 # Yes when bookorbit-gate passed on it here, or when the GitHub Fork gate run started on its branch (workflow_dispatch)
 # on exactly that commit is green. A dispatched run checks out the commit itself, where a pull request run tests its
-# merge with the live branch, so only a dispatched run counts. It counts only while the commit's gate.sh, gate
-# workflow and listed upstream failures are the live branch's own, since that run uses the commit's copies: a commit
-# that changed them is judged here by bookorbit-gate, which reads them from the live branch. A squash merge makes a
+# merge with the live branch, so only a dispatched run counts. It counts only while everything under
+# scripts/fork and .github (gate.sh, the listed failures, the workflow and its actions) is the live branch's own, since
+# that run uses the commit's copies: a commit that changed them is judged here by bookorbit-gate, which reads them from the live branch. A squash merge makes a
 # new commit: dispatch the gate on the live branch to cover it.
-GATE_TRUSTED_PATHS=(scripts/fork/gate.sh scripts/fork/known-upstream-failures.txt scripts/fork/known-database-failures.txt .github/workflows/fork-gate.yml .github/actions/setup-node-pnpm)
+GATE_TRUSTED_PATHS=(scripts/fork .github)
 
 gate_passed_here() {
   tail -1 "$LOGS/$1.log" 2> /dev/null | grep -q "^GATE PASS $1"
 }
 
 github_gate_passed() {
+  [[ "$1" =~ ^[0-9a-f]{40}$ ]] || { echo "note: $1 is not a full commit id" >&2; return 1; }
   local sha="$1" repo="${BOOKORBIT_GITHUB_REPO:-miiraheart/bookorbit}"
   if [ "${BOOKORBIT_GATE_NO_FETCH:-0}" != 1 ]; then
     git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" || return 1

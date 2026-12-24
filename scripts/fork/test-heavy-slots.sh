@@ -76,6 +76,14 @@ t0=$(date +%s)
 BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-e2e" abc t.e2e-spec.ts 2> /dev/null
 check "e2e takes the worktree before a heavy slot" "$([ $(($(date +%s) - t0)) -ge 2 ] && [ -s "$FH/called" ] && echo yes)" yes
 wait "$holder"
+flock "$FH/wt-pr29.lock" sleep 3 &
+holder=$!
+sleep 0.5
+: > "$FH/called"
+t0=$(date +%s)
+BOOKORBIT_E2E_LOCKED=1 BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-e2e" abc t.e2e-spec.ts 2> /dev/null
+check "a caller's word alone that it holds the e2e worktree does not skip the lock" "$([ $(($(date +%s) - t0)) -ge 2 ] && [ -s "$FH/called" ] && echo yes)" yes
+wait "$holder"
 : > "$FH/called"
 FORK_HEAVY_SLOT=heavy.lock FORK_DOCKER_CAPS= BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-typecheck" abc client
 check "a slot named without its lock does not skip heavy.sh" "$([ -s "$FH/called" ] && echo yes)" yes
@@ -140,6 +148,7 @@ passed() {
   (export GREEN_SHA="$2" BOOKORBIT_GATE_NO_FETCH=1 REPO LOGS LIVE_BRANCH=audibox/3.12.0 && . "$HOST/gate-passed.sh" && gate_passed "$1" > /dev/null 2>&1 && echo counts || echo "does not count")
 }
 check "a green dispatched run on GitHub on this commit counts" "$(passed "$GOOD" "$GOOD")" counts
+check "a short commit id never counts" "$(passed "${GOOD:0:9}" "${GOOD:0:9}")" "does not count"
 check "no green run on this commit: no pass" "$(passed "$GOOD" other)" "does not count"
 check "a commit that changed gate.sh: its own run does not count" "$(passed "$WEAKER" "$WEAKER")" "does not count"
 check "a commit that changed the listed upstream failures: its own run does not count" "$(passed "$WAIVED" "$WAIVED")" "does not count"

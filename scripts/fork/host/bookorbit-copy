@@ -85,7 +85,8 @@ copy_start() {
     -v /datalib:/datalib:ro -v "$APP_HOME/books-root:/books:ro" \
     --env-file <({ envs | grep -v -E '^(PATH|NODE_VERSION|APP_VERSION|KOBO_CLOUDSCRAPER_PYTHON|KOREADER_PLUGIN_PATH|POSTGRES_HOST|PUSH_VAPID_SUBJECT|READ_ALOUD_WORKER_URL|JWT_SECRET|JWT_SECRET_FILE)=' | grep -v '^$'; echo "JWT_SECRET=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; }) \
     -e POSTGRES_HOST="$db" -e PUSH_VAPID_SUBJECT=https://rel-copy.example -e READ_ALOUD_WORKER_URL=http://127.0.0.1:9 "$image" > /dev/null || { fail "cannot create $app"; return 1; }
-  docker cp "$src":/data/. - | docker cp - "$app":/data/ || { fail "cannot copy the data folder"; return 1; }
+  docker cp "$src":/data/. - | docker cp - "$app":/data/
+  [ "${PIPESTATUS[0]}${PIPESTATUS[1]}" = 00 ] || { fail "cannot copy the data folder"; return 1; }
   docker start "$app" > /dev/null || { fail "cannot start $app"; return 1; }
   for i in $(seq 1 60); do
     state=$(docker inspect "$app" --format '{{.State.Health.Status}}')

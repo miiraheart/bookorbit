@@ -20,7 +20,8 @@ holds_slot && exec "$@"
 MEM="${FORK_MEMORY:-12g}"
 CPUS="${FORK_CPUS:-4}"
 [[ "$MEM" =~ ^[0-9]+g$ && "$CPUS" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "FORK_MEMORY is whole gigabytes (12g), FORK_CPUS a number" >&2; exit 2; }
-MIN_FREE_GB="${HEAVY_MIN_FREE_GB:-${MEM%g}}"
+# The job's cap plus room for the database a gate or an e2e run starts beside it (at most 4 GB).
+MIN_FREE_GB="${HEAVY_MIN_FREE_GB:-$((${MEM%g} + 4))}"
 POLL_SECONDS="${HEAVY_POLL_SECONDS:-15}"
 
 available_gb() {
