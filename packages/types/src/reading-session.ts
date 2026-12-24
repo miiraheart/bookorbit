@@ -79,3 +79,6 @@ export interface BookReadingSessionListResponse {
   pageSize: number;
   stats: BookReadingSessionStats;
 }
+
+// The positions a book keeps: the page, the sentence of a read-along, and the audiobook.
+export type ReadingPositionHalf = "text" | "narration" | "audio";

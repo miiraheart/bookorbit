@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { stat } from 'fs/promises';
 
-import type { EpubMediaOverlayPlaylist, EpubMediaOverlayPlaylistItem } from '@bookorbit/types';
+import type { EpubMediaOverlayPlaylist, EpubMediaOverlayPlaylistItem, ReadingPositionHalf } from '@bookorbit/types';
 import { isAudioFormat } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -31,6 +31,7 @@ import {
 const EVENT = 'book.audio_ebook_progress_sync';
 const REVERSE_EVENT = 'book.ebook_audio_progress_sync';
 const NARRATION_EVENT = 'book.narration_marker_advance';
+const CHOSEN_EVENT = 'book.chosen_position_place';
 // About a page of narration at normal speed: a page on a phone or an e-reader reads aloud in one to
 // one and a half minutes, so a page start further back than this is a page the reader went back to.
 const NARRATION_PAGE_SECONDS = 120;
@@ -72,11 +73,26 @@ type EbookOverlayPosition = {
   siblingEpubFiles: SyncFile[];
 };
 
-type AudioPosition = {
+export type AudioPosition = {
   currentFileId: number;
   positionSeconds: number;
   percentage: number;
 };
+
+export interface ChosenTextPlace {
+  fileId: number;
+  percentage: number;
+  cfi: string | null;
+  koreaderProgress: string | null;
+  narration: { percentage: number; positionSeconds: number; mediaOverlayFragment: string; mediaOverlaySectionIndex: number } | null;
+}
+
+/** Where a chosen position puts each half of a book, and the halves it has no place for. */
+export interface ChosenPlaces {
+  texts: ChosenTextPlace[];
+  audio: AudioPosition | null;
+  left: ReadingPositionHalf[];
+}
 
 @Injectable()
 export class AudiobookEbookProgressSyncService {
@@ -278,6 +294,138 @@ export class AudiobookEbookProgressSyncService {
         } errorClass=${errorClass} error="${errorMessage}" - narration marker not placed after reset`,
       );
     }
+  }
+
+  /**
+   * Finds the place a percentage of one file stands for in every half of the book, without saving
+   * any of them. The half that was chosen always gets its place; one that cannot be matched to it
+   * is named in `left`. Null when the file cannot hold a position at all.
+   */
+  async placeChosenPosition(params: { userId: number; bookId: number; bookFileId: number; percentage: number }): Promise<ChosenPlaces | null> {
+    const syncFiles = await this.bookRepo.findAudioEbookProgressSyncFiles(params.bookId);
+    const file = syncFiles?.files.find((candidate) => candidate.id === params.bookFileId);
+    if (!syncFiles || !file) return null;
+
+    const linked = (await this.bookRepo.findReadAloudSyncMode(params.userId, params.bookId)) !== 'disabled';
+    const audioFiles = syncFiles.files.filter((candidate) => typeof candidate.format === 'string' && isAudioFormat(candidate.format));
+    if (audioFiles.includes(file)) {
+      const audio = this.audioPositionAtPercentage(audioFiles, params.percentage);
+      if (!audio) return null;
+      const texts = linked ? await this.placeTextsFromAudio(params.bookId, audio) : [];
+      return { texts, audio, left: this.halvesLeft(syncFiles.files, texts, audio) };
+    }
+
+    const place = await this.positionConverter.percentageToPositions({ bookFileId: file.id, percentage: params.percentage });
+    const text: ChosenTextPlace = {
+      fileId: file.id,
+      percentage: params.percentage,
+      cfi: place.cfi ?? null,
+      koreaderProgress: place.koreaderProgress ?? null,
+      narration: null,
+    };
+    const { siblings, audio } = await this.placeOthersFromText(params.bookId, syncFiles, file, text, linked);
+    const texts = [text, ...siblings];
+    return { texts, audio, left: this.halvesLeft(syncFiles.files, texts, audio) };
+  }
+
+  private async placeTextsFromAudio(bookId: number, audio: AudioPosition): Promise<ChosenTextPlace[]> {
+    const startedAt = Date.now();
+    try {
+      const resolution = await this.resolveProgress({ bookId, ...audio });
+      return resolution?.targets.map((target) => this.toChosenText(target)) ?? [];
+    } catch (error: unknown) {
+      this.logChosenFail(bookId, audio.currentFileId, startedAt, error);
+      return [];
+    }
+  }
+
+  /** Fills in the narration of `text` when its own file holds it, and places the other halves. */
+  private async placeOthersFromText(
+    bookId: number,
+    syncFiles: SyncFilesResult,
+    file: SyncFile,
+    text: ChosenTextPlace,
+    linked: boolean,
+  ): Promise<{ siblings: ChosenTextPlace[]; audio: AudioPosition | null }> {
+    const nothing = { siblings: [], audio: null };
+    const source = file.mediaOverlayAvailable ? file : linked ? this.selectOverlaySourceFile(syncFiles.files, syncFiles.primaryFileId) : null;
+    if (!source || file.format?.toLowerCase() !== 'epub') return nothing;
+    const startedAt = Date.now();
+    try {
+      const playlist = await this.getPlaylist(source, bookId);
+      if (playlist.items.length === 0 || !this.isPositiveFinite(playlist.durationSeconds)) return nothing;
+      const overlaySeconds = await this.resolveOverlaySecondsFromEbookPosition(file, source.id, playlist, text);
+      if (overlaySeconds === null) return nothing;
+
+      const item = this.findItemBySeconds(playlist, overlaySeconds);
+      if (item?.textFragment && source.id === file.id) {
+        text.narration = {
+          percentage: this.clampPercentage((overlaySeconds / playlist.durationSeconds) * 100),
+          positionSeconds: overlaySeconds,
+          mediaOverlayFragment: this.itemFragment(item),
+          mediaOverlaySectionIndex: item.sectionIndex,
+        };
+      }
+      if (!linked) return nothing;
+
+      const audioFiles = syncFiles.files.filter((candidate) => typeof candidate.format === 'string' && isAudioFormat(candidate.format));
+      const position: EbookOverlayPosition = {
+        ebookFile: file,
+        overlaySourceFile: source,
+        playlist,
+        overlayDurationSeconds: playlist.durationSeconds,
+        overlaySeconds,
+        audioFiles,
+        audioTotalSeconds: this.computeAudioTotalSeconds(audioFiles),
+        siblingEpubFiles: syncFiles.files.filter((candidate) => candidate.id !== file.id && candidate.format?.toLowerCase() === 'epub'),
+      };
+      const audio = this.mapOverlayPositionToAudio(position);
+      const siblings = await this.resolveSiblingEpubTargets(position, audio ? null : text.percentage);
+      return { siblings: siblings.map((target) => this.toChosenText(target)), audio };
+    } catch (error: unknown) {
+      this.logChosenFail(bookId, file.id, startedAt, error);
+      return nothing;
+    }
+  }
+
+  private toChosenText(target: EpubProgressResolution): ChosenTextPlace {
+    const { positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex, percentage } = target;
+    const marked = positionSeconds !== null && mediaOverlayFragment !== null && mediaOverlaySectionIndex !== null;
+    return {
+      fileId: target.targetFile.id,
+      percentage,
+      cfi: target.cfi,
+      koreaderProgress: target.koreaderProgress,
+      narration: marked ? { percentage, positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex } : null,
+    };
+  }
+
+  private audioPositionAtPercentage(audioFiles: SyncFile[], percentage: number): AudioPosition | null {
+    const total = this.computeAudioTotalSeconds(audioFiles);
+    if (total === null) return null;
+    const position = this.audioFilePositionForSeconds(audioFiles, (percentage / 100) * total);
+    return position ? { currentFileId: position.file.id, positionSeconds: position.positionSeconds, percentage } : null;
+  }
+
+  private halvesLeft(files: SyncFile[], texts: ChosenTextPlace[], audio: AudioPosition | null): ReadingPositionHalf[] {
+    const placed = new Set(texts.map((text) => text.fileId));
+    const narrated = new Set(texts.filter((text) => text.narration).map((text) => text.fileId));
+    const epubs = files.filter((file) => file.format?.toLowerCase() === 'epub');
+    const left: ReadingPositionHalf[] = [];
+    if (epubs.some((file) => !placed.has(file.id))) left.push('text');
+    if (epubs.some((file) => file.mediaOverlayAvailable) && narrated.size === 0) left.push('narration');
+    if (!audio && files.some((file) => typeof file.format === 'string' && isAudioFormat(file.format))) left.push('audio');
+    return left;
+  }
+
+  private logChosenFail(bookId: number, bookFileId: number, startedAt: number, error: unknown): void {
+    const errorClass = error instanceof Error ? error.constructor.name : 'UnknownError';
+    const errorMessage = sanitizeLogValue(error instanceof Error ? error.message : String(error));
+    this.logger.warn(
+      `[${CHOSEN_EVENT}] [fail] bookId=${bookId} bookFileId=${bookFileId} durationMs=${
+        Date.now() - startedAt
+      } errorClass=${errorClass} error="${errorMessage}" - other halves of the book not placed`,
+    );
   }
 
   /**
