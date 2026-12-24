@@ -11,6 +11,7 @@ import {
   COVER_SIZE_SCOPES,
   GRID_CARD_LABEL_FIELDS,
   PLACEHOLDER_COVER_STYLES,
+  RETIRED_DISPLAY_PREFERENCE_FIELDS,
   SERIES_CARD_COVER_MODES,
   TABLE_DENSITIES,
   type AuthorCoverShape,
@@ -147,6 +148,8 @@ function normalizeViewMode(v: unknown): BookViewMode {
   if (typeof v === 'string' && BOOK_VIEW_MODES.includes(v as BookViewMode)) return v as BookViewMode
   return 'grid'
 }
+
+for (const key of RETIRED_DISPLAY_PREFERENCE_FIELDS) storage.remove(key)
 
 const viewMode = ref<BookViewMode>(normalizeViewMode(storage.get('viewMode', 'grid')))
 const cardOverlays = ref<CardOverlayKey[]>(normalizeCardOverlays(storage.get('cardOverlays', DEFAULT_CARD_OVERLAYS)))

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyDisplayPreferences, getDisplayPreferencesSnapshot, sanitizeDisplayPreferences, useDisplaySettings } from '../useDisplaySettings'
 
 const settings = useDisplaySettings()
@@ -107,6 +107,14 @@ describe('useDisplaySettings preferences helpers', () => {
     expect(getDisplayPreferencesSnapshot().gridGap).toBe(33)
     expect(getDisplayPreferencesSnapshot()).not.toHaveProperty('formatBadgeStyle')
     expect(sanitizeDisplayPreferences({ formatBadgeStyle: 'seal' })).toEqual({})
+  })
+
+  it('clears the retired format badge style a browser saved before', async () => {
+    localStorage.setItem('formatBadgeStyle', JSON.stringify('seal'))
+    vi.resetModules()
+    await import('../useDisplaySettings')
+
+    expect(localStorage.getItem('formatBadgeStyle')).toBeNull()
   })
 
   it('ignores non-object payloads', () => {
