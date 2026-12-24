@@ -18022,7 +18022,8 @@
         "language": "Language",
         "languageAuto": "Automatic",
         "hiddenEbook": "an ebook you can't open",
-        "viewOnly": "You can see this pair. Changing it needs edit access to the audiobook's library."
+        "viewOnly": "You can see this pair. Changing it needs edit access to the audiobook's library.",
+        "viewOnlyUnpaired": "Pairing this audiobook needs edit access to its library."
       },
       "actions": {
         "pair": "Pair",

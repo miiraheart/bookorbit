@@ -92,6 +92,13 @@ describe('BookMediaMarks', () => {
     expect(link.attributes('title')).toBe('Pair in Tools, Read-along')
   })
 
+  it('states a match, not an action, on a pairable book the person may not pair', () => {
+    reset({ states: { 5: 'pairable' } })
+    const wrapper = render(book(5, ['epub']))
+    expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(wrapper.get('[data-testid="media-mark-read-along-text"]').text()).toBe('Match')
+  })
+
   it('renders nothing for a record with no ebook, audiobook or state', () => {
     reset()
     expect(render(book(6, [])).find('[data-testid="book-media-marks"]').exists()).toBe(false)

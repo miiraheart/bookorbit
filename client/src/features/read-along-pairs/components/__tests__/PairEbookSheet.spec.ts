@@ -359,6 +359,26 @@ describe('PairEbookSheet', () => {
     }
   })
 
+  it('says a view-only audiobook with no pair needs edit access, and claims no pair', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: null, canEdit: false }))
+    const wrapper = await mountSheet()
+    const line = wrapper.get('[data-testid="pair-view-only"]').text()
+    expect(line).toContain('edit access')
+    expect(line).not.toContain('You can see this pair')
+  })
+
+  it('says when the pair could not be read, and reads it again on Retry', async () => {
+    api.fetchCandidates.mockRejectedValueOnce(new Error('Server error'))
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-load-error"]').text()).toContain('Server error')
+
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok' }))
+    await wrapper.get('[data-testid="pair-load-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pair-load-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+  })
+
   it('shows no edit control before it knows the person may change the pair', async () => {
     api.fetchCandidates.mockReturnValue(new Promise(() => undefined))
     const wrapper = await mountSheet()
