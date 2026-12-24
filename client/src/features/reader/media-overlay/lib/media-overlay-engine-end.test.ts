@@ -81,7 +81,89 @@ describe('foliate MediaOverlay engine: a file whose playback stops short of its 
     expect(events.state).not.toContain('ended')
   })
 
-  it('notices the stop while the page is hidden, with no animation frames', async () => {
+  it('ends on the last clip when the file states no length', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await overlay.start(0)
+    audio().loaded(Infinity)
+    audio().playTo(4.6)
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(events.state.at(-1)).toBe('ended')
+  })
+
+  it('ends on the stated file length when it is shorter than the clips say', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await overlay.start(0)
+    audio().loaded(3.6)
+    audio().playTo(3.2)
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(events.state.at(-1)).toBe('ended')
+  })
+
+  it('waits on a stop just more than a second before both ends', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await overlay.start(0)
+    audio().loaded(5)
+    audio().playTo(3.7)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(events.state).not.toContain('ended')
+  })
+
+  it('counts the stop from the last movement: 1.4 s still does not end, 1.6 s does', async () => {
+    const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await overlay.start(0)
+    audio().loaded(5)
+    audio().playTo(4.5)
+    await vi.advanceTimersByTimeAsync(1400)
+    audio().playTo(4.6)
+    await vi.advanceTimersByTimeAsync(1400)
+    expect(events.state).not.toContain('ended')
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(events.state.at(-1)).toBe('ended')
+  })
+
+  it('leaves no timer running once paused, stopped or ended', async () => {
+    const book = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await book.overlay.start(0)
+    audio().loaded(5)
+    audio().playTo(1)
+    book.overlay.pause()
+    expect(vi.getTimerCount()).toBe(0)
+
+    const other = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await other.overlay.start(0)
+    audio().loaded(5)
+    audio().playTo(4.6)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(other.events.state.at(-1)).toBe('ended')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('notices the stop while the page is hidden, where animation frames never come', async () => {
+    const raf = globalThis.requestAnimationFrame
+    let frames = 0
+    globalThis.requestAnimationFrame = () => ++frames
+    try {
+      const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+      await overlay.start(0)
+      audio().loaded(5)
+      audio().playTo(4.6)
+
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(events.state.at(-1)).toBe('ended')
+    } finally {
+      globalThis.requestAnimationFrame = raf
+    }
+  })
+
+  it('notices the stop when the page gives no animation frames at all', async () => {
     const raf = globalThis.requestAnimationFrame
     // @ts-expect-error a hidden page gives no animation frames
     globalThis.requestAnimationFrame = undefined
