@@ -688,7 +688,12 @@ const stepperButtonClass =
         <div class="space-y-4 px-4 pb-4">
           <div class="flex items-center justify-between gap-3">
             <span class="text-[13px] font-medium text-foreground">{{ t('reader.settings.columns') }}</span>
-            <div class="flex items-center gap-2">
+            <div
+              class="flex items-center gap-2"
+              role="group"
+              :aria-label="t('reader.settings.columns')"
+              :aria-describedby="flowForced ? flowForcedId : undefined"
+            >
               <button
                 type="button"
                 class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"

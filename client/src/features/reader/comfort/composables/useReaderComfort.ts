@@ -74,8 +74,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     }
   }
 
-  /** Read-along shows the book scrolled whatever page layout is chosen; the choice comes back when it stops. */
-  const flowForced = computed(() => !options.isFixedLayout.value && mediaOverlay.isActive.value && comfort.value.readAlongScrolledView)
+  /** Read-along shows the book scrolled over a paged layout the reader chose; that layout comes back when it stops. */
+  const flowForced = computed(
+    () =>
+      !options.isFixedLayout.value &&
+      mediaOverlay.isActive.value &&
+      comfort.value.readAlongScrolledView &&
+      readerState.state.value.flow !== 'scrolled',
+  )
   const rendererFlow = computed<ReaderState['flow']>(() => {
     if (options.isFixedLayout.value) return 'paginated'
     if (flowForced.value) return 'scrolled'
