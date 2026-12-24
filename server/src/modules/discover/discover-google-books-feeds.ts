@@ -5,7 +5,7 @@ import {
   googleBooksPath,
   type GOOGLE_BOOKS_QUERIES,
 } from './discover-google-books.config';
-import type { DiscoverFetcher } from './discover-fetcher';
+import { isStop, type DiscoverFetcher } from './discover-fetcher';
 import type { FeedResult } from './discover-feeds';
 import type { TitleMatcher } from './discover-title-matcher';
 import { isLastGooglePage, parseGoogleVolumes, type GoogleBook } from './parsers/google-books.parser';
@@ -25,13 +25,15 @@ export async function fetchGoogleBooksFeed(
   const byIsbn = new Map<string, GoogleBook>();
   for (let page = 0; page < GOOGLE_BOOKS_LIMITS.pages; page++) {
     const startIndex = page * GOOGLE_BOOKS_LIMITS.maxResults;
-    const body = await fetcher.page(googleBooksPath(query.words, startIndex), googleBooksOrigin(key));
-    if (body === null) throw new Error(`no Google Books answer for ${query.tab}`);
+    const body = await readPage(fetcher, key, query, startIndex);
+    if (body === null) break;
     for (const book of parseGoogleVolumes(body, now, GOOGLE_BOOKS_LIMITS.maxAgeDays)) if (!byIsbn.has(book.isbn13)) byIsbn.set(book.isbn13, book);
     if (isLastGooglePage(body, startIndex, GOOGLE_BOOKS_LIMITS.maxResults)) break;
   }
   const found = [...byIsbn.values()].sort((a, b) => b.publishedDate.localeCompare(a.publishedDate));
-  const books = await matcher.resolveIsbns(found);
+  // Two editions (print and ebook ISBNs) can be one Goodreads book: it is listed once, at its newest edition.
+  const seen = new Set<string>();
+  const books = (await matcher.resolveIsbns(found)).filter((book) => !seen.has(book.goodreadsId) && seen.add(book.goodreadsId));
   return {
     feedKey: googleBooksFeedKey(query.tab),
     shelf: 'new',
@@ -39,4 +41,25 @@ export async function fetchGoogleBooksFeed(
     entries: books.map((book, index) => ({ book, tab: query.tab, rank: index + 1, award: null, votes: null })),
     minBooks: 1,
   };
+}
+
+/**
+ * One page of results. The first page must answer; a later one that is missing or fails ends the paging and
+ * keeps what was read. A bot check, a throttle or the run cap still stops the source.
+ */
+async function readPage(
+  fetcher: DiscoverFetcher,
+  key: string,
+  query: (typeof GOOGLE_BOOKS_QUERIES)[number],
+  startIndex: number,
+): Promise<string | null> {
+  const first = startIndex === 0;
+  try {
+    const body = await fetcher.page(googleBooksPath(query.words, startIndex), googleBooksOrigin(key));
+    if (body === null && first) throw new Error(`no Google Books answer for ${query.tab}`);
+    return body;
+  } catch (err) {
+    if (first || isStop(err)) throw err;
+    return null;
+  }
 }

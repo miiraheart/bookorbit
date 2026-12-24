@@ -3,7 +3,7 @@ import { join } from 'path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { DiscoverFetcher } from './discover-fetcher';
+import { DiscoverThrottledError, type DiscoverFetcher } from './discover-fetcher';
 import { GOOGLE_BOOKS_LIMITS, GOOGLE_BOOKS_QUERIES, googleBooksPath } from './discover-google-books.config';
 import { fetchGoogleBooksFeed } from './discover-google-books-feeds';
 import { setup } from './discover-refresh.test-helpers';
@@ -19,16 +19,17 @@ const fullPage = (() => {
   return JSON.stringify({ ...data, totalItems: 1000, items: [...data.items, ...filler] });
 })();
 
-function fetcherAnswering(googlePage: (startIndex: number) => string) {
+function fetcherAnswering(googlePage: (startIndex: number) => string | null | Error, known = new Map<string, StoredMatch>()) {
   const asked: { path: string; headers?: Record<string, string> }[] = [];
   const fetcher = {
     page: (path: string, origin?: { headers?: Record<string, string> }) => {
       asked.push({ path, headers: origin?.headers });
       if (!path.startsWith('/books/v1/')) return Promise.resolve('[]');
-      return Promise.resolve(googlePage(Number(new URL(`https://x${path}`).searchParams.get('startIndex'))));
+      const answer = googlePage(Number(new URL(`https://x${path}`).searchParams.get('startIndex')));
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
   } as unknown as DiscoverFetcher;
-  const store = { matches: () => Promise.resolve(new Map<string, StoredMatch>()), saveMatch: () => Promise.resolve() };
+  const store = { matches: () => Promise.resolve(known), saveMatch: () => Promise.resolve() };
   return { asked, fetcher, matcher: new TitleMatcher(fetcher, store, () => NOW) };
 }
 
@@ -96,6 +97,36 @@ describe('Google Books French new releases', () => {
     const twoPages = fetcherAnswering(() => lastAtTwenty);
     await fetchGoogleBooksFeed(twoPages.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], twoPages.matcher, NOW);
     expect(twoPages.asked.filter((ask) => ask.path.startsWith('/books/v1/'))).toHaveLength(2);
+  });
+
+  it('keeps the pages already read when a later page fails, but not when the first does or the source must stop', async () => {
+    for (const failure of [null, new Error('HTTP 500 on /books/v1/volumes')]) {
+      const later = fetcherAnswering((start) => (start === 0 ? fullPage : failure));
+      const feed = await fetchGoogleBooksFeed(later.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], later.matcher, NOW);
+      expect(feed.entries.map((entry) => entry.book.title)).toEqual(["La Cour de l'Hiver", 'Les Gardiens de Ji']);
+      expect(later.asked.filter((ask) => ask.path.startsWith('/books/v1/'))).toHaveLength(2);
+    }
+    const first = fetcherAnswering(() => null);
+    await expect(fetchGoogleBooksFeed(first.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], first.matcher, NOW)).rejects.toThrow(
+      'no Google Books answer for fantasy',
+    );
+    const throttled = fetcherAnswering((start) =>
+      start === 0 ? fullPage : new DiscoverThrottledError('/books/v1/volumes', 429, 'www.googleapis.com'),
+    );
+    await expect(fetchGoogleBooksFeed(throttled.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], throttled.matcher, NOW)).rejects.toThrow(
+      DiscoverThrottledError,
+    );
+  });
+
+  it('counts once a book whose two editions are the same Goodreads book', async () => {
+    const sameBook: StoredMatch = { goodreadsId: '42', checkedAt: new Date(NOW) };
+    const known = new Map([
+      ['isbn:9791038139428', sameBook],
+      ['isbn:9782382020708', sameBook],
+    ]);
+    const editions = fetcherAnswering(() => fixture, known);
+    const feed = await fetchGoogleBooksFeed(editions.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], editions.matcher, NOW);
+    expect(feed.entries.map((entry) => [entry.rank, entry.book.goodreadsId])).toEqual([[1, '42']]);
   });
 
   it('is read only once a key is set', async () => {
