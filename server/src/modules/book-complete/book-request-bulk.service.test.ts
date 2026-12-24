@@ -325,6 +325,39 @@ describe('BookRequestBulkService', () => {
     }
   });
 
+  it('counts as its own a request that was saved just before the database dropped, not as one already asked for', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const made: Record<string, number> = {};
+      const { service, requests, items } = setup({
+        searchMs: 1,
+        availability: (_title, kind) =>
+          made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+      });
+      const firstSubmit = requests.submit.getMockImplementation()!;
+      const dropped = new Error('read failed', { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+      let drops = 1;
+      requests.submit.mockImplementation((dto: { title: string; mediaKind: string }) => {
+        const result = firstSubmit(dto);
+        made[dto.mediaKind] = result.request.id;
+        if (dto.mediaKind === 'audiobook' && drops-- > 0) throw dropped;
+        return result;
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A', { targetBookId: 9 })] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.reason, half.requestId])).toEqual([
+        ['ebook', 'requested', null, made.ebook],
+        ['audiobook', 'requested', null, made.audiobook],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('closes a book whose asking keeps failing in words that leak nothing, keeping the request it did make', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
