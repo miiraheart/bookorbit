@@ -131,4 +131,14 @@ describe('cover parts draw through BookCoverArtwork', () => {
     ]
     expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('title'))).toEqual(Array(parts.length).fill(''))
   })
+
+  it('player cover names the book on its placeholder', () => {
+    const art = mount(CoverFill, { props: { src: '/covers/7.jpg', title: 'Dune' } }).getComponent(BookCoverArtwork)
+    expect(art.props('title')).toBe('Dune')
+    expect(
+      mount(CoverFill, { props: { src: '/covers/7.jpg' } })
+        .getComponent(BookCoverArtwork)
+        .props('title'),
+    ).toBe('')
+  })
 })

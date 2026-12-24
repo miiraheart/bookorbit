@@ -6,10 +6,13 @@ withDefaults(
   defineProps<{
     src: string
     alt?: string
+    /** Named on the placeholder when the cover fails; none draws bare art. */
+    title?: string | null
     loading?: 'lazy' | 'eager'
   }>(),
   {
     alt: '',
+    title: null,
     loading: 'lazy',
   },
 )
@@ -20,7 +23,7 @@ withDefaults(
     <BookCoverArtwork
       :src="src"
       :has-cover="true"
-      :title="null"
+      :title="title ?? ''"
       :alt="alt"
       :seed="src"
       mode="blurred-fit"

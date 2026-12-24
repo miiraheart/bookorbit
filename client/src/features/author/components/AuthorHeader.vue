@@ -113,7 +113,26 @@ const displayImageUrl = computed(() => {
   const display = toDisplayCoverUrl(props.imageUrl)
   return display || null
 })
-const canOpenImageLightbox = computed(() => Boolean(displayImageUrl.value))
+const portraitFailed = ref(false)
+watch(
+  () => props.imageUrl,
+  () => {
+    portraitFailed.value = false
+  },
+)
+const canOpenImageLightbox = computed(() => Boolean(displayImageUrl.value) && !portraitFailed.value)
+
+function handlePortraitError() {
+  portraitFailed.value = true
+}
+
+function handleOpenLightbox() {
+  if (canOpenImageLightbox.value) imageLightboxOpen.value = true
+}
+
+function handleCloseLightbox() {
+  imageLightboxOpen.value = false
+}
 const portraitSubject = computed(() => ({ id: props.author.id, name: props.author.name, imageUrl: props.imageUrl ?? null, coverBookId: null }))
 const bioExpanded = ref(false)
 
@@ -129,12 +148,19 @@ watch(resolvedBio, () => {
         <div
           class="h-44 w-32 shrink-0 overflow-hidden rounded-lg border border-border/70 bg-muted/40 shadow-sm"
           :class="canOpenImageLightbox ? 'cursor-zoom-in' : ''"
-          @click="canOpenImageLightbox && (imageLightboxOpen = true)"
+          @click="handleOpenLightbox"
         >
-          <AuthorPortrait :author="portraitSubject" :alt="t('author.header.portraitAlt', { name: author.name })" :cover-fallback="false">
+          <AuthorPortrait
+            :author="portraitSubject"
+            :alt="t('author.header.portraitAlt', { name: author.name })"
+            :cover-fallback="false"
+            @portrait-error="handlePortraitError"
+          >
             <template #monogram>
               <div
                 class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5 text-3xl font-semibold text-primary"
+                aria-hidden="true"
+                data-author-monogram
               >
                 {{ initials }}
               </div>
@@ -284,12 +310,10 @@ watch(resolvedBio, () => {
     <div
       v-if="imageLightboxOpen && displayImageUrl"
       class="fixed inset-0 z-50 flex items-center justify-center bg-scrim-media"
-      @click="imageLightboxOpen = false"
+      data-author-lightbox
+      @click="handleCloseLightbox"
     >
-      <button
-        class="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-        @click="imageLightboxOpen = false"
-      >
+      <button class="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20" @click="handleCloseLightbox">
         <X class="size-5" />
       </button>
       <CoverCandidateImage

@@ -28,7 +28,7 @@ function handleError() {
     <BookCoverArtwork
       :src="src"
       :has-cover="true"
-      :title="title ?? null"
+      :title="title ?? ''"
       :alt="alt ?? ''"
       :seed="String(bookId)"
       mode="fill-crop"

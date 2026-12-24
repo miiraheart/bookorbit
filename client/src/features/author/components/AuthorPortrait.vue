@@ -36,6 +36,9 @@ const props = withDefaults(
   { alt: '', shape: 'square', showSourceBadge: true, coverFallback: true },
 )
 
+/** The portrait itself failed to load; the cover or the letters show instead. */
+const emit = defineEmits<{ portraitError: [] }>()
+
 const { t } = useI18n()
 const { coverUrl } = useCoverVersions()
 
@@ -80,6 +83,7 @@ const badgeInset = computed(() => (props.shape === 'circle' ? 'bottom-[9%] left-
 
 function handlePortraitError() {
   portraitFailed.value = true
+  emit('portraitError')
 }
 
 function handleCoverError() {

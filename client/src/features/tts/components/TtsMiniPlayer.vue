@@ -210,7 +210,12 @@ onUnmounted(() => {
           :aria-label="playbackState === 'playing' ? t('tts.player.pause') : t('tts.player.play')"
           @click="togglePlayPause"
         >
-          <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" class="absolute inset-0 rounded-full opacity-20" />
+          <CoverFill
+            v-if="currentBook?.coverUrl"
+            :src="currentBook.coverUrl"
+            :title="currentBook.title"
+            class="absolute inset-0 rounded-full opacity-20"
+          />
           <Pause v-if="playbackState === 'playing'" class="relative w-6 h-6" />
           <Play v-else class="relative w-6 h-6" />
         </button>
@@ -233,7 +238,7 @@ onUnmounted(() => {
             :aria-label="t('tts.player.openDetails')"
             @click="openExpanded"
           >
-            <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" />
+            <CoverFill v-if="currentBook?.coverUrl" :src="currentBook.coverUrl" :title="currentBook.title" />
             <Headphones v-else class="w-4 h-4 text-muted-foreground" />
           </button>
 

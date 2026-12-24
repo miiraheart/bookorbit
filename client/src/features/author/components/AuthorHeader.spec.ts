@@ -135,3 +135,23 @@ describe('provider source and website', () => {
     expect(wrapper.findAll('a').some((link) => link.attributes('href') === 'https://johnreid.example')).toBe(true)
   })
 })
+
+describe('portrait', () => {
+  it('opens the full-size portrait, but not once the portrait failed to load', async () => {
+    const wrapper = mount(AuthorHeader, { props: { author, imageUrl: 'https://img.example/a.jpg' }, attachTo: document.body })
+    const frame = wrapper.get('.cursor-zoom-in')
+    await frame.trigger('click')
+    expect(document.body.querySelector('[data-author-lightbox]')).not.toBeNull()
+    wrapper.unmount()
+
+    const failed = mount(AuthorHeader, { props: { author, imageUrl: 'https://img.example/gone.jpg' }, attachTo: document.body })
+    await failed.get('img').trigger('error')
+    expect(failed.find('.cursor-zoom-in').exists()).toBe(false)
+    failed.unmount()
+  })
+
+  it('keeps the letters under the photo out of the accessibility tree', () => {
+    const wrapper = mount(AuthorHeader, { props: { author, imageUrl: null } })
+    expect(wrapper.get('[data-author-monogram]').attributes('aria-hidden')).toBe('true')
+  })
+})
