@@ -178,7 +178,7 @@ describe('EbookSettings', () => {
     await flushPromises()
 
     expect(readerSettingsMock.update).not.toHaveBeenCalled()
-    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for')).element as HTMLSelectElement
+    const styles = wrapper.get('select[id^="ebook-font-style-"]').element as HTMLSelectElement
     expect(styles.selectedOptions[0]?.textContent?.trim()).toBe('Regular')
   })
 
@@ -187,7 +187,7 @@ describe('EbookSettings', () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()
 
-    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for'))
+    const styles = wrapper.get('select[id^="ebook-font-style-"]')
     const labels = styles.findAll('option').map((option) => option.text())
     expect(labels.length).toBeGreaterThan(0)
     expect(labels.some((label) => /italic/i.test(label))).toBe(false)
