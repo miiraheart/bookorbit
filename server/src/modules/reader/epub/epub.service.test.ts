@@ -474,7 +474,7 @@ describe('EpubService', () => {
     );
   });
 
-  it('streams only playlist audio resources and supports byte ranges', async () => {
+  it('streams audio resources and supports byte ranges', async () => {
     mockOpenFile
       .mockResolvedValueOnce(makeMediaOverlayArchive() as any)
       .mockResolvedValueOnce(makeMediaOverlayArchive() as any)
@@ -541,8 +541,7 @@ describe('EpubService', () => {
     expect(await readStream(result.body as Readable)).toEqual(Buffer.from('space'));
   });
 
-  // A player asks for many ranges of one clip. Each used to parse every SMIL in the book again.
-  it('builds the playlist and opens the archive once for every range of a clip', async () => {
+  it('opens the archive once for every range of a clip', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
 
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
@@ -551,6 +550,62 @@ describe('EpubService', () => {
 
     expect(mockOpenFile.mock.calls.length - opensForFirst).toBe(0);
     expect(await readStream(second.body as Readable)).toEqual(Buffer.from('23'));
+  });
+
+  // A long book takes seconds to read every SMIL, and the first play after a start waited for all of it.
+  it('sends declared audio while the SMIL files are still being read', async () => {
+    const archive = makeMediaOverlayArchive();
+    const smil = archive.files.find((file) => file.path === 'OPS/smil/ch1.smil')!;
+    smil.buffer.mockReturnValue(new Promise(() => {}));
+    mockOpenFile.mockImplementation(() => Promise.resolve(archive as any));
+    void service.getMediaOverlayPlaylist(99, undefined, user);
+
+    const first = await Promise.race([service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user), wait(500, null)]);
+
+    expect(first?.status).toBe(206);
+    expect(first?.contentType).toBe('audio/mpeg');
+    expect(await readStream(first!.body as Readable)).toEqual(Buffer.from('01'));
+  });
+
+  it('does not read any SMIL to send declared audio', async () => {
+    const archive = makeMediaOverlayArchive();
+    mockOpenFile.mockImplementation(() => Promise.resolve(archive as any));
+
+    await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
+
+    expect(archive.files.find((file) => file.path === 'OPS/smil/ch1.smil')!.buffer).not.toHaveBeenCalled();
+  });
+
+  it.each(['application/octet-stream', 'text/plain', 'application/xml'])('sends narration the manifest declares as %s', async (type) => {
+    const archive = makeMediaOverlayArchive();
+    const opf = OPF_MEDIA_OVERLAY_XML.replace('media-type="audio/mpeg"', `media-type="${type}"`);
+    archive.files.find((file) => file.path === 'OPS/content.opf')!.buffer.mockResolvedValue(Buffer.from(opf));
+    mockOpenFile.mockImplementation(() => Promise.resolve(archive as any));
+
+    const result = await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
+
+    expect(await readStream(result.body as Readable)).toEqual(Buffer.from('01'));
+  });
+
+  it('still sends audio the narration names and the manifest leaves out', async () => {
+    const smil = SMIL_XML.replace('../audio/ch1.mp3" clipBegin="3s"', '../audio/extra.mp3" clipBegin="3s"');
+    const audio = [
+      { path: 'OPS/audio/ch1.mp3', content: '0123456789' },
+      { path: 'OPS/audio/extra.mp3', content: 'extra' },
+      { path: 'OPS/audio/stray.mp3', content: 'stray' },
+    ];
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive(smil, audio) as any));
+
+    await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
+    const extra = await service.streamMediaOverlayFile(99, 'OPS/audio/extra.mp3', undefined, undefined, user);
+
+    const opened = mockOpenFile.mock.calls.length;
+    await service.streamMediaOverlayFile(99, 'OPS/audio/extra.mp3', undefined, 'bytes=0-1', user);
+
+    expect(mockOpenFile.mock.calls.length).toBe(opened);
+    expect(extra.contentType).toBe('application/octet-stream');
+    expect(await readStream(extra.body as Readable)).toEqual(Buffer.from('extra'));
+    await expect(service.streamMediaOverlayFile(99, 'OPS/audio/stray.mp3', undefined, undefined, user)).rejects.toThrow(NotFoundException);
   });
 
   it('answers a range past the end with 416 and ignores a header it cannot read', async () => {
@@ -601,7 +656,7 @@ describe('EpubService', () => {
     expect(mockDataOffset).not.toHaveBeenCalled();
   });
 
-  it('keeps only the playlist audio of a copy, not every entry of its archive', async () => {
+  it('keeps only the audio of a copy, not every entry of its archive', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
 
     await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
@@ -729,6 +784,61 @@ describe('EpubService', () => {
 
     await expect(service.streamMediaOverlayFile(99, 'OPS/text/ch1.xhtml', undefined, undefined, user)).rejects.toThrow(NotFoundException);
   });
+
+  it.each([
+    ['a page', 'OPS/text/ch1.xhtml'],
+    ['a timing file', 'OPS/smil/ch1.smil'],
+    ['the package file', 'OPS/content.opf'],
+    ['the container', 'META-INF/container.xml'],
+    ['audio the book does not name', 'OPS/audio/stray.mp3'],
+    ['another spelling of a named file', 'ops/audio/CH1.mp3'],
+    ['a named file still escaped', 'OPS/audio/ch1%2Emp3'],
+  ])('refuses %s on the audio route without reading it', async (_name, path) => {
+    const audio = ['ch1', 'stray'].map((name) => ({ path: `OPS/audio/${name}.mp3`, content: name }));
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive(SMIL_XML, audio) as any));
+
+    await expect(service.streamMediaOverlayFile(99, path, undefined, 'bytes=0-1', user)).rejects.toThrow(NotFoundException);
+    expect(mockOpenRange).not.toHaveBeenCalled();
+  });
+
+  it.each(['../OPS/audio/ch1.mp3', 'OPS/audio/../../../etc/passwd', '..', '/', ''])('refuses the path "%s" before opening the book', async (path) => {
+    await expect(service.streamMediaOverlayFile(99, path, undefined, 'bytes=0-1', user)).rejects.toThrow(ForbiddenException);
+    expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  it("refuses another book's file, and a file that is not an EPUB, before opening it", async () => {
+    bookReadService.findFileById.mockResolvedValueOnce({ bookId: 6, format: 'epub', absolutePath: '/books/other.epub' });
+    await expect(service.streamMediaOverlayFile(5, 'OPS/audio/ch1.mp3', 77, 'bytes=0-1', user)).rejects.toThrow('File 77 not found for book 5');
+
+    bookReadService.findFileById.mockResolvedValueOnce({ bookId: 5, format: 'm4b', absolutePath: '/books/book.m4b' });
+    await expect(service.streamMediaOverlayFile(5, 'OPS/audio/ch1.mp3', 78, 'bytes=0-1', user)).rejects.toThrow('File 78 is not an EPUB file');
+
+    expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  it('checks access again when the copy is already in memory', async () => {
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
+    await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user);
+    mockOpen.mockClear();
+    bookService.verifyBookAccess.mockRejectedValue(new NotFoundException('Book 99 not found'));
+
+    await expect(service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=0-1', user)).rejects.toThrow('Book 99 not found');
+    expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  it.each(['../../../../etc/passwd', 'file:///etc/passwd', 'https://example.com/a.mp3'])(
+    'reads nothing outside the archive when the manifest declares "%s" as audio',
+    async (href) => {
+      const archive = makeNamedAudioArchive(href, [{ path: 'OPS/audio/ch1.mp3', content: '0123456789' }]);
+      mockOpenFile.mockImplementation(() => Promise.resolve(archive as any));
+      const { manifest } = await service.getBookInfo(99, undefined, user);
+      const declared = manifest.find((item) => item.id === 'audio1')!.href;
+
+      await expect(service.streamMediaOverlayFile(99, declared, undefined, 'bytes=0-1', user)).rejects.toThrow();
+      expect(mockOpen.mock.calls.every(([path]) => path === '/books/book.epub')).toBe(true);
+      expect(mockOpenRange).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects stream requests with invalid paths', async () => {
     await expect(service.streamFile(1, '../OPS/text/ch1.xhtml', undefined, user)).rejects.toThrow(ForbiddenException);

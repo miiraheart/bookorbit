@@ -1,6 +1,7 @@
 import { ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Stats } from 'fs';
 import { open, stat, type FileHandle } from 'fs/promises';
+import { extname } from 'path';
 import type { Readable } from 'stream';
 import * as unzipper from 'unzipper';
 import { XMLParser } from 'fast-xml-parser';
@@ -53,6 +54,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 const MAX_CACHE = 50;
+const AUDIO_TYPE = /^(audio|video)\//i;
 const OPTIONAL_META_INF_FILES = [
   'META-INF/encryption.xml',
   'META-INF/com.apple.ibooks.display-options.xml',
@@ -69,14 +71,14 @@ interface CacheEntry {
   /** Narration playlists built from this copy of the file, by `bookId:fileId`. */
   playlists?: Map<string, Promise<EpubMediaOverlayPlaylist>>;
   /**
-   * The zip entry of each narration resource, by href, null when the archive lacks it. The directory is
-   * read once per copy instead of once per range request, and only the playlist's entries are kept: a
-   * page-image book can hold tens of thousands of others.
+   * The zip entries a narration file can be, read once per copy instead of once per range request.
+   * Files named as pages, images and the like are left out: a page-image book can hold tens of thousands.
    */
-  mediaEntries?: Promise<Map<string, MediaEntry | null>>;
+  mediaEntries?: Promise<MediaEntry[]>;
 }
 
 interface MediaEntry {
+  path: string;
   entry: EpubZipEntryRecord;
   /** Read from the local header only when bytes are sent, so a 416 or an empty entry never needs it. */
   dataStart: (file: FileHandle) => Promise<number>;
@@ -422,9 +424,8 @@ export class EpubService {
   }
 
   /**
-   * The playlist, built once per copy of the file. Every audio request needs it to check its
-   * resource, and a player asks for many ranges of one clip, each of which used to parse every
-   * SMIL in the book again.
+   * The playlist, built once per copy of the file. It parses every SMIL in the book, and an audio
+   * request for a resource the manifest leaves out needs it for each of the many ranges of a clip.
    */
   private cachedPlaylist(entry: CacheEntry, absolutePath: string, bookId: number, fileId: number | null): Promise<EpubMediaOverlayPlaylist> {
     const playlists = (entry.playlists ??= new Map());
@@ -440,23 +441,34 @@ export class EpubService {
     return built;
   }
 
-  /** Every narration resource's entry, from one read of the directory through this request's descriptor. */
-  private cachedMediaEntries(
+  /**
+   * The audio resource a request names. The manifest is already in memory, while the playlist reads every
+   * SMIL in the book, seconds for a long one, so it is asked only for audio the manifest does not declare.
+   */
+  private async findMediaResource(
     cached: CacheEntry,
-    file: FileHandle,
-    size: number,
-    playlist: EpubMediaOverlayPlaylist,
-  ): Promise<Map<string, MediaEntry | null>> {
+    absolutePath: string,
+    bookId: number,
+    fileId: number | null,
+    href: string,
+  ): Promise<{ href: string; mediaType: string } | undefined> {
+    const declared = cached.info.manifest.find((item) => item.href === href && AUDIO_TYPE.test(item.mediaType));
+    if (declared) return declared;
+    const playlist = await this.cachedPlaylist(cached, absolutePath, bookId, fileId);
+    return playlist.resources.find((item) => item.href === href);
+  }
+
+  /** Every entry that can be narration, from one read of the directory through this request's descriptor. */
+  private cachedMediaEntries(cached: CacheEntry, file: FileHandle, size: number): Promise<MediaEntry[]> {
     if (cached.mediaEntries) return cached.mediaEntries;
-    const read = openEpubZipDirectory(file, size).then((zip) => {
-      const entries = new Map<string, MediaEntry | null>();
-      for (const resource of playlist.resources) {
-        const found = findEpubZipEntry(zip.files, resource.href);
-        const entry = found ? epubZipEntryRecord(found) : null;
-        entries.set(resource.href, entry ? { entry, dataStart: lazyDataStart(entry) } : null);
-      }
-      return entries;
-    });
+    const read = openEpubZipDirectory(file, size).then((zip) =>
+      zip.files
+        .filter(({ path }) => AUDIO_TYPE.test(CONTENT_TYPES[extname(path).toLowerCase()] ?? 'audio/unknown'))
+        .map((found) => {
+          const entry = epubZipEntryRecord(found);
+          return { path: entry.path, entry, dataStart: lazyDataStart(entry) };
+        }),
+    );
     cached.mediaEntries = read;
     // A failure is not kept, so the next request tries again.
     read.catch(() => {
@@ -531,11 +543,10 @@ export class EpubService {
     try {
       const stats = await file.stat();
       const cached = await this.getCachedEntry(resolved.absolutePath, stats);
-      const playlist = await this.cachedPlaylist(cached, resolved.absolutePath, bookId, resolved.fileId);
-      const resource = playlist.resources.find((item) => item.href === requestedPath);
+      const resource = await this.findMediaResource(cached, resolved.absolutePath, bookId, resolved.fileId, requestedPath);
       if (!resource) throw new NotFoundException(`Media-overlay resource not in playlist: ${requestedPath}`);
 
-      const media = (await this.cachedMediaEntries(cached, file, stats.size, playlist)).get(resource.href) ?? null;
+      const media = findEpubZipEntry(await this.cachedMediaEntries(cached, file, stats.size), resource.href);
       if (!media) throw new NotFoundException(`Entry not in archive: ${requestedPath}`);
       const { entry } = media;
 
