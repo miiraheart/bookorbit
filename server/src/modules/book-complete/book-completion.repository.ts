@@ -185,12 +185,12 @@ export class BookCompletionRepository {
     return row ?? null;
   }
 
-  async findJobStatuses(jobIds: string[]): Promise<Map<string, string>> {
+  async findJobStatuses(jobIds: string[]): Promise<Map<string, { status: string; errorCode: string | null }>> {
     if (jobIds.length === 0) return new Map();
     const rows = await this.db
-      .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status })
+      .select({ id: schema.readAloudJobs.id, status: schema.readAloudJobs.status, errorCode: schema.readAloudJobs.errorCode })
       .from(schema.readAloudJobs)
       .where(inArray(schema.readAloudJobs.id, jobIds));
-    return new Map(rows.map((row) => [row.id, row.status]));
+    return new Map(rows.map((row) => [row.id, { status: row.status, errorCode: row.errorCode }]));
   }
 }

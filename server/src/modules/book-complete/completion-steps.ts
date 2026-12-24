@@ -138,9 +138,10 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
 }
 
 /** The read-along column of the progress line. */
-export function readAlongProgress(state: BookCompletionState, jobStatus: string | null, reason: string | null = null): ReadAlongProgress {
-  if (state === 'attention' && reason === NO_PERMISSION_READ_ALONG) return 'none';
-  if (jobStatus === null) return state === 'ready' ? 'ready' : 'none';
+export function readAlongProgress(state: BookCompletionState, job: { status: string; errorCode: string | null } | null): ReadAlongProgress {
+  // A job the worker refused because the requester lost the right is a pause: a new one is built later.
+  if (job === null || job.errorCode === REQUESTER_NOT_PERMITTED) return state === 'ready' ? 'ready' : 'none';
+  const jobStatus = job.status;
   if (jobStatus === 'queued') return 'queued';
   if (jobStatus === 'processing') return 'building';
   if (jobStatus === 'awaiting_review') return 'review';

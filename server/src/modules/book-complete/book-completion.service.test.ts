@@ -62,7 +62,9 @@ function setup(
     areLinked: vi.fn(() => state.linked ?? false),
     findPlainEpubFileId: vi.fn(() => 9001 as number | null),
     findLatestJob: vi.fn(() => state.job ?? null),
-    findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
+    findJobStatuses: vi.fn(
+      (ids: string[]) => new Map(ids.map((id) => [id, { status: state.job?.status ?? 'queued', errorCode: state.job?.errorCode ?? null }])),
+    ),
     findOpen: vi.fn(() => [...rows.values()]),
     expireStale: vi.fn(() => [] as number[]),
     findRecent: vi.fn(() => [...rows.values()]),
@@ -321,6 +323,7 @@ describe('BookCompletionService', () => {
       });
       await service.advance(rows.get(1)!);
       expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'WORKER_UNAVAILABLE' });
+      expect((await service.list(USER))[0]).toMatchObject({ state: 'pairing', readAlong: 'none' });
 
       builds.build.mockReturnValueOnce({ id: 'job-2' });
       await service.advance(rows.get(1)!);

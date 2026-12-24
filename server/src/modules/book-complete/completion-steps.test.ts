@@ -282,17 +282,20 @@ describe('nextCompletionStep', () => {
   });
 
   it('shows the read-along column from the job', () => {
+    const job = (status: string, errorCode: string | null = null) => ({ status, errorCode });
     expect(readAlongProgress('waiting', null)).toBe('none');
     expect(readAlongProgress('ready', null)).toBe('ready');
-    expect(readAlongProgress('building', 'queued')).toBe('queued');
-    expect(readAlongProgress('building', 'processing')).toBe('building');
-    expect(readAlongProgress('review', 'awaiting_review')).toBe('review');
-    expect(readAlongProgress('ready', 'completed')).toBe('ready');
-    expect(readAlongProgress('failed', 'failed')).toBe('failed');
+    expect(readAlongProgress('building', job('queued'))).toBe('queued');
+    expect(readAlongProgress('building', job('processing'))).toBe('building');
+    expect(readAlongProgress('review', job('awaiting_review'))).toBe('review');
+    expect(readAlongProgress('ready', job('completed'))).toBe('ready');
+    expect(readAlongProgress('failed', job('failed', 'audio_processing_failed'))).toBe('failed');
   });
 
-  it('does not call the read-along failed while it waits for the right to come back', () => {
-    expect(readAlongProgress('attention', 'failed', NO_PERMISSION_READ_ALONG)).toBe('none');
-    expect(readAlongProgress('failed', 'failed', 'READ_ALONG_FAILED')).toBe('failed');
+  it('does not call the read-along failed while it waits for the right to come back, whatever the pass saved', () => {
+    const refused = { status: 'failed', errorCode: 'requester_not_permitted' };
+    expect(readAlongProgress('attention', refused)).toBe('none');
+    expect(readAlongProgress('pairing', refused)).toBe('none');
+    expect(readAlongProgress('failed', { status: 'failed', errorCode: 'source_missing' })).toBe('failed');
   });
 });
