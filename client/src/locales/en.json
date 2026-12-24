@@ -9899,7 +9899,9 @@
           "attemptBegan": "Attempt {index} began",
           "attemptOutsideAny": "Outside any attempt",
           "empty": "No sessions recorded yet",
-          "emptyHint": "Open the book in the reader, sync a device, or add a session by hand."
+          "emptyHint": "Open the book in the reader, sync a device, or add a session by hand.",
+          "continue": "Continue from here",
+          "continueAria": "Continue from here: {progress}%, session of {day} at {time}"
         },
         "attempts": {
           "title": "Attempts",
@@ -10102,6 +10104,15 @@
           "deleteAria": "Delete session",
           "loadMore": "Load more",
           "showing": "Showing {shown} of {total} sessions"
+        },
+        "position": {
+          "continueFailed": "The book could not be moved to this session. Its position has not changed.",
+          "halvesLeft": "No matching place was found for {halves}. That position has not changed.",
+          "halves": {
+            "text": "the other text copies",
+            "narration": "the read-along narration",
+            "audio": "the audiobook"
+          }
         }
       },
       "richDescription": {

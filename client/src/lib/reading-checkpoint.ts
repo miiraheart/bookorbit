@@ -1,5 +1,5 @@
 import type { BookReadingSession } from '@bookorbit/types'
-import { getFormatGroup, READER_OPENABLE_FORMATS } from '@bookorbit/types'
+import { getFormatGroup, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import type { RouteLocationRaw } from 'vue-router'
 
 export interface ReaderResumeTarget {
@@ -34,6 +34,13 @@ export function resolveReaderResumeTarget(checkpointValue: unknown, savedCfi: st
     cfi: savedCfi,
     fraction: savedPercentage > 0 ? savedPercentage / 100 : undefined,
   }
+}
+
+/** Whether the server can move the book to where this session ended, whichever half it was made on. */
+export function canContinueFromSession(session: Pick<BookReadingSession, 'endProgress' | 'format'>): boolean {
+  const format = session.format?.trim().toLowerCase()
+  if (session.endProgress === null || !format) return false
+  return isAudioFormat(format) || (READER_OPENABLE_FORMATS.has(format) && getFormatGroup(format) === 'epub')
 }
 
 export function buildReadingCheckpointRoute(bookId: number, session: BookReadingSession): RouteLocationRaw | null {

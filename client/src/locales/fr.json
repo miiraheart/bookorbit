@@ -9647,7 +9647,9 @@
           "attemptBegan": "Début de la tentative {index}",
           "attemptOutsideAny": "Hors de toute tentative",
           "empty": "Aucune session enregistrée",
-          "emptyHint": "Ouvrez le livre dans le lecteur, synchronisez un appareil ou ajoutez une session à la main."
+          "emptyHint": "Ouvrez le livre dans le lecteur, synchronisez un appareil ou ajoutez une session à la main.",
+          "continue": "Reprendre ici",
+          "continueAria": "Reprendre ici : {progress} %, séance du {day} à {time}"
         },
         "attempts": {
           "title": "Tentatives",
@@ -9850,6 +9852,15 @@
           "deleteAria": "Supprimer la séance",
           "loadMore": "Charger plus",
           "showing": "Affichage de {shown} sessions sur {total}"
+        },
+        "position": {
+          "continueFailed": "Impossible de replacer le livre à cette séance. Sa position n'a pas changé.",
+          "halvesLeft": "Aucun endroit correspondant n'a été trouvé pour {halves}. Cette position n'a pas changé.",
+          "halves": {
+            "text": "les autres copies du texte",
+            "narration": "la narration synchronisée",
+            "audio": "le livre audio"
+          }
         }
       },
       "richDescription": {

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Ellipsis, RotateCcw } from '@lucide/vue'
-import { formatOfKey, Permission, type BookDetail, type UserBookStatus } from '@bookorbit/types'
+import { formatOfKey, Permission, type BookDetail, type ReadingPositionHalf, type UserBookStatus } from '@bookorbit/types'
 import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useDeferredLoading } from '@/composables/useDeferredLoading'
 import { useBookReadingLog, type AddReadingSessionPayload } from '@/features/book/composables/useBookReadingLog'
+import { useSessionPosition } from '@/features/book/composables/useSessionPosition'
 import { useReadingAttempts, type ReadingAttemptDraft } from '@/features/book/composables/useReadingAttempts'
 import { useResetReadingState } from '@/features/book/composables/useResetReadingState'
 import { useKoreaderBookProgress } from '@/features/koreader/composables/useKoreaderBookProgress'
@@ -34,6 +36,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const router = useRouter()
 
 const bookIdRef = computed(() => props.book.id)
 const {
@@ -54,6 +57,8 @@ const {
   setSort,
   setFilters,
 } = useBookReadingLog(bookIdRef)
+
+const { continuingId, continueFrom } = useSessionPosition(bookIdRef)
 
 const {
   attempts,
@@ -214,6 +219,24 @@ function handleLoadMore() {
   void loadMore()
 }
 
+function halfNames(halves: ReadingPositionHalf[]): string {
+  return halves.map((half) => t(`book.detail.readingLog.position.halves.${half}`)).join(', ')
+}
+
+async function handleContinueSession(sessionId: number) {
+  const bookId = props.book.id
+  const moved = await continueFrom(sessionId)
+  if (props.book.id !== bookId) return
+  if (!moved) {
+    toast.error(t('book.detail.readingLog.position.continueFailed'))
+    return
+  }
+  if (moved.left.length > 0) toast.warning(t('book.detail.readingLog.position.halvesLeft', { halves: halfNames(moved.left) }))
+  void vitalsRef.value?.reloadProgress()
+  emit('refetch')
+  await router.push({ name: 'reader', params: { bookId, fileId: moved.fileId }, query: { format: moved.format } })
+}
+
 async function handleDeleteSession(sessionId: number) {
   await deleteSession(sessionId)
 }
@@ -364,6 +387,8 @@ const quickFilters = computed<{ label: string; value: QuickFilter }[]>(() => [
           :loading-more="loadingMore"
           :has-more="hasMore"
           :attempts="attempts"
+          :continuing-id="continuingId"
+          @continue-session="handleContinueSession"
           @sort-change="handleSortChange"
           @load-more="handleLoadMore"
           @delete-session="handleDeleteSession"

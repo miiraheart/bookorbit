@@ -161,6 +161,31 @@ describe('ReadingLogLedger', () => {
     expect(wrapper.emitted('deleteSession')?.[0]).toEqual([1])
   })
 
+  it('offers to continue from every session that ended somewhere, in the text or in the audiobook', async () => {
+    const wrapper = mountLedger({
+      sessions: [
+        makeSession({ id: 1290, format: 'm4b', endProgress: 30, source: 'ios' }),
+        makeSession({ id: 1289, endProgress: 63.46 }),
+        makeSession({ id: 3, endProgress: null }),
+        makeSession({ id: 4, format: 'pdf' }),
+      ],
+      total: 4,
+    })
+    const buttons = wrapper.findAll('button[data-continue-session-id]')
+
+    expect(buttons.map((button) => button.attributes('data-continue-session-id'))).toEqual(['1290', '1289'])
+    expect(buttons[1]!.text()).toBe('Continue from here')
+    expect(buttons[1]!.attributes('aria-label')).toContain('63.5%')
+
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('continueSession')).toEqual([[1289]])
+  })
+
+  it('holds every continue button while the book is being moved', () => {
+    const wrapper = mountLedger({ sessions: [makeSession({ id: 1 }), makeSession({ id: 2 })], total: 2, continuingId: 1 })
+    expect(wrapper.findAll('button[data-continue-session-id]').every((button) => button.attributes('disabled') !== undefined)).toBe(true)
+  })
+
   it('offers load more only while more rows exist', async () => {
     const wrapper = mountLedger({ hasMore: true, total: 40 })
     const loadMore = wrapper.findAll('button').find((button) => button.text() === 'Load more')
