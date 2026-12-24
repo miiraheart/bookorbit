@@ -7,6 +7,7 @@ import { BookDockIngestService } from './book-dock-ingest.service';
 import { buildSingleBookCandidate } from '../scanner/lib/walk';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import { waitForDirectoryStability } from '../../common/utils/fs-stability.utils';
+import { isBackgroundWork } from '../../common/provider-pace/pace-lane';
 
 vi.mock('fs/promises', () => ({
   mkdir: vi.fn().mockResolvedValue(undefined),
@@ -810,6 +811,22 @@ describe('BookDockIngestService', () => {
 
       expect(dockRegistry.findById).toHaveBeenCalledWith(3);
       expect((metadataFetchPipeline as any).runWithSources).toHaveBeenCalledTimes(fetches ? 1 : 0);
+    });
+
+    it('asks the providers as background work for a file the dock picked up, and as a person for a manual refetch', async () => {
+      const { service, appSettings, repo, metadataFetchPipeline } = makeService();
+      appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);
+      repo.findById.mockResolvedValue({ id: 8, fileName: 'dune.epub', status: 'ready', embeddedMetadata: { title: 'Dune' } });
+      const lanes: boolean[] = [];
+      (metadataFetchPipeline as any).runWithSources = vi.fn(() => {
+        lanes.push(isBackgroundWork());
+        return Promise.resolve({ resolved: {}, sources: {} });
+      });
+
+      await (service as any).autoFetchMetadataAsync(8);
+      await (service as any).autoFetchMetadataAsync(8, true);
+
+      expect(lanes).toEqual([true, false]);
     });
 
     it('forces an explicit refetch when automatic fetching is disabled', async () => {
