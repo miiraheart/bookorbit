@@ -107,8 +107,12 @@ describe('CleanupService', () => {
       const db = makeDb();
       vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
       await new CleanupService(db as never, AUTH as never).cleanup();
-      const cutoffs = datesIn(db.__refreshDeleteBuilder.where.mock.calls[0][0]).map((date) => date.toISOString());
-      expect(cutoffs).toEqual(['2026-12-16T03:00:00.000Z']);
+      const cutoffs = (where: { mock: { calls: unknown[][] } }) => datesIn(where.mock.calls[0][0]).map((date) => date.toISOString());
+      const sessionsDelete = db.delete.mock.results[1].value as { where: { mock: { calls: unknown[][] } } };
+      expect(db.delete).toHaveBeenNthCalledWith(2, schema.authSessions);
+      expect(cutoffs(db.__refreshDeleteBuilder.where)).toEqual(['2026-12-16T03:00:00.000Z']);
+      // Refresh tokens cascade with their session, so the sessions cutoff must keep the same window.
+      expect(cutoffs(sessionsDelete.where)).toEqual(['2026-12-16T03:00:00.000Z']);
     } finally {
       vi.useRealTimers();
     }
