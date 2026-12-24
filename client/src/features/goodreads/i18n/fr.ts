@@ -8,7 +8,7 @@ export const FR: GoodreadsMessages = {
   syncNow: 'Synchroniser',
   syncQueued: 'Synchronisation demandée. Elle démarre dans la minute.',
   syncPending: 'Synchronisation en cours, lancée {time}. La page se met à jour seule.',
-  syncDone: 'Synchronisation Goodreads terminée : {count, plural, one {# nouveau} other {# nouveaux}}',
+  syncDone: 'Synchronisation Goodreads terminée : {count, plural, =0 {aucun nouveau livre} one {# nouveau livre} other {# nouveaux livres}}',
   syncFailed: 'Impossible de demander la synchronisation',
   search: 'Rechercher dans cette étagère',
   inLibrary: 'Dans la bibliothèque',
@@ -48,12 +48,12 @@ export const FR: GoodreadsMessages = {
   bulkRequest: 'Demander',
   bulkCancel: 'Annuler les demandes',
   bulkRequested:
-    '{requested, plural, one {# demandé} other {# demandés}}. Ignorés : {owned} déjà dans la bibliothèque, {already} déjà demandés.{failed, plural, =0 {} other { # en échec.}}{held, plural, =0 {} one { # retenu : vous l’avez peut-être déjà.} other { # retenus : vous les avez peut-être déjà.}}',
+    '{requested, plural, one {# livre demandé} other {# livres demandés}}. Sans changement : {owned} déjà dans la bibliothèque, {already, plural, one {# déjà demandé} other {# déjà demandés}}.{failed, plural, =0 {} other { # en échec.}}{held, plural, =0 {} one { # retenu : vous l’avez peut-être déjà.} other { # retenus : vous les avez peut-être déjà.}}',
   heldTitle: '{count, plural, one {# livre n’a pas été demandé} other {# livres n’ont pas été demandés}} : vous les avez peut-être déjà',
   heldDescription: 'Ouvrez l’exemplaire pour vérifier, ou demandez-le quand même.',
   heldDismiss: 'Fermer',
   bulkCancelled:
-    '{cancelled, plural, one {# annulée} other {# annulées}}. Ignorés : {owned} dans la bibliothèque, {notCancellable} sans demande à annuler.{failed, plural, =0 {} other { # en échec.}}',
+    '{cancelled, plural, one {# demande annulée} other {# demandes annulées}}. Sans changement : {owned} dans la bibliothèque, {notCancellable} sans demande à annuler.{failed, plural, =0 {} other { # en échec.}}',
   cancelFailed: 'Impossible d’annuler ces demandes',
   cancelTitle: 'Annuler {count, plural, one {# demande} other {# demandes}} ?',
   cancelDescription: 'Seules les demandes pas encore téléchargées sont annulées. Les livres déjà dans votre bibliothèque ne sont jamais touchés.',

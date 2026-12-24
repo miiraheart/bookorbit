@@ -10,7 +10,7 @@ export const EN = {
   syncNow: 'Sync now',
   syncQueued: 'Sync requested. It runs within a minute.',
   syncPending: 'Syncing, started {time}. This page updates by itself.',
-  syncDone: 'Goodreads sync finished: {count} new',
+  syncDone: 'Goodreads sync finished: {count, plural, =0 {no new books} one {# new book} other {# new books}}',
   syncFailed: 'Could not request a sync',
   search: 'Search this shelf',
   inLibrary: 'In library',
