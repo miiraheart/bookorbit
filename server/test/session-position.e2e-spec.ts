@@ -419,7 +419,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       expect(Math.abs((await stored()).text.narrationPercentage! - 63)).toBeLessThan(0.6);
     });
 
-    it('gives KOReader the share of the text, and takes its next page', async () => {
+    it('gives KOReader the share of the text, and moves every half to the page it sends', async () => {
       const headers = { 'x-auth-user': `scale-${userId}`, 'x-auth-key': 'KoreaderScale123' };
       const credentials = await ctx.app.inject({
         method: 'POST',
@@ -436,14 +436,22 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       const { percentage, progress } = pulled.json<{ percentage: number; progress: string }>();
       expect(Math.abs(percentage - 0.63)).toBeLessThan(0.006);
 
+      const further = progress.replace('span[64]', 'span[81]');
+      expect(further).not.toBe(progress);
       const pushed = await ctx.app.inject({
         method: 'PUT',
         url,
         headers,
-        payload: { document: file!.fileHash, percentage: 0.64, progress, device: 'Kindle', device_id: 'scale-kindle' },
+        payload: { document: file!.fileHash, percentage: 0.8, progress: further, device: 'Kindle', device_id: 'scale-kindle' },
       });
       expect(pushed.statusCode, pushed.body).toBe(200);
-      expect(await putNarration(web, 64.45)).toBe('saved');
+
+      // The 81st sentence starts at 822 of 1000 seconds: every half is there, each on its own scale.
+      const { text, audio } = await stored();
+      expect(text.percentage).toBeCloseTo(80, 1);
+      expect(text.mediaOverlayFragment).toBe('OPS/ch1.xhtml#s80');
+      expect(text.narrationPercentage).toBeCloseTo(80, 1);
+      expect(audio.percentage).toBeCloseTo(82.2, 0);
     });
   });
 
@@ -481,12 +489,12 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       });
       expect(response.statusCode, response.body).toBe(200);
     };
-    const narrate = (token: string, sentence: number) =>
+    const narrate = (token: string, sentence: number, asSent: { percentage?: number; seconds?: number } = {}) =>
       putProgress(token, {
         fileId: withNotes.bookFileId,
         kind: 'narration',
-        percentage: shareOf(sentence),
-        narration: { fragment: `OPS/ch1.xhtml#s${sentence}`, sectionIndex: 0 },
+        percentage: asSent.percentage ?? shareOf(sentence),
+        narration: { fragment: `OPS/ch1.xhtml#s${sentence}`, sectionIndex: 0, ...(asSent.seconds != null ? { seconds: asSent.seconds } : {}) },
       });
     const read = (token: string, sentence: number, character = 0) =>
       putProgress(token, {
@@ -495,6 +503,50 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
         percentage: shareOf(sentence + character / 25),
         text: { cfi: cfiOf(sentence, character) },
       });
+
+    it.each([
+      ['the audiobook player', () => listenTo(iphone, 0)],
+      ['the read-along on the web', () => narrate(web, 0)],
+      ['an app that counts the audio', () => narrate(iphone, 0, { percentage: 0, seconds: 0 })],
+    ])('stands at the first spoken sentence, behind the foreword, when %s starts the book', async (_who, start) => {
+      await start();
+
+      const { text } = await stored(withNotes);
+      expect(text.percentage).toBeCloseTo(shareOf(0), 0);
+      expect(text.narrationPercentage).toBeCloseTo(shareOf(0), 0);
+    });
+
+    it('is at the end when an app that counts the audio has heard all of it', async () => {
+      expect(await narrate(iphone, LAST, { percentage: 99.9, seconds: 999 })).toBe('saved');
+
+      const { text } = await stored(withNotes);
+      expect(text.percentage).toBeCloseTo(99.9, 1);
+      expect(text.narrationPercentage).toBeCloseTo(99.9, 1);
+    });
+
+    it.each([
+      [80, 80],
+      [50, shareOf(LAST - 30)],
+    ])('judges listening and pages against a text at %i without a location by its number', async (percentage, expected) => {
+      const stamp = new Date('2026-12-23T16:14:27.000Z');
+      await ctx.db.insert(schema.readingProgress).values({
+        userId,
+        bookFileId: withNotes.bookFileId,
+        percentage,
+        textWrittenBy: 'session:0',
+        updatedAt: stamp,
+        textUpdatedAt: stamp,
+      });
+      const heard = 670_500 + 6 * 8906;
+
+      await listenTo(iphone, heard);
+
+      const { text, audio } = await stored(withNotes);
+      expect(audio.percentage).toBeCloseTo(72.4, 0);
+      expect(text.percentage).toBeCloseTo(expected, 0);
+      expect(await read(web, 30)).toBe('superseded');
+      expect(await read(web, 95)).toBe('saved');
+    });
 
     it('takes the last sentence from another sign-in once the audio is as good as over', async () => {
       await listenTo(iphone, 999_000);
