@@ -3,10 +3,15 @@
 # Run inside a Node 24 environment with dependencies installed, as an ordinary user, with name resolution:
 # some tests check file permissions and resolve host names. FORK_GATE_OUT names the folder for the step logs.
 # FORK_GATE_SKIP and FORK_GATE_WAIVABLE are set by the server runner only (bookorbit-gate); see the server tests step.
+# FORK_GATE_PART picks what runs: all (the default, and what the server runner runs), checks (every step but the
+# database cases) or database (the two builds and the database cases). The pull request runner runs checks and
+# database as two jobs side by side and passes only when both did.
 # Usage: scripts/fork/gate.sh [max test workers, default 4]
 set -u
 cd "$(dirname "$0")/../.."
 WORKERS="${1:-4}"
+PART="${FORK_GATE_PART:-all}"
+case "$PART" in all | checks | database) ;; *) echo "FORK_GATE_PART=$PART: use all, checks or database"; exit 2 ;; esac
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 export BO_TEST_MAX_WORKERS="$WORKERS"
 OUT="${FORK_GATE_OUT:-/tmp/fork-gate-$$}"
@@ -25,6 +30,7 @@ step() {
 }
 step "shared types build"      packages/types npx tsc -p tsconfig.json
 step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
+if [ "$PART" != database ]; then
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
@@ -76,6 +82,7 @@ if [ "$verdict" = FAIL ] && [ -n "${FORK_GATE_WAIVABLE:-}" ]; then
     [ "$waived" = 1 ] || echo "[FAIL] listed upstream tests failed three reruns too, so the code they test is broken: $(echo $bad)"
   fi
 fi
+
 step "client wording"          client node ./scripts/validate-locales.mjs
 step "client styles"           client node ./scripts/validate-styles.mjs
 step "client lint"             client sh -c "npx oxlint src && npx eslint src --max-warnings 0"
@@ -83,6 +90,100 @@ step "client lint"             client sh -c "npx oxlint src && npx eslint src --
 step "client types"            client node --max-old-space-size=8192 ./node_modules/vue-tsc/bin/vue-tsc.js --build
 step "ui registry"             client npx vitest run --maxWorkers="$WORKERS" src/__tests__/ui-registry.spec.ts
 step "client tests"            client npx vitest run --maxWorkers="$WORKERS"
+fi
+if [ "$PART" != checks ]; then
+# Copies the e2e database to its template (save) or the template back over it (restore), on the server's pg client.
+database_copy() {
+  (cd server && node -e '
+    const { Client } = require("pg");
+    const url = new URL(process.env.E2E_DATABASE_URL);
+    const work = decodeURIComponent(url.pathname.slice(1)), template = "tpl_" + work;
+    if (!/^[A-Za-z0-9_]+_e2e$/.test(work)) throw new Error(`refusing to copy over "${work}": the name must end in _e2e`);
+    const [from, to] = process.argv[1] === "save" ? [work, template] : [template, work];
+    url.pathname = "/postgres";
+    const admin = new Client({ connectionString: url.toString() });
+    (async () => {
+      await admin.connect();
+      await admin.query(`DROP DATABASE IF EXISTS "${to}" WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE "${to}" TEMPLATE "${from}" STRATEGY FILE_COPY`);
+      await admin.end();
+    })().catch((e) => { console.error(e.message); process.exit(1); });
+  ' "$1")
+}
+
+# Every server/test/**/*.e2e-spec.ts file against the throwaway Postgres named by FORK_GATE_DB_URL (pgvector pg18),
+# each on a fresh copy of a database reset and migrated once by the commit's own e2e:db:prepare. Without one the
+# step fails: no commit passes untested SQL.
+# known-database-failures.txt names, with its bead and reason, a file that is not run (*) or a test that may fail;
+# each entry is printed every run. Any other failure, and any error outside a test, fails the step. So does a file
+# that runs no test, an entry for a file that is gone, and an entry for a test its file no longer has: the list
+# cannot go stale and a file cannot pass by running nothing. Each file has its own library, data and temp folders and
+# at most E2E_FILE_MINUTES.
+E2E_FILE_MINUTES=15
+listed() { F="$1" T="$2" awk -F'\t' '$1 == ENVIRON["F"] && $2 == ENVIRON["T"] {print $3 ": " $4; exit}' "$3"; }
+database_cases() {
+  [ -n "${FORK_GATE_DB_URL:-}" ] || { echo "error: no database. Set FORK_GATE_DB_URL to a throwaway Postgres (pgvector pg18) whose database name ends in _e2e"; return 1; }
+  local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
+  rm -rf -- "${dir:?}"
+  mkdir -p "$dir" "$dir/data"
+  command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
+  export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
+    JWT_REFRESH_EXPIRES_IN=7d APP_URL=http://localhost:6263
+  for f in $(awk -F'\t' '!/^#/ && NF {print $1}' "$list" | sort -u); do
+    [ -f "server/$f" ] || { echo "[FAIL] $f is listed in $(basename "$list") but no longer exists: remove its entries"; ok=0; }
+  done
+  { pnpm run e2e:db:prepare && database_copy save; } > "$dir/prepare.log" 2>&1 \
+    || { echo "[FAIL] the database could not be reset, migrated and saved as the template"; tail -5 "$dir/prepare.log"; return 1; }
+  for f in $(cd server && find test -name '*.e2e-spec.ts' | sort); do
+    name=$(echo "${f#test/}" | sed 's/\.e2e-spec\.ts$//; s#/#_#g')
+    entry=$(listed "$f" "*" "$list")
+    if [ -n "$entry" ]; then echo "[NOT RUN] $f ($entry)"; continue; fi
+    files=$((files + 1))
+    database_copy restore > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be restored from the template"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
+    mkdir -p "$dir/$name/books" "$dir/$name/data" "$dir/$name/tmp"
+    (cd server && BOOKS_PATH="$dir/$name/books" APP_DATA_PATH="$dir/$name/data" TMPDIR="$dir/$name/tmp" \
+      timeout -k 30 "${E2E_FILE_MINUTES}m" npx vitest run --config vitest.config.e2e.ts "$f" \
+      --reporter=default --reporter=json --outputFile.json="$dir/$name.json") > "$dir/$name.log" 2>&1
+    code=$?
+    if [ "$code" = 124 ] || [ "$code" = 137 ]; then echo "[FAIL] $f: stopped after ${E2E_FILE_MINUTES} minutes"; ok=0; continue; fi
+    # Vitest prints these banners for a hook or suite error and for an error outside the run: no entry waives them.
+    if sed 's/\x1b\[[0-9;]*m//g' "$dir/$name.log" | grep -qE 'Failed Suites [0-9]|Unhandled Errors'; then
+      echo "[FAIL] $f: an error outside any test (a hook, a suite or the runner): see $dir/$name.log"; ok=0
+    fi
+    # One line per failed test ("describe > test"), or "FILE <message>" for an error outside any test.
+    node -e '
+      const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      for (const t of r.testResults) {
+        const failed = t.assertionResults.filter((a) => a.status === "failed");
+        for (const a of failed) console.log([...a.ancestorTitles, a.title].join(" > "));
+        if (t.message || (t.status === "failed" && failed.length === 0)) console.log("FILE " + (t.message || "failed").split("\n")[0]);
+        for (const a of t.assertionResults) require("fs").appendFileSync(process.argv[2], [...a.ancestorTitles, a.title].join(" > ") + "\n");
+      }
+      console.error(`counted ${r.numTotalTests} ran ${r.numPassedTests + r.numFailedTests}`);
+    ' "$dir/$name.json" "$dir/$name.titles" > "$dir/$name.failed" 2> "$dir/$name.count" || { echo "[FAIL] $f: no test report (see $dir/$name.log)"; tail -5 "$dir/$name.log"; ok=0; continue; }
+    [ "$code" = 0 ] || [ -s "$dir/$name.failed" ] || { echo "[FAIL] $f: vitest exited $code with no failed test (see $dir/$name.log)"; ok=0; }
+    total=$((total + $(sed -n 's/^counted \([0-9]*\) .*/\1/p' "$dir/$name.count")))
+    [ "$(sed -n 's/.* ran //p' "$dir/$name.count")" -gt 0 ] || { echo "[FAIL] $f ran no test"; ok=0; }
+    while IFS= read -r t; do
+      failures=$((failures + 1))
+      entry=$(listed "$f" "$t" "$list")
+      if [ -n "$entry" ]; then echo "[LISTED] $f > $t ($entry)"; else echo "[FAIL] $f > $t"; ok=0; fi
+    done < "$dir/$name.failed"
+    F="$f" awk -F'\t' '$1 == ENVIRON["F"] && $2 != "*" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
+      if ! grep -qxF -e "$t" "$dir/$name.titles"; then
+        echo "[FAIL] $f > $t is listed ($why) but the file has no such test any more: update the entry"
+        echo stale >> "$dir/stale"
+      elif ! grep -qxF -e "$t" "$dir/$name.failed"; then
+        echo "[NOTE] $f > $t is listed and passed this run ($why): remove the entry once it passes every run"
+      fi
+    done
+  done
+  echo "Database Test Files $files run, Tests $total, failed $failures (listed failures excepted: see above)"
+  [ "$ok" = 1 ] && [ ! -e "$dir/stale" ]
+}
+step "database cases"          . database_cases
+grep -E '^\[(NOT RUN|LISTED|NOTE|FAIL)\]|^Database Test Files' "$log"
+fi
 echo "step logs: $OUT"
 if [ "$failed" = 0 ]; then echo "GATE PASS"; else echo "GATE FAIL"; fi
 exit "$failed"
