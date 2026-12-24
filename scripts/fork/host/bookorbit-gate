@@ -47,17 +47,26 @@ flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
-# shellcheck disable=SC2046
-git -C "$REPO" log -z --no-merges --format='%H%n%B' "$TRUSTED_SHA..$SHA" --not $(git -C "$REPO" tag -l 'v[0-9]*') > "$COMMITS" ||
+# Upstream's release tags go to a namespace of their own, so no tag pushed to the fork and no tag git fetched along
+# with a branch can leave a commit out. The pull request runner reads the same tags the same way.
+timeout 300 git -C "$REPO" fetch --quiet --no-tags https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*" ||
+  { echo "cannot read the upstream release tags"; exit 2; }
+upstream_tags=$(git -C "$REPO" for-each-ref --format='%(refname)' refs/upstream-tags/) || { echo "cannot list the upstream release tags"; exit 2; }
+# shellcheck disable=SC2086
+git -C "$REPO" log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED_SHA..$SHA" --not $upstream_tags > "$COMMITS" ||
   { echo "cannot list the commits of $SHA"; exit 2; }
-git -C "$REPO" diff -U0 "$TRUSTED_SHA...$SHA" > "$CHANGE_DIFF" || { echo "cannot diff $SHA against $LIVE_BRANCH"; exit 2; }
+# Options that no git setting of this host can change: the guard checker reads exactly this form.
+git -C "$REPO" -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ -U0 \
+  "$TRUSTED_SHA...$SHA" > "$CHANGE_DIFF" || { echo "cannot diff $SHA against $LIVE_BRANCH"; exit 2; }
 rm -rf -- "${CHECKERS:?}"
 mkdir -p "$CHECKERS"
 # Only a live branch without checkers leaves the folder empty: a failed read stops the gate.
-mapfile -t trusted_checkers < <(git -C "$REPO" ls-tree --name-only "$TRUSTED_SHA" scripts/fork/ | grep -E '/check-[^/]+\.mjs$')
+listing=$(git -C "$REPO" ls-tree --name-only "$TRUSTED_SHA" scripts/fork/) || { echo "cannot list the checkers of $LIVE_BRANCH"; exit 2; }
+mapfile -t trusted_checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.mjs$')
 if [ "${#trusted_checkers[@]}" -gt 0 ]; then
-  git -C "$REPO" archive "$TRUSTED_SHA" "${trusted_checkers[@]}" | tar -x -C "$CHECKERS" --strip-components=2 \
+  (set -o pipefail; git -C "$REPO" archive "$TRUSTED_SHA" "${trusted_checkers[@]}" | tar -x -C "$CHECKERS" --strip-components=2) \
     || { echo "cannot read the checkers of $LIVE_BRANCH"; exit 2; }
+  for f in "${trusted_checkers[@]}"; do [ -s "$CHECKERS/${f##*/}" ] || { echo "cannot read $f of $LIVE_BRANCH"; exit 2; }; done
 fi
 export COMMITS CHANGE_DIFF CHECKERS
 DB_LIST="$LOGS/$SHA.database-failures.txt"

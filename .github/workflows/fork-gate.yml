@@ -32,25 +32,46 @@ jobs:
         with:
           node-version: "24"
 
-      # The commits this pull request adds, without merges and without upstream release commits.
-      - name: List the pull request's commits
-        if: github.event_name == 'pull_request'
+      # The commits the change adds, without merges and without upstream release commits, and its diff, numbered
+      # against the tree checked out here: on a pull request that is the merge into its base, so the diff starts at
+      # the merge's first parent; a run started by hand judges the branch against the live branch.
+      - name: List the change's commits
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LIVE_BRANCH: audibox/3.12.0
         run: |
-          git fetch --quiet --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
-          git fetch --quiet --filter=blob:none --no-tags https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/tags/upstream/v*"
-          # shellcheck disable=SC2046
-          git log -z --no-merges --format='%H%n%B' "$BASE_SHA..$HEAD_SHA" --not $(git tag -l 'upstream/v*') > "$RUNNER_TEMP/commits"
+          if [ "$EVENT" = pull_request ]; then
+            parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
+            TREE_BASE=$(echo "$parents" | sed -n 1p)
+            if [ "$(echo "$parents" | wc -l)" -ne 2 ] || [ "$(echo "$parents" | sed -n 2p)" != "$HEAD_SHA" ]; then
+              echo "the checkout is not the merge of $HEAD_SHA into its base: parents $parents"
+              exit 1
+            fi
+            git fetch --quiet --no-tags --filter=blob:none origin "$TREE_BASE" "$HEAD_SHA"
+            TRUSTED=$TREE_BASE
+            TO=$HEAD_SHA
+          else
+            git fetch --quiet --no-tags --filter=blob:none --unshallow origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" "$GITHUB_SHA"
+            TRUSTED=$(git rev-parse "refs/remotes/origin/$LIVE_BRANCH")
+            TREE_BASE=$(git merge-base "$TRUSTED" HEAD)
+            TO=$(git rev-parse HEAD)
+          fi
+          git fetch --quiet --no-tags --filter=blob:none https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*"
+          upstream_tags=$(git for-each-ref --format='%(refname)' refs/upstream-tags/)
+          # shellcheck disable=SC2086
+          git log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED..$TO" --not $upstream_tags > "$RUNNER_TEMP/commits"
           echo "FORK_GATE_COMMITS=$RUNNER_TEMP/commits" >> "$GITHUB_ENV"
-          git diff -U0 "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/diff"
+          git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ -U0 \
+            "$TREE_BASE" HEAD > "$RUNNER_TEMP/diff"
           echo "FORK_GATE_DIFF=$RUNNER_TEMP/diff" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/checkers"
-          mapfile -t checkers < <(git ls-tree --name-only "$BASE_SHA" scripts/fork/ | grep -E '/check-[^/]+\.mjs$')
+          listing=$(git ls-tree --name-only "$TRUSTED" scripts/fork/)
+          mapfile -t checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.mjs$')
           if [ "${#checkers[@]}" -gt 0 ]; then
-            git archive "$BASE_SHA" "${checkers[@]}" | tar -x -C "$RUNNER_TEMP/checkers" --strip-components=2
+            git archive "$TRUSTED" "${checkers[@]}" | tar -x -C "$RUNNER_TEMP/checkers" --strip-components=2
+            for f in "${checkers[@]}"; do [ -s "$RUNNER_TEMP/checkers/${f##*/}" ] || { echo "cannot read $f of $TRUSTED"; exit 1; }; done
           fi
           echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
 
