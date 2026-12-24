@@ -61,6 +61,10 @@ describe('resolveReadAloudEntry', () => {
     }
   })
 
+  it('hides for someone who may only view the library', () => {
+    expect(resolveReadAloudEntry({ ...base, capability: makeCapability({ eligible: false, reason: 'library_view_only' }) }).kind).toBe('hidden')
+  })
+
   it('shows a reason for states the user can wait out or fix', () => {
     expect(resolveReadAloudEntry({ ...base, capability: makeCapability({ eligible: false, reason: 'worker_unavailable' }) })).toEqual({
       kind: 'unavailable',

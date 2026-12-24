@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import type { WritableComputedRef } from 'vue'
+import type { Locale } from '@bookorbit/types'
 import { renderAt, stubs } from './discoverHarness'
 import { bookDetail, discoverItem, overview, tabPage } from './fixtures'
 
@@ -10,9 +12,14 @@ const mocks = vi.hoisted(() => ({
   fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
   fetchPreferences: vi.fn<() => Promise<unknown>>(),
-  saveHidden: vi.fn<(part: Record<string, { key: string }[]>) => Promise<unknown>>(),
+  hideEntry: vi.fn<(kind: string, entry: { key: string; label: string }) => Promise<unknown>>(),
+  unhideEntry: vi.fn<(kind: string, key: string) => Promise<unknown>>(),
   request: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  toast: { success: vi.fn<(...args: unknown[]) => void>(), error: vi.fn<(...args: unknown[]) => void>(), warning: vi.fn<(...args: unknown[]) => void>() },
+  toast: {
+    success: vi.fn<(...args: unknown[]) => void>(),
+    error: vi.fn<(...args: unknown[]) => void>(),
+    warning: vi.fn<(...args: unknown[]) => void>(),
+  },
 }))
 
 vi.mock('../api/discover.api', () => ({
@@ -21,7 +28,8 @@ vi.mock('../api/discover.api', () => ({
   fetchDiscoverBook: mocks.fetchBook,
   saveDiscoverPreferences: mocks.savePreferences,
   fetchDiscoverPreferences: mocks.fetchPreferences,
-  saveDiscoverHidden: mocks.saveHidden,
+  hideDiscoverEntry: mocks.hideEntry,
+  unhideDiscoverEntry: mocks.unhideEntry,
   startDiscoverRefresh: vi.fn<() => Promise<unknown>>(),
   fetchDiscoverRefreshStatus: vi.fn<() => Promise<unknown>>(),
 }))
@@ -71,8 +79,14 @@ describe('DiscoverView', () => {
     const spotlight = wrapper.find('[data-testid="discover-shelf-award-winners"]')
     expect(spotlight.findAll('[data-testid="discover-card"]')).toHaveLength(4)
     expect(spotlight.findAll('[data-testid="goodreads-remote-kebab"]').length).toBeGreaterThan(0)
-    await spotlight.findAll('[data-testid="discover-prize-chips"] button').find((node) => node.text() === 'Hugo Award')!.trigger('click')
-    expect(spotlight.findAll('[data-testid="discover-card"]').map((node) => node.text())).toEqual([expect.stringContaining('Book w2'), expect.stringContaining('Book w4')])
+    await spotlight
+      .findAll('[data-testid="discover-prize-chips"] button')
+      .find((node) => node.text() === 'Hugo Award')!
+      .trigger('click')
+    expect(spotlight.findAll('[data-testid="discover-card"]').map((node) => node.text())).toEqual([
+      expect.stringContaining('Book w2'),
+      expect.stringContaining('Book w4'),
+    ])
 
     const lists = wrapper.findAll('[data-testid="discover-list-card"] > a')
     expect(lists.map((node) => node.attributes('href'))).toEqual(['/discover/lists/1', '/discover/lists/2', '/discover/lists/3', '/discover/lists/4'])
@@ -263,12 +277,19 @@ describe('DiscoverView', () => {
       tabPage({
         shelves: [
           row('because-you-read:1', { title: 'Fourth Wing' }, { key: 'because', params: {} }),
-          row('because-you-read:genre:science-fiction', { title: 'Project Hail Mary', genreTab: 'science-fiction' }, { key: 'becauseGenre', params: { title: 'Project Hail Mary' } }),
+          row(
+            'because-you-read:genre:science-fiction',
+            { title: 'Project Hail Mary', genreTab: 'science-fiction' },
+            { key: 'becauseGenre', params: { title: 'Project Hail Mary' } },
+          ),
         ],
       }),
     )
     const { wrapper } = await render()
-    expect(wrapper.findAll('section[data-shape] h2').map((node) => node.text())).toEqual(['Because you read Fourth Wing', 'More science fiction for you'])
+    expect(wrapper.findAll('section[data-shape] h2').map((node) => node.text())).toEqual([
+      'Because you read Fourth Wing',
+      'More science fiction for you',
+    ])
     expect(wrapper.find('[data-testid="discover-shelf-because-you-read:genre:science-fiction"] [data-testid="discover-shelf-basis"]').text()).toBe(
       'Chart books in the genre of Project Hail Mary, a recent favourite of yours',
     )
@@ -286,7 +307,11 @@ describe('DiscoverView', () => {
         tab: 'horror',
         lang: 'fr',
         shelves: [
-          { ...tabPage().shelves[0], notice: { key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'week' } }, basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } } },
+          {
+            ...tabPage().shelves[0],
+            notice: { key: 'noGenreChart', params: { lang: 'fr', genre: 'horror', period: 'week' } },
+            basis: { key: 'goodreadsChart', params: { period: 'week', country: 'fr' } },
+          },
           { ...tabPage().shelves[2] },
         ],
       }),
@@ -301,10 +326,17 @@ describe('DiscoverView', () => {
   it('shows a prize winner known by title only with a search in BookOrbit, never a book page or Goodreads', async () => {
     const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
     const winner = discoverItem('t:abc', { goodreadsId: null, matched: false, title: 'Un printemps de sang', authors: ['Fabien Cerutti'] })
-    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [winner, discoverItem('1001'), discoverItem('1003'), discoverItem('1004')] }] }))
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        hero: [],
+        shelves: [{ ...tabPage().shelves[4], items: [winner, discoverItem('1001'), discoverItem('1003'), discoverItem('1004')] }],
+      }),
+    )
     const { wrapper, router } = await render()
     const card = wrapper.findAll('[data-testid="discover-card"]')[0]
-    expect(card.find('[data-testid="discover-search-in-app"]').attributes('href')).toBe('/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti')
+    expect(card.find('[data-testid="discover-search-in-app"]').attributes('href')).toBe(
+      '/requests?tab=search&findTitle=Un+printemps+de+sang&findAuthor=Fabien+Cerutti',
+    )
     await card.find('[data-testid="goodreads-open"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toMatchObject({ tab: 'search', findTitle: 'Un printemps de sang', findAuthor: 'Fabien Cerutti' })
@@ -314,7 +346,22 @@ describe('DiscoverView', () => {
   })
 
   it('shows the French edition with the title Goodreads lists under it, and asks the sheet in the page language', async () => {
-    mocks.fetchTab.mockResolvedValue(tabPage({ hero: [], shelves: [{ ...tabPage().shelves[4], items: [discoverItem('1001', { title: 'Quatrième aile', originalTitle: 'Fourth Wing' }), discoverItem('1002'), discoverItem('1003'), discoverItem('1004')] }] }))
+    mocks.fetchTab.mockResolvedValue(
+      tabPage({
+        hero: [],
+        shelves: [
+          {
+            ...tabPage().shelves[4],
+            items: [
+              discoverItem('1001', { title: 'Quatrième aile', originalTitle: 'Fourth Wing' }),
+              discoverItem('1002'),
+              discoverItem('1003'),
+              discoverItem('1004'),
+            ],
+          },
+        ],
+      }),
+    )
     const { wrapper } = await render('/discover?lang=fr&book=1001')
     expect(wrapper.find('[data-testid="discover-original-title"]').text()).toBe('Listed as Fourth Wing')
     expect(mocks.fetchBook).toHaveBeenCalledWith('1001', 'fr')
@@ -349,33 +396,73 @@ describe('DiscoverView', () => {
 
   it('hides a book or its author from the card menu, reloads the page, and undoes it from the toast', async () => {
     const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
-    mocks.fetchPreferences.mockResolvedValue(stored)
-    mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
+    const field = { books: 'hiddenBooks', authors: 'hiddenAuthors', lists: 'hiddenLists' } as const
+    mocks.hideEntry.mockImplementation((kind, entry) =>
+      Promise.resolve({
+        ...stored,
+        [field[kind as keyof typeof field]]: [{ ...entry, key: kind === 'authors' ? entry.key.toLowerCase() : entry.key, hiddenAt: 'now' }],
+      }),
+    )
+    mocks.unhideEntry.mockResolvedValue(stored)
     const { wrapper } = await render()
     const loads = mocks.fetchTab.mock.calls.length
     const card = wrapper.findAll('[data-testid="discover-card"]')[0]
     await card.find('[data-testid="discover-hide-book"]').trigger('click')
     await flushPromises()
-    const saved = mocks.saveHidden.mock.calls[0][0].hiddenBooks
-    expect(saved).toEqual([expect.objectContaining({ key: 'r1', label: 'Book r1' })])
+    expect(mocks.hideEntry).toHaveBeenLastCalledWith('books', { key: 'r1', label: 'Book r1' })
     expect(mocks.fetchTab.mock.calls.length).toBeGreaterThan(loads)
     const [message, options] = mocks.toast.success.mock.calls.at(-1) as [string, { action: { label: string; onClick: () => void } }]
     expect(message).toBe('Hidden from Discover: Book r1')
     expect(options.action.label).toBe('Undo')
-    mocks.fetchPreferences.mockResolvedValue({ ...stored, hiddenBooks: saved })
     options.action.onClick()
     await flushPromises()
-    expect(mocks.saveHidden.mock.calls[1][0]).toEqual({ hiddenBooks: [] })
+    expect(mocks.unhideEntry).toHaveBeenLastCalledWith('books', 'r1')
     await card.find('[data-testid="discover-hide-author"]').trigger('click')
     await flushPromises()
-    expect(mocks.saveHidden.mock.calls[2][0].hiddenAuthors).toEqual([expect.objectContaining({ key: 'An Author', label: 'An Author' })])
+    expect(mocks.hideEntry).toHaveBeenLastCalledWith('authors', { key: 'An Author', label: 'An Author' })
+    const [, authorToast] = mocks.toast.success.mock.calls.at(-1) as [string, { action: { onClick: () => void } }]
+    authorToast.action.onClick()
+    await flushPromises()
+    expect(mocks.unhideEntry).toHaveBeenLastCalledWith('authors', 'an author')
+    expect(mocks.fetchPreferences).not.toHaveBeenCalled()
+  })
+
+  it('sends each of two quick hides as its own entry, so neither drops the other', async () => {
+    const stored = {
+      order: [],
+      hidden: [],
+      hiddenBooks: [] as { key: string; label: string; hiddenAt: string }[],
+      hiddenAuthors: [],
+      hiddenLists: [],
+    }
+    const answers: (() => void)[] = []
+    mocks.hideEntry.mockImplementation(
+      (_kind, entry) =>
+        new Promise((resolve) => {
+          answers.push(() => {
+            stored.hiddenBooks = [...stored.hiddenBooks, { ...entry, hiddenAt: 'now' }]
+            resolve({ ...stored })
+          })
+        }),
+    )
+    const { wrapper } = await render()
+    const cards = wrapper.findAll('[data-testid="discover-card"]')
+    await cards[0].find('[data-testid="discover-quick-hide"]').trigger('click')
+    await cards[1].find('[data-testid="discover-quick-hide"]').trigger('click')
+    expect(mocks.hideEntry.mock.calls).toEqual([
+      ['books', { key: 'r1', label: 'Book r1' }],
+      ['books', { key: 'r2', label: 'Book r2' }],
+    ])
+    for (const answer of answers) answer()
+    await flushPromises()
+    expect(mocks.toast.success.mock.calls.map(([message]) => message)).toEqual(['Hidden from Discover: Book r1', 'Hidden from Discover: Book r2'])
+    expect(mocks.toast.error).not.toHaveBeenCalled()
   })
 
   it('keeps a book on the page and says so in red when its hide is not saved, with the status code', async () => {
     const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
-    mocks.fetchPreferences.mockResolvedValue(stored)
     const { ApiError } = await import('@/lib/api-json')
-    mocks.saveHidden.mockRejectedValueOnce(new ApiError('Server error', 500, null, null))
+    mocks.hideEntry.mockRejectedValueOnce(new ApiError('Server error', 500, null, null))
     const { wrapper } = await render()
     const loads = mocks.fetchTab.mock.calls.length
     const card = () => wrapper.findAll('[data-testid="discover-card"]')[0]
@@ -386,7 +473,7 @@ describe('DiscoverView', () => {
     expect(mocks.fetchTab.mock.calls.length).toBe(loads)
     expect(card().text()).toContain('Book r1')
 
-    mocks.saveHidden.mockResolvedValueOnce(stored)
+    mocks.hideEntry.mockResolvedValueOnce(stored)
     await card().find('[data-testid="discover-hide-author"]').trigger('click')
     await flushPromises()
     expect(mocks.toast.error).toHaveBeenLastCalledWith('The server did not keep it: nothing was hidden')
@@ -394,13 +481,41 @@ describe('DiscoverView', () => {
 
     vi.useFakeTimers()
     try {
-      mocks.saveHidden.mockReturnValueOnce(new Promise(() => {}))
+      mocks.hideEntry.mockReturnValueOnce(new Promise(() => {}))
       await card().find('[data-testid="discover-hide-book"]').trigger('click')
       await vi.advanceTimersByTimeAsync(8_100)
       expect(mocks.toast.error).toHaveBeenLastCalledWith('No answer from BookOrbit: nothing was hidden. Try again.')
       expect(mocks.fetchTab.mock.calls.length).toBe(loads)
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('says in her language that the hidden list is full, naming the limit', async () => {
+    const { ApiError } = await import('@/lib/api-json')
+    const { i18n } = await import('@/i18n')
+    const locale = i18n.global.locale as WritableComputedRef<Locale>
+    const { formatNumber } = await import('@/i18n/formatters')
+    const full = () => new ApiError('Could not change what Discover hides', 400, 'DISCOVER_HIDDEN_LIMIT', 'At most 2000', { limit: 2000 })
+    mocks.hideEntry.mockRejectedValueOnce(full())
+    const { wrapper } = await render()
+    await wrapper.findAll('[data-testid="discover-card"]')[0].find('[data-testid="discover-hide-book"]').trigger('click')
+    await flushPromises()
+    expect(mocks.toast.error).toHaveBeenLastCalledWith(
+      `Discover already hides ${formatNumber(2000)} of these. Show some again in Settings, Discover, then try again.`,
+    )
+
+    locale.value = 'fr'
+    try {
+      mocks.hideEntry.mockRejectedValueOnce(full())
+      await wrapper.findAll('[data-testid="discover-card"]')[0].find('[data-testid="discover-hide-book"]').trigger('click')
+      await flushPromises()
+      expect(mocks.toast.error).toHaveBeenLastCalledWith(
+        `Découvrir en masque déjà ${formatNumber(2000)}. Réaffichez-en dans Paramètres, Découvrir, puis réessayez.`,
+      )
+      expect(formatNumber(2000)).not.toBe('2,000')
+    } finally {
+      locale.value = 'en'
     }
   })
 
@@ -414,8 +529,7 @@ describe('DiscoverView', () => {
 
   it('gives every shelf format the same menu: hero, compact chart and list cards, a list hidden from its own menu', async () => {
     const stored = { order: [], hidden: [], hiddenBooks: [], hiddenAuthors: [], hiddenLists: [] }
-    mocks.fetchPreferences.mockResolvedValue(stored)
-    mocks.saveHidden.mockImplementation((part) => Promise.resolve({ ...stored, ...part }))
+    mocks.hideEntry.mockImplementation((_kind, entry) => Promise.resolve({ ...stored, hiddenLists: [{ ...entry, hiddenAt: 'now' }] }))
     const { wrapper } = await render()
     expect(wrapper.find('[data-testid="discover-hero-menu"] [data-testid="discover-hide-book"]').exists()).toBe(true)
     const compact = wrapper.find('[data-testid="discover-compact"]')
@@ -424,6 +538,6 @@ describe('DiscoverView', () => {
     expect(list.find('[data-testid="discover-list-goodreads"]').attributes('href')).toBe('https://www.goodreads.com/list/show/1')
     await list.find('[data-testid="discover-list-hide"]').trigger('click')
     await flushPromises()
-    expect(mocks.saveHidden.mock.calls.at(-1)![0].hiddenLists).toEqual([expect.objectContaining({ key: '1', label: 'List 1' })])
+    expect(mocks.hideEntry).toHaveBeenLastCalledWith('lists', { key: '1', label: 'List 1' })
   })
 })

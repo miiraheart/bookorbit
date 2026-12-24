@@ -38,6 +38,14 @@ describe('Discover hide (e2e)', { timeout: 90_000 }, () => {
     return response.json<T>();
   };
 
+  const hide = (kind: string, key: string, label: string) =>
+    ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/discover/preferences/hidden/${kind}`,
+      headers: authHeader(reader.accessToken),
+      payload: { key, label },
+    });
+
   const shown = (page: DiscoverTabPage): DiscoverItem[] => [
     ...page.hero.map((pick) => pick.item),
     ...page.shelves.flatMap((shelf) => [...shelf.items, ...shelf.columns.flatMap((column) => column.items)]),
@@ -75,12 +83,7 @@ describe('Discover hide (e2e)', { timeout: 90_000 }, () => {
 
     const stored = await get<DiscoverShelfPreferences>('/api/v1/discover/preferences');
     expect(stored.hiddenAuthors).toEqual([]);
-    const saved = await ctx.app.inject({
-      method: 'PUT',
-      url: '/api/v1/discover/preferences',
-      headers: authHeader(reader.accessToken),
-      payload: { hiddenAuthors: [{ key: 'Rebecca Yarros', label: 'Rebecca Yarros', hiddenAt: new Date().toISOString() }] },
-    });
+    const saved = await hide('authors', 'Rebecca Yarros', 'Rebecca Yarros');
     expect(saved.statusCode).toBe(200);
     expect(saved.json<DiscoverShelfPreferences>().hiddenAuthors).toEqual([expect.objectContaining({ key: 'rebecca yarros' })]);
 
@@ -98,16 +101,55 @@ describe('Discover hide (e2e)', { timeout: 90_000 }, () => {
     expect(shown(page).filter((item) => item.authors.includes('Rebecca Yarros'))).toEqual([]);
     expect(page.hero.filter((pick) => pick.item.authors.includes('Rebecca Yarros'))).toEqual([]);
 
-    const saveBook = await ctx.app.inject({
-      method: 'PUT',
-      url: '/api/v1/discover/preferences',
-      headers: authHeader(reader.accessToken),
-      payload: { hiddenBooks: [{ key: '9100004', label: 'The Correspondent', hiddenAt: new Date().toISOString() }] },
-    });
+    const saveBook = await hide('books', '9100004', 'The Correspondent');
     expect(saveBook.statusCode).toBe(200);
     const after = await get<DiscoverShelfPreferences>('/api/v1/discover/preferences');
     expect(after.hiddenAuthors).toHaveLength(1);
     expect(after.hiddenBooks).toEqual([expect.objectContaining({ key: '9100004' })]);
     expect(shown(await get<DiscoverTabPage>('/api/v1/discover/tabs/all?lang=en')).map((item) => item.title)).not.toContain('The Correspondent');
+  });
+
+  it('keeps every hide when many are sent at once and a shelf save lands in between', async () => {
+    const keys = Array.from({ length: 12 }, (_, index) => String(9_200_001 + index));
+    const answers = await Promise.all([
+      ...keys.map((key) => hide('books', key, `Book ${key}`)),
+      hide('authors', 'John Scalzi', 'John Scalzi'),
+      ctx.app.inject({
+        method: 'PUT',
+        url: '/api/v1/discover/preferences',
+        headers: authHeader(reader.accessToken),
+        payload: { order: ['hidden-gems'], hidden: ['top-year'] },
+      }),
+    ]);
+    expect(answers.map((answer) => answer.statusCode)).toEqual(answers.map(() => 200));
+
+    const stored = await get<DiscoverShelfPreferences>('/api/v1/discover/preferences');
+    expect(stored.hiddenBooks.map((entry) => entry.key)).toEqual(expect.arrayContaining(['9100004', ...keys]));
+    expect(stored.hiddenBooks).toHaveLength(keys.length + 1);
+    expect(stored.hiddenAuthors.map((entry) => entry.key).sort()).toEqual(['john scalzi', 'rebecca yarros']);
+    expect(stored.order[0]).toBe('hidden-gems');
+    expect(stored.hidden).toEqual(['top-year']);
+  });
+
+  it('shows an entry again one at a time, and refuses whole hidden lists on the shelf route', async () => {
+    const shown = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/discover/preferences/hidden/authors?${new URLSearchParams({ key: 'John Scalzi' })}`,
+      headers: authHeader(reader.accessToken),
+    });
+    expect(shown.statusCode).toBe(200);
+    expect(shown.json<DiscoverShelfPreferences>().hiddenAuthors.map((entry) => entry.key)).toEqual(['rebecca yarros']);
+
+    const whole = await ctx.app.inject({
+      method: 'PUT',
+      url: '/api/v1/discover/preferences',
+      headers: authHeader(reader.accessToken),
+      payload: { hiddenAuthors: [] },
+    });
+    expect(whole.statusCode).toBe(400);
+    expect((await get<DiscoverShelfPreferences>('/api/v1/discover/preferences')).hiddenAuthors).toHaveLength(1);
+
+    const unknownKind = await hide('series', 'x', 'x');
+    expect(unknownKind.statusCode).toBe(400);
   });
 });

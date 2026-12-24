@@ -153,6 +153,29 @@ describe('job copy', () => {
     expect(jobTypeIcon('bulk-run')).not.toBe(jobTypeIcon('time-machine'))
   })
 
+  it('words a StoryGraph sync: its progress, the bot check pause, how it ended', () => {
+    expect(jobTypeLabel('storygraph-sync')).toBe('StoryGraph sync')
+    expect(jobPhaseText(job({ type: 'storygraph-sync', status: 'running', kind: 'manual', done: 5, total: 12 }))).toBe('5 of 12 books')
+    expect(jobReasonText(job({ type: 'storygraph-sync', status: 'paused', reason: 'bot-check' }))).toBe(
+      'Paused: StoryGraph is blocking the server (bot check). It tries again by itself.',
+    )
+    expect(jobReasonText(job({ type: 'storygraph-sync', status: 'failed', reason: 'interrupted' }))).toBe(
+      'Stopped reporting: the server restarted or the sync hung. Its books are still pending and go with the next sync.',
+    )
+    expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'completed', extra: { failed: 2 } }))).toBe('Synced, 2 books failed.')
+    expect(jobOutcomeText(job({ type: 'storygraph-sync', status: 'cancelled', done: 3, total: 9 }))).toBe('Cancelled after 3 of 9 books.')
+    expect(jobTypeIcon('storygraph-sync')).not.toBe(jobTypeIcon('time-machine'))
+  })
+
+  it('words a Discover refresh: what it reads, why a stopped pass stopped, how it ended', () => {
+    expect(jobTypeLabel('discover-refresh')).toBe('Discover refresh')
+    expect(jobPhaseText(job({ type: 'discover-refresh', status: 'running', kind: 'nightly', done: 12 }))).toBe("Reading tonight's Discover lists")
+    expect(jobReasonText(job({ type: 'discover-refresh', status: 'failed', reason: 'challenge' }))).toContain('bot check')
+    expect(jobReasonText(job({ type: 'discover-refresh', status: 'failed', reason: 'crashed' }))).toContain('error')
+    expect(jobOutcomeText(job({ type: 'discover-refresh', status: 'completed', extra: { failed: 2 } }))).toBe('Refreshed, 2 lists failed.')
+    expect(jobTypeIcon('discover-refresh')).not.toBe(jobTypeIcon('time-machine'))
+  })
+
   it('says the AI provider refused a story guide when the row carries its words', () => {
     const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'error' }
     expect(jobReasonText(job({ ...guide, extra: { providerMessage: 'Rate limit exceeded' } }))).toBe('The AI provider refused a request.')

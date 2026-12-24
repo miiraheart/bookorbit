@@ -3,14 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ArrowDown, ArrowUp, Loader2 } from '@lucide/vue'
-import { Permission, type DiscoverHiddenEntry, type DiscoverSourceStatus } from '@bookorbit/types'
+import { Permission, type DiscoverHiddenEntry, type DiscoverHiddenKind, type DiscoverSourceStatus } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { errorMessage } from '@/lib/api-json'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { fetchDiscoverPreferences, fetchDiscoverSources, saveDiscoverSources } from '../api/discover.api'
-import { useDiscoverHidden, type HiddenKind } from '../composables/useDiscoverHidden'
+import { useDiscoverHidden } from '../composables/useDiscoverHidden'
 import { DISCOVER_MESSAGE_ROOT, installDiscoverMessages } from '../i18n'
 
 /**
@@ -90,11 +90,11 @@ function stats(source: DiscoverSourceStatus): string {
   ].join(' · ')
 }
 
-function entriesOf(kind: HiddenKind): DiscoverHiddenEntry[] {
+function entriesOf(kind: DiscoverHiddenKind): DiscoverHiddenEntry[] {
   return { authors: hiddenAuthors, books: hiddenBooks, lists: hiddenLists }[kind].value
 }
 
-function unhide(kind: HiddenKind, key: string): void {
+function unhide(kind: DiscoverHiddenKind, key: string): void {
   void hidden.unhide(kind, key).catch((reason: unknown) => toast.error(errorMessage(reason, `${DISCOVER_MESSAGE_ROOT}.hidden.failed`)))
 }
 
