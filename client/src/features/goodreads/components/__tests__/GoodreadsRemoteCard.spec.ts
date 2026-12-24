@@ -195,10 +195,14 @@ describe('GoodreadsRemoteCard', () => {
     it('leaves a held badge to its own tooltip', async () => {
       const wrapper = mountCard({}, { badges: '<span data-long-press-tip data-testid="page-badge" />' })
 
-      await wrapper.get('[data-testid="page-badge"]').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+      const badge = wrapper.get('[data-testid="page-badge"]')
+      await badge.trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
       await vi.advanceTimersByTimeAsync(500)
+      await badge.trigger('pointerup', { pointerType: 'touch' })
+      await badge.trigger('click')
 
       expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+      expect(wrapper.emitted('open')).toBeUndefined()
     })
 
     it('is closed again when a page kept alive is left and opened again', async () => {

@@ -8,7 +8,7 @@ const CLICK_GRACE_MS = 400
 /**
  * Calls `onLongPress` when a touch is held still. Mouse and pen are ignored: they have hover. The
  * click a browser may still fire after the hold is reported by `consumeClick`, so it is not also
- * taken as a tap. A part that has a hold of its own, marked `data-long-press-tip`, keeps it.
+ * taken as a tap. A part with a hold of its own, marked `data-long-press-tip`, keeps it: only that click is swallowed.
  */
 export function useLongPress(onLongPress: () => void, delayMs = DEFAULT_DELAY_MS) {
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -29,13 +29,13 @@ export function useLongPress(onLongPress: () => void, delayMs = DEFAULT_DELAY_MS
     pressedByTouch = event.pointerType === 'touch'
     if (!pressedByTouch) return
     cancel()
-    if (event.target instanceof Element && event.target.closest('[data-long-press-tip]')) return
+    const onTip = event.target instanceof Element && event.target.closest('[data-long-press-tip]') !== null
     origin = { x: event.clientX, y: event.clientY }
     timer = setTimeout(() => {
       timer = null
       origin = null
       held = true
-      onLongPress()
+      if (!onTip) onLongPress()
     }, delayMs)
   }
 

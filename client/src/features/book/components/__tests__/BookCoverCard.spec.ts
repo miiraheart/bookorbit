@@ -335,11 +335,16 @@ describe('BookCoverCard - present state', () => {
   it('leaves a held format badge to its own tooltip', async () => {
     vi.useFakeTimers()
     const wrapper = mountCard(presentBook)
+    const badge = wrapper.get('[data-testid="card-badge"]')
+    routerPushMock.mockClear()
 
-    await wrapper.get('[data-testid="card-badge"]').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+    await badge.trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
     await vi.advanceTimersByTimeAsync(500)
+    await badge.trigger('pointerup', { pointerType: 'touch' })
+    await badge.trigger('click')
 
     expect(wrapper.get('[data-testid="grid-card-hover-overlay"]').classes()).toContain('pointer-events-none')
+    expect(routerPushMock).not.toHaveBeenCalled()
     wrapper.unmount()
     vi.useRealTimers()
   })
