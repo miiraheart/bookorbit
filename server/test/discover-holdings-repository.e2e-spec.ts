@@ -212,6 +212,32 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     expect(row.editionLanguage).toBe('english');
   });
 
+  it('settles a copy with both ids by its Goodreads id’s work, while its ISBN still waits to be asked', async () => {
+    await new DiscoverRepository(ctx.db as never).replaceFeed({
+      feedKey: `e2e:${run}:both-ids`,
+      shelf: 'chart',
+      language: 'en',
+      entries: [{ book: discoverBook(gid(4), 'Circe', 'Madeline Miller'), tab: 'all', rank: 4, award: null }],
+    });
+    await copy('circe', 'Circe', { goodreadsId: gid(44), isbn13: `978${run}004` }, ['epub']);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+
+    await french.saveMatch(`gr:${gid(4)}`, gid(4), now, `w${run}circe`);
+    await french.saveMatch(`gr:${gid(44)}`, gid(44), now, null);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+
+    await french.saveMatch(`gr:${gid(44)}`, gid(44), now, `w${run}circe`);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toBeUndefined();
+    expect((await holdings.sameWork([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+    expect((await holdings.unsettledPairs(since, 1000)).map((pair) => pair.libraryKey)).toContain(`isbn:978${run}004`);
+
+    await french.saveMatch(`isbn:978${run}004`, null, now, null);
+    expect((await holdings.checking([gid(4)])).get(gid(4))).toBeUndefined();
+    expect((await holdings.sameWork([gid(4)])).get(gid(4))).toEqual([ids.circe]);
+  });
+
   it('asks by a copy’s ISBN before its edition id, and never owns a book of the same title by someone else', async () => {
     await new DiscoverRepository(ctx.db as never).replaceFeed({
       feedKey: `e2e:${run}:same-title`,
