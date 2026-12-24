@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Info, PanelRight, Star } from '@lucide/vue'
 import type { BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
@@ -89,6 +89,7 @@ function handleClickOutside(event: MouseEvent) {
 // Capture: a tap on another card's menu button stops its click from bubbling, and must still close this panel.
 onMounted(() => window.addEventListener('click', handleClickOutside, true))
 onBeforeUnmount(() => window.removeEventListener('click', handleClickOutside, true))
+onDeactivated(() => (touchRevealed.value = false))
 
 function handleOpen() {
   emit('open')
@@ -115,7 +116,6 @@ function handleToggle() {
       :class="selectionMode ? 'select-none' : ''"
       data-testid="goodreads-open"
       @click="handleCardClick"
-      @contextmenu="handleContextMenu"
     >
       <div
         class="group [-webkit-touch-callout:none]"
@@ -123,6 +123,7 @@ function handleToggle() {
         @pointermove="handleCoverPointerMove"
         @pointerup="handleCoverPointerUp"
         @pointercancel="handleCoverPointerCancel"
+        @contextmenu="handleContextMenu"
       >
         <BookCoverSurface
           class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform,ring] duration-150 will-change-transform"

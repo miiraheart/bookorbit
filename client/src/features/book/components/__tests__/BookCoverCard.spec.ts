@@ -332,6 +332,18 @@ describe('BookCoverCard - present state', () => {
     vi.useRealTimers()
   })
 
+  it('leaves a held format badge to its own tooltip', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountCard(presentBook)
+
+    await wrapper.get('[data-testid="card-badge"]').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(wrapper.get('[data-testid="grid-card-hover-overlay"]').classes()).toContain('pointer-events-none')
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
   it('opens book details on a card click', async () => {
     const wrapper = mountCard(presentBook)
 

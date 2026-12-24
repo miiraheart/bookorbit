@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { GoodreadsShelfRow } from '@bookorbit/types'
 import { i18n } from '@/i18n'
@@ -162,9 +162,62 @@ describe('GoodreadsRemoteCard', () => {
       const wrapper = mountCard()
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
 
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
       wrapper.get('.book-cover-surface').element.dispatchEvent(event)
 
       expect(event.defaultPrevented).toBe(true)
+    })
+
+    it("leaves the browser's menu to a mouse, which hovers instead of holding", async () => {
+      const wrapper = mountCard({ showLabel: true })
+      const onCover = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+      const onLabel = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'mouse' })
+      wrapper.get('.book-cover-surface').element.dispatchEvent(onCover)
+      wrapper.get('[data-testid="goodreads-remote-label"]').element.dispatchEvent(onLabel)
+
+      expect(onCover.defaultPrevented).toBe(false)
+      expect(onLabel.defaultPrevented).toBe(false)
+    })
+
+    it('closes the panel on a later tap on the title when the browser fired no click after the hold', async () => {
+      const wrapper = mountCard({ showLabel: true })
+      await longPress(wrapper)
+      await vi.advanceTimersByTimeAsync(2000)
+
+      await wrapper.get('[data-testid="goodreads-open"]').trigger('click')
+
+      expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+      expect(wrapper.emitted('open')).toBeUndefined()
+    })
+
+    it('leaves a held badge to its own tooltip', async () => {
+      const wrapper = mountCard({}, { badges: '<span data-long-press-tip data-testid="page-badge" />' })
+
+      await wrapper.get('[data-testid="page-badge"]').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(overlay(wrapper).classes()).toContain('pointer-events-none')
+    })
+
+    it('is closed again when a page kept alive is left and opened again', async () => {
+      const shown = ref(true)
+      const Page = defineComponent({
+        setup: () => () => h(KeepAlive, () => (shown.value ? h(GoodreadsRemoteCard, { row: row(), canRequest: true }) : null)),
+      })
+      const wrapper = mount(Page, { global: { stubs: { GoodreadsRemoteMenu: true } } })
+      const panel = () => wrapper.get('[data-testid="goodreads-remote-overlay"]')
+      await wrapper.get('.group').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+      await vi.advanceTimersByTimeAsync(500)
+      expect(panel().classes()).toContain('opacity-100')
+
+      shown.value = false
+      await nextTick()
+      shown.value = true
+      await nextTick()
+
+      expect(panel().classes()).toContain('pointer-events-none')
     })
 
     it('fades the badges a page puts on the cover while a held touch shows the panel, as hovering does', async () => {

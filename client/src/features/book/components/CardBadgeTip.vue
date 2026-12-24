@@ -14,6 +14,7 @@ const { open, press, release } = useLongPressTip()
         class="pointer-events-auto"
         role="img"
         :aria-label="props.label"
+        data-long-press-tip
         data-testid="card-badge"
         @pointerdown="press"
         @pointerup="release"

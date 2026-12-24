@@ -13,7 +13,7 @@ import { readStatusLabel } from '../lib/read-status-label'
 import { hasBuiltInReadAlong } from '../lib/card-formats'
 import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
-import { computed, inject, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, inject, ref, watch, onDeactivated, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import {
   BookOpen,
@@ -379,7 +379,6 @@ const {
   onPointerMove: handleCoverPointerMove,
   onPointerUp: handleCoverPointerUp,
   onPointerCancel: handleCoverPointerCancel,
-  onContextMenu: handleContextMenu,
   consumeClick: consumeLongPressClick,
 } = useLongPress(revealTouchOverlay)
 
@@ -411,6 +410,13 @@ function handleCardAuxClick(event: MouseEvent) {
   openInNewTabIfRequested(event, detailsLocation.value)
 }
 
+/** The browser's own menu is what offers "Open link in new tab", so it stays on links and is suppressed elsewhere on the card. */
+function handleContextMenu(event: MouseEvent) {
+  const target = event.target
+  if (target instanceof Element && target.closest('a[href]')) return
+  event.preventDefault()
+}
+
 function handleClickOutside(event: MouseEvent) {
   if (!showMobileOverlay.value) return
   if (!root.value?.contains(event.target as Node)) {
@@ -425,6 +431,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('click', handleClickOutside, true)
+})
+
+onDeactivated(() => {
+  showMobileOverlay.value = false
 })
 
 function openQuickView() {
