@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS, parseSeriesIndex } from '@bookorbit/types';
 import type {
+  BookRequestAvailability,
   BookRequestMediaKind,
   BulkRequestAction,
   BulkRequestBatch,
@@ -268,10 +269,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         this.logger.warn(
           `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item refused`,
         );
-        await this.finishFailed(batch, item, cause.message.slice(0, 300));
+        const requestIds = await this.finishFailed(batch, item, cause.message.slice(0, 300));
         await this.endOutage();
         this.forget(item.id);
-        return [];
+        return requestIds;
       }
       if (isDatabaseUnreachable(cause)) {
         this.outageSince ??= startedAt;
@@ -295,13 +296,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         throw error;
       }
-      const made = this.earlierHalves(item);
       this.logger.warn(
         `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
-      await this.repository.finishItem(item.id, this.closedHalves(batch, made, BULK_ITEM_FAILED_MESSAGE), null);
+      const requestIds = await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
       this.forget(item.id);
-      return requestedIds(made);
+      return requestIds;
     }
   }
 
@@ -323,8 +323,40 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     this.unanswered.delete(itemId);
   }
 
-  private finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<void> {
-    return this.repository.finishItem(item.id, this.closedHalves(batch, [], message), null);
+  /** Closes an item that could not be finished, keeping every request its tries made. Returns those requests. */
+  private async finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<number[]> {
+    const recovered = await this.recoverUnanswered(batch, item).catch(() => []);
+    const halves = this.closedHalves(batch, [...recovered, ...this.earlierHalves(item)], message);
+    await this.repository.finishItem(item.id, halves, null);
+    return requestedIds(halves);
+  }
+
+  private async recoverUnanswered(batch: BulkBatchRow, item: BulkItemRow): Promise<BulkRequestHalfResult[]> {
+    const kinds = [...(this.unanswered.get(item.id) ?? [])];
+    if (kinds.length === 0) return [];
+    const user = await this.auth.findActingUser(batch.userId);
+    if (!user) return [];
+    const availability = await this.requests.checkAvailability(
+      kinds.map((kind) => availabilityQuery(item.payload, kind)),
+      user,
+    );
+    return this.ownRequests(kinds, availability, user);
+  }
+
+  /** The requests among these answers that the user made, as opposed to joined. */
+  private async ownRequests(
+    kinds: readonly BookRequestMediaKind[],
+    availability: readonly (BookRequestAvailability | undefined)[],
+    user: RequestUser,
+  ): Promise<BulkRequestHalfResult[]> {
+    const ownIds = await this.repository.findOwnRequestIds(
+      availability.flatMap((found) => found?.existingRequestId ?? []),
+      user.id,
+    );
+    return kinds.flatMap((kind, index) => {
+      const requestId = availability[index]?.existingRequestId;
+      return requestId && ownIds.has(requestId) ? half(kind, { outcome: 'requested', requestId, requestVisible: true }) : [];
+    });
   }
 
   /** Every half of a closed item: what its tries made, and the rest failed with the message. */
@@ -389,16 +421,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       kinds.map((kind) => availabilityQuery(payload, kind)),
       user,
     );
-    const lostIds = kinds.flatMap((kind, index) => (unanswered.has(kind) ? (availability[index]?.existingRequestId ?? []) : []));
-    const ownIds = await this.repository.findOwnRequestIds(lostIds, user.id);
-    const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>();
+    const lost = kinds.filter((kind) => unanswered.has(kind));
+    const recovered = await this.ownRequests(
+      lost,
+      lost.map((kind) => availability[kinds.indexOf(kind)]),
+      user,
+    );
+    const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>(recovered.map((own) => [own.mediaKind, own]));
     kinds.forEach((kind, index) => {
-      const found = availability[index];
-      if (unanswered.has(kind) && found?.existingRequestId && ownIds.has(found.existingRequestId)) {
-        halves.set(kind, half(kind, { outcome: 'requested', requestId: found.existingRequestId, requestVisible: true }));
-        return;
-      }
-      const skip = skipFromAvailability(kind, found);
+      if (halves.has(kind)) return;
+      const skip = skipFromAvailability(kind, availability[index]);
       if (skip) halves.set(kind, skip);
     });
 

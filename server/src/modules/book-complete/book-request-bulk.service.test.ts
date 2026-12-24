@@ -966,6 +966,40 @@ describe('BookRequestBulkService', () => {
     ]);
   });
 
+  it.each([
+    ['fails', new Error('preferences unavailable')],
+    ['is refused', new BadRequestException('Not now')],
+  ])('keeps a request sent without an answer when the last try %s before looking for it', async (_how, error) => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      let own: number | null = null;
+      const { service, requests, preferences, items, searches, sleeps } = setup({
+        searchMs: 1,
+        availability: () => (own ? { ...none, existingRequestId: own, existingRequestStatus: 'searching', alreadySubscribed: true } : none),
+      });
+      requests.submit.mockImplementationOnce(() => {
+        own = 900;
+        searches.push({ requestId: own, title: 'A ebook', start: 0, end: 1 });
+        preferences.getBookRequestPreferences.mockImplementation(() => {
+          throw error;
+        });
+        throw new Error('no answer');
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+      await service.kick();
+
+      expect(requests.submit).toHaveBeenCalledTimes(1);
+      expect(items[0]!.halves.map((half) => [half.outcome, half.requestId])).toEqual([['requested', 900]]);
+      expect(sleeps).toContain(BULK_MIN_GAP_MS);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {
     const { service, repository, items, sleeps } = setup({ searchMs: 1 });
     service.kick = () => null;
