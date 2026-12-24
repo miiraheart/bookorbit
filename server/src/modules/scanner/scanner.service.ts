@@ -3081,6 +3081,7 @@ export class ScannerService implements OnApplicationBootstrap {
 
     let sourceBookId: number | null = null;
     let sourceLibraryId: number | null = null;
+    let how = '';
 
     // The lookups below ask about one file at a time, four times over. A new book's files are known
     // nowhere, so one question about all of them first spares it every lookup.
@@ -3092,6 +3093,7 @@ export class ScannerService implements OnApplicationBootstrap {
         if (!byIno || (await this.pathExistsAsDistinctEntry(byIno.file.absolutePath, file.absolutePath))) continue;
         sourceBookId = byIno.file.bookId;
         sourceLibraryId = byIno.libraryId;
+        how = `inode ino=${file.ino} old=${byIno.file.absolutePath}`;
         break;
       }
 
@@ -3103,6 +3105,7 @@ export class ScannerService implements OnApplicationBootstrap {
           if (await this.fileExistsAsDistinctEntry(byIno.file.absolutePath, file.absolutePath)) continue;
           sourceBookId = byIno.file.bookId;
           sourceLibraryId = byIno.libraryId;
+          how = `inode ino=${file.ino} old=${byIno.file.absolutePath}`;
           break;
         }
       }
@@ -3139,6 +3142,7 @@ export class ScannerService implements OnApplicationBootstrap {
         ) {
           sourceBookId = byHash.file.bookId;
           sourceLibraryId = byHash.libraryId;
+          how = `hash old=${byHash.file.absolutePath}`;
           break;
         }
 
@@ -3147,6 +3151,7 @@ export class ScannerService implements OnApplicationBootstrap {
         if (await this.fileExistsAsDistinctEntry(byHashAny.file.absolutePath, file.absolutePath)) continue;
         sourceBookId = byHashAny.file.bookId;
         sourceLibraryId = byHashAny.libraryId;
+        how = `hash old=${byHashAny.file.absolutePath}`;
         break;
       }
     }
@@ -3175,7 +3180,7 @@ export class ScannerService implements OnApplicationBootstrap {
     };
     bookByFolderPath.set(candidate.folderPath, transferred);
     this.logger.log(
-      `[scanner.upsert_book] [end] libraryId=${libraryId} bookId=${moved.id} folder="${sanitizeLogValue(candidate.folderPath)}" action=transfer_missing_book - missing book transferred into destination library`,
+      `[scanner.upsert_book] [end] libraryId=${libraryId} bookId=${moved.id} folder="${sanitizeLogValue(candidate.folderPath)}" match=${how} action=transfer_missing_book - missing book transferred into destination library`,
     );
     return transferred;
   }

@@ -8,7 +8,7 @@ import fastifyMultipart from '@fastify/multipart';
 import { count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { hash } from 'bcryptjs';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, ValidationPipe } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { DEFAULT_FORMAT_PRIORITY } from '@bookorbit/types';
@@ -141,6 +141,7 @@ export async function createE2EContext(
     .overrideProvider(MetadataService)
     .useValue(makeMetadataNoopMock());
   if (options.appAttestNodeEnv) builder.overrideProvider(APP_ATTEST_POLICY).useValue(appAttestPolicy(options.appAttestNodeEnv));
+  builder.setLogger(new ConsoleLogger({ colors: false, logLevels: ['log', 'warn', 'error'] }));
   const moduleFixture = await (options.realAppAttest ? builder : allowAppAttest(builder)).compile();
 
   const app = moduleFixture.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
