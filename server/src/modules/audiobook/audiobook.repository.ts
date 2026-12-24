@@ -15,6 +15,7 @@ export interface PlaybackStateWrite {
   capturedAt: Date;
   operationId: string;
   manifestRevision: string;
+  writtenBy: string | null;
 }
 
 @Injectable()

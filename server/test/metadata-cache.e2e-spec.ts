@@ -59,6 +59,9 @@ describe('Metadata provider cache (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =
   });
 
   beforeEach(async () => {
+    // The settings test just before asks for a sweep and does not wait for it; a sweep still running
+    // would clear rows this test writes (they carry no live provider fingerprint, so they count as orphans).
+    await ctx.app.get(MetadataCacheSweeper).idle();
     await ctx.db.execute(sql`TRUNCATE TABLE provider_metadata_cache`);
     await ctx.db.delete(schema.appSettings).where(sql`${schema.appSettings.key} in ('metadata_cache_config', 'metadata_cache_clear_markers')`);
   });

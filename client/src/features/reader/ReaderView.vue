@@ -139,6 +139,7 @@ const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
   trackingEnabled,
   narrationSeconds: narrationSecondsAt,
   onNarrationMovedBack: handleNarrationMovedBack,
+  onSuperseded: handleSaveSuperseded,
 })
 const { cfi, chapterTitle, sectionIndex, totalSections, fraction, locationTotal, footerMode, cycleFooterMode, updateHeadsFeet } = progress
 
@@ -893,6 +894,43 @@ function handleNarrationMovedBack(newer: NewerPosition) {
   }
   newerPositionLocalPercentage.value = progress.percentage.value
   newerPosition.value = newer
+}
+
+/** The server kept another device's newer position instead of this save: pause and ask. */
+function handleSaveSuperseded(newer: NewerPosition, source: 'text' | 'narration') {
+  if (newerPosition.value) return
+  askedOverNarration = source === 'narration'
+  if (mediaOverlay.isPlaying.value) {
+    mediaOverlay.pause()
+    resumeNarrationAfterStay = true
+  }
+  newerPositionLocalPercentage.value = progress.percentage.value
+  newerPosition.value = newer
+}
+
+// Read-along resumed after a long pause may be on a device another one has since read past.
+// Ask the server as it starts again, before the next save could carry the old sentence over.
+const NARRATION_RESUME_CHECK_AFTER_MS = 30_000
+let narrationPausedAt: number | null = null
+
+watch(
+  () => mediaOverlay.isPlaying.value,
+  (playing) => {
+    if (!playing) {
+      narrationPausedAt = Date.now()
+      return
+    }
+    const pausedFor = narrationPausedAt === null ? 0 : Date.now() - narrationPausedAt
+    narrationPausedAt = null
+    if (pausedFor >= NARRATION_RESUME_CHECK_AFTER_MS) void offerNewerPositionOnResume()
+  },
+)
+
+async function offerNewerPositionOnResume() {
+  if (newerPosition.value) return
+  const newer = await progress.checkForNewerPosition().catch(() => null)
+  if (!newer || newerPosition.value) return
+  handleSaveSuperseded(newer, 'narration')
 }
 
 function handleFollowNewerPosition() {
