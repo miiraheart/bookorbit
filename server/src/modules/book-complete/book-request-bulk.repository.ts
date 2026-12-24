@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, exists, inArray, isNotNull, isNull, min, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
+import type { BookRequestMediaKind, BulkRequestAction, BulkRequestHalfResult, BulkRequestItemPayload, BulkSkipReason } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -66,14 +66,14 @@ export class BookRequestBulkRepository {
     return new Map(rows.map((row) => [row.id, row.status]));
   }
 
-  /** Which of these requests the user made, as opposed to joined. */
-  async findOwnRequestIds(requestIds: number[], userId: number): Promise<Set<number>> {
-    if (requestIds.length === 0) return new Set();
+  /** The requests this item itself made, oldest first, whether or not their answer ever arrived. */
+  async findItemRequests(itemId: number): Promise<{ id: number; mediaKind: BookRequestMediaKind }[]> {
     const rows = await this.db
-      .select({ id: schema.bookRequests.id })
+      .select({ id: schema.bookRequests.id, mediaKind: schema.bookRequests.mediaKind })
       .from(schema.bookRequests)
-      .where(and(inArray(schema.bookRequests.id, requestIds), eq(schema.bookRequests.userId, userId)));
-    return new Set(rows.map((row) => row.id));
+      .where(eq(schema.bookRequests.bulkItemId, itemId))
+      .orderBy(asc(schema.bookRequests.id));
+    return rows.map((row) => ({ id: row.id, mediaKind: row.mediaKind as BookRequestMediaKind }));
   }
 
   /** When the outage the queue is waiting out began, as its open batches hold it. Null when none is open or none waits. */

@@ -1,5 +1,5 @@
 {
-  "id": "597fec50-1897-4fee-9ea7-d8f1dcbc9f9c",
+  "id": "5918be2f-d8ff-49f5-b086-35cd23fcf1af",
   "prevId": "41e8d3aa-296c-4430-b0f6-897bf6af5e3f",
   "version": "7",
   "dialect": "postgresql",
@@ -18192,6 +18192,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bulk_item_id": {
+          "name": "bulk_item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "decided_by_user_id": {
           "name": "decided_by_user_id",
           "type": "integer",
@@ -18465,6 +18471,22 @@
           "method": "btree",
           "with": {}
         },
+        "book_requests_bulk_item_id_idx": {
+          "name": "book_requests_bulk_item_id_idx",
+          "columns": [
+            {
+              "expression": "bulk_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"book_requests\".\"bulk_item_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "book_requests_self_serve_idx": {
           "name": "book_requests_self_serve_idx",
           "columns": [
@@ -18556,6 +18578,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "book_requests_bulk_item_id_book_request_bulk_items_id_fk": {
+          "name": "book_requests_bulk_item_id_book_request_bulk_items_id_fk",
+          "tableFrom": "book_requests",
+          "tableTo": "book_request_bulk_items",
+          "columnsFrom": [
+            "bulk_item_id"
           ],
           "columnsTo": [
             "id"

@@ -46,7 +46,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     }
   >();
   const items: FakeItem[] = [];
-  const searches: { requestId: number; title: string; start: number; end: number }[] = [];
+  const searches: { requestId: number; title: string; start: number; end: number; bulkItemId?: number }[] = [];
   const searchMs = options.searchMs ?? 40_000;
 
   const openBatches = () =>
@@ -102,27 +102,31 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     findRequestStatuses: vi.fn((ids: number[]) => {
       return new Map(ids.map((id) => [id, searches.some((search) => search.requestId === id && search.end > clock) ? 'searching' : 'grabbed']));
     }),
-    findOwnRequestIds: vi.fn((ids: number[]) => new Set(ids.filter((id) => searches.some((search) => search.requestId === id)))),
+    findItemRequests: vi.fn((itemId: number) =>
+      searches
+        .filter((search) => search.bulkItemId === itemId)
+        .map((search) => ({ id: search.requestId, mediaKind: /audio(book)?$/.test(search.title) ? 'audiobook' : 'ebook' })),
+    ),
   };
 
-  const startSearch = (title: string) => {
+  const startSearch = (title: string, bulkItemId?: number) => {
     const requestId = nextRequestId++;
     const overlapping = searches.find((search) => search.start <= clock && search.end > clock);
     if (overlapping) throw new Error(`"${title}" searched while "${overlapping.title}" was still searching`);
-    searches.push({ requestId, title, start: clock, end: clock + searchMs });
+    searches.push({ requestId, title, start: clock, end: clock + searchMs, bulkItemId });
     return requestId;
   };
   const requests = {
     checkAvailability: vi.fn((queries: { title: string; mediaKind: string }[]) =>
       queries.map((query) => options.availability?.(query.title, query.mediaKind) ?? none),
     ),
-    submit: vi.fn((dto: { title: string; mediaKind: string }) => ({
-      request: { id: startSearch(`${dto.title} ${dto.mediaKind}`), userId: 7 },
+    submit: vi.fn((dto: { title: string; mediaKind: string; bulkItemId?: number }) => ({
+      request: { id: startSearch(`${dto.title} ${dto.mediaKind}`, dto.bulkItemId), userId: 7 },
       subscribed: false,
     })),
-    submitPair: vi.fn((dto: { title: string }) => {
-      const ebook = startSearch(`${dto.title} pair`);
-      searches.push({ requestId: ebook + 1000, title: `${dto.title} pair audio`, start: clock, end: clock + searchMs });
+    submitPair: vi.fn((dto: { title: string; bulkItemId?: number }) => {
+      const ebook = startSearch(`${dto.title} pair`, dto.bulkItemId);
+      searches.push({ requestId: ebook + 1000, title: `${dto.title} pair audio`, start: clock, end: clock + searchMs, bulkItemId: dto.bulkItemId });
       return {
         ebook: { request: { id: ebook, userId: 7 }, subscribed: false },
         audiobook: { request: { id: ebook + 1000, userId: 7 }, subscribed: false },
@@ -977,9 +981,9 @@ describe('BookRequestBulkService', () => {
         searchMs: 1,
         availability: () => (own ? { ...none, existingRequestId: own, existingRequestStatus: 'searching', alreadySubscribed: true } : none),
       });
-      requests.submit.mockImplementationOnce(() => {
+      requests.submit.mockImplementationOnce((dto) => {
         own = 900;
-        searches.push({ requestId: own, title: 'A ebook', start: 0, end: 1 });
+        searches.push({ requestId: own, title: 'A ebook', start: 0, end: 1, bulkItemId: dto.bulkItemId });
         preferences.getBookRequestPreferences.mockImplementation(() => {
           throw error;
         });
@@ -998,6 +1002,121 @@ describe('BookRequestBulkService', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  describe('a book whose request got no answer', () => {
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** Request 900 is on the shelf's request list from the moment `ask` runs: made by the batch, or by hand by the same user. */
+    function unanswered(by: 'batch' | 'hand') {
+      let asked = false;
+      const queue = setup({
+        searchMs: 40_000,
+        availability: (title) =>
+          asked && title === 'A' ? { ...none, existingRequestId: 900, existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+      });
+      const ask = (bulkItemId?: number) => {
+        asked = true;
+        const start = queue.clock();
+        queue.searches.push({ requestId: 900, title: 'A ebook', start, end: start + 40_000, ...(by === 'batch' ? { bulkItemId } : {}) });
+      };
+      return { ...queue, ask };
+    }
+    const dropped = () => Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    const outcome = (item: FakeItem) => item.halves.map((half) => [half.outcome, half.reason, half.requestId]);
+
+    it('is recovered as requested after a restart, never asked for twice, and its search is waited for', async () => {
+      const { service, start, requests, items, searches, ask } = unanswered('batch');
+      requests.submit.mockImplementationOnce((dto) => {
+        ask(dto.bulkItemId);
+        service.onModuleDestroy();
+        throw dropped();
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A'), book('B')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      expect(items[0]!.status).toBe('running');
+      await start().kick();
+
+      expect(requests.submit.mock.calls.map(([dto]) => dto.title)).toEqual(['A', 'B']);
+      expect(outcome(items[0]!)).toEqual([['requested', null, 900]]);
+      expect(searches[1]!.start).toBeGreaterThanOrEqual(searches[0]!.end);
+    });
+
+    it('is asked for once when the server stopped before sending', async () => {
+      const { service, start, requests, preferences, items } = setup({ searchMs: 1 });
+      preferences.getBookRequestPreferences.mockImplementationOnce(() => {
+        service.onModuleDestroy();
+        throw dropped();
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      expect(requests.submit).not.toHaveBeenCalled();
+      await start().kick();
+
+      expect(requests.submit).toHaveBeenCalledTimes(1);
+      expect(items[0]!.halves[0]!.outcome).toBe('requested');
+    });
+
+    it.each(['restarts', 'keeps running'])(
+      'stays already requested when the send never arrived, the user then asked by hand, and the server %s',
+      async (server) => {
+        const { service, start, requests, items, ask } = unanswered('hand');
+        requests.submit.mockImplementationOnce(() => {
+          ask();
+          if (server === 'restarts') service.onModuleDestroy();
+          throw dropped();
+        });
+        service.kick = () => null;
+        await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+        delete (service as { kick?: unknown }).kick;
+        await service.kick();
+        if (server === 'restarts') await start().kick();
+        await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+        expect(requests.submit).toHaveBeenCalledTimes(1);
+        expect(outcome(items[0]!)).toEqual([['skipped', 'requested', 900]]);
+      },
+    );
+
+    it('is looked up again, after a rest each time, while the lookup fails, and never closed as failed', async () => {
+      const { service, repository, requests, preferences, items, sleeps, ask } = unanswered('batch');
+      const lookup = repository.findItemRequests.getMockImplementation()!;
+      let failures = 0;
+      repository.findItemRequests.mockImplementation((itemId) => {
+        if (requests.submit.mock.calls.length > 0 && failures < 8) {
+          failures++;
+          throw new Error('lookup failed');
+        }
+        return lookup(itemId);
+      });
+      requests.submit.mockImplementationOnce((dto) => {
+        ask(dto.bulkItemId);
+        preferences.getBookRequestPreferences.mockImplementation(() => {
+          throw new Error('preferences unavailable');
+        });
+        throw new Error('no answer');
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(requests.submit).toHaveBeenCalledTimes(1);
+      expect(repository.finishItem).toHaveBeenCalledTimes(1);
+      expect(outcome(items[0]!)).toEqual([['requested', null, 900]]);
+      expect(failures).toBe(8);
+      expect(sleeps.filter((ms) => ms === BULK_RETRY_MS).length).toBeGreaterThanOrEqual(5);
+    });
   });
 
   it('starts the queue again by itself after it stopped on an error, instead of waiting for the next submission', async () => {

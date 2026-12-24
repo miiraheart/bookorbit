@@ -206,6 +206,11 @@ function withView(
 }
 
 /** What one medium of a submission decides for itself; the work is shared. */
+/** Set by the bulk queue only. No DTO declares it, so a client sending it is refused. */
+interface SubmitOrigin {
+  bulkItemId?: number;
+}
+
 interface SubmitHalf {
   mediaKind: BookRequestMediaKind;
   targetLibraryId: number | null;
@@ -380,7 +385,7 @@ export class BookRequestService {
     throw new ForbiddenException('You cannot fulfil this book request');
   }
 
-  async submit(dto: CreateBookRequestDto, actor: RequestUser): Promise<BookRequestSubmitResult> {
+  async submit(dto: CreateBookRequestDto & SubmitOrigin, actor: RequestUser): Promise<BookRequestSubmitResult> {
     // Who this request is *for*, which is the caller unless an integration named somebody else.
     // Everything below asks about the subject and never about the actor: their permissions, their
     // libraries, their cap, their notifications. The actor stays the actor in the audit log.
@@ -466,7 +471,7 @@ export class BookRequestService {
    * adds is the link between the halves, one announcement for the approvers rather than two, and
    * the book the second half should join when the first is already on the shelf.
    */
-  async submitPair(dto: CreateBookRequestPairDto, actor: RequestUser): Promise<BookRequestPairSubmitResult> {
+  async submitPair(dto: CreateBookRequestPairDto & SubmitOrigin, actor: RequestUser): Promise<BookRequestPairSubmitResult> {
     const subject = await this.attribution.resolveSubject(actor, dto.userId);
     const selfServe = this.resolveSelfServe(dto, subject);
     const halves = BOOK_REQUEST_MEDIA_KINDS.map((mediaKind): SubmitHalf => {
@@ -587,7 +592,7 @@ export class BookRequestService {
    * is written, which is what lets a pair refuse both halves cleanly.
    */
   private async planSubmission(
-    dto: BookRequestWorkDto,
+    dto: BookRequestWorkDto & SubmitOrigin,
     half: SubmitHalf,
     subject: RequestUser,
     actor: RequestUser,
@@ -712,6 +717,7 @@ export class BookRequestService {
     const insert: NewBookRequestRow = {
       userId: subject.id,
       createdByUserId: this.attribution.createdByUserIdFor(actor, subject),
+      bulkItemId: dto.bulkItemId ?? null,
       mediaKind: half.mediaKind,
       status: availableOnCreate ? 'available' : approvedOnCreate ? 'approved' : 'pending',
       selfServe,

@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { GET_COMPLETE_NEEDS_READ_ALONG_ERROR_CODE, MAX_BULK_REQUEST_ITEMS, parseSeriesIndex } from '@bookorbit/types';
 import type {
-  BookRequestAvailability,
   BookRequestMediaKind,
   BulkRequestAction,
   BulkRequestBatch,
@@ -65,8 +64,6 @@ class ItemInterruptedError extends Error {
   constructor(
     readonly halves: BulkRequestHalfResult[],
     readonly cause: unknown,
-    /** Media sent to the request service with no answer back: a request may exist for them. */
-    readonly unanswered: readonly BookRequestMediaKind[] = [],
   ) {
     super(cause instanceof Error ? cause.message : String(cause));
     this.name = cause instanceof Error ? cause.name : 'Error';
@@ -103,8 +100,6 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private readonly attempts = new Map<number, number>();
   /** What a try of an item asked for, kept beside the row's own copy in case saving that copy failed. */
   private readonly made = new Map<number, BulkRequestHalfResult[]>();
-  /** Media a try of an item sent and got no answer for: a request of theirs found next time is that try's own. */
-  private readonly unanswered = new Map<number, Set<BookRequestMediaKind>>();
   /** When the database first went out of reach for the queue, cleared once any item gets an answer. Kept on the open batches too. */
   private outageSince: number | null = null;
   /** Whether the clock a former run of the server stored has been read. */
@@ -258,10 +253,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       this.forget(item.id);
       return requestIds;
     } catch (error) {
-      if (error instanceof ItemInterruptedError) {
-        this.made.set(item.id, error.halves);
-        if (error.unanswered.length > 0) this.unanswered.set(item.id, new Set([...(this.unanswered.get(item.id) ?? []), ...error.unanswered]));
-      }
+      if (error instanceof ItemInterruptedError) this.made.set(item.id, error.halves);
       const cause = error instanceof ItemInterruptedError ? error.cause : error;
       const errorClass = cause instanceof Error ? cause.name : 'Error';
       const detail = sanitizeLogValue((cause instanceof Error ? cause.message : String(cause)).slice(0, 300));
@@ -296,19 +288,29 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         );
         throw error;
       }
+      const requestIds = await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
       this.logger.warn(
         `[book_request.bulk_item] [fail] batchId=${batch.id} itemId=${item.id} userId=${batch.userId} attempt=${tries} durationMs=${this.now() - startedAt} errorClass=${errorClass} error="${detail}" - bulk item closed after its tries`,
       );
-      const requestIds = await this.finishFailed(batch, item, BULK_ITEM_FAILED_MESSAGE);
       this.forget(item.id);
       return requestIds;
     }
   }
 
-  /** What earlier tries of this item asked for: the row's saved copy, else this run's own. */
-  private earlierHalves(item: BulkItemRow): BulkRequestHalfResult[] {
-    const saved = item.halves.length > 0 ? item.halves : [];
-    return keepEarlier(saved, this.made.get(item.id) ?? saved);
+  /**
+   * What earlier tries of this item asked for: the row's saved copy, else this run's own, and any
+   * request the item made whose answer never arrived. A failed lookup fails the try, so a book is
+   * never closed as failed while a request of its own may exist.
+   */
+  private async earlierHalves(item: BulkItemRow): Promise<BulkRequestHalfResult[]> {
+    const saved = keepEarlier(item.halves, this.made.get(item.id) ?? item.halves);
+    const halves = new Map(saved.map((known) => [known.mediaKind, known]));
+    for (const { id, mediaKind } of await this.repository.findItemRequests(item.id)) {
+      const known = halves.get(mediaKind);
+      if (known?.outcome === 'requested' && known.requestId !== null && known.requestId >= id) continue;
+      halves.set(mediaKind, half(mediaKind, { outcome: 'requested', requestId: id, requestVisible: true }));
+    }
+    return [...halves.values()];
   }
 
   /** Cleared on every answer, so a clock that could not be cleared before, or that a new batch took meanwhile, goes too. */
@@ -320,43 +322,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private forget(itemId: number): void {
     this.attempts.delete(itemId);
     this.made.delete(itemId);
-    this.unanswered.delete(itemId);
   }
 
   /** Closes an item that could not be finished, keeping every request its tries made. Returns those requests. */
   private async finishFailed(batch: BulkBatchRow, item: BulkItemRow, message: string): Promise<number[]> {
-    const recovered = await this.recoverUnanswered(batch, item).catch(() => []);
-    const halves = this.closedHalves(batch, [...recovered, ...this.earlierHalves(item)], message);
+    const halves = this.closedHalves(batch, await this.earlierHalves(item), message);
     await this.repository.finishItem(item.id, halves, null);
     return requestedIds(halves);
-  }
-
-  private async recoverUnanswered(batch: BulkBatchRow, item: BulkItemRow): Promise<BulkRequestHalfResult[]> {
-    const kinds = [...(this.unanswered.get(item.id) ?? [])];
-    if (kinds.length === 0) return [];
-    const user = await this.auth.findActingUser(batch.userId);
-    if (!user) return [];
-    const availability = await this.requests.checkAvailability(
-      kinds.map((kind) => availabilityQuery(item.payload, kind)),
-      user,
-    );
-    return this.ownRequests(kinds, availability, user);
-  }
-
-  /** The requests among these answers that the user made, as opposed to joined. */
-  private async ownRequests(
-    kinds: readonly BookRequestMediaKind[],
-    availability: readonly (BookRequestAvailability | undefined)[],
-    user: RequestUser,
-  ): Promise<BulkRequestHalfResult[]> {
-    const ownIds = await this.repository.findOwnRequestIds(
-      availability.flatMap((found) => found?.existingRequestId ?? []),
-      user.id,
-    );
-    return kinds.flatMap((kind, index) => {
-      const requestId = availability[index]?.existingRequestId;
-      return requestId && ownIds.has(requestId) ? half(kind, { outcome: 'requested', requestId, requestVisible: true }) : [];
-    });
   }
 
   /** Every half of a closed item: what its tries made, and the rest failed with the message. */
@@ -367,10 +339,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   }
 
   private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
+    const earlier = await this.earlierHalves(item);
     const user = await this.auth.findActingUser(batch.userId);
     if (!user) {
       // What an earlier try already asked for stays the item's record, and its search is still waited for.
-      const earlier = this.earlierHalves(item);
       const halves = kindsFor(batch.action).map(
         (mediaKind) =>
           earlier.find((made) => made.mediaKind === mediaKind && made.outcome !== 'failed') ??
@@ -384,12 +356,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       batch.action,
       item.payload,
       user,
-      this.earlierHalves(item),
+      earlier,
       async (halves) => {
         this.made.set(item.id, halves);
         await this.repository.recordHalves(item.id, halves);
       },
-      this.unanswered.get(item.id),
+      item.id,
     );
     await this.repository.finishItem(item.id, outcome.halves, outcome.completionId);
     if (outcome.stop) {
@@ -401,8 +373,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   /**
    * One book: what is already there is skipped, the rest is asked for, a "complete" is tracked.
    * `earlier` is what earlier tries of this item asked for; `record` saves the requests before the
-   * tracking, the step that can still fail once they exist. `unanswered` are the media an earlier
-   * try sent and got no answer for: the requester's own request found for them is that try's.
+   * tracking, the step that can still fail once they exist. `itemId` is written on every request made,
+   * so the item finds it again when its answer never arrives.
    */
   async submitItem(
     action: BulkRequestAction,
@@ -410,7 +382,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     user: RequestUser,
     earlier: readonly BulkRequestHalfResult[] = [],
     record?: (halves: BulkRequestHalfResult[]) => Promise<void>,
-    unanswered: ReadonlySet<BookRequestMediaKind> = new Set(),
+    itemId?: number,
   ): Promise<ItemOutcome> {
     const payload = await this.withDefaultLanguage(sent, user);
     const kinds = kindsFor(action);
@@ -421,15 +393,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       kinds.map((kind) => availabilityQuery(payload, kind)),
       user,
     );
-    const lost = kinds.filter((kind) => unanswered.has(kind));
-    const recovered = await this.ownRequests(
-      lost,
-      lost.map((kind) => availability[kinds.indexOf(kind)]),
-      user,
-    );
-    const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>(recovered.map((own) => [own.mediaKind, own]));
+    const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>();
     kinds.forEach((kind, index) => {
-      if (halves.has(kind)) return;
       const skip = skipFromAvailability(kind, availability[index]);
       if (skip) halves.set(kind, skip);
     });
@@ -440,21 +405,19 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const ownedBookId = [...halves.values()].find((half) => half.reason === 'owned')?.bookId ?? null;
     const sourceBookId = payload.targetBookId ?? ownedBookId;
     let stop = false;
-    // Media sent with no answer back, the pair's included: a request may exist for them.
-    const noAnswer = new Set<BookRequestMediaKind>();
+    const origin = itemId === undefined ? {} : { bulkItemId: itemId };
 
     if (wanted.length === 2 && sourceBookId === null) {
       try {
         const pair = await this.requests.submitPair(
-          { ...this.work(payload), ebook: this.destination(payload, 'ebook'), audiobook: this.destination(payload, 'audiobook') },
+          { ...this.work(payload), ...origin, ebook: this.destination(payload, 'ebook'), audiobook: this.destination(payload, 'audiobook') },
           user,
         );
         halves.set('ebook', halfFromSubmit('ebook', pair.ebook, user.id));
         halves.set('audiobook', halfFromSubmit('audiobook', pair.audiobook, user.id));
       } catch (error) {
         // Each half is then asked for alone, to learn which one failed; one the pair already made is joined.
-        if (isDatabaseUnreachable(error)) throw new ItemInterruptedError(live, error, wanted);
-        if (!isRefusal(error)) for (const kind of wanted) noAnswer.add(kind);
+        if (isDatabaseUnreachable(error)) throw new ItemInterruptedError(live, error);
       }
     }
     const failures: unknown[] = [];
@@ -464,6 +427,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         const result = await this.requests.submit(
           {
             ...this.work(payload),
+            ...origin,
             ...this.destination(payload, kind),
             mediaKind: kind,
             ...(sourceBookId !== null ? { targetBookId: sourceBookId, fromBookPage: true } : {}),
@@ -471,16 +435,13 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           user,
         );
         halves.set(kind, halfFromSubmit(kind, result, user.id));
-        noAnswer.delete(kind);
       } catch (error) {
         if (!isRefusal(error)) {
           failures.push(error);
-          noAnswer.add(kind);
           // With the database gone the other half would only fail too; any other failure is this half's alone.
           if (isDatabaseUnreachable(error)) break;
           continue;
         }
-        noAnswer.delete(kind);
         const refused = halfFromError(kind, error);
         if (refused.half.reason === 'owned' && refused.half.bookId === null) refused.half.bookId = sourceBookId;
         halves.set(kind, refused.half);
@@ -492,7 +453,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       const partial = keepEarlier(live, sofar);
       // The save goes to the same database: its failure must not replace what was sent without an answer.
       if (partial.length > 0) await record?.(partial).catch(() => undefined);
-      throw new ItemInterruptedError(partial, failures.find(isDatabaseUnreachable) ?? failures[0], [...noAnswer]);
+      throw new ItemInterruptedError(partial, failures.find(isDatabaseUnreachable) ?? failures[0]);
     }
     for (const kind of kinds) if (!halves.has(kind)) halves.set(kind, half(kind, { reason: 'selfServeLimit' }));
 

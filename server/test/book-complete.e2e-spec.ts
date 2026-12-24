@@ -374,17 +374,35 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
-  it('tells the requests a user made from those somebody else made, joined or not', async () => {
+  it('finds the requests an item made, never one made by hand, joined, or made by another item', async () => {
     const mine = await user('own-mine');
     const theirs = await user('own-theirs');
-    const own = await request(mine, 'audiobook', 'searching');
+    const batchId = await bulk.createBatch(mine, 'both', [
+      { key: 'own-a', title: 'Own A' },
+      { key: 'own-b', title: 'Own B' },
+    ]);
+    const [a, b] = (await bulk.findBatch(batchId))!.items;
+    const madeBy = async (itemId: number, mediaKind: 'ebook' | 'audiobook') => {
+      const id = await request(mine, mediaKind, 'searching');
+      await db.update(schema.bookRequests).set({ bulkItemId: itemId }).where(eq(schema.bookRequests.id, id));
+      return id;
+    };
+    const ebook = await madeBy(a!.id, 'ebook');
+    const audiobook = await madeBy(a!.id, 'audiobook');
+    const other = await madeBy(b!.id, 'ebook');
+    await request(mine, 'ebook', 'searching');
     const joined = await request(theirs, 'audiobook', 'searching');
-    const unasked = await request(mine, 'ebook', 'searching');
     await db.insert(schema.bookRequestSubscribers).values({ requestId: joined, userId: mine });
 
-    expect(await bulk.findOwnRequestIds([own, joined], mine)).toEqual(new Set([own]));
-    expect(await bulk.findOwnRequestIds([own, joined, unasked], theirs)).toEqual(new Set([joined]));
-    expect(await bulk.findOwnRequestIds([], mine)).toEqual(new Set());
+    expect(await bulk.findItemRequests(a!.id)).toEqual([
+      { id: ebook, mediaKind: 'ebook' },
+      { id: audiobook, mediaKind: 'audiobook' },
+    ]);
+    expect(await bulk.findItemRequests(b!.id)).toEqual([{ id: other, mediaKind: 'ebook' }]);
+
+    await db.delete(schema.bookRequestBulkBatches).where(eq(schema.bookRequestBulkBatches.id, batchId));
+    const [kept] = await db.select().from(schema.bookRequests).where(eq(schema.bookRequests.id, ebook));
+    expect(kept!.bulkItemId).toBeNull();
   });
 
   it('reads links, the plain EPUB and the newest job the way a step needs them', async () => {

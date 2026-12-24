@@ -1,8 +1,10 @@
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import 'reflect-metadata';
 
 import { validate } from 'class-validator';
 
 import { CreateBookRequestDto } from './create-book-request.dto';
+import { CreateBookRequestPairDto } from './create-book-request-pair.dto';
 
 function dto(coverUrl: string | null): CreateBookRequestDto {
   return Object.assign(new CreateBookRequestDto(), {
@@ -23,5 +25,16 @@ describe('CreateBookRequestDto', () => {
 
   it('allows an omitted cover', async () => {
     await expect(validate(dto(null))).resolves.toEqual([]);
+  });
+});
+
+describe('the bulk item that made a request', () => {
+  it.each([CreateBookRequestDto, CreateBookRequestPairDto])('is refused from a client (%s)', async (dto) => {
+    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+    const error: unknown = await pipe
+      .transform({ title: 'Dune', mediaKind: 'ebook', bulkItemId: 12 }, { type: 'body', metatype: dto })
+      .catch((refused: unknown) => refused);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(JSON.stringify((error as BadRequestException).getResponse())).toContain('property bulkItemId should not exist');
   });
 });
