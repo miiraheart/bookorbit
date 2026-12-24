@@ -174,7 +174,8 @@ function gainedEntries(file) {
   const [old, now] = [entries(before, json, columns), entries(after, json, columns)];
   const gained = [...now].filter(([key, n]) => n > (old.get(key) ?? 0)).map(([key]) => key);
   const fresh = gained.filter((key) => !old.has(key));
-  return { gained, fresh: fresh.map((key) => (json ? key.replace(/^\//, "") : key)), raised: fresh.length < gained.length };
+  const shown = fresh.flatMap((key) => (json ? [`${key.replace(/^\//, "")} = ${now.get(key)}`] : Array(now.get(key)).fill(key)));
+  return { gained, fresh: shown, raised: fresh.length < gained.length };
 }
 
 /** The reasons the commits give for a baseline to gain an entry, read as ratchet.mjs reads them. */
@@ -281,7 +282,7 @@ if (ratchet.additions.length) {
   else if (!existsSync(bodyPath)) problems.push(`the pull request description ${bodyPath} (FORK_GATE_PR_BODY) cannot be read`);
   else {
     const listed = new Set(readFileSync(bodyPath, "utf8").split("\n").map(plain));
-    const missing = ratchet.additions.filter(({ path, entry }) => !listed.has(entry) && !listed.has(`${path}: ${entry}`));
+    const missing = ratchet.additions.filter(({ path, entry }) => !listed.has(plain(entry)) && !listed.has(plain(`${path}: ${entry}`)));
     if (missing.length)
       problems.push(
         `the pull request description does not list ${missing.length} ratchet additions, each on a line of its own as printed above ` +

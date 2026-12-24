@@ -180,6 +180,15 @@ echo 'binaries package.json luajit' >> "$REPO/$KNIP"
 app_change
 commit_change "$RATCHET_MSG"
 check "ratchet: a repeat of an existing line is a raised count, mixed" "$(guard_run)" "$REFUSED"
+git -C "$REPO" commit -q --allow-empty -m $'chore: give the raise its reason\n\nGuard: the old finding is found twice now'
+check "ratchet: a raised count with Guard and Ratchet lines is still mixed" "$(guard_run)$(grep -c '^\[FAIL\] mixed with other work' "$REPO.out")" "${REFUSED}1"
+
+new_repo
+printf '%s\n' 'binaries package.json lua' 'binaries package.json lua' >> "$REPO/$KNIP"
+app_change
+commit_change "$RATCHET_MSG"
+check "ratchet: a new line written twice is two additions, as ratchet.mjs counts it" "$(guard_run)$(grep -c "^$KNIP: binaries package.json lua$" "$REPO.out")" \
+  "0 Guard changes: none in 2 changed files, 2 ratchet additions2"
 
 new_repo
 echo 'binaries package.json lua' >> "$REPO/$KNIP"
@@ -193,7 +202,18 @@ inplace 's/"bg-red-500": 2/"bg-red-500": 2, "text-red-500": 1/' "$REPO/$PALETTE"
 app_change
 commit_change "$RATCHET_MSG"
 check "ratchet: a new key in a JSON baseline travels with the code" "$(guard_run)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
-check "ratchet: the key is printed with its file" "$(grep -A1 '^ratchet additions:$' "$REPO.out" | tail -1)" "$PALETTE: files/a.vue/text-red-500"
+check "ratchet: the key is printed with its file and its count" "$(grep -A1 '^ratchet additions:$' "$REPO.out" | tail -1)" "$PALETTE: files/a.vue/text-red-500 = 1"
+printf '%s\n' "- \`files/a.vue/text-red-500 = 1\`" > "$REPO.body"
+check "ratchet: a description listing the key and its count passes" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
+printf '%s\n' "files/a.vue/text-red-500" > "$REPO.body"
+check "ratchet: a description listing the key without its count fails" "$(FORK_GATE_PR_BODY="$REPO.body" guard_verdict | cut -c1)" 1
+
+new_repo
+printf '%s\n' 'binaries  `tick`  odd' >> "$REPO/$KNIP"
+app_change
+commit_change "$RATCHET_MSG"
+printf '%s\n' 'binaries `tick` odd' > "$REPO.body"
+check "ratchet: an entry holding a backtick and double spaces can be listed" "$(write_lists && FORK_GATE_PR_BODY="$REPO.body" guard_verdict)" "0 Guard changes: none in 2 changed files, 1 ratchet additions"
 
 new_repo
 inplace 's/"bg-red-500": 2/"bg-red-500": 3/' "$REPO/$PALETTE"
@@ -362,6 +382,7 @@ check "workflow: the description step runs on pull requests only" \
   "$(awk '/^      - name: Keep the pull request description/ { found = 1; next } found { print; exit }' "$WORKFLOW")" "        if: github.event_name == 'pull_request'"
 check "workflow: the description comes through the environment" "$(grep -c '^          PR_BODY: \${{ github.event.pull_request.body }}$' "$WORKFLOW")" 1
 body_step > "$W/body.sh"
+check "workflow: the description step is found" "$([ -s "$W/body.sh" ] && echo found)" found
 check "workflow: the description is never written into the step" "$(grep -c 'github.event' "$W/body.sh")" 0
 BODY="Ratchet additions:
 - \`binaries package.json lua\` \$(touch $W/ran) \"quoted\" 'single' \\ end"
