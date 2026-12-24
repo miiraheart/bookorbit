@@ -456,7 +456,7 @@ const stepperButtonClass =
 
     <div ref="contentRef" class="min-h-0 flex-1 overflow-y-auto" @scroll="onContentScroll">
       <div class="border-b border-border px-4 py-3.5">
-        <div class="flex items-center justify-between gap-3">
+        <div class="flex min-h-11 items-center justify-between gap-3">
           <div>
             <p :id="toolbarPinLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.pinToolbarByDefault') }}</p>
             <p :id="toolbarPinHintId" class="mt-0.5 text-xs text-muted-foreground">{{ t('reader.settings.pinToolbarByDefaultHint') }}</p>
@@ -781,7 +781,7 @@ const stepperButtonClass =
             />
           </div>
 
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex min-h-11 items-center justify-between gap-3">
             <span :id="justifyLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.justifyText') }}</span>
             <ToggleSwitch
               tap-target
@@ -792,7 +792,7 @@ const stepperButtonClass =
             />
           </div>
 
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex min-h-11 items-center justify-between gap-3">
             <span :id="hyphenationLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.hyphenation') }}</span>
             <ToggleSwitch
               tap-target

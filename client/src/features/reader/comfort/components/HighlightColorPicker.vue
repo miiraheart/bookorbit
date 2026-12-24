@@ -61,7 +61,7 @@ function handleThemeColor() {
         <input
           :id="inputId"
           type="color"
-          class="absolute inset-0 cursor-pointer opacity-0"
+          class="absolute inset-0 size-full cursor-pointer opacity-0"
           :value="modelValue ?? '#ffd54f'"
           :aria-label="ct('readAlong.highlightCustomColor')"
           @change="onPick"

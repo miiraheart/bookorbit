@@ -3,8 +3,8 @@ const props = defineProps<{
   modelValue: boolean
   disabled?: boolean
   /**
-   * Takes taps in a 44 px square around the switch. Only where nothing is drawn within 12 px above or
-   * below it: closer, the square takes taps meant for that control.
+   * Takes taps in a 44 px square around the switch. Only in a row at least 44 px tall (`min-h-11`), so the
+   * square never leaves its row: outside it, it takes taps meant for the control above or below.
    */
   tapTarget?: boolean
 }>()

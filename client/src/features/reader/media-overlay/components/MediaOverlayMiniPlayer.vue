@@ -184,7 +184,7 @@ function handleStop() {
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+        <div class="flex flex-wrap items-center gap-4 px-3 py-2.5">
           <button
             type="button"
             class="flex-shrink-0 w-8 h-10 rounded-xs bg-muted overflow-hidden flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
@@ -210,7 +210,7 @@ function handleStop() {
           <div
             role="group"
             :aria-label="ct('readAlong.transport')"
-            class="flex items-center gap-3 max-sm:order-last max-sm:basis-full max-sm:justify-center max-sm:gap-4"
+            class="flex items-center gap-4 max-sm:order-last max-sm:basis-full max-sm:justify-center"
           >
             <button
               type="button"

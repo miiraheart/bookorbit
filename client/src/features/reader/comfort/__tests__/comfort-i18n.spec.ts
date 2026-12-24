@@ -39,7 +39,7 @@ describe('reader comfort wording', () => {
     const british =
       /colour|\bgrey|centr(?:e|ed|es|ing)\b|(?:favo|behavio|neighbo|hono|labo)ur|isation\b|\b(?:custom|personal|minim|maxim|organ|recogn|optim|summar|synchron|priorit|real|normal|initial|apolog|emphas)is(?:e|ed|es|ing)\b|analys(?:e|ed|ing)\b|licence|\b(?:cancel|label|travel|model|level|signal)l(?:ed|ing)\b|(?:dialog|catalog|analog)ue\b|\b(?:metre|litre|programme|whilst|amongst)\b/i
     expect(strings.filter((text) => british.test(text))).toEqual([])
-    expect(british.test('Soft grey, centred, customise, cancelled, catalogue')).toBe(true)
+    expect(['Soft grey', 'colour', 'centred', 'customise', 'cancelled', 'catalogue'].filter((word) => !british.test(word))).toEqual([])
     expect(british.test('Otherwise, a rise, a promise, analysis, a color')).toBe(false)
   })
 })
