@@ -87,12 +87,15 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   /** Width of a line at the chosen character limit, measured in the laid-out chapter's own text. */
   const lineWidth = ref<number | null>(null)
   function measureLine() {
+    measureLineIn(loadedDocs()[0])
+  }
+
+  function measureLineIn(doc: Document | undefined) {
     const chars = activeComfort.value.maxLineChars
     if (chars === null) {
       lineWidth.value = null
       return
     }
-    const doc = loadedDocs()[0]
     const measured = (doc ? measureLineWidth(doc, chars) : null) ?? chars * AVERAGE_CHARACTER_EM * readerState.state.value.fontSize
     if (lineWidth.value === null || Math.abs(measured - lineWidth.value) >= 1) lineWidth.value = measured
   }
@@ -137,7 +140,14 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     })
   })
 
-  const voice = useVoiceLead({ mediaOverlay, speech: options.speech, followPaused: () => follow.paused.value, docs: loadedDocs })
+  const chapterSections = new WeakMap<Document, number>()
+  const voice = useVoiceLead({
+    mediaOverlay,
+    speech: options.speech,
+    followPaused: () => follow.paused.value,
+    docs: loadedDocs,
+    sectionOf: (doc) => chapterSections.get(doc),
+  })
   const aids = useReadingAids({
     comfort: () => activeComfort.value,
     css: () => css.value,
@@ -221,19 +231,28 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     docs: loadedDocs,
   })
 
-  function onChapterLoad(doc: Document) {
-    veil.sample(doc)
+  /** `section` is the book section the chapter holds, as the renderer's load event gives it. */
+  function onChapterLoad(doc: Document, section?: number) {
+    if (section !== undefined) chapterSections.set(doc, section)
+    // The renderer shows the frame only after this, and a hidden frame has no computed colours in every browser.
+    requestAnimationFrame(() => veil.sample(doc))
     aids.attach(doc)
-    measureLine()
-    void doc.fonts?.ready.then(measureLine)
+    // Measured in this chapter, once shown: the renderer lists it among its contents only after this.
+    const measureHere = () => {
+      // A font of a chapter already left may finish loading later: only a chapter still shown is measured.
+      if (loadedDocs().includes(doc)) measureLineIn(doc)
+    }
+    requestAnimationFrame(measureHere)
+    void doc.fonts?.ready.then(measureHere)
     // A font picked later loads in this document after it was measured with the fallback.
-    doc.fonts?.addEventListener('loadingdone', measureLine, { signal: fontWatch.signal })
+    doc.fonts?.addEventListener('loadingdone', measureHere, { signal: fontWatch.signal })
     follow.listen(doc)
     const renderer = options.getRenderer() as (FoliateRenderer & EventTarget) | null
     if (renderer && !scrollWatched.has(renderer)) {
       scrollWatched.add(renderer)
       renderer.addEventListener('scroll', onRendererScroll)
     }
+    voice.chapterLoaded(doc)
   }
 
   function onRelocate(range: Range | null | undefined, reason?: string) {
@@ -285,6 +304,9 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     veilInk: veil.ink,
     followPaused: follow.paused,
     resumeFollow: follow.resume,
+    /** Lets following the voice carry on from where narration moves next, without centring now. */
+    releaseFollow: follow.release,
+    holdFollow: follow.hold,
     showBackToNarration,
     lyricsActive,
     followsInScroll: computed(following),

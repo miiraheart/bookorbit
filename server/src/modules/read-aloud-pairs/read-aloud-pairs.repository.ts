@@ -3,6 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ReadAlongPair } from '@bookorbit/types';
 
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
@@ -12,6 +13,7 @@ import {
   serializeReadAlongPairsStore,
   toReadAlongPair,
   unreadableKeys,
+  UnreadablePairsStoreError,
   type AudiobookRecordFate,
   type PrunedReadAlongPair,
   type ReadAlongPairEntry,
@@ -89,7 +91,7 @@ export class ReadAloudPairsRepository {
   async read(): Promise<ReadAlongPairsStore> {
     const startedAt = Date.now();
     const row = await this.db.query.appSettings.findFirst({ where: eq(schema.appSettings.key, READ_ALOUD_PAIRS_SETTING_KEY) });
-    const store = parseReadAlongPairsStore(row?.value);
+    const store = this.parse(row?.value, 'read', startedAt);
     const skipped = unreadableKeys(store);
     if (skipped.length > 0) {
       this.logger.warn(
@@ -101,10 +103,11 @@ export class ReadAloudPairsRepository {
 
   /** Read-modify-write under an advisory lock, which also covers the first write when the row does not exist yet. */
   async update<T>(apply: (store: ReadAlongPairsStore, tx: PairsTx) => T | Promise<T>): Promise<T> {
+    const startedAt = Date.now();
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${READ_ALOUD_PAIRS_SETTING_KEY})::bigint)`);
       const row = await tx.query.appSettings.findFirst({ where: eq(schema.appSettings.key, READ_ALOUD_PAIRS_SETTING_KEY) });
-      const store = parseReadAlongPairsStore(row?.value);
+      const store = this.parse(row?.value, 'update', startedAt);
       const result = await apply(store, tx);
       const value = serializeReadAlongPairsStore(store);
       await tx
@@ -113,6 +116,19 @@ export class ReadAloudPairsRepository {
         .onConflictDoUpdate({ target: schema.appSettings.key, set: { value } });
       return result;
     });
+  }
+
+  private parse(raw: string | null | undefined, phase: 'read' | 'update', startedAt: number): ReadAlongPairsStore {
+    try {
+      return parseReadAlongPairsStore(raw);
+    } catch (error) {
+      if (error instanceof UnreadablePairsStoreError) {
+        this.logger.error(
+          `[read_aloud.pairs.${phase}] [fail] durationMs=${Date.now() - startedAt} errorClass=${error.name} error="${sanitizeLogValue(error.detail)}" - stored read-along pairs could not be read`,
+        );
+      }
+      throw error;
+    }
   }
 
   async findFiles(fileIds: readonly number[]): Promise<ReadAlongPairFileRow[]> {

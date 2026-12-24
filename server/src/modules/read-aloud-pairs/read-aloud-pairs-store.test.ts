@@ -1,5 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import {
+  READ_ALOUD_PAIRS_SETTING_KEY,
   dismissedFor,
   dismissReadAlongCandidate,
   emptyReadAlongPairsStore,
@@ -95,8 +96,25 @@ describe('read-along pairs store', () => {
 
   it('throws on unreadable JSON or an unknown version so a write never wipes the pairs', () => {
     expect(() => parseReadAlongPairsStore('{not json')).toThrow();
-    expect(() => parseReadAlongPairsStore(JSON.stringify({ version: 2, pairs: {} }))).toThrow(/unsupported version/);
+    expect(() => parseReadAlongPairsStore(JSON.stringify({ version: 2, pairs: {} }))).toThrow(InternalServerErrorException);
     expect(() => parseReadAlongPairsStore('[]')).toThrow();
+  });
+
+  it('answers without the setting key or the stored version, and keeps both for the log', () => {
+    for (const raw of ['{not json', JSON.stringify({ version: 2, pairs: {} }), 'null']) {
+      const error = (() => {
+        try {
+          parseReadAlongPairsStore(raw);
+        } catch (caught) {
+          return caught as InternalServerErrorException & { detail?: string };
+        }
+        return null;
+      })();
+      expect(error).toBeInstanceOf(InternalServerErrorException);
+      expect(error!.message).not.toContain(READ_ALOUD_PAIRS_SETTING_KEY);
+      expect(error!.message).not.toMatch(/version/);
+      expect(error!.detail).toContain(READ_ALOUD_PAIRS_SETTING_KEY);
+    }
   });
 
   it('refuses an unreadable store with an HTTP exception, never a bare error', () => {

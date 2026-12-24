@@ -41,6 +41,10 @@ export function scriptRuns(text: string): { text: string; joined: boolean }[] {
   return runs
 }
 
+function whollyJoined(text: string): boolean {
+  return scriptRuns(text).every((run) => run.joined || !run.text.trim())
+}
+
 /** Marks the divs that hold running text, for line focus in every chapter. */
 export function markDivBlocks(doc: Document): void {
   for (const div of Array.from(doc.body?.getElementsByTagName('div') ?? [])) {
@@ -71,11 +75,13 @@ function markJoinedText(doc: Document, body: HTMLElement): void {
     if (JOINED_SCRIPT_TEXT.test(node.textContent ?? '')) found.push(node as Text)
   }
   for (const node of found) {
+    const parent = node.parentElement
     const runs = scriptRuns(node.data)
-    // An HTML wrapper inside SVG or MathML text is not drawn, so there the whole element is marked.
-    const inHtml = node.parentElement?.namespaceURI === XHTML_NAMESPACE
-    if (!inHtml || runs.every((run) => run.joined || !run.text.trim())) {
-      node.parentElement?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
+    // The element is marked whole only when all its text is joined: a Latin word inside it would lose its spacing.
+    // An HTML wrapper inside SVG or MathML text is not drawn, so there the whole element is marked anyway.
+    const inHtml = parent?.namespaceURI === XHTML_NAMESPACE
+    if (!inHtml || whollyJoined(parent?.textContent ?? '')) {
+      parent?.setAttribute(JOINED_TEXT_ATTRIBUTE, '')
       continue
     }
     const pieces = runs.map((run) => {
