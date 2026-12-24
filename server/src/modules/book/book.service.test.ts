@@ -1056,6 +1056,25 @@ describe('BookService', () => {
       await expect(service.verifyFileAccess(99, makeUser())).rejects.toThrow(NotFoundException);
     });
 
+    it('answers a file in a library the user cannot see as missing, as it does for a book', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 3, libraryId: 88 });
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to this library'));
+
+      await expect(service.verifyFileAccess(7, makeUser())).rejects.toThrow(new NotFoundException('No file with id 7'));
+    });
+
+    it('answers audio progress for a book in a library the user cannot see as missing', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      bookRepo.findLibraryIdByBookId.mockResolvedValue(88);
+      libraryService.verifyAccess.mockRejectedValue(new ForbiddenException('No access to this library'));
+
+      await expect(service.saveAudioProgress(1, 3, { currentFileId: 7, positionSeconds: 60, percentage: 10 }, makeUser())).rejects.toThrow(
+        new NotFoundException('Book 3 not found'),
+      );
+      expect(bookRepo.upsertAudioProgress).not.toHaveBeenCalled();
+    });
+
     it('resolves the cover through the slot store after checking access', async () => {
       const { service, bookRepo, coverStore } = makeService();
       bookRepo.findLibraryIdByBookId.mockResolvedValue(5);

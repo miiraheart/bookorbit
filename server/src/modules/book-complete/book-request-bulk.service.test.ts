@@ -122,7 +122,7 @@ function setup(options: { availability?: (title: string, kind: string) => BookRe
     return Promise.resolve();
   };
   service.now = () => clock;
-  return { service, repository, requests, completions, preferences, items, batches, searches, sleeps, clock: () => clock };
+  return { service, repository, requests, completions, preferences, auth, items, batches, searches, sleeps, clock: () => clock };
 }
 
 const book = (title: string, extra: Partial<BulkRequestItemPayload> = {}): BulkRequestItemPayload => ({ key: title, title, ...extra });
@@ -541,6 +541,98 @@ describe('BookRequestBulkService', () => {
       ['requested', 501],
     ]);
     expect(sleeps).toContain(BULK_MIN_GAP_MS);
+  });
+
+  it('keeps the requests a restarted item had made when its requester can no longer sign in, and waits for their search', async () => {
+    const { service, items, sleeps, auth, searches, clock } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    Object.assign(items[0]!, {
+      status: 'running',
+      halves: [{ mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 500, requestVisible: true, bookId: null, message: null }],
+    });
+    searches.push({ requestId: 500, title: 'A ebook', start: clock(), end: clock() + 40_000 });
+    auth.findActingUser.mockReturnValue(null as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items[0]!.status).toBe('done');
+    expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.requestId])).toEqual([
+      ['ebook', 'requested', 500],
+      ['audiobook', 'failed', null],
+    ]);
+    expect(items[0]!.halves[1]!.message).toBe('The requester can no longer sign in');
+    expect(sleeps.reduce((total, ms) => total + ms, 0)).toBeGreaterThanOrEqual(40_000);
+  });
+
+  it('keeps the skips a restarted item had recorded when its requester can no longer sign in', async () => {
+    const { service, items, auth } = setup({ searchMs: 1 });
+    service.kick = () => null;
+    await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+    const owned = { mediaKind: 'ebook', outcome: 'skipped', reason: 'owned', requestId: null, requestVisible: false, bookId: 9, message: null };
+    Object.assign(items[0]!, { status: 'running', halves: [owned] });
+    auth.findActingUser.mockReturnValue(null as never);
+    delete (service as { kick?: unknown }).kick;
+    await service.kick();
+
+    expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.bookId])).toEqual([
+      ['ebook', 'skipped', 9],
+      ['audiobook', 'failed', null],
+    ]);
+  });
+
+  it.each(['cancelled', 'deleted'])(
+    'follows the book on the shelf, not an own request that was %s, when a retry finds the format owned',
+    async (gone) => {
+      const { service, completions, requests, repository, items } = setup({ searchMs: 1 });
+      completions.start.mockRejectedValueOnce(new Error('database is gone'));
+      let firstEbook = 0;
+      requests.checkAvailability.mockImplementation((queries: { title: string; mediaKind: string }[]) =>
+        queries.map((query) =>
+          completions.start.mock.calls.length === 0
+            ? none
+            : query.mediaKind === 'ebook'
+              ? { ...none, ownedBookId: 9 }
+              : { ...none, existingRequestId: firstEbook + 1000, existingRequestStatus: 'searching', alreadySubscribed: true },
+        ),
+      );
+      const statuses = repository.findRequestStatuses.getMockImplementation()!;
+      repository.findRequestStatuses.mockImplementation((ids: number[]) => {
+        const found = statuses(ids);
+        if (completions.start.mock.calls.length > 0 && found.has(firstEbook)) {
+          if (gone === 'deleted') found.delete(firstEbook);
+          else found.set(firstEbook, gone);
+        }
+        return found;
+      });
+      requests.submitPair.mockImplementationOnce((dto: { title: string }) => {
+        const pair = requests.submitPair.getMockImplementation()!(dto);
+        firstEbook = pair.ebook.request.id;
+        return pair;
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'complete', items: [book('A')] }, READ_ALONG_USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(completions.start).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ebook: { requestId: null, bookId: 9 }, audiobook: { requestId: firstEbook + 1000, bookId: null } }),
+      );
+      expect(items[0]!.halves.find((half) => half.mediaKind === 'ebook')).toMatchObject({ reason: 'owned', bookId: 9, requestId: null });
+    },
+  );
+
+  it('reads which earlier requests ended before asking for anything, so a failed read never loses a new request', async () => {
+    const { service, repository, requests } = setup({ searchMs: 1 });
+    repository.findRequestStatuses.mockRejectedValueOnce(new Error('connection reset'));
+    const earlier = [
+      { mediaKind: 'ebook', outcome: 'requested', reason: null, requestId: 41, requestVisible: true, bookId: null, message: null },
+    ] as const;
+
+    await expect(service.submitItem('both', book('A'), USER, [...earlier])).rejects.toThrow('connection reset');
+    expect(requests.submit).not.toHaveBeenCalled();
+    expect(requests.submitPair).not.toHaveBeenCalled();
   });
 
   it('keeps the requests an earlier try made when a later try fails before asking', async () => {

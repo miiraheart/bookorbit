@@ -33,6 +33,7 @@ import {
   half,
   halfFromError,
   halfFromSubmit,
+  ENDED_REQUEST_STATUSES,
   keepEarlier,
   kindsFor,
   presentHalf,
@@ -312,11 +313,15 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   private async processRunning(batch: BulkBatchRow, item: BulkItemRow): Promise<number[]> {
     const user = await this.auth.findActingUser(batch.userId);
     if (!user) {
-      const halves = kindsFor(batch.action).map((mediaKind) =>
-        half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
+      // What an earlier try already asked for stays the item's record, and its search is still waited for.
+      const earlier = this.earlierHalves(item);
+      const halves = kindsFor(batch.action).map(
+        (mediaKind) =>
+          earlier.find((made) => made.mediaKind === mediaKind && made.outcome !== 'failed') ??
+          half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
       );
       await this.repository.finishItem(item.id, halves, null);
-      return [];
+      return requestedIds(halves);
     }
 
     const outcome = await this.submitItem(
@@ -353,6 +358,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
   ): Promise<ItemOutcome> {
     const payload = await this.withDefaultLanguage(sent, user);
     const kinds = kindsFor(action);
+    // Read before anything is asked for: a failed read then never loses a request this try made.
+    const ended = await this.endedRequests(earlier);
     const availability = await this.requests.checkAvailability(
       kinds.map((kind) => availabilityQuery(payload, kind)),
       user,
@@ -420,6 +427,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const ordered = keepEarlier(
       earlier,
       kinds.map((kind) => halves.get(kind)!),
+      ended,
     );
     await record?.(ordered);
     const completionId =
@@ -429,6 +437,18 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           })
         : null;
     return { halves: ordered, completionId, stop };
+  }
+
+  /** Which of the requests earlier tries made have since ended or been deleted, so a retry no longer follows them. */
+  private async endedRequests(earlier: readonly BulkRequestHalfResult[]): Promise<Set<number>> {
+    const ids = requestedIds([...earlier]);
+    const statuses = await this.repository.findRequestStatuses(ids);
+    return new Set(
+      ids.filter((id) => {
+        const status = statuses.get(id);
+        return status === undefined || ENDED_REQUEST_STATUSES.has(status);
+      }),
+    );
   }
 
   /**

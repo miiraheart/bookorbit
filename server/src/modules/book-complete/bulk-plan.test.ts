@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { BookRequestAvailability, BookRequestSubmitResult } from '@bookorbit/types';
 
-import { availabilityQuery, halfFromError, halfFromSubmit, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
+import { availabilityQuery, half, halfFromError, halfFromSubmit, keepEarlier, kindsFor, skipFromAvailability, stoppedHalves } from './bulk-plan';
 
 const none: BookRequestAvailability = { ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false };
 
@@ -124,5 +124,42 @@ describe('bulk request skip rules', () => {
       ['ebook', 'selfServeLimit'],
       ['audiobook', 'selfServeLimit'],
     ]);
+  });
+});
+
+describe('keepEarlier, a request the item made itself', () => {
+  const own = half('ebook', { outcome: 'requested', requestId: 41, requestVisible: true });
+
+  it('stays the record when the format has since landed on the shelf, so its request is never lost', () => {
+    expect(keepEarlier([own], [half('ebook', { reason: 'owned', bookId: 9 })])).toEqual([own]);
+  });
+
+  it('stays when a later try failed or found it as a request already there, and a half it never asked for follows the later try', () => {
+    expect(keepEarlier([own], [half('ebook', { outcome: 'failed', message: 'x' })])).toEqual([own]);
+    expect(keepEarlier([own], [half('ebook', { outcome: 'requested', requestId: 41, requestVisible: true })])).toEqual([own]);
+    const audio = half('audiobook', { reason: 'owned', bookId: 9 });
+    expect(keepEarlier([own], [audio])).toEqual([audio]);
+  });
+
+  it('gives way to a later request with another id: the earlier one is gone and the item now waits on the new one', () => {
+    const newer = half('ebook', { outcome: 'requested', requestId: 88, requestVisible: true });
+    expect(keepEarlier([own], [newer])).toEqual([newer]);
+  });
+
+  it('gives way when a later try finds a request somebody else made on its key: its own has ended', () => {
+    const someoneElses = skipFromAvailability('ebook', {
+      ...none,
+      existingRequestId: 90,
+      existingRequestStatus: 'searching',
+      alreadySubscribed: false,
+    })!;
+    expect(keepEarlier([own], [someoneElses])).toEqual([someoneElses]);
+  });
+
+  it('gives way when its own request has since failed, been cancelled or rejected', () => {
+    const owned = half('ebook', { reason: 'owned', bookId: 9 });
+    expect(keepEarlier([own], [owned], new Set([41]))).toEqual([owned]);
+    expect(keepEarlier([own], [half('ebook', { reason: 'selfServeLimit' })], new Set([41]))).toEqual([half('ebook', { reason: 'selfServeLimit' })]);
+    expect(keepEarlier([own], [owned], new Set([77]))).toEqual([own]);
   });
 });
