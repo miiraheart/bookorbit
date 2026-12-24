@@ -33,6 +33,11 @@ const label = computed(() => {
   return t('reader.cbz.nextIssue.positioned', { position, title: title.value })
 })
 
+/** The cover is part of the card, not a picture to drag out of the reader. */
+function handleCoverDragStart(event: DragEvent) {
+  event.preventDefault()
+}
+
 function handleOpen() {
   emit('open')
 }
@@ -40,8 +45,12 @@ function handleOpen() {
 
 <template>
   <div class="flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-2xl backdrop-blur-md">
-    <span class="relative block h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border/60" aria-hidden="true">
-      <BookCoverArtwork :src="coverSrc" :has-cover="true" :title="title" :seed="String(nextBook.bookId)" :spine="false" is-comic />
+    <span
+      class="relative block h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border/60"
+      aria-hidden="true"
+      @dragstart="handleCoverDragStart"
+    >
+      <BookCoverArtwork :src="coverSrc" :has-cover="true" :title="title" :seed="String(nextBook.bookId)" mode="fill-crop" :spine="false" is-comic />
     </span>
     <div class="min-w-0 flex-1">
       <p class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{{ t('reader.cbz.nextIssue.eyebrow') }}</p>

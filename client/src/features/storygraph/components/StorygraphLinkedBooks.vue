@@ -259,6 +259,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
                       :has-cover="true"
                       :title="edition.title ?? null"
                       :seed="String(edition.id)"
+                      mode="fill-crop"
                       :spine="false"
                     />
                   </span>

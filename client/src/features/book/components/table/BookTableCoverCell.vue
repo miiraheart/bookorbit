@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Loader2 } from '@lucide/vue'
 import { useCoverVersions } from '../../composables/useCoverVersions'
 import BookCoverArtwork from '../BookCoverArtwork.vue'
-import BookCoverImage from '../BookCoverImage.vue'
+import CoverCandidateImage from '../CoverCandidateImage.vue'
 import BookCoverSurface from '../BookCoverSurface.vue'
 import { useRefreshingBooks } from '@/features/book/composables/useRefreshingBooks'
 
@@ -25,6 +25,7 @@ const seed = computed(() => props.title ?? String(props.bookId))
 const isRefreshingBook = computed(() => isRefreshing(props.bookId))
 const { coverUrl } = useCoverVersions()
 const thumbnailSrc = computed(() => coverUrl(props.bookId, 'thumbnail', props.version))
+const zoomSrc = computed(() => coverUrl(props.bookId, 'cover', props.version))
 const showPreview = ref(false)
 const previewPos = ref({ x: 0, y: 0 })
 let hoverTimer: ReturnType<typeof setTimeout> | null = null
@@ -111,7 +112,7 @@ const adjustedTop = computed(() => {
         class="pointer-events-none fixed z-[200] rounded-lg border border-border bg-popover p-1.5 shadow-xl transition-opacity duration-150"
         :style="{ top: `${adjustedTop}px`, left: `${adjustedLeft}px` }"
       >
-        <BookCoverImage :book-id="bookId" type="cover" :version="version" class="aspect-[2/3] h-[240px] rounded-md" />
+        <CoverCandidateImage :src="zoomSrc" alt="" class="h-[240px] w-auto rounded-md object-contain" />
       </div>
     </Teleport>
   </div>

@@ -88,6 +88,7 @@ function handleDone() {
         :title="book.title"
         :seed="String(book.id)"
         :frame-aspect-ratio="`${coverStyle.aspectRatio}/1`"
+        mode="fill-crop"
         :spine="false"
       />
     </span>

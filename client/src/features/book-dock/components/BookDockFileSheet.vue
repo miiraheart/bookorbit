@@ -499,6 +499,7 @@ onMounted(() => {
             :has-cover="true"
             :title="null"
             :seed="`dock-${file.id}`"
+            mode="fill-crop"
             :spine="false"
             @error="onCurrentBookDockCoverError"
           />

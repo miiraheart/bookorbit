@@ -31,6 +31,7 @@ function handleError() {
       :title="title ?? null"
       :alt="alt ?? ''"
       :seed="String(bookId)"
+      mode="fill-crop"
       :spine="false"
       @error="handleError"
     />

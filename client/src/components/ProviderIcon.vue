@@ -26,5 +26,6 @@ function handleError() {
 
 <template>
   <img v-if="src && !failed" v-bind="$attrs" :src="src" :alt="alt" @error="handleError" />
+  <span v-else-if="alt" role="img" :aria-label="alt"><slot name="fallback" /></span>
   <slot v-else name="fallback" />
 </template>

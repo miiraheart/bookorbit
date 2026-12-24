@@ -98,4 +98,27 @@ describe('cover parts draw through BookCoverArtwork', () => {
     expect(art.props('src')).toBe('/covers/7.jpg')
     expect(art.props('mode')).toBe('blurred-fit')
   })
+
+  it('small cover parts keep cropping to their frame whatever the reader picked for book cards', () => {
+    const item = {
+      id: 1,
+      bookId: 7,
+      title: 'Dune',
+      authors: [],
+      coverVersion: null,
+      format: 'epub',
+      removedAt: null,
+      seriesName: null,
+      seriesIndex: null,
+    }
+    const parts = [
+      mount(AchievementBookCover, { props: { bookId: 7 } }),
+      mount(HistoryCover, { props: { item } }),
+      mount(AnnotationBookThumb, { props: { bookId: 7 } }),
+      mount(AiJobCover, { props: { src: '/x.jpg' } }),
+      mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'ebook' } }),
+      mount(BookCoverImage, { props: { bookId: 7 } }),
+    ]
+    expect(parts.map((part) => part.getComponent(BookCoverArtwork).props('mode'))).toEqual(Array(parts.length).fill('fill-crop'))
+  })
 })
