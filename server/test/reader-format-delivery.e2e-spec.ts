@@ -317,12 +317,12 @@ describe('Reader format delivery (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =>
 
   describe('EPUB path guards and user scoping', () => {
     it('blocks traversal and unmanifested assets while enforcing library access boundaries', async () => {
-      const hiddenInfoForbidden = await ctx.app.inject({
+      const hiddenInfoNotFound = await ctx.app.inject({
         method: 'GET',
         url: `/api/v1/epub/${hiddenEpub.bookId}/info?fileId=${hiddenEpub.bookFileId}`,
         headers: authHeader(viewer.accessToken),
       });
-      expectError(hiddenInfoForbidden, 403, 'No access to this library');
+      expectError(hiddenInfoNotFound, 404, `Book ${hiddenEpub.bookId} not found`);
 
       const hiddenInfoAllowed = await ctx.app.inject({
         method: 'GET',
@@ -358,7 +358,7 @@ describe('Reader format delivery (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =>
         url: `/api/v1/epub/${sharedEpub.bookId}/info?fileId=${sharedEpub.bookFileId}`,
         headers: authHeader(outsider.accessToken),
       });
-      expectError(outsiderResponse, 403, 'No access to this library');
+      expectError(outsiderResponse, 404, `Book ${sharedEpub.bookId} not found`);
     });
   });
 
@@ -434,7 +434,7 @@ describe('Reader format delivery (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () =>
         url: `/api/v1/epub/${sharedEpub.bookId}/info?fileId=${sharedEpub.bookFileId}`,
         headers: authHeader(viewer.accessToken),
       });
-      expectError(revokedEpubInfo, 403, 'No access to this library');
+      expectError(revokedEpubInfo, 404, `Book ${sharedEpub.bookId} not found`);
 
       const revokedCbzPages = await ctx.app.inject({
         method: 'GET',

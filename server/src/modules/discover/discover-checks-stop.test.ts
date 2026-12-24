@@ -61,4 +61,29 @@ describe('Book checks stop: storage failures and timing', () => {
     expect(Date.parse(stop.until)).toBeGreaterThan(failedAt);
     expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(failedAt));
   });
+
+  it('runs the checks on the clock the service holds when they start, not the one the pass started with', async () => {
+    // A day later, so the next nightly start (the stop's cap) moves too and the two clocks cannot give the same end.
+    const shift = 24 * HOUR;
+    let swapped = false;
+    const t = setup({
+      feeds: quietNight,
+      pairs: PAIRS,
+      override: (path) => {
+        if (isCheck(path)) return { status: 202, body: '' };
+        if (!swapped) {
+          swapped = true;
+          const base = t.service.fetchDeps;
+          t.service.fetchDeps = { ...base, now: () => base.now() + shift };
+        }
+        return null;
+      },
+    });
+
+    await t.service.run(false);
+
+    const at = t.service.fetchDeps.now();
+    const stop = t.stored.get('stop:checks') as { until: string };
+    expect(Date.parse(stop.until)).toBe(at + Math.min(18 * HOUR, nextNightlyStart(at) - at));
+  });
 });
