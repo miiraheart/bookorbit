@@ -270,6 +270,18 @@ describe('reader typography on body text', () => {
     expect(joined.hasAttribute('data-bo-inert')).toBe(true)
   })
 
+  it('keeps the spacing of a Latin word set inside a paragraph that starts in Arabic', () => {
+    const state = useReaderState()
+    state.setLetterSpacing(0.1)
+
+    render(state, '<p id="para">\u0646\u0635 <i id="latin">English</i></p>')
+
+    expect(getComputedStyle(document.getElementById('latin')!).letterSpacing).toBe('1.6px')
+    const joined = document.getElementById('para')!.querySelector('[data-bo-joined]') as HTMLElement
+    expect(joined.textContent?.trim()).toBe('\u0646\u0635')
+    expect(getComputedStyle(joined).letterSpacing).not.toBe('1.6px')
+  })
+
   it('leaves text that is not drawn as text untouched: a form field, a style sheet', () => {
     const state = useReaderState()
     state.setLetterSpacing(0.1)

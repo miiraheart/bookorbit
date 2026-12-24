@@ -1,6 +1,7 @@
 import type {
   DiscoverBookDetail,
   DiscoverGridSort,
+  DiscoverHiddenKind,
   DiscoverLanguageFilter,
   DiscoverListPage,
   DiscoverOverview,
@@ -27,7 +28,12 @@ export function fetchDiscoverTab(tab: DiscoverTabKey, lang: DiscoverLanguageFilt
 }
 
 /** "See all": one shelf of one tab in full. */
-export function fetchDiscoverShelf(id: string, tab: DiscoverTabKey, lang: DiscoverLanguageFilter, sort: DiscoverGridSort): Promise<DiscoverShelfGrid> {
+export function fetchDiscoverShelf(
+  id: string,
+  tab: DiscoverTabKey,
+  lang: DiscoverLanguageFilter,
+  sort: DiscoverGridSort,
+): Promise<DiscoverShelfGrid> {
   const query = new URLSearchParams({ tab, lang, sort })
   return apiJson<DiscoverShelfGrid>(`${BASE}/shelves/${encodeURIComponent(id)}?${query}`, undefined, 'discover.grid.failed')
 }
@@ -38,23 +44,38 @@ export function fetchDiscoverList(id: string, lang: DiscoverLanguageFilter = 'al
 
 /** The list's next 100 books, read from Goodreads on demand within the user's allowance. */
 export function loadMoreDiscoverList(id: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverListPage> {
-  return apiJson<DiscoverListPage>(`${BASE}/lists/${encodeURIComponent(id)}/more?${new URLSearchParams({ lang })}`, { method: 'POST' }, 'discover.list.failed')
+  return apiJson<DiscoverListPage>(
+    `${BASE}/lists/${encodeURIComponent(id)}/more?${new URLSearchParams({ lang })}`,
+    { method: 'POST' },
+    'discover.list.failed',
+  )
 }
 
 /** `lang` 'fr' shows the book's French edition (title, cover, ISBN) when one is known. */
 export function fetchDiscoverBook(goodreadsId: string, lang: DiscoverLanguageFilter = 'all'): Promise<DiscoverBookDetail> {
-  return apiJson<DiscoverBookDetail>(`${BASE}/books/${encodeURIComponent(goodreadsId)}?${new URLSearchParams({ lang })}`, undefined, 'discover.sheet.failed')
+  return apiJson<DiscoverBookDetail>(
+    `${BASE}/books/${encodeURIComponent(goodreadsId)}?${new URLSearchParams({ lang })}`,
+    undefined,
+    'discover.sheet.failed',
+  )
 }
 
 export function fetchDiscoverPreferences(): Promise<DiscoverShelfPreferences> {
   return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, undefined, 'discover.hidden.failed')
 }
 
-/** Saves only her hidden books or authors; the shelf choices stay as stored. */
-export function saveDiscoverHidden(
-  part: Pick<DiscoverShelfPreferences, 'hiddenBooks'> | Pick<DiscoverShelfPreferences, 'hiddenAuthors'> | Pick<DiscoverShelfPreferences, 'hiddenLists'>,
-): Promise<DiscoverShelfPreferences> {
-  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences`, jsonBody('PUT', part), 'discover.hidden.failed')
+/** Hides one book, author or list on top of what is stored; the answer is everything stored after it. */
+export function hideDiscoverEntry(kind: DiscoverHiddenKind, entry: { key: string; label: string }): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(`${BASE}/preferences/hidden/${kind}`, jsonBody('POST', entry), 'discover.hidden.failed')
+}
+
+/** Shows one hidden book, author or list again; the rest stays as stored. */
+export function unhideDiscoverEntry(kind: DiscoverHiddenKind, key: string): Promise<DiscoverShelfPreferences> {
+  return apiJson<DiscoverShelfPreferences>(
+    `${BASE}/preferences/hidden/${kind}?${new URLSearchParams({ key })}`,
+    { method: 'DELETE' },
+    'discover.hidden.failed',
+  )
 }
 
 /** Saves her shelf choices; her hidden books and authors stay as stored. */

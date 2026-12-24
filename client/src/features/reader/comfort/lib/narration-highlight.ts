@@ -1,6 +1,6 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
 import { BIONIC_CLASS } from './bionic'
-import { blend, readableAlpha, rgba } from './contrast'
+import { blend, cssAlpha, readableAlpha, rgba } from './contrast'
 import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
@@ -47,7 +47,7 @@ interface Tints {
 /** The sentence and the word-on-sentence shares that together make `total`, in the byte steps a page paints alpha with. */
 function layers(total: number): { soft: number; strongOnSoft: number } {
   const soft = total * SOFT_SHARE
-  const round = (value: number) => Math.round(value * 255) / 255
+  const round = (value: number) => cssAlpha(Math.round(value * 255) / 255)
   return { soft: round(soft), strongOnSoft: round(Math.max(0, 1 - (1 - total) / (1 - soft))) }
 }
 

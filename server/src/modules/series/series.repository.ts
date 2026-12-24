@@ -33,6 +33,7 @@ type SeriesSummaryRow = {
   unplacedCount: number;
   unplacedReadCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   authors: string[];
   coverBookIds: number[];
   lastAddedAt: string | null;
@@ -90,6 +91,7 @@ type SeriesDetailRow = {
   workCount: number;
   readCount: number;
   expectedBookCount: number | null;
+  expectedBookCountSource: string | null;
   authors: string[];
   indices: string[];
   members: SeriesVolumeMember[];
@@ -197,6 +199,7 @@ export class SeriesRepository {
         unplacedCount: sql<number>`count(distinct CASE WHEN ${unplacedInSeries} THEN ${books.id} END)::int`,
         unplacedReadCount: sql<number>`count(distinct CASE WHEN ${userBookStatus.status} = 'read' AND ${unplacedInSeries} THEN ${books.id} END)::int`,
         expectedBookCount: bookSeries.expectedBookCount,
+        expectedBookCountSource: bookSeries.expectedBookCountSource,
         lastAddedAt: lastAddedExpr,
       })
       .from(books)
@@ -247,6 +250,7 @@ export class SeriesRepository {
         unplacedCount: Number(row.unplacedCount),
         unplacedReadCount: Number(row.unplacedReadCount),
         expectedBookCount: row.expectedBookCount ?? null,
+        expectedBookCountSource: row.expectedBookCountSource ?? null,
         authors: authorData.get(row.id) ?? [],
         coverBookIds: coverData.get(row.id) ?? [],
         lastAddedAt: row.lastAddedAt,
@@ -302,6 +306,7 @@ export class SeriesRepository {
         id: bookSeries.id,
         name: bookSeries.name,
         expectedBookCount: bookSeries.expectedBookCount,
+        expectedBookCountSource: bookSeries.expectedBookCountSource,
         bookCount: sql<number>`count(distinct ${books.id})::int`,
         workCount: sql<number>`count(distinct ${workKeySql(books.id)})::int`,
         readCount: sql<number>`count(distinct CASE WHEN ${userBookStatus.status} = 'read' THEN ${books.id} END)::int`,
@@ -342,6 +347,7 @@ export class SeriesRepository {
       workCount: row.workCount,
       readCount: row.readCount,
       expectedBookCount: row.expectedBookCount ?? null,
+      expectedBookCountSource: row.expectedBookCountSource ?? null,
       authors: authorsMap.get(params.seriesId) ?? [],
       indices,
       members: memberRows,

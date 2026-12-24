@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Permission, type DiscoverOverview, type DiscoverShelfPreferences } from '@bookorbit/types';
+import { Permission, type DiscoverHiddenKind, type DiscoverOverview, type DiscoverShelfPreferences } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { orderTabs } from './discover-genres';
-import { normalizePreferences, validatePreferences, type PreferencesBody } from './discover-limits';
+import { normalizePreferences, validatePreferences, withHiddenEntry, withoutHiddenEntry, type PreferencesBody } from './discover-limits';
 import { DiscoverPageService } from './discover-page.service';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverUserRepository } from './discover-user.repository';
@@ -48,11 +48,33 @@ export class DiscoverService {
   }
 
   async savePreferences(user: RequestUser, body: PreferencesBody): Promise<DiscoverShelfPreferences> {
-    const preferences = validatePreferences(body, normalizePreferences(await this.users.preferences(user.id)));
-    await this.users.savePreferences(user.id, { ...preferences });
+    const preferences = await this.edit(user, (stored) => validatePreferences(body, stored));
     this.logger.log(
       `[discover.preferences] [save] user=${user.id} order=${preferences.order.length} hidden=${preferences.hidden.length} hiddenBooks=${preferences.hiddenBooks.length} hiddenAuthors=${preferences.hiddenAuthors.length} hiddenLists=${preferences.hiddenLists.length}`,
     );
     return preferences;
+  }
+
+  /** "Not interested", "Hide author", "Hide list": one entry added to what is stored, never a whole list sent back. */
+  async hide(user: RequestUser, kind: DiscoverHiddenKind, entry: { key: string; label: string }): Promise<DiscoverShelfPreferences> {
+    const preferences = await this.edit(user, (stored) => withHiddenEntry(stored, kind, entry, new Date().toISOString()));
+    this.logger.log(`[discover.hidden] [end] userId=${user.id} kind=${kind} action=hide count=${this.hiddenCount(preferences, kind)} - entry hidden`);
+    return preferences;
+  }
+
+  async unhide(user: RequestUser, kind: DiscoverHiddenKind, key: string): Promise<DiscoverShelfPreferences> {
+    const preferences = await this.edit(user, (stored) => withoutHiddenEntry(stored, kind, key));
+    this.logger.log(
+      `[discover.hidden] [end] userId=${user.id} kind=${kind} action=unhide count=${this.hiddenCount(preferences, kind)} - entry shown again`,
+    );
+    return preferences;
+  }
+
+  private async edit(user: RequestUser, change: (stored: DiscoverShelfPreferences) => DiscoverShelfPreferences): Promise<DiscoverShelfPreferences> {
+    return normalizePreferences(await this.users.editPreferences(user.id, (data) => ({ ...change(normalizePreferences(data)) })));
+  }
+
+  private hiddenCount(preferences: DiscoverShelfPreferences, kind: DiscoverHiddenKind): number {
+    return { books: preferences.hiddenBooks, authors: preferences.hiddenAuthors, lists: preferences.hiddenLists }[kind].length;
   }
 }
