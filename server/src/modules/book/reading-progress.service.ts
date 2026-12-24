@@ -5,6 +5,7 @@ import { BookRepository } from './book.repository';
 import { BookService } from './book.service';
 import type { ReadingProgressWriteDto } from './dto/reading-progress.dto';
 import type { SaveProgressDto } from './dto/save-progress.dto';
+import { parseSeenAt } from '../../common/utils/progress-guard.utils';
 
 /** A stored progress row, or the left-joined half of one for a file nothing was saved for. */
 interface ProgressRow {
@@ -105,14 +106,10 @@ export class ReadingProgressService {
   }
 
   private async saveOne(write: ReadingProgressWriteDto, user: RequestUser): Promise<ReadingProgressWriteResult> {
-    if (write.editedAt) {
-      const stored = await this.bookRepo.findProgress(user.id, write.fileId);
-      if (stored?.updatedAt && stored.updatedAt.getTime() > Date.parse(write.editedAt)) {
-        return { fileId: write.fileId, status: 'superseded', progress: toReadingProgressEntry(write.fileId, stored) };
-      }
-    }
-    await this.books.saveProgress(user.id, write.fileId, toSaveProgressDto(write), user);
-    const saved = await this.bookRepo.findProgress(user.id, write.fileId);
-    return { fileId: write.fileId, status: 'saved', progress: toReadingProgressEntry(write.fileId, saved) };
+    const timestamp = write.editedAt ? Date.parse(write.editedAt) : NaN;
+    const editedAt = Number.isFinite(timestamp) ? new Date(timestamp) : undefined;
+    const applied = await this.books.saveProgress(user.id, write.fileId, toSaveProgressDto(write), user, editedAt, parseSeenAt(write.seenAt));
+    const stored = await this.bookRepo.findProgress(user.id, write.fileId);
+    return { fileId: write.fileId, status: applied ? 'saved' : 'superseded', progress: toReadingProgressEntry(write.fileId, stored) };
   }
 }

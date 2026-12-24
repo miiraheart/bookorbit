@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional }
 import type { BookMetadataFetchReason } from '@bookorbit/types';
 import { MetadataProviderKey, NotificationType, Permission, parseSeriesIndex } from '@bookorbit/types';
 import { NotificationService } from '../notification/notification.service';
+import { runAsBackgroundWork } from '../../common/provider-pace/pace-lane';
 import { chapterProvenance, normalizeAudiobookChapters } from '../../common/utils/audiobook-chapters.utils';
 import { coverFetchInputs, resolveIsAudiobook, resolveSearchMediaKind, type CoverFetchState } from '../../common/utils/book-media.utils';
 import { IdlePoll } from '../../common/utils/idle-poll';
@@ -347,11 +348,13 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
         existingFields.comicMetadata = await this.comicMetadataRepository.findByBookId(bookId);
       }
 
-      const { resolved, providerIds, cache } = await this.pipeline.runWithSources(searchParams, existingFields, libraryId, {
-        ...coverInputs.options,
-        ...(preserveExisting ? { preserveExisting: true } : {}),
-        cacheDirective: { policy: ignoreCache ? 'refresh' : 'default', allowFallback: true },
-      });
+      const { resolved, providerIds, cache } = await runAsBackgroundWork(() =>
+        this.pipeline.runWithSources(searchParams, existingFields, libraryId, {
+          ...coverInputs.options,
+          ...(preserveExisting ? { preserveExisting: true } : {}),
+          cacheDirective: { policy: ignoreCache ? 'refresh' : 'default', allowFallback: true },
+        }),
+      );
 
       const coverDownloads = await this.persistResolved(bookId, resolved, providerIds, authorRows, genreRows, narratorRows);
 
