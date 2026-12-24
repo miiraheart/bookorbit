@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 
 import type { JobChangesService } from '../jobs/job-changes.service';
+import { planReadAlongImport } from '../read-aloud-pairs/read-along-import';
+import { ReadAlongImportShortfallError, UnreadablePairsStoreError, type ReadAlongPairsStorage } from '../read-aloud-pairs/read-along-pairs.storage';
 import type { ReadAlongIndexRunsRepository } from './read-along-index-runs.repository';
 import { ReadAlongIndexService } from './read-along-index.service';
-import { planReadAlongImport } from '../read-aloud-pairs/read-along-import';
-import type { ReadAlongPairsStorage } from '../read-aloud-pairs/read-along-pairs.storage';
 
 const AT = '2026-12-01T10:00:00.000Z';
+const IMPORT_FAILURES = ['import-unreadable', 'import-shortfall', 'import-write'];
 
 type Run = { id: number; status: string; trigger: string; report: Record<string, unknown>; errorCode: string | null };
 
@@ -14,9 +15,10 @@ function legacy(pairs: Record<string, unknown>): string {
   return JSON.stringify({ version: 1, pairs, dismissed: { 1001: [2002] }, suggested: {} });
 }
 
-function setup(options: { raw?: string | null; imported?: boolean; books?: number[] } = {}) {
+function setup(options: { raw?: string | null; imported?: boolean; digest?: string } = {}) {
   const runs: Run[] = [];
   let imported = options.imported ?? false;
+  const digest = { value: options.digest ?? 'row-1' };
   const repo = {
     enqueue: vi.fn((trigger: string) => {
       const queued = runs.find((run) => run.status === 'queued');
@@ -33,21 +35,24 @@ function setup(options: { raw?: string | null; imported?: boolean; books?: numbe
     }),
     finish: vi.fn((id: number, status: string, report: Record<string, unknown>, errorCode: string | null) => {
       const run = runs.find((item) => item.id === id)!;
-      Object.assign(run, { status, report, errorCode });
+      Object.assign(run, { status, report: structuredClone(report), errorCode });
       if (status === 'completed' && 'import' in report) imported = true;
       return Promise.resolve(true);
     }),
     failStale: vi.fn(() => Promise.resolve([] as Run[])),
-    heartbeat: vi.fn(() => Promise.resolve()),
+    heartbeat: vi.fn<(id: number, report: Record<string, unknown>) => Promise<void>>(() => Promise.resolve()),
+    latestImportFailure: vi.fn(() => {
+      const last = runs.at(-1);
+      return Promise.resolve(last && last.status === 'failed' && IMPORT_FAILURES.includes(last.errorCode ?? '') ? last : null);
+    }),
   };
-  const writeImport = vi.fn((plan: { pairs: unknown[]; dismissals: unknown[]; suggestions: unknown[] }) =>
-    Promise.resolve({ pairs: plan.pairs.length, dismissals: plan.dismissals.length, suggestions: plan.suggestions.length }),
-  );
+  const writeImport = vi.fn((now: Date) => {
+    const plan = planReadAlongImport(options.raw ?? null, { users: new Set([7]) }, now);
+    return Promise.resolve({ plan, written: plan.counts });
+  });
   const storage = {
     isImported: vi.fn(() => Promise.resolve(imported)),
-    planImport: vi.fn(() =>
-      Promise.resolve(planReadAlongImport(options.raw ?? null, { books: new Set(options.books ?? [1001, 1002, 2001, 2002]), users: new Set([7]) })),
-    ),
+    legacyDigest: vi.fn(() => Promise.resolve(digest.value)),
     writeImport,
   };
   const notify = vi.fn();
@@ -56,7 +61,7 @@ function setup(options: { raw?: string | null; imported?: boolean; books?: numbe
     storage as unknown as ReadAlongPairsStorage,
     { notify } as unknown as JobChangesService,
   );
-  return { service, runs, repo, storage, writeImport, notify };
+  return { service, runs, repo, storage, writeImport, notify, digest };
 }
 
 const logs = { log: [] as string[], warn: [] as string[], error: [] as string[] };
@@ -68,9 +73,9 @@ beforeEach(() => {
 });
 
 describe('ReadAlongIndexService', () => {
-  it('queues a run at boot until the old pairs row is imported, and imports it once', async () => {
+  it('queues a run at boot until the old pairs row is imported, imports it once, and records what it moved', async () => {
     const pair = { ebookBookId: 2001, ebookFileId: 3001, fileHash: 'h', pairedAt: AT, pairedBy: 7 };
-    const { service, runs, writeImport, notify } = setup({ raw: legacy({ 1001: pair }) });
+    const { service, runs, writeImport, notify } = setup({ raw: legacy({ 1001: pair, 1002: { ...pair, pairedAt: 'someday' } }) });
 
     await service.onApplicationBootstrap();
     await service.kick();
@@ -80,7 +85,14 @@ describe('ReadAlongIndexService', () => {
         trigger: 'boot',
         status: 'completed',
         errorCode: null,
-        report: { import: expect.objectContaining({ written: { pairs: 1, dismissals: 1, suggestions: 0 } }) },
+        report: {
+          import: expect.objectContaining({
+            rowDigest: 'row-1',
+            counts: { pairs: 2, dismissals: 1, suggestions: 0 },
+            written: { pairs: 2, dismissals: 1, suggestions: 0 },
+            pairedAtReplaced: ['1002'],
+          }),
+        },
       }),
     ]);
     expect(writeImport).toHaveBeenCalledTimes(1);
@@ -90,35 +102,44 @@ describe('ReadAlongIndexService', () => {
     expect(runs).toHaveLength(1);
   });
 
-  it('fails the run and writes nothing when the counts do not add up', async () => {
-    // An unreadable list of two ebooks is kept in the old row as one entry, so the two sides disagree.
-    const raw = JSON.stringify({ version: 1, pairs: {}, dismissed: { abc: [2002, 2003] }, suggested: {} });
-    const { service, runs, writeImport } = setup({ raw });
+  it.each([
+    ['import-shortfall', new ReadAlongImportShortfallError('planned 45, in the tables 44')],
+    ['import-unreadable', new UnreadablePairsStoreError('read_aloud_pairs_v1 is not valid JSON')],
+    ['import-write', new Error('value "3000000000" is out of range for type integer')],
+  ])('fails the run as %s, with the row it failed on, when the import does not complete', async (code, error) => {
+    const { service, runs, writeImport } = setup({ raw: legacy({}) });
+    writeImport.mockRejectedValueOnce(error);
     await service.onApplicationBootstrap();
     await service.kick();
-    expect(runs[0]).toMatchObject({ status: 'failed', errorCode: 'import-unbalanced' });
-    expect(writeImport).not.toHaveBeenCalled();
-    expect(logs.error.join('\n')).toMatch(/^\[read_along\.index\] \[fail\] runId=1 durationMs=\d+ errorClass=\w+ error="counts do not add up/m);
+    expect(runs[0]).toMatchObject({ status: 'failed', errorCode: code, report: { import: { rowDigest: 'row-1' } } });
+    expect(logs.error.join('\n')).toMatch(/^\[read_along\.index\] \[fail\] runId=1 durationMs=\d+ errorClass=\w+ error=/m);
   });
 
-  it('fails the run when the old row cannot be read, and leaves it as it is', async () => {
-    const { service, runs, writeImport } = setup({ raw: '{broken' });
+  it('does not repeat an import that failed on the same old row at every boot: it waits for a retry', async () => {
+    const { service, runs, writeImport } = setup({ raw: legacy({}) });
+    writeImport.mockRejectedValueOnce(new ReadAlongImportShortfallError('short'));
     await service.onApplicationBootstrap();
     await service.kick();
-    expect(runs[0]).toMatchObject({ status: 'failed', errorCode: 'import-unreadable' });
-    expect(writeImport).not.toHaveBeenCalled();
+    await service.onApplicationBootstrap();
+    await service.kick();
+    expect(runs).toHaveLength(1);
+    expect(logs.warn.join('\n')).toContain('waits for a retry from the Jobs page');
+
+    await service.request('manual', 7);
+    await service.kick();
+    expect(runs[1]).toMatchObject({ trigger: 'manual', status: 'completed' });
   });
 
-  it('imports what names a gone audiobook too, for the pair prune to handle as it does today, and reports the counts as it goes', async () => {
-    const gone = { ebookBookId: 2002, ebookFileId: 3002, fileHash: 'hash-gone', pairedAt: AT, pairedBy: 7, language: 'fr' };
-    const { service, runs, repo, writeImport } = setup({ raw: legacy({ 1001: { ...gone, ebookBookId: 2001 }, 9999: gone }) });
+  it('queues a new run at boot once the old row changed after a failed import', async () => {
+    const { service, runs, writeImport, digest } = setup({ raw: legacy({}) });
+    writeImport.mockRejectedValueOnce(new ReadAlongImportShortfallError('short'));
     await service.onApplicationBootstrap();
     await service.kick();
-    expect(runs[0]!.status).toBe('completed');
-    expect(writeImport.mock.calls[0]![0].pairs).toHaveLength(2);
-    expect(repo.heartbeat).toHaveBeenCalledWith(1, {
-      import: { counts: expect.objectContaining({ pairs: { stored: 2, imported: 2, unreadable: 0 } }) },
-    });
+    digest.value = 'row-2';
+    await service.onApplicationBootstrap();
+    await service.kick();
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toMatchObject({ trigger: 'boot', status: 'completed' });
   });
 
   it('fails a run left running by the previous process as soon as the server starts', async () => {

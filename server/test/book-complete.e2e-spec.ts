@@ -18,7 +18,7 @@ import { BookCompletionService } from '../src/modules/book-complete/book-complet
 import { BookRequestBulkRepository } from '../src/modules/book-complete/book-request-bulk.repository';
 import { BookRequestBulkService } from '../src/modules/book-complete/book-request-bulk.service';
 import { ReadAloudPairsRepository } from '../src/modules/read-aloud-pairs/read-aloud-pairs.repository';
-import { READ_ALONG_IMPORT_REPORT_KEY, ReadAlongPairsStorage } from '../src/modules/read-aloud-pairs/read-along-pairs.storage';
+import { importReadAlongPairs } from './helpers/read-along-import';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -390,15 +390,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     return made;
   }
 
-  /** The pairs as the server reads them, once the old settings row has been imported, as it is on every server after its first index run. */
+  /** The pairs as the server reads them, once its first index run has moved the old settings row into the tables. */
   async function pairsRepository(): Promise<ReadAloudPairsRepository> {
-    const storage = new ReadAlongPairsStorage(db as never);
-    if (!(await storage.isImported())) {
-      await db
-        .insert(schema.readAlongIndexRuns)
-        .values({ trigger: 'boot', status: 'completed', report: { [READ_ALONG_IMPORT_REPORT_KEY]: {} }, finishedAt: new Date() });
-    }
-    return new ReadAloudPairsRepository(db as never, storage);
+    return new ReadAloudPairsRepository(db as never, await importReadAlongPairs(db));
   }
 
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {

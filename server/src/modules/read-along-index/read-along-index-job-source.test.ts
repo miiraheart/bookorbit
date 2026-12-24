@@ -23,7 +23,8 @@ function run(id: number, status: string, extra: Record<string, unknown> = {}) {
     heartbeatAt: null,
     finishedAt: ['completed', 'failed', 'cancelled'].includes(status) ? created : null,
     dismissedAt: null,
-    key: { prefix: [0, id], suffix: [1], id },
+    key: { prefix: [0, 0], suffix: [1], id },
+    needsYou: false,
     ...extra,
   };
 }
@@ -31,7 +32,8 @@ function run(id: number, status: string, extra: Record<string, unknown> = {}) {
 function setup(rows: ReturnType<typeof run>[]) {
   const repo = {
     pageForJobs: vi.fn(() => Promise.resolve(rows)),
-    countForJobs: vi.fn(() => Promise.resolve({ running: 1, queued: 1, failed: 2 })),
+    countForJobs: vi.fn(() => Promise.resolve({ running: 1, queued: 1, failed: 2, needsYou: 1 })),
+    needsYou: vi.fn((id: number) => Promise.resolve(rows.find((row) => row.id === id)?.needsYou === true)),
     findByIds: vi.fn((ids: number[]) => Promise.resolve(rows.filter((row) => ids.includes(row.id)))),
     cancelQueued: vi.fn((id: number) => Promise.resolve({ ...rows.find((row) => row.id === id)!, status: 'cancelled' })),
     dismiss: vi.fn((id: number) => Promise.resolve(rows.find((row) => row.id === id) ?? null)),
@@ -60,18 +62,32 @@ describe('ReadAlongIndexJobSource', () => {
   });
 
   it('lists runs with their state, step and failure code, and counts them', async () => {
-    const { source } = setup([run(1, 'running'), run(2, 'failed', { errorCode: 'import-unbalanced' })]);
+    const { source } = setup([run(1, 'running'), run(2, 'failed', { errorCode: 'interrupted' })]);
     const [running, failed] = await source.list(query, viewer(admin, true));
     expect(running?.item).toMatchObject({ kind: 'boot', status: 'running', phase: 'import', reason: null, requester: null, cost: null });
-    expect(failed?.item).toMatchObject({ status: 'failed', reason: 'import-unbalanced', finishedAt: created.toISOString() });
+    expect(failed?.item).toMatchObject({ status: 'failed', reason: 'interrupted', finishedAt: created.toISOString() });
     expect(await source.counts({ owner: null, cutoffAt: new Date(0) }, viewer(admin, true))).toEqual({
       queue: 2,
       needsYou: 0,
       failed: 2,
+      needsYou: 1,
       running: 1,
       queued: 1,
       paused: 0,
     });
+  });
+
+  it('shows a failed import as waiting on a person, with retry only: it cannot be dismissed while the pairs are read only', async () => {
+    const failed = run(5, 'failed', { errorCode: 'import-shortfall', needsYou: true });
+    const { source, repo, index } = setup([failed]);
+    const [row] = await source.list({ ...query, view: 'needs-you' }, viewer(admin, true));
+    expect(repo.pageForJobs).toHaveBeenCalledWith(expect.objectContaining({ view: 'needs-you' }));
+    expect(row?.item).toMatchObject({ status: 'needs-you', reason: 'import-shortfall' });
+    expect(source.actions(row!)).toEqual({ actions: ['retry'], note: null });
+    expect(await source.act('dismiss', ['5'], viewer(admin, true))).toEqual([{ id: '5', outcome: 'refused', status: 'failed' }]);
+    expect(repo.dismiss).not.toHaveBeenCalled();
+    expect(await source.act('retry', ['5'], viewer(admin, true))).toEqual([{ id: '5', outcome: 'done', status: 'failed' }]);
+    expect(index.request).toHaveBeenCalledWith('manual', admin.id);
   });
 
   it('offers cancel on a queued run and retry and dismiss on a failed one', () => {
