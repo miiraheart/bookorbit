@@ -63,6 +63,13 @@ describe('rawStyleValues', () => {
     })
   })
 
+  it('counts a relative colour that keeps none of its origin, and a palette colour as a variable', () => {
+    expect(rawStyleValues('oklch(from var(--primary) 0.6 0.2 260)\ncolor-mix(in oklch, var(--color-red-500) 20%, transparent)', 'a.vue')).toEqual({
+      'colour oklch(from var(--primary) 0.6 0.2 260)': 1,
+      'colour color-mix(in oklch,var(--color-red-500) 20%,transparent)': 1,
+    })
+  })
+
   it('does not count a mention with no colour in it', () => {
     expect(rawStyleValues('/** Accepts the rgb() and oklch() forms. */', 'a.ts')).toEqual({})
   })

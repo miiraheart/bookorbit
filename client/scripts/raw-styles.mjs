@@ -19,7 +19,9 @@ const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
 const ONE_OFF_SPACING = /(?<![\w-])-?(?:p[xytrblse]?|m[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[[^\]\s]+\]/g
 const ONE_OFF_RADIUS = /(?<![\w-])rounded(?:-(?:[trblse]|tl|tr|bl|br|ss|se|es|ee))?-\[[^\]\s]+\]/g
 const COLOUR_FUNCTION = /^(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i
-const TOKEN = /^(?:var\(--[\w-]+\)|transparent|currentcolor)$/i
+// A palette colour as a variable (var(--color-red-500)) is a palette colour, not a theme token.
+const TOKEN = /^(?:var\(--(?!color-[a-z]+-\d)[\w-]+\)|transparent|currentcolor)$/i
+const LITERAL_CHANNEL = /^-?\d*\.?\d+(?:%|deg|rad|grad|turn)?$/
 const TOKEN_REFERENCE = /var\(--[\w-]+\)/g
 const MIX_AMOUNT = /^(?:\d*\.?\d+|\$\{[^}]*\})%$/
 
@@ -80,7 +82,7 @@ function isTokenMixOperand(operand) {
 
 /**
  * Whether a colour is made only of theme tokens: a color-mix of tokens (what bg-primary/5 compiles to), a relative
- * colour from one, oklch(from var(--primary) l c h), or channels that are all tokens, hsl(var(--border)). Mix amounts,
+ * colour from one that keeps some of its channels, oklch(from var(--primary) l c h), or channels that are all tokens, hsl(var(--border)). Mix amounts,
  * alpha and the channels of a relative colour are not colours.
  */
 function isTokenColour(key) {
@@ -91,7 +93,10 @@ function isTokenColour(key) {
   }
   if (parts.length !== 1) return false
   const words = splitTopLevel(parts[0], ' ')
-  if (words[0] === 'from') return isTokenOperand(words[1] ?? '')
+  if (words[0] === 'from') {
+    const channels = splitTopLevel(parts[0].split('/')[0], ' ').slice(2)
+    return isTokenOperand(words[1] ?? '') && !channels.every((channel) => LITERAL_CHANNEL.test(channel))
+  }
   const channels = splitTopLevel(parts[0].split('/')[0], ' ')
   return channels.every((channel) => TOKEN.test(channel) && channel.startsWith('var('))
 }
