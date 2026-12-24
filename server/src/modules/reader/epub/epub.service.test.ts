@@ -644,6 +644,58 @@ describe('EpubService', () => {
     expect(handles.map(({ close }) => close.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
+  describe('when the descriptor fails to close', () => {
+    const closeWarning =
+      /^\[epub\.media_overlay_range\] \[fail\] bookId=99 fileId=none durationMs=\d+ errorClass=Error error="EBADF: bad file descriptor, close" - closing book file failed$/;
+    let warnings: string[];
+    let warn: vi.MockInstance;
+    let closes: number;
+
+    beforeEach(() => {
+      mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
+      mockOpen.mockImplementation((async (path: string) => {
+        const stats = await mockStat(path);
+        // Not a vi.fn: a spy handles the promise it returns, which would hide an unhandled rejection.
+        const close = () => {
+          closes += 1;
+          return Promise.reject(new Error('EBADF: bad file descriptor, close'));
+        };
+        return { stat: () => Promise.resolve(stats), close } as unknown as FileHandle;
+      }) as never);
+      closes = 0;
+      warnings = [];
+      warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void warnings.push(String(line)));
+    });
+
+    afterEach(() => warn.mockRestore());
+
+    it('sends the whole range, logs the close and leaves no rejection unhandled', async () => {
+      const unhandled: unknown[] = [];
+      const listeners = process.listeners('unhandledRejection');
+      process.removeAllListeners('unhandledRejection');
+      process.on('unhandledRejection', (reason) => unhandled.push(reason));
+      try {
+        const result = await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=2-5', user);
+        expect(await readStream(result.body as Readable)).toEqual(Buffer.from('2345'));
+        await wait(20);
+      } finally {
+        process.removeAllListeners('unhandledRejection');
+        listeners.forEach((listener) => process.on('unhandledRejection', listener));
+      }
+
+      expect(closes).toBe(1);
+      expect(unhandled).toEqual([]);
+      expect(warnings).toEqual([expect.stringMatching(closeWarning)]);
+    });
+
+    it('keeps the answer it already had', async () => {
+      expect((await service.streamMediaOverlayFile(99, 'OPS/audio/ch1.mp3', undefined, 'bytes=20-30', user)).status).toBe(416);
+      await expect(service.streamMediaOverlayFile(99, 'OPS/text/ch1.xhtml', undefined, undefined, user)).rejects.toThrow(NotFoundException);
+
+      expect(warnings).toEqual([expect.stringMatching(closeWarning), expect.stringMatching(closeWarning)]);
+    });
+  });
+
   it('reads the directory again after a failed read', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
     mockOpenDirectory.mockRejectedValueOnce(new Error('EIO: i/o error, read'));
@@ -766,7 +818,8 @@ describe('EpubService', () => {
   it('keeps a cached new copy when a late request still holds the old one', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeEpubArchive() as any));
     const copy = (ino: number) => ({ mtimeMs: 500, ctimeMs: 500, size: 10, ino }) as Awaited<ReturnType<typeof stat>>;
-    mockStat.mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(1)).mockResolvedValue(copy(2));
+    // The first request looks twice, on opening and before caching; the second one opened the old copy.
+    mockStat.mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(1)).mockResolvedValue(copy(2));
 
     await service.getBookInfo(1, undefined, user);
     await service.getBookInfo(1, undefined, user);
