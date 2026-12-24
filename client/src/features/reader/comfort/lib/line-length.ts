@@ -1,3 +1,36 @@
+import { DIV_PARAGRAPH_ATTRIBUTE } from '../../epub/lib/text-blocks'
+
+/** A paragraph, or a div the chapter uses as one (marked on load in every chapter). */
+const PARAGRAPHS = `p, [${DIV_PARAGRAPH_ATTRIBUTE}]`
+/** Paragraphs set apart from the running text, often in another size: a title, an epigraph, a caption. */
+const SET_APART = 'hgroup, header, blockquote, figure, aside, table'
+/** Enough paragraphs to find the usual size without reading a whole long chapter. */
+const SAMPLED_PARAGRAPHS = 40
+
+function sampleParagraphs(body: HTMLElement, view: Window, keep: (el: Element) => boolean) {
+  const sample: { el: Element; size: string; length: number }[] = []
+  for (const el of body.querySelectorAll(PARAGRAPHS)) {
+    if (!keep(el)) continue
+    sample.push({ el, size: view.getComputedStyle(el).fontSize, length: el.textContent?.length ?? 0 })
+    if (sample.length >= SAMPLED_PARAGRAPHS) break
+  }
+  return sample
+}
+
+/**
+ * A paragraph of the chapter's running text: the first one in the size that holds the most of its
+ * first paragraphs' text, so a styled title or an epigraph is not taken for the text, even when it is
+ * as many paragraphs. Quotes and headers are left out, unless the book sets all its text in them.
+ */
+function runningParagraph(body: HTMLElement, view: Window): Element | null {
+  const outside = sampleParagraphs(body, view, (el) => !el.closest(SET_APART))
+  const sample = outside.length > 0 ? outside : sampleParagraphs(body, view, () => true)
+  const text = new Map<string, number>()
+  for (const { size, length } of sample) text.set(size, (text.get(size) ?? 0) + length)
+  const usual = [...text].reduce<[string, number] | null>((best, entry) => (best && best[1] >= entry[1] ? best : entry), null)?.[0]
+  return sample.find(({ size }) => size === usual)?.el ?? body.querySelector('p')
+}
+
 /** Average characters per word in running prose, spaces included: one word gap per this many characters. */
 const CHARACTERS_PER_WORD = 6
 
@@ -9,7 +42,7 @@ export function measureLineWidth(doc: Document, chars: number): number | null {
   const body = doc.body
   const view = doc.defaultView
   if (!body || !view) return null
-  const host = body.querySelector('p') ?? body
+  const host = runningParagraph(body, view) ?? body
   const probe = doc.createElement('span')
   probe.setAttribute('aria-hidden', 'true')
   probe.style.cssText = `position: absolute !important; visibility: hidden !important; display: block !important; inline-size: ${chars}ch !important; block-size: 0 !important; padding: 0 !important; border: 0 !important;`

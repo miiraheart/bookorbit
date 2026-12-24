@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { StorygraphSettings, UpsertStorygraphSettingsPayload } from '@bookorbit/types'
 import { disconnectStorygraph, fetchStorygraphSettings, upsertStorygraphSettings, validateStorygraphCookies } from '../api/storygraph.api'
+import { StorygraphBlockedApiError } from '../api/storygraph-blocked'
 
 const settings = ref<StorygraphSettings | null>(null)
 const loading = ref(false)
@@ -48,13 +49,14 @@ export function useStorygraphSettings() {
     }
   }
 
-  async function validateCookies(sessionCookie?: string, rememberToken?: string): Promise<{ valid: boolean }> {
+  /** `blocked`: StoryGraph's bot check stopped the test, which says nothing about the cookies. */
+  async function validateCookies(sessionCookie?: string, rememberToken?: string): Promise<{ valid: boolean; blocked?: boolean }> {
     validating.value = true
     try {
       const result = await validateStorygraphCookies(sessionCookie, rememberToken)
       return { valid: result.valid }
-    } catch {
-      return { valid: false }
+    } catch (err) {
+      return err instanceof StorygraphBlockedApiError ? { valid: false, blocked: true } : { valid: false }
     } finally {
       validating.value = false
     }

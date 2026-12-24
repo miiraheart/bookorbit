@@ -1,8 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { DiscoverGridQueryDto, DiscoverPreferencesDto, DiscoverTabQueryDto } from './dto/discover-tab-query.dto';
+import {
+  DiscoverGridQueryDto,
+  DiscoverHiddenEntryDto,
+  DiscoverHiddenKeyQueryDto,
+  DiscoverHiddenKindParamDto,
+  DiscoverPreferencesDto,
+  DiscoverTabQueryDto,
+} from './dto/discover-tab-query.dto';
 import { DiscoverBookService } from './discover-book.service';
 import { DiscoverListsService } from './discover-lists.service';
 import { DiscoverPageService } from './discover-page.service';
@@ -60,5 +67,16 @@ export class DiscoverController {
   @Put('preferences')
   savePreferences(@CurrentUser() user: RequestUser, @Body() body: DiscoverPreferencesDto) {
     return this.discover.savePreferences(user, body);
+  }
+
+  @Post('preferences/hidden/:kind')
+  @HttpCode(200)
+  hide(@CurrentUser() user: RequestUser, @Param() params: DiscoverHiddenKindParamDto, @Body() body: DiscoverHiddenEntryDto) {
+    return this.discover.hide(user, params.kind, body);
+  }
+
+  @Delete('preferences/hidden/:kind')
+  unhide(@CurrentUser() user: RequestUser, @Param() params: DiscoverHiddenKindParamDto, @Query() query: DiscoverHiddenKeyQueryDto) {
+    return this.discover.unhide(user, params.kind, query.key);
   }
 }

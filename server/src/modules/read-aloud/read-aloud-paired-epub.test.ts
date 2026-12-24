@@ -130,7 +130,9 @@ describe('read-aloud capability with a paired ebook', () => {
 
   it('leaves the paired EPUB out when the viewer cannot open that ebook', async () => {
     const { service, books } = setup();
-    books.verifyBookAccess.mockRejectedValue(new NotFoundException());
+    books.verifyBookAccess.mockImplementation((bookId: number) =>
+      bookId === EBOOK_ID ? Promise.reject(new NotFoundException()) : Promise.resolve(),
+    );
     const capability = await service.capability(12, OWNER);
     expect(capability.epubFiles).toEqual([]);
     expect(capability.reason).toBe('no_epub');
