@@ -25,7 +25,7 @@ step() {
   start=$(date +%s)
   prior_failed=$failed
   if (cd "$dir" && "$@") > "$log" 2>&1; then verdict=PASS; else verdict=FAIL; failed=1; fi
-  echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖' | tail -2 | tr '\n' ' ' | cut -c1-200)"
+  echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖|^Commits [0-9]+ checked|^Commits not checked|^Guard ' | tail -2 | tr '\n' ' ' | cut -c1-200)"
   if [ "$verdict" = FAIL ]; then grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | tail -40; fi
 }
 step "shared types build"      packages/types npx tsc -p tsconfig.json
@@ -49,6 +49,7 @@ if [ -n "${FORK_GATE_COMMITS:-}" ] && [ -n "${FORK_GATE_DIFF:-}" ]; then
 else
   echo "[SKIPPED] guard changes: the runner gave no diff and commit list (FORK_GATE_DIFF, FORK_GATE_COMMITS)"
 fi
+step "guard check cases"       . bash scripts/fork/test-guard-checks.sh
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
