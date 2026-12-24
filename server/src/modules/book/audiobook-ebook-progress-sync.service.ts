@@ -16,6 +16,17 @@ import {
   type AudioTimeline,
 } from '../reader/epub/epub-media-overlay-timeline';
 import { BookRepository } from './book.repository';
+import {
+  backMoveTolerance,
+  progressRowMoved,
+  progressStampsOf,
+  refusesStaleBackMove,
+  storedAudioPosition,
+  storedNarrationPosition,
+  storedTextPosition,
+  UNKNOWN_WRITER,
+  type ProgressWriter,
+} from '../../common/utils/progress-guard.utils';
 
 const EVENT = 'book.audio_ebook_progress_sync';
 const REVERSE_EVENT = 'book.ebook_audio_progress_sync';
@@ -86,6 +97,7 @@ export class AudiobookEbookProgressSyncService {
     percentage: number;
     syncKobo: boolean;
     sourceUpdatedAt?: Date;
+    writer?: ProgressWriter;
   }): Promise<boolean> {
     const startedAt = Date.now();
     try {
@@ -95,21 +107,10 @@ export class AudiobookEbookProgressSyncService {
       if (!resolution) return false;
 
       const sourceUpdatedAt = params.sourceUpdatedAt ?? new Date();
+      const writer = params.writer ?? UNKNOWN_WRITER;
       const acceptedTargets: EpubProgressResolution[] = [];
       for (const target of resolution.targets) {
-        if (
-          await this.bookRepo.upsertSyncedEpubProgressIfNewer({
-            userId: params.userId,
-            fileId: target.targetFile.id,
-            cfi: target.cfi,
-            percentage: target.percentage,
-            positionSeconds: target.positionSeconds,
-            mediaOverlayFragment: target.mediaOverlayFragment,
-            mediaOverlaySectionIndex: target.mediaOverlaySectionIndex,
-            koreaderProgress: target.koreaderProgress,
-            sourceUpdatedAt,
-          })
-        ) {
+        if (await this.copyToEpub(params.userId, params.bookId, target, sourceUpdatedAt, writer, 'audio_to_ebook', startedAt)) {
           acceptedTargets.push(target);
         }
       }
@@ -146,6 +147,7 @@ export class AudiobookEbookProgressSyncService {
     mediaOverlaySectionIndex?: number | null;
     sourceUpdatedAt?: Date;
     syncSiblingEpubs?: boolean;
+    writer?: ProgressWriter;
   }): Promise<boolean> {
     const startedAt = Date.now();
     try {
@@ -156,34 +158,15 @@ export class AudiobookEbookProgressSyncService {
       if (!position) return false;
 
       const sourceUpdatedAt = params.sourceUpdatedAt ?? new Date();
+      const writer = params.writer ?? UNKNOWN_WRITER;
       const audio = this.mapOverlayPositionToAudio(position);
-      if (audio) {
-        const saved = await this.bookRepo.upsertAudioProgress(
-          params.userId,
-          params.bookId,
-          audio.currentFileId,
-          audio.positionSeconds,
-          audio.percentage,
-          sourceUpdatedAt,
-        );
-        if (!saved) return false;
-      }
+      if (audio && !(await this.copyToAudio(params.userId, params.bookId, audio, position, sourceUpdatedAt, writer, startedAt))) return false;
       if (!syncSiblingEpubs) return audio !== null;
 
       let siblingSynced = false;
       const textPercentage = audio ? null : this.clampPercentage(params.percentage);
       for (const target of await this.resolveSiblingEpubTargets(position, textPercentage)) {
-        const accepted = await this.bookRepo.upsertSyncedEpubProgressIfNewer({
-          userId: params.userId,
-          fileId: target.targetFile.id,
-          cfi: target.cfi,
-          percentage: target.percentage,
-          positionSeconds: target.positionSeconds,
-          mediaOverlayFragment: target.mediaOverlayFragment,
-          mediaOverlaySectionIndex: target.mediaOverlaySectionIndex,
-          koreaderProgress: target.koreaderProgress,
-          sourceUpdatedAt,
-        });
+        const accepted = await this.copyToEpub(params.userId, params.bookId, target, sourceUpdatedAt, writer, 'ebook_to_sibling', startedAt);
         siblingSynced ||= accepted;
       }
       return audio !== null || siblingSynced;
@@ -215,6 +198,7 @@ export class AudiobookEbookProgressSyncService {
     cfi?: string | null;
     koreaderProgress?: string | null;
     sourceUpdatedAt?: Date;
+    writtenBy?: string | null;
   }): Promise<boolean> {
     if (!params.cfi && !params.koreaderProgress) return false;
     const startedAt = Date.now();
@@ -245,6 +229,7 @@ export class AudiobookEbookProgressSyncService {
         mediaOverlaySectionIndex: item.sectionIndex,
         percentage: params.percentage,
         sourceUpdatedAt,
+        narrationWrittenBy: params.writtenBy ?? null,
       });
     } catch (error: unknown) {
       const errorClass = error instanceof Error ? error.constructor.name : 'UnknownError';
@@ -293,6 +278,89 @@ export class AudiobookEbookProgressSyncService {
         } errorClass=${errorClass} error="${errorMessage}" - narration marker not placed after reset`,
       );
     }
+  }
+
+  /**
+   * Copies a position into one EPUB, unless it would move either of that file's positions back
+   * from a place this writer never reached or saw. The copy lands only on the row it was judged on.
+   */
+  private async copyToEpub(
+    userId: number,
+    bookId: number,
+    target: EpubProgressResolution,
+    sourceUpdatedAt: Date,
+    writer: ProgressWriter,
+    route: string,
+    startedAt: number,
+  ): Promise<boolean> {
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, fileId: target.targetFile.id, route, startedAt, isMarkedRead };
+    const tolerance = backMoveTolerance(null);
+    let stored = await this.bookRepo.findProgress(userId, target.targetFile.id);
+    // A write that moved the row between the check and the copy is judged again, once.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (stored) {
+        const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
+        if (await refusesStaleBackMove(this.logger, storedTextPosition(stored), incoming, writer, { ...context, half: 'text' })) return false;
+        const narration = { percentage: target.percentage, tolerance };
+        const movesNarration = target.positionSeconds != null;
+        if (
+          movesNarration &&
+          (await refusesStaleBackMove(this.logger, storedNarrationPosition(stored), narration, writer, { ...context, half: 'narration' }))
+        ) {
+          return false;
+        }
+      }
+      const copied = await this.bookRepo.upsertSyncedEpubProgressIfNewer({
+        userId,
+        fileId: target.targetFile.id,
+        cfi: target.cfi,
+        percentage: target.percentage,
+        positionSeconds: target.positionSeconds,
+        mediaOverlayFragment: target.mediaOverlayFragment,
+        mediaOverlaySectionIndex: target.mediaOverlaySectionIndex,
+        koreaderProgress: target.koreaderProgress,
+        sourceUpdatedAt,
+        guard: { writtenBy: writer.writtenBy, expected: stored ? progressStampsOf(stored) : null },
+      });
+      if (copied) return true;
+      const latest = await this.bookRepo.findProgress(userId, target.targetFile.id);
+      if (!progressRowMoved(stored, latest)) return false;
+      stored = latest;
+    }
+    return false;
+  }
+
+  private async copyToAudio(
+    userId: number,
+    bookId: number,
+    audio: AudioPosition,
+    position: EbookOverlayPosition,
+    sourceUpdatedAt: Date,
+    writer: ProgressWriter,
+    startedAt: number,
+  ): Promise<boolean> {
+    const incoming = { percentage: audio.percentage, tolerance: backMoveTolerance(position.audioTotalSeconds) };
+    const isMarkedRead = () => this.bookRepo.isBookMarkedRead(userId, bookId);
+    const context = { userId, bookId, half: 'audio', route: 'ebook_to_audio', startedAt, isMarkedRead } as const;
+    let stored = await this.bookRepo.findAudioProgress(userId, bookId);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await refusesStaleBackMove(this.logger, stored ? storedAudioPosition(stored) : null, incoming, writer, context)) return false;
+      const saved = await this.bookRepo.upsertAudioProgress(
+        userId,
+        bookId,
+        audio.currentFileId,
+        audio.positionSeconds,
+        audio.percentage,
+        sourceUpdatedAt,
+        { writtenBy: writer.writtenBy, expectedRevision: stored?.revision ?? null },
+      );
+      if (saved) return true;
+      const latest = await this.bookRepo.findAudioProgress(userId, bookId);
+      if (latest?.revision === stored?.revision) return false;
+      stored = latest;
+    }
+    return false;
   }
 
   private async resolveProgress(params: {

@@ -85,6 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await rm(testRoot, { recursive: true, force: true });
 });
 
@@ -204,6 +205,10 @@ describe('PDF metadata round trip', () => {
   });
 
   it('reads every edit back, gives the same file again on the next save and keeps what it does not store', async () => {
+    // Each save stamps the modification time into compressed objects, so a second that turns between
+    // the two saves can change the file size by a byte. One frozen clock makes "the same file" exact.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05.678Z'));
     const filePath = await createPdf({ info: FULL_INFO, packet: FULL_PACKET });
     const edited: BookWritePayload = {
       ...(await scan(filePath)),

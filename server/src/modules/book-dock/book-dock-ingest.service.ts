@@ -7,6 +7,7 @@ import { Readable } from 'stream';
 
 import { isAudioFormat, MetadataProviderKey, resolveBookDockSearchTitle, type BookDockMetadata } from '@bookorbit/types';
 import type { BookDockFileRow, NewBookDockFileRow } from '../../db/schema';
+import { runAsBackgroundWork } from '../../common/provider-pace/pace-lane';
 import { resolveSearchMediaKind } from '../../common/utils/book-media.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { canonicalIsbn13, normalizeMetadataIsbn } from '../../common/text-match/isbn-normalize';
@@ -518,26 +519,25 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
     await this.repo.update(fileId, { status: 'fetching' });
     this.emitChange();
     try {
-      const {
-        resolved,
-        sources,
-        providerIds = {},
-      } = await this.metadataFetchPipeline.runWithSources(
-        params,
-        {
-          isbn10: meta?.isbn10,
-          isbn13: meta?.isbn13,
-        },
-        libraryId ?? undefined,
-        // A dock file keeps one cover, its own medium's, so the other slot's search would be thrown away.
-        // A manual refetch is live only: nothing on the dock would say a saved answer stood in for a
-        // provider that failed. Automatic ingest may answer from the metadata cache.
-        {
-          coverMedia,
-          lockedCoverSlots: [params.isAudiobook ? 'ebook' : 'audio'],
-          cacheDirective: force ? { policy: 'refresh', allowFallback: false } : { policy: 'default', allowFallback: true },
-        },
-      );
+      // A manual refetch has a person watching the dock; a file picked up on its own has no one waiting.
+      const lookup = () =>
+        this.metadataFetchPipeline.runWithSources(
+          params,
+          {
+            isbn10: meta?.isbn10,
+            isbn13: meta?.isbn13,
+          },
+          libraryId ?? undefined,
+          // A dock file keeps one cover, its own medium's, so the other slot's search would be thrown away.
+          // A manual refetch is live only: nothing on the dock would say a saved answer stood in for a
+          // provider that failed. Automatic ingest may answer from the metadata cache.
+          {
+            coverMedia,
+            lockedCoverSlots: [params.isAudiobook ? 'ebook' : 'audio'],
+            cacheDirective: force ? { policy: 'refresh', allowFallback: false } : { policy: 'default', allowFallback: true },
+          },
+        );
+      const { resolved, sources, providerIds = {} } = await (force ? lookup() : runAsBackgroundWork(lookup));
       // A dock file has one medium, so its one cover is that medium's slot.
       if (params.isAudiobook) {
         resolved.coverUrl = resolved.audioCoverUrl;

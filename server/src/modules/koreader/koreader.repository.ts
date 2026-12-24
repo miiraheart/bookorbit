@@ -797,7 +797,7 @@ export class KoreaderRepository {
 
     await this.db
       .insert(schema.readingProgress)
-      .values({ bookFileId, userId, percentage, cfi, pageNumber, koreaderProgress: xpointer, textUpdatedAt: readAt, lastReadAt })
+      .values({ bookFileId, userId, percentage, cfi, pageNumber, koreaderProgress: xpointer, textUpdatedAt: readAt, textWrittenBy: null, lastReadAt })
       .onConflictDoUpdate({
         target: [schema.readingProgress.bookFileId, schema.readingProgress.userId],
         // Deliberately do NOT update updatedAt here. reading_progress.updatedAt must only
@@ -819,6 +819,8 @@ export class KoreaderRepository {
           koboLocationValue: null,
           koboContentSourceProgressPercent: null,
           textUpdatedAt: readAt,
+          // A device the guard cannot name moved the text, so no sign-in may claim it as its own.
+          textWrittenBy: null,
           updatedAt: sql`"reading_progress"."updated_at"`,
           // The device's reading time, not the write's: a sweep pushes a whole shelf at once and
           // an offline book arrives on reconnection, so the write's own time ranked them all as
