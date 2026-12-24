@@ -6,6 +6,7 @@ import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayM
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import { useMiniPlayerSpace } from '../../media-overlay/composables/useMiniPlayerSpace'
+import { useTtsMiniPlayerUi } from '@/features/tts/composables/useTtsMiniPlayerUi'
 import { useReaderDisplayBridge } from '../composables/useReaderDisplayBridge'
 import type { ReaderState } from '../../epub/composables/useReaderState'
 
@@ -76,13 +77,13 @@ describe('read-along mini player display settings', () => {
       window.dispatchEvent(new Event('resize'))
       expect(space.value).toBe(120)
 
+      useTtsMiniPlayerUi().setReaderFooterVisible(true)
       root.style.bottom = '56px'
-      wrapper
-        .get('[data-mini-player-bar]')
-        .element.dispatchEvent(Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'width' }))
+      await nextTick()
+      window.dispatchEvent(new Event('resize'))
       expect(space.value).toBe(120)
-      root.dispatchEvent(Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'bottom' }))
-      expect(space.value).toBe(160)
+      useTtsMiniPlayerUi().setReaderFooterVisible(false)
+      root.style.bottom = '16px'
 
       overlay.stop()
       await nextTick()

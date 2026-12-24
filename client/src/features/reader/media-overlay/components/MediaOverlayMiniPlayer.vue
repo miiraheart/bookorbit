@@ -47,13 +47,22 @@ const showDisplay = ref(false)
 /**
  * The closed player's reach from the window bottom, so the reader keeps its last line above it. Read
  * from layout offsets, which leave out the slide-in shift, and from the bar alone: open panels float
- * over the book instead.
+ * over the book instead. So does the player raised over a shown reader footer, which itself floats
+ * over the book: a tap that shows the footer never resizes the page.
  */
 const playerRoot = ref<HTMLElement | null>(null)
 const playerCard = ref<HTMLElement | null>(null)
 const playerBar = ref<HTMLElement | null>(null)
 const { setSpace } = useMiniPlayerSpace()
 let playerObserver: ResizeObserver | null = null
+let restingInset: number | null = null
+
+/** The player's inset from the window bottom while the reader footer is hidden. */
+function insetOf(root: HTMLElement): number {
+  if (!isReaderFooterVisible.value) restingInset = Number.parseFloat(getComputedStyle(root).bottom) || 0
+  // Before the footer was ever seen hidden: the resting inset is one rem (`bottom-4`).
+  return restingInset ?? (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+}
 
 function measureSpace() {
   const root = playerRoot.value
@@ -63,13 +72,7 @@ function measureSpace() {
     setSpace(0)
     return
   }
-  const bottom = Number.parseFloat(getComputedStyle(root).bottom) || 0
-  setSpace(bottom + card.offsetHeight - bar.offsetTop + card.clientTop)
-}
-
-/** The player moved up or down with the reader's footer: its place is final once that move ends. */
-function handlePlayerTransitionEnd(event: TransitionEvent) {
-  if (event.target === playerRoot.value && event.propertyName === 'bottom') measureSpace()
+  setSpace(insetOf(root) + card.offsetHeight - bar.offsetTop + card.clientTop)
 }
 
 watch(playerBar, (bar) => {
@@ -84,7 +87,6 @@ watch(playerBar, (bar) => {
   }
   void nextTick(measureSpace)
 })
-watch(isReaderFooterVisible, () => void nextTick(measureSpace))
 window.addEventListener('resize', measureSpace)
 onUnmounted(() => {
   window.removeEventListener('resize', measureSpace)
@@ -201,7 +203,6 @@ function handleStop() {
       data-mini-player
       class="fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] max-w-[480px] sm:max-w-[600px] lg:max-w-[720px] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
-      @transitionend="handlePlayerTransitionEnd"
     >
       <div ref="playerCard" class="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
         <div v-if="showPanel" class="px-3 pt-3 pb-1 space-y-3">
