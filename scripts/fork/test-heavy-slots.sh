@@ -107,35 +107,57 @@ check "copies are capped at 2 CPUs and 3 GB, swap included" "$(grep -c -- '--cpu
 check "copy databases are capped, swap included" "$(grep -c -- '--cpus=1 --memory=2g --memory-swap=2g' "$HOST/bookorbit-copy")" 1
 check "a copy never gets live's token secret" "$(grep -c 'JWT_SECRET|JWT_SECRET_FILE)=' "$HOST/bookorbit-copy")" 1
 
-# bookorbit-build takes a green GitHub Fork gate run on the exact commit instead of a second gate on the server, but only
-# a run started on the branch itself (it checks out exactly that commit) and only while the commit's gate.sh and
-# workflow are the live branch's own. A stand-in curl answers what GitHub would.
+# Build and deploy take a green GitHub Fork gate run on the exact commit instead of a second gate on the server, but only
+# a run started on the branch itself (it checks out exactly that commit) and only while the commit's gate files are the
+# live branch's own (gate-passed.sh). A stand-in curl answers what GitHub would.
 REPO="$SCRATCH/repo"
+LOGS="$SCRATCH/gate-logs"
+mkdir -p "$LOGS"
+commit() { git -C "$REPO" add -A && git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m "$1" && git -C "$REPO" rev-parse HEAD; }
 git init -q -b audibox/3.12.0 "$REPO"
 mkdir -p "$REPO/scripts/fork" "$REPO/.github/workflows"
-echo 'gate' > "$REPO/scripts/fork/gate.sh"
-echo 'workflow' > "$REPO/.github/workflows/fork-gate.yml"
-git -C "$REPO" add -A
-git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m live
+echo gate > "$REPO/scripts/fork/gate.sh"
+echo listed > "$REPO/scripts/fork/known-upstream-failures.txt"
+echo workflow > "$REPO/.github/workflows/fork-gate.yml"
+commit live > /dev/null
 git -C "$REPO" update-ref refs/remotes/origin/audibox/3.12.0 HEAD
 echo change > "$REPO/file"
-git -C "$REPO" add file
-git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m change
-GOOD=$(git -C "$REPO" rev-parse HEAD)
+GOOD=$(commit change)
 echo 'weaker gate' > "$REPO/scripts/fork/gate.sh"
-git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -am weaker
-WEAKER=$(git -C "$REPO" rev-parse HEAD)
+WEAKER=$(commit weaker)
+git -C "$REPO" checkout -q "$GOOD" -- scripts/fork/gate.sh
+echo 'one more waived' >> "$REPO/scripts/fork/known-upstream-failures.txt"
+WAIVED=$(commit waived)
 cat > "$SCRATCH/bin/curl" << 'SHIM'
 #!/usr/bin/env bash
-case "$*" in *"head_sha=$GREEN_SHA"*) printf '{"total_count":1,"workflow_runs":[{"head_sha":"%s","conclusion":"success","event":"workflow_dispatch"}]}' "$GREEN_SHA" ;; *) echo '{"total_count":0,"workflow_runs":[]}' ;; esac
+case "$*" in *"head_sha=$GREEN_SHA&event=workflow_dispatch&status=success"*) printf '{"total_count":1,"workflow_runs":[{"head_sha":"%s","conclusion":"success","event":"workflow_dispatch"}]}' "$GREEN_SHA" ;; *) echo '{"total_count":0,"workflow_runs":[]}' ;; esac
 SHIM
 chmod +x "$SCRATCH/bin/curl"
-github() {
-  (export GREEN_SHA="$2" BOOKORBIT_BUILD_FUNCTIONS_ONLY=1 BOOKORBIT_BUILD_NO_FETCH=1 REPO SHA="$1" && . "$HOST/bookorbit-build" x tag && github_gate_passed 2> /dev/null && echo counts || echo "does not count")
+passed() {
+  (export GREEN_SHA="$2" BOOKORBIT_GATE_NO_FETCH=1 REPO LOGS LIVE_BRANCH=audibox/3.12.0 && . "$HOST/gate-passed.sh" && gate_passed "$1" > /dev/null 2>&1 && echo counts || echo "does not count")
 }
-check "a green run on GitHub on this commit counts for a build" "$(github "$GOOD" "$GOOD")" counts
-check "no green run on this commit: no build" "$(github "$GOOD" other)" "does not count"
-check "a commit that changed gate.sh: its own run does not count" "$(github "$WEAKER" "$WEAKER")" "does not count"
+check "a green dispatched run on GitHub on this commit counts" "$(passed "$GOOD" "$GOOD")" counts
+check "no green run on this commit: no pass" "$(passed "$GOOD" other)" "does not count"
+check "a commit that changed gate.sh: its own run does not count" "$(passed "$WEAKER" "$WEAKER")" "does not count"
+check "a commit that changed the listed upstream failures: its own run does not count" "$(passed "$WAIVED" "$WAIVED")" "does not count"
+echo "GATE PASS $WEAKER" > "$LOGS/$WEAKER.log"
+check "a pass of bookorbit-gate on this server still counts" "$(passed "$WEAKER" other)" counts
+for cmd in bookorbit-build bookorbit-deploy; do
+  check "$cmd asks gate-passed.sh" "$(grep -cE '^[^#]*gate_passed "\$SHA"' "$HOST/$cmd")" 1
+done
+
+# Linux only (the server): a command already in a slot, which holds its lock, runs in place and takes no second slot.
+if [ -d /proc/self/fd ]; then
+  "$HEAVY" bash -c 'sleep 3' &
+  busy=$!
+  sleep 0.5
+  t0=$(date +%s)
+  HEAVY_POLL_SECONDS=1 timeout 10 "$HEAVY" "$HEAVY" bash -c 'echo "$FORK_HEAVY_SLOT"' > "$SCRATCH/nested" 2>&1
+  check "a nested heavy.sh runs in its own slot at once" "$([ $(($(date +%s) - t0)) -le 1 ] && grep -cE '^heavy2?\.lock$' "$SCRATCH/nested")" 1
+  wait "$busy"
+else
+  echo "skip a nested heavy.sh runs in its own slot at once: needs /proc (Linux)"
+fi
 
 echo
 if [ "$failures" = 0 ]; then echo "PASS heavy slots"; else echo "FAIL heavy slots: $failures"; fi
