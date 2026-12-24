@@ -98,9 +98,8 @@ export function useGoodreadsPage() {
 
   /**
    * The page frame, then the open shelf: on first load and on Retry after either failed. When the
-   * overview picks the source or shelf, its watchers have already started the shelf read.
+   * overview picks another source or shelf, its watcher reads the shelf; otherwise nothing else will.
    */
-  /** The overview may pick another source or shelf, whose watcher reads the shelf; otherwise nothing else will. */
   async function reload() {
     const before = [source.value, shelf.value]
     await loadOverview()
