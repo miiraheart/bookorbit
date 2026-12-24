@@ -339,6 +339,6 @@ describe('foliate MediaOverlay engine: narration streamed by range', () => {
     const { overlay, loadBlob } = makeBook(chapters)
     await overlay.start(0)
     expect(audio().src).toBe('blob:1')
-    expect(audioLoads(loadBlob)).toContainEqual(['OPS/a.mp4'])
+    expect(audioLoads(loadBlob).map(([src]) => src)).toContain('OPS/a.mp4')
   })
 })

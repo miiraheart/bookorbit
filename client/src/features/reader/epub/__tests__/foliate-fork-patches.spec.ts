@@ -102,7 +102,7 @@ const PATCHES: Patch[] = [
   {
     file: 'epub.js',
     marker: 'moves narration by seconds of its audio, from chapter',
-    anchors: ['seekBy(seconds) {', 'async #skip(seconds) {', 'await this.#play(audioIndex, itemIndex, playbackId, false, at)'],
+    anchors: ['seekBy(seconds) {', 'async #skip(seconds, mark) {', 'await this.#play(audioIndex, itemIndex, playbackId, false, at)'],
   },
   { file: 'epub.js', marker: 'whether `filter` accepts a narrated item of this section', anchors: ['async narrates(sectionIndex, filter) {'] },
   { file: 'epub.js', marker: 'the default rate too, so the next file of the', anchors: ['this.#audio.defaultPlaybackRate = rate'] },

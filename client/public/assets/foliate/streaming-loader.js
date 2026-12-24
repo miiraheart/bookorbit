@@ -94,11 +94,11 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
   /**
    * Load file as Blob with optional MIME type
    */
-  const loadBlob = async (name, type) => {
+  const loadBlob = async (name, type, signal) => {
     if (!name) return null
     try {
       const url = getFileUrl(name)
-      const response = await requestFile(url)
+      const response = await requestFile(url, { signal })
       if (!response.ok) {
         console.warn(`Failed to load blob: ${name}`, response.status)
         return null
@@ -110,6 +110,7 @@ export const makeStreamingLoader = (bookId, baseUrl, bookInfo, fetchFile = fetch
       }
       return blob
     } catch (e) {
+      if (signal?.aborted) return null
       console.error(`Error loading blob ${name}:`, e)
       return null
     }

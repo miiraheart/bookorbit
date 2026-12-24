@@ -524,7 +524,13 @@ class MediaOverlay extends EventTarget {
   #waiting = false
   // BookOrbit: skips wait for the move before them (a start or a skip), so quick skips add up and a
   // skip after a tap goes on from the tapped place. A start or a stop since a skip was asked drops it.
+  // They wait for its place, not for its file: the next skip replaces a file still opening, so only
+  // the last place is opened. `#onPlaced` tells that wait, `#loading` is the download under way.
   #lastMove = Promise.resolve()
+  // `#landing` is the time a move aims at until it has sought there: the audio still tells the old one.
+  #onPlaced = null
+  #landing = null
+  #loading = null
   #moveEpoch = 0
   // BookOrbit: the SMIL `narrates` read last, reused when the tap it answered then moves narration.
   #probed = null
@@ -592,6 +598,7 @@ class MediaOverlay extends EventTarget {
     this.#entries = entries
     this.#lastMediaOverlayItem = item
     this.#sectionIndex = sectionIndex
+    this.#landing = null
   }
   get #activeAudio() {
     return this.#entries?.[this.#audioIndex]
@@ -789,15 +796,28 @@ class MediaOverlay extends EventTarget {
     clearTimeout(this.#stall)
     this.#stall = null
   }
+  // Runs a move that skips asked for later go on from. `begin` calls `mark` with its playback id.
+  #move(begin) {
+    let placed
+    const place = new Promise((resolve) => (placed = resolve))
+    const moving = begin((playbackId) => (this.#onPlaced = { playbackId, placed }))
+    this.#lastMove = Promise.race([
+      place,
+      moving.then(
+        () => {},
+        () => {},
+      ),
+    ])
+    return moving
+  }
   #replay(audioIndex, itemIndex, at = null) {
     const playbackId = ++this.#playbackId
-    const playing = this.#play(audioIndex, itemIndex, playbackId, false, at).catch((e) =>
-      this.#fail(playbackId, e, () => this.#replay(audioIndex, itemIndex, at)),
-    )
-    this.#lastMove = playing.then(
-      () => {},
-      () => {},
-    )
+    this.#move((mark) => {
+      mark(playbackId)
+      return this.#play(audioIndex, itemIndex, playbackId, false, at).catch((e) =>
+        this.#fail(playbackId, e, () => this.#replay(audioIndex, itemIndex, at)),
+      )
+    })
   }
   #onTimeUpdate() {
     this.#tick()
@@ -882,13 +902,37 @@ class MediaOverlay extends EventTarget {
       this.#pendingSeek = null
     } else this.#pendingSeek = time
   }
+  #request(src) {
+    const controller = new AbortController()
+    return { src, controller, blob: Promise.resolve(this.book.loadBlob(src, undefined, controller.signal)) }
+  }
+  // A file asked for again while it is still on its way is the same download.
   #loadBlob(src) {
-    if (this.#preload?.src === src) {
-      const { blob } = this.#preload
+    if (this.#loading?.src === src) return this.#loading.blob
+    let load = this.#preload?.src === src ? this.#preload : null
+    if (load) {
+      const { blob, controller } = load
       this.#preload = null
-      return blob.then((b) => b ?? this.book.loadBlob(src))
+      load = { src, controller, blob: blob.then((b) => b ?? this.book.loadBlob(src, undefined, controller.signal)) }
+    } else load = this.#request(src)
+    this.#loading = load
+    const done = () => {
+      if (this.#loading === load) this.#loading = null
     }
-    return Promise.resolve(this.book.loadBlob(src))
+    load.blob.then(done, done)
+    return load.blob
+  }
+  // Cancels the downloads a move to `src` leaves behind; one inside the open file keeps the next file.
+  #dropLoads(src = null) {
+    if (this.#loading && this.#loading.src !== src) {
+      this.#loading.controller.abort()
+      this.#loading = null
+    }
+    if (src !== null && src === this.#source) return
+    if (this.#preload && this.#preload.src !== src) {
+      this.#preload.controller.abort()
+      this.#preload = null
+    }
   }
   // BookOrbit: the URL a file streams from, or null to download it: no URL for this book (opened
   // from a file), a small file, or one whose stream failed lately.
@@ -901,6 +945,7 @@ class MediaOverlay extends EventTarget {
     return size === 0 || size >= STREAM_MIN_BYTES ? url : null
   }
   async #open(src, playbackId) {
+    this.#dropLoads(src)
     if (this.#source === src) return true
     const stream = this.#streamURL(src)
     const recover = this.#needsRecovery === src
@@ -956,14 +1001,17 @@ class MediaOverlay extends EventTarget {
       audio.removeAttribute?.('src')
       audio.load?.()
     }
-    this.#preload = null
+    // A stream that fails while a move is under way leaves that move its place and its download.
+    if (!this.#busy) this.#landing = null
+    this.#dropLoads(this.#busy ? this.#loading?.src : null)
     this.#nextSMIL = null
   }
   #preloadBlob(src) {
     if (!src || src === this.#source || this.#preload?.src === src) return
     if (this.#streamURL(src)) return this.#warm(src)
-    const blob = Promise.resolve(this.book.loadBlob(src)).catch(() => null)
-    this.#preload = { src, blob }
+    this.#preload?.controller.abort()
+    const load = this.#request(src)
+    this.#preload = { ...load, blob: load.blob.catch(() => null) }
   }
   // BookOrbit: a streamed next file is not downloaded ahead; its first bytes are asked for, which
   // readies the connection and the server's caches so the change of file waits less.
@@ -1009,14 +1057,17 @@ class MediaOverlay extends EventTarget {
       const item = this.#activeItem
       if (!entry?.src || !item) return await this.#nextSection(playbackId)
       if (entry.src !== this.#source && this.#audio && !this.#audio.paused) this.#audio.pause()
+      const begin = at ?? item.begin ?? 0
+      this.#landing = begin
+      if (this.#onPlaced?.playbackId === playbackId) this.#onPlaced.placed()
       if (!(await this.#open(entry.src, playbackId))) return false
       if (playbackId !== this.#playbackId) return false
       this.#pauseHeld = false
       const audio = this.#audio
-      const begin = at ?? item.begin ?? 0
       const t = audio.currentTime
       const carriesOn = contiguous && this.#pendingSeek === null && t >= begin - CONTIGUOUS_SECONDS && !(t >= item.end)
       if (!carriesOn) this.#seek(begin)
+      this.#landing = null
       this.#highlight()
       if (this.#state === 'playing') this.#playAudio()
       void this.#preloadNext()
@@ -1075,24 +1126,23 @@ class MediaOverlay extends EventTarget {
     if (playbackId !== this.#playbackId) return false
     this.#moveEpoch++
     if (this.#state === 'stopped' || this.#state === undefined) this.#state = 'paused'
-    const finding = this.#track(playbackId, async () => {
-      try {
-        for (let index = sectionIndex; index < this.book.sections.length; index++) {
-          const section = this.book.sections[index]
-          if (!section?.id) return false
-          if (!section.mediaOverlay) continue
-          return await this.#startSection(index, index === sectionIndex ? filter : () => true, playbackId, false, true)
+    const finding = this.#move((mark) => {
+      mark(playbackId)
+      return this.#track(playbackId, async () => {
+        try {
+          for (let index = sectionIndex; index < this.book.sections.length; index++) {
+            const section = this.book.sections[index]
+            if (!section?.id) return false
+            if (!section.mediaOverlay) continue
+            return await this.#startSection(index, index === sectionIndex ? filter : () => true, playbackId, false, true)
+          }
+          return false
+        } catch (e) {
+          this.#fail(playbackId, e, () => this.start(sectionIndex, filter))
+          return false
         }
-        return false
-      } catch (e) {
-        this.#fail(playbackId, e, () => this.start(sectionIndex, filter))
-        return false
-      }
+      })
     })
-    this.#lastMove = finding.then(
-      () => {},
-      () => {},
-    )
     const found = await finding
     if (!found && playbackId === this.#playbackId) this.#keepPlace()
     return found
@@ -1273,28 +1323,26 @@ class MediaOverlay extends EventTarget {
   }
   #startSectionFromEnd() {
     const playbackId = ++this.#playbackId
-    const moving = this.#track(playbackId, async () => {
-      try {
-        for (let index = this.#sectionIndex - 1; index >= 0; index--) {
-          const section = this.book.sections[index]
-          if (!section.mediaOverlay) continue
-          const entries = await this.#sectionEntries(section, playbackId)
-          if (!entries?.length) return
-          this.#commitSection(index, entries)
-          const a = entries.length - 1
-          const [pa, pi] = this.#sentenceStart(a, entries[a].items.length - 1)
-          await this.#play(pa, pi, playbackId)
-          return
+    return this.#move((mark) => {
+      mark(playbackId)
+      return this.#track(playbackId, async () => {
+        try {
+          for (let index = this.#sectionIndex - 1; index >= 0; index--) {
+            const section = this.book.sections[index]
+            if (!section.mediaOverlay) continue
+            const entries = await this.#sectionEntries(section, playbackId)
+            if (!entries?.length) return
+            this.#commitSection(index, entries)
+            const a = entries.length - 1
+            const [pa, pi] = this.#sentenceStart(a, entries[a].items.length - 1)
+            await this.#play(pa, pi, playbackId)
+            return
+          }
+        } catch (e) {
+          this.#fail(playbackId, e)
         }
-      } catch (e) {
-        this.#fail(playbackId, e)
-      }
+      })
     })
-    this.#lastMove = moving.then(
-      () => {},
-      () => {},
-    )
-    return moving
   }
   // BookOrbit: next steps a whole sentence when the overlay groups words, and does nothing once ended.
   next() {
@@ -1314,14 +1362,9 @@ class MediaOverlay extends EventTarget {
   // end, going back brings narration back, paused.
   seekBy(seconds) {
     const epoch = this.#moveEpoch
-    const run = this.#lastMove.then(() => (epoch === this.#moveEpoch ? this.#skip(seconds) : undefined))
-    this.#lastMove = run.then(
-      () => {},
-      () => {},
-    )
-    return run
+    return this.#move((mark) => this.#lastMove.then(() => (epoch === this.#moveEpoch ? this.#skip(seconds, mark) : undefined)))
   }
-  async #skip(seconds) {
+  async #skip(seconds, mark) {
     this.#recovering = null
     if (!this.#entries?.length || !Number.isFinite(seconds) || seconds === 0) return
     const ended = this.#reported === 'ended'
@@ -1332,6 +1375,7 @@ class MediaOverlay extends EventTarget {
     const from = ended ? length : this.#chapterPosition(segments)
     if (length === null || from === null || !segments.length) return
     const playbackId = ++this.#playbackId
+    mark(playbackId)
     let target = null
     await this.#track(playbackId, async () => {
       try {
@@ -1383,6 +1427,9 @@ class MediaOverlay extends EventTarget {
         this.#fail(playbackId, e, retry ? () => this.#replay(...retry) : null)
       }
     })
+    // This skip found no place, and the move it replaced had not reached its own: that one goes on.
+    if (target === null && playbackId === this.#playbackId && this.#landing !== null && this.#state !== 'stopped')
+      this.#replay(this.#audioIndex, this.#itemIndex, this.#landing)
   }
   // The next (step 1) or previous (step -1) narrated section with its entries: null when there is
   // none, undefined when a newer move replaced this one.
@@ -1441,7 +1488,10 @@ class MediaOverlay extends EventTarget {
     const entry = this.#entries[segment.audioIndex]
     const aimed = this.#aimed?.sectionIndex === this.#sectionIndex && this.#aimed.audioIndex === segment.audioIndex ? this.#aimed.at : null
     const time =
-      entry.src === this.#source && this.#audio ? (this.#pendingSeek ?? this.#audio.currentTime) : (aimed ?? this.#activeItem?.begin ?? segment.begin)
+      this.#landing ??
+      (entry.src === this.#source && this.#audio
+        ? (this.#pendingSeek ?? this.#audio.currentTime)
+        : (aimed ?? this.#activeItem?.begin ?? segment.begin))
     const into = Math.max(0, time - segment.begin)
     return before + (segment.span === null ? into : Math.min(segment.span, into))
   }
