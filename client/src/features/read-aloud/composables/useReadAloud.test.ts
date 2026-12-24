@@ -337,6 +337,11 @@ describe('useReadAloud', () => {
   it('says a read-along file was published when the watched job finishes, and not for one that loaded finished', async () => {
     const published = vi.fn<() => void>()
     const stop = onReadAlongFileChange(published)
+    routeApi({ [`GET ${CAPABILITY_URL}`]: () => jsonResponse(makeCapability({ latestJob: makeJob({ status: 'completed' }) })) })
+    setup()
+    await flushPromises()
+    expect(published).not.toHaveBeenCalled()
+
     routeApi({ [`GET ${CAPABILITY_URL}`]: () => jsonResponse(makeCapability({ latestJob: makeJob({ stage: 'publishing' }) })) })
     setup()
     await flushPromises()

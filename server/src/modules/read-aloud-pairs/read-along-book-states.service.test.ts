@@ -266,6 +266,26 @@ describe('ReadAlongBookStatesService and read-along files', () => {
     service.onModuleDestroy();
   });
 
+  it('answers a read while other books keep changing, once the changes before it are in', async () => {
+    const { service, files, bookChanges } = setup();
+    service.onApplicationBootstrap();
+    await service.refresh();
+    let checks = 0;
+    // Another book changes during every check, as in a large import.
+    files.findNarratedBookIds.mockImplementation(async (among) => {
+      checks += 1;
+      await new Promise((done) => setImmediate(done));
+      if (checks < 50) bookChanges.notify({ bookIds: [2238 + checks] });
+      return [...(among ?? [])].filter((id) => id === 2254);
+    });
+    bookChanges.notify({ bookIds: [1] });
+    bookChanges.notify({ bookIds: [2254] });
+    const answer = await service.forUser(EDITOR);
+    expect(answer.states[2254]).toBe('ready');
+    expect(checks).toBeLessThan(10);
+    service.onModuleDestroy();
+  });
+
   it('stops listening to book changes when the module goes away', async () => {
     const { service, files, bookChanges } = setup();
     service.onApplicationBootstrap();
