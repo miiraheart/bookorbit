@@ -7,3 +7,6 @@ export type CompletionStatus = 'not_started' | 'in_progress' | 'complete' | 'has
 export type SeriesViewMode = 'cards' | 'list'
 
 export type SeriesGrouping = 'none' | 'letter' | 'library' | 'status'
+
+/** What a book card asks its page to do. 'move-to-library' is part of the shared card contract; the series page does not opt in. */
+export type SeriesBookAction = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
