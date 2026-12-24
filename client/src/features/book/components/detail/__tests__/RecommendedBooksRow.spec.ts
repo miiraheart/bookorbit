@@ -40,6 +40,12 @@ describe('RecommendedBooksRow', () => {
     expect(wrapper.findAll('[data-testid="carousel-book"]').map((node) => node.text())).toEqual(['Neighbour', 'Other'])
   })
 
+  it('leaves out every library copy of the open book, linked or not', async () => {
+    const wrapper = mountRow({ bookId: 7, excludeBookIds: [7, 9] })
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="carousel-book"]').map((node) => node.text())).toEqual(['Neighbour'])
+  })
+
   it('asks for library books near an outside book by its title, authors and genres', async () => {
     const wrapper = mountRow({ outside: { title: 'Iron Flame', authors: ['Rebecca Yarros'], genres: ['Fantasy', 'Romance'] } })
     await flushPromises()
