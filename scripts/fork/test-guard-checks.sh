@@ -450,6 +450,26 @@ for file in "$HOST_GATE" "$WORKFLOW"; do
   check "runner $(basename "$file"): lists commits with the options tested here" "$(grep -cF -- "log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B'" "$file")" 1
   check "runner $(basename "$file"): leaves out upstream's tags only" "$(grep -cF 'https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*"' "$file")" 1
 done
+# The host gates a commit once more after its merge, when live already holds it: its change must still be judged.
+eval "$(sed -n '/^change_base() {/,/^}/p' "$HOST_GATE")"
+type change_base > /dev/null 2>&1 || change_base() { git -C "$REPO" rev-parse "$2"; }
+new_repo
+live_before=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" switch -q -c judged-change
+app_change
+commit_change "fix: a change to judge"
+change=$(git -C "$REPO" rev-parse HEAD)
+check "runner bookorbit-gate: an unmerged change starts at live" "$(change_base "$change" "$live_before")" "$live_before"
+check "runner bookorbit-gate: a squashed or pushed tip of live starts at its parent" "$(change_base "$change" "$change")" "$live_before"
+git -C "$REPO" switch -q --detach "$live_before"
+git -C "$REPO" merge -q --no-ff -m "Merge the change" "$change"
+merged=$(git -C "$REPO" rev-parse HEAD)
+check "runner bookorbit-gate: a merged tip of live starts at its first parent" "$(change_base "$merged" "$merged")" "$live_before"
+check "runner bookorbit-gate: a merged tip of live has commits to judge" "$(git -C "$REPO" log --no-merges --format=%s "$(change_base "$merged" "$merged")..$merged")" "fix: a change to judge"
+root=$(git -C "$REPO" rev-list --max-parents=0 HEAD | tail -1)
+check "runner bookorbit-gate: a commit of live with no parent is refused" "$(change_base "$root" "$merged" > /dev/null 2>&1 && echo judged || echo refused)" refused
+check "runner bookorbit-gate: the commits, the diff and the checkers use that start" \
+  "$(grep -cE '"\$CHANGE_BASE(\.\.\.?\$SHA)?"' "$HOST_GATE")" 4
 check "runner bookorbit-gate: hands the checker the judged commit's lists" "$(grep -cF -e '-e FORK_GATE_JUDGED=/gate/judged' "$HOST_GATE")" 1
 
 echo "Guard check cases: $passed passed, $failures failed"

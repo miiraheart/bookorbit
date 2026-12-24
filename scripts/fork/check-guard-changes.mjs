@@ -23,7 +23,7 @@
 // change nothing else apart from the rules and skills that describe it (*.md, .agents/**) and the dependency
 // manifests a new checker needs (package.json, pnpm-lock.yaml).
 // Usage: node check-guard-changes.mjs <diff file> <commits file>, from the root of the tree the diff ends at.
-//   diff: `git diff --no-renames -U0 <base>...<head>` with the options the runners pass (plain a/ and b/ prefixes,
+//   diff: `git diff --no-renames -U0` from where the change starts to that tree, with the options the runners pass (plain a/ and b/ prefixes,
 //   no colour, no external diff); commits: `git log -z --format='%H%n%B'` as for check-commits.mjs.
 // Whatever cannot be read for certain (a line of the diff, a path, a tree that does not match the diff) fails.
 // A runner that mounts reviewed copies over files of the tree, or lets the judged code run in it first, writes the
