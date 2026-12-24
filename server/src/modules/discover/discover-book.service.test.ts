@@ -167,6 +167,22 @@ describe('DiscoverBookService', () => {
     expect(metadata.lookupById).toHaveBeenCalledTimes(21);
   });
 
+  it('keeps the old details for a second caller too when the lookup they share finds nothing', async () => {
+    let answer!: (found: null) => void;
+    const { service, metadata } = setup({
+      cached: { candidate, fetchedAt: new Date(NOW - 31 * DAY) },
+      lookup: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const first = service.details(user(1), '1001');
+    await vi.waitFor(() => expect(metadata.lookupById).toHaveBeenCalledTimes(1));
+    const second = service.details(user(2), '1001');
+    answer(null);
+    const kept = { detailStatus: 'cached', candidate: { pageCount: 320 } };
+    expect(await first).toMatchObject(kept);
+    expect(await second).toMatchObject(kept);
+    expect(metadata.bestCandidate).not.toHaveBeenCalled();
+  });
+
   it('asks the fallback again after a miss, since a provider may only have timed out', async () => {
     const { service, metadata } = setup({ lookup: unavailable, fallback: null });
     expect(await service.details(user(), '1001')).toMatchObject({ detailStatus: 'unavailable', candidate: null });
