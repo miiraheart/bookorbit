@@ -263,7 +263,11 @@ describe('BookListRow - present state', () => {
     const publicRating = wrapper.get('[data-test="list-public-rating"]')
     expect(publicRating.text()).toBe('4.1')
     expect(publicRating.attributes('title')).toBe('Public rating 4.1 on Goodreads')
-    expect(mount(BookListRow, { props: { book: presentBook }, global: globalStubs }).find('[data-test="list-public-rating"]').exists()).toBe(false)
+    expect(
+      mount(BookListRow, { props: { book: presentBook }, global: globalStubs })
+        .find('[data-test="list-public-rating"]')
+        .exists(),
+    ).toBe(false)
   })
 
   it('forces spine overlay off for audiobook rows even when global spine mode is enabled', () => {
@@ -439,5 +443,13 @@ describe('BookListRow - opening in a new tab', () => {
     const wrapper = mount(BookListRow, { props: { book: presentBook, selectionMode: true }, global: globalStubs })
 
     expect(wrapper.find('a').exists()).toBe(false)
+  })
+})
+
+describe('BookListRow - phone width', () => {
+  it('moves the marks, formats and menu to their own line under the title below sm, so the title keeps its width', () => {
+    const wrapper = mount(BookListRow, { props: { book: presentBook }, global: globalStubs })
+    expect(wrapper.get('[data-testid="book-list-row"]').classes()).toEqual(expect.arrayContaining(['flex-wrap', 'sm:flex-nowrap']))
+    expect(wrapper.get('[data-testid="book-list-row-trailing"]').classes()).toEqual(expect.arrayContaining(['max-sm:basis-full']))
   })
 })
