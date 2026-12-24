@@ -68,7 +68,7 @@ function mountComfort(contents: { index: number; doc: Document }[] = [], foliate
 
 describe('the printed-sentence lookup the view asks while narrating', () => {
   it('sits on the shown view only, and leaves it when the view changes or the reader closes', async () => {
-    type SentenceView = { mediaOverlaySentenceOf?: unknown }
+    type SentenceView = EventTarget & { mediaOverlaySentenceOf?: unknown }
     const first: SentenceView = new EventTarget()
     const second: SentenceView = new EventTarget()
     const view = ref<unknown>(first)
