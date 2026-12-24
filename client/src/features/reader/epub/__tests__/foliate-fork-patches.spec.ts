@@ -160,7 +160,16 @@ const PATCHES: Patch[] = [
   {
     file: 'paginator.js',
     marker: 'only a move sends the scroll event this waits for',
-    anchors: ['else if (moved) this.#justAnchored = true', 'this.#afterScroll(reason, element[scrollProp] !== from)'],
+    anchors: [
+      'else if (moved && this.scrolled) this.#justAnchored = true',
+      'this.#afterScroll(reason, false)',
+      'this.#afterScroll(reason, element[scrollProp] !== from)',
+    ],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'where the last relocation left the view',
+    anchors: ['#settledAt = null', 'this.#settledAt = this.#container[this.scrollProp]'],
   },
   { file: 'paginator.js', marker: 'the place a reflow comes back to', anchors: ['get place() {'] },
   { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },

@@ -530,6 +530,8 @@ export class Paginator extends HTMLElement {
   #index = -1
   #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
   #justAnchored = false
+  // BookOrbit: where the last relocation left the view. A scrolled view anywhere else holds a scroll not settled yet.
+  #settledAt = null
   #locked = false // while true, prevent any further navigation
   #styles
   #styleMap = new WeakMap()
@@ -1017,7 +1019,9 @@ export class Paginator extends HTMLElement {
   // BookOrbit: the place a reflow comes back to, when it is one in the chapter laid out. It is not always
   // the first text of the page: after a reflow the page can start earlier, and the place stays the same.
   get place() {
-    return anchorIn(this.#anchor, this.#view?.document)
+    const doc = this.#view?.document
+    if (doc && this.scrolled && this.#container[this.scrollProp] !== this.#settledAt) return this.#getVisibleRange()
+    return anchorIn(this.#anchor, doc)
   }
   // BookOrbit: the reader’s text aids replace text nodes, which collapses the anchor range. It is set
   // again where it was, with the reason of a reflow, so the move is not taken for the reader’s own.
@@ -1055,11 +1059,12 @@ export class Paginator extends HTMLElement {
   #afterScroll(reason, moved = true) {
     const range = this.#getVisibleRange()
     this.#lastVisibleRange = range
+    this.#settledAt = this.#container[this.scrollProp]
     // don't set new anchor if relocation was to scroll to anchor
     if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor') this.#anchor = range
     // BookOrbit: only a move sends the scroll event this waits for. Without one, the reader’s next scroll was
     // taken for it and forgotten, and the next reflow went back to where the reader had been before.
-    else if (moved) this.#justAnchored = true
+    else if (moved && this.scrolled) this.#justAnchored = true
 
     const index = this.#index
     const detail = { reason, range, index }
