@@ -8,8 +8,9 @@ const EXPLICIT_POSITION = new RegExp(
 );
 const HASH_POSITION = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])#\s*(${POSITION_NUMBER})(?![\p{L}\p{N}])`, 'gu');
 const TITLE_WORD = /[\p{L}\p{M}\p{N}]+/gu;
-// Right after a series name only a point makes a fraction: "1,2" there starts a list, and "1.5 GB" is a size.
-const NUMBER_AFTER_SERIES_NAME = String.raw`(?!\d+\.\d+\s*[kmgt]i?b(?![\p{L}\p{N}]))\d+(?:\.\d+(?!\.?\d))?`;
+// Right after a series name only a point makes a fraction: "1,2" there starts a list, and "1.5 GB" is a size,
+// so it keeps the whole number it read before fractions were read.
+const NUMBER_AFTER_SERIES_NAME = String.raw`\d+(?:\.\d+(?!\.?\d)(?!\s*[kmgt]i?b(?![\p{L}\p{N}])))?`;
 const NUMBER_AFTER_SERIES = new RegExp(
   String.raw`[^\p{L}\p{M}\p{N}]*(?:(?:book|bk|vol|volume|part)[^\p{L}\p{M}\p{N}]+)?(${NUMBER_AFTER_SERIES_NAME})(?![\p{L}\p{N}])`,
   'uy',
