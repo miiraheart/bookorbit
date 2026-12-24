@@ -1,5 +1,7 @@
 import type { BookCompletionState, ReadAlongProgress } from '@bookorbit/types';
 
+import { ENDED_REQUEST_STATUSES } from './bulk-plan';
+
 /** What a request says, for one half of a "complete". */
 export interface RequestSnapshot {
   status: string;
@@ -43,8 +45,6 @@ export type CompletionStep =
 /** How long both editions may sit unlinked, with nothing said why, before a person is asked. */
 export const LINK_GRACE_MS = 15 * 60_000;
 
-const ENDED = new Set(['failed', 'cancelled', 'rejected']);
-
 export type LinkSkip = 'LINK_SKIPPED_NO_PERMISSION' | 'LINK_SKIPPED_NO_ACCESS';
 
 /** Linking was left out because the requester may not link books; pairing went on without it. */
@@ -66,7 +66,7 @@ function landed(bookId: number | null, request: RequestSnapshot | null): number 
  */
 export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep {
   for (const request of [snapshot.ebookRequest, snapshot.audiobookRequest]) {
-    if (request && ENDED.has(request.status)) {
+    if (request && ENDED_REQUEST_STATUSES.has(request.status)) {
       return { kind: 'settle', state: 'failed', reason: `REQUEST_${request.status.toUpperCase()}`, jobId: null };
     }
   }

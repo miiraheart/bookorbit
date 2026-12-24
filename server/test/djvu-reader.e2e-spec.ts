@@ -215,7 +215,7 @@ describe('DjVuLibre reader (e2e)', { timeout: 60_000 }, () => {
     const etag = String(warm.headers.etag);
     expect((await get('/0?size=1280', reader.accessToken, { 'if-none-match': etag })).statusCode).toBe(304);
     for (const suffix of ['', '/0?size=1280', '/0/text']) {
-      expect((await get(suffix, outsider.accessToken, { 'if-none-match': etag })).statusCode).toBe(403);
+      expect((await get(suffix, outsider.accessToken, { 'if-none-match': etag })).statusCode).toBe(404);
     }
     const noAuth = await ctx.app.inject({ method: 'GET', url: `/api/v1/djvu/files/${book.bookFileId}/pages/0` });
     expect(noAuth.statusCode).toBe(401);

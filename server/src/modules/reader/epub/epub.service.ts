@@ -1,6 +1,6 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Stats } from 'fs';
-import { stat } from 'fs/promises';
+import { open, stat, type FileHandle } from 'fs/promises';
 import type { Readable } from 'stream';
 import * as unzipper from 'unzipper';
 import { XMLParser } from 'fast-xml-parser';
@@ -13,7 +13,14 @@ import type { RequestUser } from '../../../common/types/request-user';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import { buildEpubMediaOverlayPlaylist, cleanEpubZipPath, findEpubZipEntry } from './epub-media-overlay';
 import { parseEpubPackage } from './epub-package';
-import { openEpubZipEntryRange } from './epub-zip-entry-stream';
+import { watchEpubRange, type EpubRangeOutcome } from './epub-range-watch';
+import {
+  epubZipEntryDataOffset,
+  epubZipEntryRecord,
+  openEpubZipDirectory,
+  openEpubZipEntryRange,
+  type EpubZipEntryRecord,
+} from './epub-zip-entry-stream';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.xhtml': 'application/xhtml+xml',
@@ -55,12 +62,51 @@ const OPTIONAL_META_INF_FILES = [
 
 interface CacheEntry {
   info: EpubBookInfo;
-  mtime: number;
+  /** Which copy of the file this is: see `copyStamp`. */
+  stamp: string;
   validPaths: Set<string>;
   lastAccessed: number;
   /** Narration playlists built from this copy of the file, by `bookId:fileId`. */
   playlists?: Map<string, Promise<EpubMediaOverlayPlaylist>>;
+  /**
+   * The zip entry of each narration resource, by href, null when the archive lacks it. The directory is
+   * read once per copy instead of once per range request, and only the playlist's entries are kept: a
+   * page-image book can hold tens of thousands of others.
+   */
+  mediaEntries?: Promise<Map<string, MediaEntry | null>>;
 }
+
+interface MediaEntry {
+  entry: EpubZipEntryRecord;
+  /** Read from the local header only when bytes are sent, so a 416 or an empty entry never needs it. */
+  dataStart: (file: FileHandle) => Promise<number>;
+}
+
+/**
+ * Size, inode, mtime and ctime together name a copy: a file replaced within the mtime's resolution, or with
+ * its mtime kept, is read again, and so is a rewrite in place that keeps the size, the inode and a restored mtime.
+ */
+function copyStamp(stats: Stats): string {
+  return `${stats.size}:${stats.ino}:${stats.mtimeMs}:${stats.ctimeMs}`;
+}
+
+/** The entry's data offset, read once; a failure is not kept, so the next request reads it again. */
+function lazyDataStart(entry: EpubZipEntryRecord): (file: FileHandle) => Promise<number> {
+  let read: Promise<number> | undefined;
+  return (file) => {
+    if (read) return read;
+    const current = epubZipEntryDataOffset(file, entry);
+    read = current;
+    current.catch(() => {
+      if (read === current) read = undefined;
+    });
+    return current;
+  };
+}
+
+/** A media-overlay range request whose first byte takes longer than this is logged with its Range header. */
+export const EPUB_SLOW_RANGE_MS = 300;
+const COMPRESSION_STORED = 0;
 
 interface EpubFileResolution {
   fileId: number | null;
@@ -341,7 +387,14 @@ export function chapterTitleForHref(info: Pick<EpubBookInfo, 'spine' | 'toc'>, c
 @Injectable()
 export class EpubService {
   private readonly logger = new Logger(EpubService.name);
+  /** Overridden in tests. */
+  slowRangeMs = EPUB_SLOW_RANGE_MS;
   private readonly cache = new Map<string, CacheEntry>();
+  /**
+   * Copies being read, by path and then by stamp, so requests that arrive together share one read of a
+   * copy, and a read of the old copy during a rename never cancels the read of the new one.
+   */
+  private readonly loading = new Map<string, Map<string, Promise<CacheEntry>>>();
 
   constructor(
     private readonly bookReadService: BookReadService,
@@ -387,6 +440,58 @@ export class EpubService {
     return built;
   }
 
+  /** Every narration resource's entry, from one read of the directory through this request's descriptor. */
+  private cachedMediaEntries(
+    cached: CacheEntry,
+    file: FileHandle,
+    size: number,
+    playlist: EpubMediaOverlayPlaylist,
+  ): Promise<Map<string, MediaEntry | null>> {
+    if (cached.mediaEntries) return cached.mediaEntries;
+    const read = openEpubZipDirectory(file, size).then((zip) => {
+      const entries = new Map<string, MediaEntry | null>();
+      for (const resource of playlist.resources) {
+        const found = findEpubZipEntry(zip.files, resource.href);
+        const entry = found ? epubZipEntryRecord(found) : null;
+        entries.set(resource.href, entry ? { entry, dataStart: lazyDataStart(entry) } : null);
+      }
+      return entries;
+    });
+    cached.mediaEntries = read;
+    // A failure is not kept, so the next request tries again.
+    read.catch(() => {
+      if (cached.mediaEntries === read) cached.mediaEntries = undefined;
+    });
+    return read;
+  }
+
+  /**
+   * One line when a sent range ends: a warning when it failed, and a line when its first byte was slow.
+   * Time to first byte is the server's own cost (access check, lookups, and for a deflated entry the
+   * inflate up to the start); what follows is paced by the player, which stops reading once it has
+   * buffered enough, so the duration and an abort are reported but never judged.
+   */
+  private logRange(fields: string, startedAt: number, outcome: EpubRangeOutcome): void {
+    const firstByteMs = outcome.firstByteAt === null ? null : outcome.firstByteAt - startedAt;
+    const timing = `firstByteMs=${firstByteMs ?? 'none'} durationMs=${Date.now() - startedAt} read=${outcome.read}`;
+    if (outcome.error) {
+      this.logger.warn(
+        `[epub.media_overlay_range] [fail] ${fields} ${timing} errorClass=${outcome.error.name} error="${sanitizeLogValue(outcome.error.message.slice(0, 200))}" - media-overlay range failed while sent`,
+      );
+    } else if (firstByteMs !== null && firstByteMs >= this.slowRangeMs) {
+      this.logger.log(`[epub.media_overlay_range] [end] ${fields} ${timing} aborted=${outcome.aborted} - slow media-overlay range request`);
+    }
+  }
+
+  /** A file listed but not on disk is a 404 with its code and no path, never a server error. */
+  private async openBookFile(epubPath: string): Promise<FileHandle> {
+    try {
+      return await open(epubPath, 'r');
+    } catch (error) {
+      throw this.missingBookFile(epubPath, error);
+    }
+  }
+
   /**
    * `filePath` is a playlist resource href as the router decoded it, or as a Watch ticket holds it.
    * It is compared with the playlist's hrefs as it is, never decoded again, so a name holding a
@@ -399,43 +504,72 @@ export class EpubService {
     rangeHeader: string | undefined,
     user: RequestUser,
   ): Promise<MediaOverlayFileResponse> {
+    const startedAt = Date.now();
     if (filePath.includes('..')) throw new ForbiddenException('Invalid path');
     const requestedPath = cleanEpubZipPath(filePath);
     if (!requestedPath) throw new ForbiddenException('Invalid path');
 
     const resolved = await this.resolveEpubFile(bookId, fileId, user);
-    const cached = await this.getCachedEntry(resolved.absolutePath);
-    const playlist = await this.cachedPlaylist(cached, resolved.absolutePath, bookId, resolved.fileId);
-    const resource = playlist.resources.find((item) => item.href === requestedPath);
-    if (!resource) throw new NotFoundException(`Media-overlay resource not in playlist: ${requestedPath}`);
+    const rangeField = `range=${rangeHeader ? `"${sanitizeLogValue(rangeHeader)}"` : 'none'}`;
+    // One descriptor serves the stat, the directory, the header and the bytes, so a copy replaced by a
+    // rename meanwhile never lends its cached offsets to the new file.
+    const file = await this.openBookFile(resolved.absolutePath);
+    let sending = false;
+    try {
+      const stats = await file.stat();
+      const cached = await this.getCachedEntry(resolved.absolutePath, stats);
+      const playlist = await this.cachedPlaylist(cached, resolved.absolutePath, bookId, resolved.fileId);
+      const resource = playlist.resources.find((item) => item.href === requestedPath);
+      if (!resource) throw new NotFoundException(`Media-overlay resource not in playlist: ${requestedPath}`);
 
-    const zip = await unzipper.Open.file(resolved.absolutePath);
-    const entry = findEpubZipEntry(zip.files, resource.href);
-    if (!entry) throw new NotFoundException(`Entry not in archive: ${requestedPath}`);
+      const media = (await this.cachedMediaEntries(cached, file, stats.size, playlist)).get(resource.href) ?? null;
+      if (!media) throw new NotFoundException(`Entry not in archive: ${requestedPath}`);
+      const { entry } = media;
 
-    const size = entry.uncompressedSize;
-    const range = this.parseRange(rangeHeader, size);
-    if (range === 'unsatisfiable') {
+      const size = entry.uncompressedSize;
+      const range = this.parseRange(rangeHeader, size);
+      if (range === 'unsatisfiable') {
+        return {
+          body: Buffer.alloc(0),
+          length: 0,
+          contentType: resource.mediaType,
+          size,
+          status: 416,
+          contentRange: `bytes */${size}`,
+        };
+      }
+      const start = range?.start ?? 0;
+      const end = range?.end ?? size - 1;
+      const length = end - start + 1;
+      let body: Readable | Buffer = Buffer.alloc(0);
+      if (length > 0) {
+        const stream = await openEpubZipEntryRange(file, entry, start, end, await media.dataStart(file));
+        const fields = `bookId=${bookId} fileId=${resolved.fileId ?? 'none'} ${rangeField} bytes=${length} size=${size} stored=${entry.compressionMethod === COMPRESSION_STORED}`;
+        body = watchEpubRange(stream, (outcome) => {
+          void file.close();
+          this.logRange(fields, startedAt, outcome);
+        });
+        sending = true;
+      }
       return {
-        body: Buffer.alloc(0),
-        length: 0,
+        body,
+        length,
         contentType: resource.mediaType,
         size,
-        status: 416,
-        contentRange: `bytes */${size}`,
+        status: range ? 206 : 200,
+        contentRange: range ? `bytes ${start}-${end}/${size}` : null,
       };
+    } catch (error) {
+      if (!(error instanceof HttpException)) {
+        const failure = error instanceof Error ? error : new Error(String(error));
+        this.logger.warn(
+          `[epub.media_overlay_range] [fail] bookId=${bookId} fileId=${resolved.fileId ?? 'none'} ${rangeField} durationMs=${Date.now() - startedAt} errorClass=${failure.name} error="${sanitizeLogValue(failure.message.slice(0, 200))}" - media-overlay range failed`,
+        );
+      }
+      throw error;
+    } finally {
+      if (!sending) await file.close();
     }
-    const start = range?.start ?? 0;
-    const end = range?.end ?? size - 1;
-    const length = end - start + 1;
-    return {
-      body: length > 0 ? await openEpubZipEntryRange(resolved.absolutePath, entry, start, end) : Buffer.alloc(0),
-      length,
-      contentType: resource.mediaType,
-      size,
-      status: range ? 206 : 200,
-      contentRange: range ? `bytes ${start}-${end}/${size}` : null,
-    };
   }
 
   async streamFile(
@@ -514,14 +648,50 @@ export class EpubService {
     return { start, end: Math.min(end, size - 1) };
   }
 
-  private async getCachedEntry(epubPath: string): Promise<CacheEntry> {
-    const { mtimeMs } = await this.statBookFile(epubPath);
+  /** `stats` is passed when the caller already holds the file open, so the copy checked is the one it reads. */
+  private async getCachedEntry(epubPath: string, stats?: Stats): Promise<CacheEntry> {
+    const stamp = copyStamp(stats ?? (await this.statBookFile(epubPath)));
     const cached = this.cache.get(epubPath);
-    if (cached && cached.mtime === mtimeMs) {
+    if (cached?.stamp === stamp) {
       cached.lastAccessed = Date.now();
       return cached;
     }
+    const loads = this.loading.get(epubPath) ?? new Map<string, Promise<CacheEntry>>();
+    const pending = loads.get(stamp);
+    if (pending) return pending;
 
+    const entry = this.readCopy(epubPath, stamp).then(async (built) => {
+      if (await this.isCurrentCopy(epubPath, stamp)) {
+        if (!this.cache.has(epubPath)) this.evict();
+        this.cache.set(epubPath, built);
+      }
+      return built;
+    });
+    loads.set(stamp, entry);
+    this.loading.set(epubPath, loads);
+    const settle = () => {
+      if (loads.get(stamp) !== entry) return;
+      loads.delete(stamp);
+      if (loads.size === 0 && this.loading.get(epubPath) === loads) this.loading.delete(epubPath);
+    };
+    entry.then(settle, settle);
+    return entry;
+  }
+
+  /**
+   * Whether a copy just read is the one the path names now. The parse reads the path, so a request that
+   * opened the old copy just before a rename would otherwise cache the new file's contents under the old
+   * copy's stamp, and the next request for the new copy would read it again. One stat per read of a copy.
+   */
+  private async isCurrentCopy(epubPath: string, stamp: string): Promise<boolean> {
+    try {
+      return copyStamp(await stat(epubPath)) === stamp;
+    } catch {
+      return false;
+    }
+  }
+
+  private async readCopy(epubPath: string, stamp: string): Promise<CacheEntry> {
     this.logger.debug(`Parsing EPUB: ${epubPath}`);
     const info = await parseEpub(epubPath);
 
@@ -529,10 +699,7 @@ export class EpubService {
     for (const item of info.manifest) validPaths.add(normalizeZipPath(item.href));
     for (const path of info.optionalFiles ?? []) validPaths.add(normalizeZipPath(path));
 
-    const entry: CacheEntry = { info, mtime: mtimeMs, validPaths, lastAccessed: Date.now() };
-    this.evict();
-    this.cache.set(epubPath, entry);
-    return entry;
+    return { info, stamp, validPaths, lastAccessed: Date.now() };
   }
 
   /** A file listed but not on disk is a 404 with its code and no path, never a server error. */
@@ -540,14 +707,18 @@ export class EpubService {
     try {
       return await stat(epubPath);
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException | undefined)?.code;
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
-      this.logger.warn(`[epub.read] [fail] path="${sanitizeLogValue(epubPath)}" errorClass=${code} error="file not on disk" - book file is missing`);
-      throw new NotFoundException({
-        message: 'The book file is not on disk. It may have been moved or deleted, or its library folder is not mounted.',
-        errorCode: BOOK_FILE_MISSING_ERROR_CODE,
-      });
+      throw this.missingBookFile(epubPath, error);
     }
+  }
+
+  private missingBookFile(epubPath: string, error: unknown): unknown {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') return error;
+    this.logger.warn(`[epub.read] [fail] path="${sanitizeLogValue(epubPath)}" errorClass=${code} error="file not on disk" - book file is missing`);
+    return new NotFoundException({
+      message: 'The book file is not on disk. It may have been moved or deleted, or its library folder is not mounted.',
+      errorCode: BOOK_FILE_MISSING_ERROR_CODE,
+    });
   }
 
   private evict(): void {
