@@ -1,8 +1,38 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parse } from 'vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'
 
 const source = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8')
+
+interface TemplateNode {
+  type: number
+  tag?: string
+  props?: { type: number; name: string; value?: { content: string } }[]
+  children?: TemplateNode[]
+  loc: { source: string }
+}
+
+const ELEMENT = 1
+const ATTRIBUTE = 6
+
+/** Every element of a component's template with the element it sits in. */
+function elements(path: string): { node: TemplateNode; parent?: TemplateNode }[] {
+  const found: { node: TemplateNode; parent?: TemplateNode }[] = []
+  function walk(node: TemplateNode, parent?: TemplateNode) {
+    if (node.type === ELEMENT) found.push({ node, parent })
+    for (const child of node.children ?? []) walk(child, node.type === ELEMENT ? node : parent)
+  }
+  walk(parse(source(path)).descriptor.template!.ast as unknown as TemplateNode)
+  return found
+}
+
+function classes(node?: TemplateNode): string[] {
+  const attribute = node?.props?.find((prop) => prop.type === ATTRIBUTE && prop.name === 'class')
+  return attribute?.value?.content.split(/\s+/) ?? []
+}
+
+const openTag = (node: TemplateNode) => node.loc.source.slice(0, node.loc.source.indexOf('>'))
 
 describe('tap targets of at least 44 px', () => {
   it('defines one utility that grows the tappable box to 44 px without changing the drawn control', () => {
@@ -31,12 +61,12 @@ describe('tap targets of at least 44 px', () => {
     ['features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue', 'role="group"', 4],
     ['features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue', 'px-3 py-2.5', 4],
   ])('leaves room between neighbouring targets in %s (%s)', (path, marker, gap) => {
-    const file = source(path)
-    const at = file.indexOf(marker)
-    const tag = file.slice(file.lastIndexOf('<', at), file.indexOf('>', at))
-    const gaps = [...tag.matchAll(/(?:^|\s)(?:max-sm:)?gap-(\d+)/g)].map((m) => Number(m[1]))
+    const tag = elements(path).find(({ node }) => openTag(node).includes(marker))
+    const gaps = classes(tag?.node).filter((name) => /(^|:)gap/.test(name))
     expect(gaps.length).toBeGreaterThan(0)
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(gap)
+    // Every gap class counts, whatever its breakpoint or axis; one without a plain step is NaN and fails.
+    const steps = gaps.map((name) => Number(/(?:^|:)gap(?:-[xy])?-(\d+(?:\.\d+)?)$/.exec(name)?.[1]))
+    expect(steps.filter((step) => !(step >= gap))).toEqual([])
   })
 
   it.each([
@@ -44,14 +74,13 @@ describe('tap targets of at least 44 px', () => {
     'features/reader/epub/components/ReaderSettingsPanel.vue',
     'features/reader/cbz/components/CbzSettingsPanel.vue',
   ])('gives every switch of the reader settings in %s the 44 px tap area, in a row tall enough to hold it', (path) => {
-    const file = source(path)
-    const switches = [...file.matchAll(/<ToggleSwitch\b[^>]*>/g)]
+    const switches = elements(path).filter(({ node }) => node.tag === 'ToggleSwitch')
     expect(switches.length).toBeGreaterThan(0)
-    for (const { 0: tag, index } of switches) {
-      expect(tag).toContain('tap-target')
-      const inRow = file.lastIndexOf('justify-between', index)
-      const row = file.slice(file.lastIndexOf('<', inRow), file.indexOf('>', inRow))
-      expect(row).toContain('min-h-11')
+    for (const { node, parent } of switches) {
+      expect(openTag(node)).toContain('tap-target')
+      const row = classes(parent)
+      expect(row).toEqual(expect.arrayContaining(['flex', 'items-center', 'min-h-11']))
+      expect(row.filter((name) => /:(?:items-|min-h-|max-h-|h-)/.test(name))).toEqual([])
     }
   })
 
