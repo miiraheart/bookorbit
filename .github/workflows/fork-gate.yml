@@ -79,8 +79,8 @@ jobs:
         with:
           node-version: "24"
 
-      # The tools the server shells out to, as the app image and the server runner's gate image have them
-      # (scripts/fork/gate-image/Dockerfile): audiobook chapter writes, PDF covers and DjVu pages need them.
+      # The command line tools the server calls, the same packages as in the server runner's gate image
+      # (scripts/fork/gate-image/Dockerfile): the PDF cover and DjVu cases need theirs, the audiobook cases bring their own.
       - name: Install ffmpeg, poppler and djvulibre
         shell: bash
         run: |
