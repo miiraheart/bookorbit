@@ -6,6 +6,8 @@ import {
   parseSeenAt,
   progressWriterKey,
   refusesStaleBackMove,
+  storedNarrationPosition,
+  storedTextPosition,
   type ProgressWriter,
 } from './progress-guard.utils';
 
@@ -128,5 +130,39 @@ describe('refusesStaleBackMove', () => {
     await expect(refusesStaleBackMove(logger, ipadPosition, { percentage: 0, tolerance: 0.5 }, writer(IPHONE), context(isMarkedRead))).resolves.toBe(
       true,
     );
+  });
+});
+
+describe('stored halves of a row', () => {
+  const opened = new Date('2026-12-24T20:00:00Z');
+  const narratedSince = new Date('2026-12-24T20:05:00Z');
+  const row = {
+    percentage: 69.5,
+    cfi: null,
+    narrationPercentage: 69.6,
+    textWrittenBy: 'session:1',
+    narrationWrittenBy: 'session:2',
+    updatedAt: narratedSince,
+    textUpdatedAt: opened,
+    narrationUpdatedAt: narratedSince,
+  };
+  const reader = { writtenBy: 'session:2', seenAt: opened };
+
+  it('lets a reader turn back from the page it opened at after its own narration saved', () => {
+    expect(isStaleBackMove(storedTextPosition(row), { percentage: 65.2, tolerance: 0.5 }, reader)).toBe(false);
+  });
+
+  it('lets a reader take narration back after its own page turn saved', () => {
+    const turned = { ...row, textUpdatedAt: narratedSince, narrationUpdatedAt: opened, textWrittenBy: 'session:2', narrationWrittenBy: 'session:1' };
+
+    expect(isStaleBackMove(storedNarrationPosition(turned), { percentage: 65.2, tolerance: 0.5 }, reader)).toBe(false);
+  });
+
+  it('still refuses a page back from one another device saved since', () => {
+    expect(isStaleBackMove(storedTextPosition({ ...row, textUpdatedAt: narratedSince }), { percentage: 65.2, tolerance: 0.5 }, reader)).toBe(true);
+  });
+
+  it('judges a half without its own stamp by the row', () => {
+    expect(isStaleBackMove(storedTextPosition({ ...row, textUpdatedAt: null }), { percentage: 65.2, tolerance: 0.5 }, reader)).toBe(true);
   });
 });

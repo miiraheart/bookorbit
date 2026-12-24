@@ -80,11 +80,6 @@ export function isStaleBackMove(stored: StoredPosition | null, incoming: Incomin
   return true;
 }
 
-export function latestStamp(...stamps: (Date | null | undefined)[]): Date | null {
-  const times = stamps.filter((stamp): stamp is Date => stamp instanceof Date).map((stamp) => stamp.getTime());
-  return times.length > 0 ? new Date(Math.max(...times)) : null;
-}
-
 export interface GuardContext {
   userId: number;
   bookId: number;
@@ -140,12 +135,14 @@ interface ReadingProgressRow {
   narrationUpdatedAt: Date | null;
 }
 
+// Each half has its own stamp. The row's moves with either half, so a reader's own narration save
+// would make the page it opened at look newer than what it had seen.
 export function storedTextPosition(row: ReadingProgressRow): StoredPosition {
-  return { percentage: row.percentage, cfi: row.cfi, writtenBy: row.textWrittenBy, stamp: latestStamp(row.updatedAt, row.textUpdatedAt) };
+  return { percentage: row.percentage, cfi: row.cfi, writtenBy: row.textWrittenBy, stamp: row.textUpdatedAt ?? row.updatedAt };
 }
 
 export function storedNarrationPosition(row: ReadingProgressRow): StoredPosition {
-  return { percentage: row.narrationPercentage, writtenBy: row.narrationWrittenBy, stamp: latestStamp(row.updatedAt, row.narrationUpdatedAt) };
+  return { percentage: row.narrationPercentage, writtenBy: row.narrationWrittenBy, stamp: row.narrationUpdatedAt ?? row.updatedAt };
 }
 
 export function storedAudioPosition(row: { percentage: number; writtenBy: string | null; updatedAt: Date }): StoredPosition {
