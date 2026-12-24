@@ -248,6 +248,7 @@ export const EN = {
     failed: 'Could not change what Discover hides',
     notStored: 'The server did not keep it: nothing was hidden',
     noAnswer: 'No answer from BookOrbit: nothing was hidden. Try again.',
+    full: 'Discover already hides {limit} of these. Show some again in Settings, Discover, then try again.',
   },
   holdings: {
     absent: 'Not in library',

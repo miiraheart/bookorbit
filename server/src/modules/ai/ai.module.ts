@@ -17,6 +17,7 @@ import { AiConnectionService } from './ai-connection.service';
 import { AiEventsService } from './ai-events.service';
 import { AiJobsBridge } from './ai-jobs-bridge.service';
 import { AiLedgerRepository } from './ai-ledger.repository';
+import { AiModelLevels } from './ai-model-levels.service';
 import { AiLimiterService } from './ai-limiter';
 import { AiHttpService } from './ai-network';
 import { AiSecretsService } from './ai-secrets.service';
@@ -42,6 +43,7 @@ import { AiUsageFoldJob } from './ai-usage-fold.job';
     AiBudgetService,
     AiLimiterService,
     AiHttpService,
+    AiModelLevels,
     AiClient,
     AiConnectionTestService,
     AiTryService,

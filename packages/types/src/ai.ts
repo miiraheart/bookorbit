@@ -545,6 +545,8 @@ export const AI_ERROR_CODES = [
   "provider-down",
   "invalid-json",
   "too-long",
+  /** The model's thinking used the whole output allowance; a shorter input would not help. */
+  "reasoning-overrun",
   "bad-request",
   "cancelled",
   "quota",
