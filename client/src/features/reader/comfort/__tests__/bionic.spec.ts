@@ -9,7 +9,8 @@ type Cfi = {
 
 let CFI: Cfi
 let uncollapse: (range: Range) => Range | Element
-let anchorRange: (anchor: unknown, doc: Document) => Range | null
+let anchorIn: (anchor: unknown, doc: Document) => Range | Element | null
+let getVisibleRange: (doc: Document, start: number, end: number, mapRect: (rect: DOMRect) => { left: number; right: number }) => Range
 
 afterEach(() => (document.body.innerHTML = ''))
 
@@ -23,7 +24,11 @@ beforeAll(async () => {
     disconnect() {}
   }
   const paginator = '../../../../../public/assets/foliate/paginator.js'
-  ;({ uncollapse, anchorRange } = (await import(/* @vite-ignore */ paginator)) as { uncollapse: typeof uncollapse; anchorRange: typeof anchorRange })
+  ;({ uncollapse, anchorIn, getVisibleRange } = (await import(/* @vite-ignore */ paginator)) as {
+    uncollapse: typeof uncollapse
+    anchorIn: typeof anchorIn
+    getVisibleRange: typeof getVisibleRange
+  })
 })
 
 const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
@@ -271,25 +276,45 @@ describe('bionic emphasis', () => {
   })
 })
 
-describe('the place the page engine holds, as a range', () => {
+describe('the place the page engine holds', () => {
   function chapter() {
     const doc = document.implementation.createHTMLDocument('')
     doc.body.innerHTML = '<p>Before</p><p id="spoken">The spoken sentence</p>'
     return doc
   }
 
-  it('gives the element a link or narration left as a range around it', () => {
+  it('gives the element a link or narration left, as it is', () => {
     const doc = chapter()
-    expect(anchorRange(doc.getElementById('spoken'), doc)?.toString()).toBe('The spoken sentence')
+    expect(anchorIn(doc.getElementById('spoken'), doc)).toBe(doc.getElementById('spoken'))
   })
 
   it('gives a range as it is, and nothing for a fraction or a chapter that is gone', () => {
     const doc = chapter()
     const range = doc.createRange()
     range.selectNodeContents(doc.body.firstChild!)
-    expect(anchorRange(range, doc)).toBe(range)
-    expect(anchorRange(0.5, doc)).toBeNull()
-    expect(anchorRange(range, chapter())).toBeNull()
-    expect(anchorRange(doc.getElementById('spoken'), chapter())).toBeNull()
+    expect(anchorIn(range, doc)).toBe(range)
+    expect(anchorIn(0.5, doc)).toBeNull()
+    expect(anchorIn(range, chapter())).toBeNull()
+    expect(anchorIn(doc.getElementById('spoken'), chapter())).toBeNull()
+  })
+})
+
+describe('finding the text on screen', () => {
+  it('makes a handful of ranges however long the chapter is, as each one left slows every later text change', () => {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = Array.from({ length: 500 }, (_, i) => `<p>word ${i}<i>more</i></p>`).join('')
+    const outside = { left: -10, right: 1010, top: 0, bottom: 0, width: 1020, height: 0 }
+    const rects = () => [outside] as unknown as DOMRectList
+    doc.body.querySelectorAll('*').forEach((el) => {
+      el.getBoundingClientRect = () => outside as DOMRect
+    })
+    const createRange = doc.createRange.bind(doc)
+    const made = vi
+      .spyOn(doc, 'createRange')
+      .mockImplementation(() => Object.assign(createRange(), { getClientRects: rects, getBoundingClientRect: () => outside as DOMRect }))
+    const range = getVisibleRange(doc, 0, 1000, (rect) => rect)
+    expect(range.startContainer.textContent).toBe('word 0')
+    expect(range.endContainer.textContent).toBe('more')
+    expect(made.mock.calls.length).toBeLessThan(60)
   })
 })

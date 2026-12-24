@@ -168,10 +168,13 @@ export function useReaderComfort(options: ReaderComfortOptions) {
         resolveNavigation?: (cfi: string) => { index?: number; anchor?: (doc: Document) => Range | null } | undefined
       }
       const view = options.foliateView.value as PlaceView | null
-      const renderer = options.getRenderer() as (FoliateRenderer & { place?: Range | null; reanchor?: (anchor: Range) => Promise<void> }) | null
+      type PlaceRenderer = FoliateRenderer & { place?: Range | Element | null; reanchor?: (anchor: Range | Element) => Promise<void> }
+      const renderer = options.getRenderer() as PlaceRenderer | null
       // The renderer's own place first: once an aid moved the text, the page can start before it, and
       // taking the start of the page each time would lose up to a page with every switch.
       const place = renderer?.place
+      // The aids replace text, never elements, and a saved location holds no place between two elements.
+      if (place && 'nodeType' in place) return () => void renderer?.reanchor?.(place)
       const index = place && renderer?.getContents?.().find((item) => item.doc === place.startContainer.ownerDocument)?.index
       const cfi = (place && typeof index === 'number' && view?.getCFI?.(index, place)) || view?.lastLocation?.cfi
       return () => {

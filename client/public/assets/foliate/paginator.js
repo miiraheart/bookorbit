@@ -94,15 +94,11 @@ const nearestLetter = (textNode, offset) => {
   return endsWord ? (before() ?? after()) : (after() ?? before())
 }
 
-// BookOrbit: an anchor of the paginator as a range of this document: a link or narration leaves an element,
-// a page turn a range. A fraction, or a place in a chapter that is gone, is none.
-export const anchorRange = (anchor, doc) => {
+// BookOrbit: an anchor of the paginator, when it is a place in this document: a link or narration leaves an
+// element, a page turn a range. A fraction, or a place in a chapter that is gone, is none.
+export const anchorIn = (anchor, doc) => {
   const node = anchor?.startContainer ?? (anchor?.nodeType === 1 ? anchor : null)
-  if (!node?.isConnected || node.ownerDocument !== doc) return null
-  if (node !== anchor) return anchor
-  const range = doc.createRange()
-  range.selectNode(node)
-  return range
+  return node?.isConnected && node.ownerDocument === doc ? anchor : null
 }
 
 // collapsed range doesn't return client rects sometimes (or always?)
@@ -162,7 +158,10 @@ const getBoundingClientRect = (target) => {
   return new DOMRect(left, top, right - left, bottom - top)
 }
 
-const getVisibleRange = (doc, start, end, mapRect) => {
+// BookOrbit: one range for every text node. The browser updates each range it still holds at every change of
+// the text, so one for each text node made switching bold word starts take many seconds in a long chapter.
+export const getVisibleRange = (doc, start, end, mapRect) => {
+  const range = doc.createRange()
   // first get all visible nodes
   const acceptNode = (node) => {
     const name = node.localName?.toLowerCase()
@@ -182,7 +181,6 @@ const getVisibleRange = (doc, start, end, mapRect) => {
       // ignore empty text nodes
       if (!node.nodeValue?.trim()) return FILTER_SKIP
       // create range to get rect
-      const range = doc.createRange()
       range.selectNodeContents(node)
       const { left, right } = mapRect(range.getBoundingClientRect())
       // it's visible if any part of it is in view
@@ -218,7 +216,6 @@ const getVisibleRange = (doc, start, end, mapRect) => {
           return q.left > end ? -1 : 1
         })
 
-  const range = doc.createRange()
   range.setStart(from, startOffset)
   range.setEnd(to, endOffset)
   return range
@@ -1019,7 +1016,7 @@ export class Paginator extends HTMLElement {
   // BookOrbit: the place a reflow comes back to, when it is one in the chapter laid out. It is not always
   // the first text of the page: after a reflow the page can start earlier, and the place stays the same.
   get place() {
-    return anchorRange(this.#anchor, this.#view?.document)
+    return anchorIn(this.#anchor, this.#view?.document)
   }
   // BookOrbit: the reader’s text aids replace text nodes, which collapses the anchor range. It is set
   // again where it was, with the reason of a reflow, so the move is not taken for the reader’s own.

@@ -149,8 +149,13 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'paginator.js',
-    marker: 'an anchor of the paginator as a range of this document',
-    anchors: ['export const anchorRange = (anchor, doc) => {'],
+    marker: 'an anchor of the paginator, when it is a place in this document',
+    anchors: ['export const anchorIn = (anchor, doc) => {'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'one range for every text node',
+    anchors: ['export const getVisibleRange = (doc, start, end, mapRect) => {'],
   },
   { file: 'paginator.js', marker: 'the place a reflow comes back to', anchors: ['get place() {'] },
   { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },

@@ -236,8 +236,11 @@ describe('switching bold word starts on in the middle of a chapter', () => {
       before.setEnd(range.startContainer, range.startOffset)
       return before.toString()
     }
-    let place: Range | null = null
-    const reanchor = vi.fn<(anchor: Range) => Promise<void>>(async (anchor) => {
+    let place: Range | Element | null = null
+    const holdPlace = (held: Range | Element) => {
+      place = held
+    }
+    const reanchor = vi.fn<(anchor: Range | Element) => Promise<void>>(async (anchor) => {
       place = anchor
     })
     const renderer = Object.assign(new EventTarget(), {
@@ -284,7 +287,7 @@ describe('switching bold word starts on in the middle of a chapter', () => {
       }),
     )
     api.onChapterLoad(chapter, sectionOnScreen)
-    return { api, wrapper, chapter, textBefore, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
+    return { api, wrapper, chapter, textBefore, holdPlace, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
   }
 
   it('puts the place read before the change back as a reflow does, not as a move that saves progress', async () => {
@@ -294,7 +297,7 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     expect(chapter.querySelector('b')).not.toBeNull()
     expect(resolveNavigation).toHaveBeenCalledWith(expect.stringMatching(/^epubcfi\(/))
     expect(reanchor).toHaveBeenCalledTimes(1)
-    const anchor = reanchor.mock.calls[0]![0]
+    const anchor = reanchor.mock.calls[0]![0] as Range
     expect(anchor.startContainer.isConnected).toBe(true)
     expect(textBefore(anchor)).toBe('Several ')
     // Inside the word, not at the end of the space before it: foliate shows a point at a node end as its whole paragraph.
@@ -313,7 +316,24 @@ describe('switching bold word starts on in the middle of a chapter', () => {
     await nextTick()
     expect(chapter.querySelector('b')).toBeNull()
     expect(reanchor).toHaveBeenCalledTimes(2)
-    expect(textBefore(reanchor.mock.calls[1]![0])).toBe('Several ')
+    expect(textBefore(reanchor.mock.calls[1]![0] as Range)).toBe('Several ')
+    wrapper.unmount()
+  })
+
+  it('puts back the very element a link or narration left, over ten pairs of switches', async () => {
+    const { api, wrapper, chapter, holdPlace, reanchor } = mountWithChapter(2)
+    const spoken = chapter.createElement('span')
+    spoken.textContent = 'The spoken sentence'
+    chapter.querySelector('p')!.append(' ', spoken)
+    holdPlace(spoken)
+    for (let pair = 0; pair < 10; pair++) {
+      api.updateComfort({ bionicReading: true })
+      await nextTick()
+      api.updateComfort({ bionicReading: false })
+      await nextTick()
+    }
+    expect(reanchor).toHaveBeenCalledTimes(20)
+    expect(reanchor.mock.calls.every(([anchor]) => anchor === spoken)).toBe(true)
     wrapper.unmount()
   })
 
