@@ -4,6 +4,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+import { AUDIO_FORMATS } from './discover-holdings';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -38,12 +39,12 @@ function pairsOf(shownWhere: SQL): SQL {
       group by i.source_id, i.title
     ),
     copies as (
-      select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
+      select b.id as book_id, m.goodreads_id as gid, m.isbn13, lower(m.title) as t
       from books b join book_metadata m on m.book_id = b.id
       where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
     ),
     pairs as (
-      select s.best, 'gr:' || s.gid as item_key,
+      select s.best, 'gr:' || s.gid as item_key, c.book_id,
         case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
       from shown s join copies c on c.t = s.t
       where c.gid is distinct from s.gid and ${shownWhere}
@@ -77,19 +78,27 @@ export class DiscoverHoldingsRepository {
     );
   }
 
-  /** The books still being matched: a library copy of the same title waits for one side's work to be known. */
-  async checking(goodreadsIds: readonly string[]): Promise<Set<string>> {
-    if (goodreadsIds.length === 0) return new Set();
-    const found = await rows<{ gid: string }>(
+  /**
+   * The books still being matched, each with the library copies of its title that wait for one side's work to be
+   * known. Every library is read here: the caller keeps only the copies its viewer may see. A side Goodreads had no
+   * work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it: nothing will ask again before
+   * then, so the book is not left "checking" for good.
+   */
+  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Map<string, number[]>> {
+    if (goodreadsIds.length === 0) return new Map();
+    const found = await rows<{ gid: string; bookId: number }>(
       this.db,
       sql`
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
-        select distinct substr(item_key, 4) as gid from pairs p
-        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
-           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+        select distinct substr(item_key, 4) as gid, book_id as "bookId" from pairs p
+        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+        order by 1, 2
       `,
     );
-    return new Set(found.map((row) => row.gid));
+    const pending = new Map<string, number[]>();
+    for (const { gid, bookId } of found) pending.set(gid, [...(pending.get(gid) ?? []), bookId]);
+    return pending;
   }
 
   /** Goodreads books listed by a French prize whose edition language is not checked yet: Goodreads may list a translation. */
@@ -147,12 +156,27 @@ export class DiscoverHoldingsRepository {
     return linked;
   }
 
-  /** The file formats of each book, lower case. */
+  /**
+   * The formats of each book's content files, lower case. A supplement is not a format the book is held in,
+   * and neither is a PDF beside the audio of an audiobook: the scanner keeps a whole audiobook folder as one
+   * book and stores its PDF booklet as content, which would otherwise read as an owned ebook.
+   */
   async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
     if (bookIds.length === 0) return new Map();
     const found = await rows<{ bookId: number; format: string }>(
       this.db,
-      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+      sql`
+        select distinct f.book_id as "bookId", lower(f.format) as format
+        from book_files f
+        where f.book_id in (${list(bookIds)}) and f.role = 'content' and f.format is not null
+          and not (
+            lower(f.format) = 'pdf'
+            and exists (
+              select 1 from book_files a
+              where a.book_id = f.book_id and a.role = 'content' and lower(a.format) in (${list(AUDIO_FORMATS)})
+            )
+          )
+      `,
     );
     const formats = new Map<number, string[]>();
     for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);

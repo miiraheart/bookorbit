@@ -277,7 +277,16 @@ export interface PutAudiobookPlaybackState {
   operationId: string;
   baseRevision: number;
   manifestRevision: string;
+  /**
+   * The revision of the newest state this player loaded, adopted or wrote, which `baseRevision`
+   * is not after a conflict re-read. A move back lands only from the device that saved the newer
+   * position or one that says here it saw it; otherwise the answer is a 409 with
+   * `errorCode: 'PROGRESS_SUPERSEDED'`.
+   */
+  seenRevision?: number;
 }
+
+export const PROGRESS_SUPERSEDED_ERROR_CODE = "PROGRESS_SUPERSEDED";
 
 export interface AudiobookBookmark {
   id: string;

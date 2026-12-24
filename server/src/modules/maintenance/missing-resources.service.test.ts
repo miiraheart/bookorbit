@@ -110,7 +110,7 @@ describe('MissingResourcesService', () => {
 
       expect(await service.getSummary(user)).toEqual({ missingBooks: 12, sweep: null });
       expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user);
-      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2]);
+      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2], undefined);
     });
   });
 
@@ -243,8 +243,8 @@ describe('MissingResourcesService', () => {
 
       const result = await service.cleanMissingBooks(user, { bookIds: [1, 2, 3] });
 
-      expect(repo.filterStillMissingBookIds).toHaveBeenCalledWith([1, 2, 3], [1]);
-      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2]);
+      expect(repo.filterStillMissingBookIds).toHaveBeenCalledWith([1, 2, 3], [1], undefined);
+      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2], undefined);
       expect(bookService.deleteMissingBookRecords).toHaveBeenCalledWith([1, 3], user);
       expect(result).toEqual({ category: 'missing_books', requested: 3, cleaned: 2, skipped: 1, remaining: 4, stillOnDisk: 0 });
     });
@@ -324,7 +324,7 @@ describe('MissingResourcesService', () => {
 
       const result = await service.cleanMissingBooks(user, { all: true });
 
-      expect(repo.findMissingBookIds).toHaveBeenCalledWith([1], 0, 5000);
+      expect(repo.findMissingBookIds).toHaveBeenCalledWith([1], 0, 5000, undefined);
       expect(bookService.deleteMissingBookRecords).toHaveBeenCalledWith([8, 9], user);
       expect(result).toMatchObject({ cleaned: 2, remaining: 0 });
     });
@@ -357,6 +357,47 @@ describe('MissingResourcesService', () => {
       });
       await expect(service.cleanMissingBooks(user, { all: true })).rejects.toThrow('Deletion failed');
       expect(listener).toHaveBeenCalledExactlyOnceWith({ userId: null });
+    });
+
+    it('leaves out the books her content filters hide, so a hidden one never fails the cleanup', async () => {
+      const contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      const reader = { id: 8, isSuperuser: false, contentFilters } as never;
+      const hidden = 650;
+      const visibleOnly = (ids: number[], filters?: unknown) => (filters === contentFilters ? ids.filter((id) => id !== hidden) : ids);
+      const { service, repo, bookService } = setup({
+        findMissingBookIds: vi
+          .fn()
+          .mockImplementation((_libs: number[], _after: number, _limit: number, filters?: unknown) =>
+            Promise.resolve(visibleOnly([649, hidden, 651], filters)),
+          ),
+        filterStillMissingBookIds: vi
+          .fn()
+          .mockImplementation((ids: number[], _libs: number[], filters?: unknown) => Promise.resolve(visibleOnly(ids, filters))),
+      });
+      bookService.deleteMissingBookRecords.mockImplementation((ids: number[]) =>
+        ids.includes(hidden)
+          ? Promise.reject(new Error('One or more books were not found'))
+          : Promise.resolve({ total: ids.length, books: [], omitted: 0 }),
+      );
+
+      await expect(service.cleanMissingBooks(reader, { all: true })).resolves.toMatchObject({ cleaned: 2 });
+      await expect(service.cleanMissingBooks(reader, { bookIds: [649, hidden] })).resolves.toMatchObject({ cleaned: 1 });
+
+      expect(repo.findMissingBookIds).toHaveBeenCalledWith([1], 0, 5000, contentFilters);
+      expect(repo.filterStillMissingBookIds).toHaveBeenCalledWith([649, hidden], [1], contentFilters);
+      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2], contentFilters);
+    });
+
+    it('lists and counts only the missing books her content filters let her see', async () => {
+      const contentFilters = { includeTagIds: [], excludeTagIds: [9], includeGenreIds: [], excludeGenreIds: [] };
+      const reader = { id: 8, isSuperuser: false, contentFilters } as never;
+      const { service, repo } = setup();
+
+      await service.getSummary(reader);
+      await service.listMissingBooks(reader, 1, 20);
+
+      expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2], contentFilters);
+      expect(repo.findMissingBooks).toHaveBeenCalledWith([1, 2], 0, 20, contentFilters);
     });
 
     it('rejects a request with neither ids nor all', async () => {
