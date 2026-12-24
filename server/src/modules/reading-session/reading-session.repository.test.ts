@@ -784,6 +784,17 @@ describe('ReadingSessionRepository - deleteSessionByBook', () => {
     });
   });
 
+  it('runs what must follow the delete in the same transaction, and not when nothing was deleted', async () => {
+    const { repo, tx } = makeDeleteHarness(KOREADER_ROW);
+    const within = vi.fn().mockResolvedValue(undefined);
+    await repo.deleteSessionByBook(1, 2, 5, 'UTC', within);
+    expect(within).toHaveBeenCalledExactlyOnceWith(tx);
+
+    const missing = vi.fn();
+    await makeDeleteHarness(null).repo.deleteSessionByBook(1, 2, 5, 'UTC', missing);
+    expect(missing).not.toHaveBeenCalled();
+  });
+
   it('widens a fractional span outward so no event of the session escapes it', async () => {
     const { repo, tombstoneValues } = makeDeleteHarness({
       ...KOREADER_ROW,

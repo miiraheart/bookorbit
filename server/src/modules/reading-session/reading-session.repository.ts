@@ -30,11 +30,18 @@ import { readingSessionStatsSource } from './reading-session-stats-source';
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
+export type ReadingSessionTx = Tx;
+
 export interface SessionPosition {
   id: number;
   bookFileId: number | null;
   format: string | null;
   endProgress: number | null;
+}
+
+export interface LatestSessionPosition extends SessionPosition {
+  endProgress: number;
+  endedAt: Date;
 }
 
 export interface BookReadingSessionPage extends BookReadingSessionListResponse {
@@ -703,7 +710,32 @@ export class ReadingSessionRepository {
     return row ?? null;
   }
 
-  async deleteSessionByBook(userId: number, bookId: number, sessionId: number, timeZone = 'UTC'): Promise<{ found: boolean }> {
+  /** The reader's newest sessions of a book that ended somewhere, newest first. */
+  async findLatestSessionPositions(userId: number, bookId: number, limit: number): Promise<LatestSessionPosition[]> {
+    const rows = await this.db
+      .select({
+        id: readingSessions.id,
+        bookFileId: readingSessions.bookFileId,
+        format: readingSessionFormatSql(),
+        endProgress: readingSessions.endProgress,
+        endedAt: readingSessions.endedAt,
+      })
+      .from(readingSessions)
+      .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
+      .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId), isNotNull(readingSessions.endProgress)))
+      .orderBy(desc(readingSessions.endedAt), desc(readingSessions.id))
+      .limit(limit);
+    return rows.flatMap((row) => (row.endProgress === null ? [] : [{ ...row, endProgress: row.endProgress }]));
+  }
+
+  /** `within` runs in the same transaction, so what must follow the delete cannot be left undone. */
+  async deleteSessionByBook(
+    userId: number,
+    bookId: number,
+    sessionId: number,
+    timeZone = 'UTC',
+    within?: (tx: Tx) => Promise<void>,
+  ): Promise<{ found: boolean }> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({
@@ -739,6 +771,7 @@ export class ReadingSessionRepository {
       }
 
       await this.recomputeDailyStats(tx, userId, libraryId, affectedDays, timeZone);
+      await within?.(tx);
 
       return { found: true };
     });

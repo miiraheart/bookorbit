@@ -1,13 +1,17 @@
-import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { ContinueFromSessionResponse } from '@bookorbit/types';
+import { ConflictException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import type { ContinueFromSessionResponse, SessionDeletionPreview } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
-import { ChosenPositionService } from '../book/chosen-position.service';
-import { ReadingSessionRepository } from './reading-session.repository';
+import { ChosenPositionService, holdsChosenPosition, type PlacedPosition } from '../book/chosen-position.service';
+import { ReadingSessionRepository, type LatestSessionPosition } from './reading-session.repository';
+import { ReadingSessionService } from './reading-session.service';
 
 const CONTINUE_EVENT = 'book.reading_session.continue';
+const RESTORE_EVENT = 'book.reading_session.delete_and_restore';
+// How far back to look for a session the book can go back to, past ones that ended in no openable file.
+const PREVIOUS_SESSIONS = 25;
 
 /** Moves a book to the position one of its reading sessions ended at. */
 @Injectable()
@@ -18,6 +22,7 @@ export class SessionPositionService {
     private readonly repo: ReadingSessionRepository,
     private readonly bookService: BookService,
     private readonly chosenPosition: ChosenPositionService,
+    private readonly sessions: ReadingSessionService,
   ) {}
 
   async continueFrom(bookId: number, sessionId: number, user: RequestUser): Promise<ContinueFromSessionResponse> {
@@ -33,17 +38,74 @@ export class SessionPositionService {
       const placed = await this.chosenPosition.place(bookId, { ...session, percentage: session.endProgress }, user);
       await this.chosenPosition.save(bookId, placed, user);
       await this.chosenPosition.announce(bookId, placed, user);
-      const { left } = placed.places;
-      this.logger.log(
-        `[${CONTINUE_EVENT}] [end] ${ids} durationMs=${Date.now() - startedAt} fileId=${placed.fileId} percentage=${placed.percentage} moved=${
-          placed.moved.join(',') || 'none'
-        } left=${left.join(',') || 'none'} - continue from reading session completed`,
-      );
-      return { fileId: placed.fileId, format: placed.format, percentage: placed.percentage, moved: placed.moved, left };
+      this.logEnd(CONTINUE_EVENT, ids, startedAt, placed, 'continue from reading session completed');
+      return this.toResponse(placed);
     } catch (error) {
       this.logFail(CONTINUE_EVENT, ids, startedAt, error);
       throw error;
     }
+  }
+
+  /** What deleting a session would mean for the book's position, for the reader to decide on. */
+  async previewDeletion(bookId: number, sessionId: number, user: RequestUser): Promise<SessionDeletionPreview> {
+    await this.bookService.verifyBookAccess(bookId, user);
+    if (!(await this.repo.findSessionPosition(user.id, bookId, sessionId))) throw new NotFoundException('Reading session not found');
+    const { holdsPosition, previous } = await this.positionAfterDeleting(bookId, sessionId, user);
+    return {
+      holdsPosition,
+      previous: previous && { sessionId: previous.id, endProgress: previous.endProgress, endedAt: previous.endedAt.toISOString() },
+    };
+  }
+
+  /** Deletes the session the book's position came from and goes back to the one before, or does neither. */
+  async deleteAndRestore(bookId: number, sessionId: number, user: RequestUser): Promise<ContinueFromSessionResponse> {
+    const startedAt = Date.now();
+    const ids = `bookId=${bookId} sessionId=${sessionId} userId=${user.id}`;
+    this.logger.log(`[${RESTORE_EVENT}] [start] ${ids} - delete reading session and restore position started`);
+    try {
+      await this.bookService.verifyBookAccess(bookId, user);
+      const { holdsPosition, previous } = await this.positionAfterDeleting(bookId, sessionId, user);
+      if (!holdsPosition || !previous) throw new ConflictException('The position of this book no longer comes from that session');
+
+      const placed = await this.chosenPosition.place(bookId, { ...previous, percentage: previous.endProgress }, user);
+      await this.sessions.deleteSessionByBook(bookId, sessionId, user, (tx) => this.chosenPosition.save(bookId, placed, user, tx));
+      await this.chosenPosition.announce(bookId, placed, user);
+      this.logEnd(RESTORE_EVENT, ids, startedAt, placed, 'reading session deleted and position restored');
+      return this.toResponse(placed);
+    } catch (error) {
+      this.logFail(RESTORE_EVENT, ids, startedAt, error);
+      throw error;
+    }
+  }
+
+  /**
+   * A position is not linked to the session that left it. It is taken to be this session's when
+   * no later session ended anywhere and the book is still where this one ended.
+   */
+  private async positionAfterDeleting(
+    bookId: number,
+    sessionId: number,
+    user: RequestUser,
+  ): Promise<{ holdsPosition: boolean; previous: LatestSessionPosition | null }> {
+    const [latest, ...earlier] = await this.repo.findLatestSessionPositions(user.id, bookId, PREVIOUS_SESSIONS);
+    if (latest?.id !== sessionId) return { holdsPosition: false, previous: null };
+    if (!(await this.chosenPosition.isCurrent(bookId, { ...latest, percentage: latest.endProgress }, user))) {
+      return { holdsPosition: false, previous: null };
+    }
+    return { holdsPosition: true, previous: earlier.find((session) => holdsChosenPosition(session.format)) ?? null };
+  }
+
+  private toResponse(placed: PlacedPosition): ContinueFromSessionResponse {
+    const { fileId, format, percentage, moved, places } = placed;
+    return { fileId, format, percentage, moved, left: places.left };
+  }
+
+  private logEnd(event: string, ids: string, startedAt: number, placed: PlacedPosition, message: string): void {
+    this.logger.log(
+      `[${event}] [end] ${ids} durationMs=${Date.now() - startedAt} fileId=${placed.fileId} percentage=${placed.percentage} moved=${
+        placed.moved.join(',') || 'none'
+      } left=${placed.places.left.join(',') || 'none'} - ${message}`,
+    );
   }
 
   private logFail(event: string, ids: string, startedAt: number, error: unknown): void {

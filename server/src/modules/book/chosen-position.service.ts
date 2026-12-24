@@ -2,7 +2,7 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { getFormatGroup, isAudioFormat, Permission, READER_OPENABLE_FORMATS, type ReadingPositionHalf } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { progressWriterKey } from '../../common/utils/progress-guard.utils';
+import { backMoveTolerance, progressWriterKey } from '../../common/utils/progress-guard.utils';
 import { AudiobookEbookProgressSyncService, type ChosenPlaces } from './audiobook-ebook-progress-sync.service';
 import { BookRepository, type BookPositionTx } from './book.repository';
 import { BookService } from './book.service';
@@ -49,6 +49,18 @@ export class ChosenPositionService {
     return { fileId: file.id, format: file.format, percentage: position.percentage, places, moved: this.halvesOf(places) };
   }
 
+  /** Whether the book is still where this position left it, on the half the position was made on. */
+  async isCurrent(bookId: number, position: ChosenPosition, user: RequestUser): Promise<boolean> {
+    const file = await this.fileOf(bookId, position);
+    if (!file) return false;
+    if (isAudioFormat(file.format)) {
+      const audio = await this.bookRepo.findAudioProgress(user.id, bookId);
+      return this.isNear(audio?.percentage, position.percentage);
+    }
+    const text = await this.bookRepo.findProgress(user.id, file.id);
+    return this.isNear(text?.percentage, position.percentage) || this.isNear(text?.narrationPercentage, position.percentage);
+  }
+
   async save(bookId: number, placed: PlacedPosition, user: RequestUser, tx?: BookPositionTx): Promise<void> {
     await this.bookRepo.saveChosenPosition(
       { userId: user.id, bookId, texts: placed.places.texts, audio: placed.places.audio, chosenAt: new Date(), writtenBy: progressWriterKey(user) },
@@ -65,6 +77,10 @@ export class ChosenPositionService {
     }
     const libraryId = await this.bookRepo.findLibraryIdByBookId(bookId);
     if (libraryId !== null) await this.bookService.autoUpdateReadStatusForProgress(user.id, { bookId, libraryId }, placed.percentage);
+  }
+
+  private isNear(stored: number | null | undefined, percentage: number): boolean {
+    return stored != null && Math.abs(stored - percentage) <= backMoveTolerance(null);
   }
 
   private async fileOf(bookId: number, position: ChosenPosition): Promise<{ id: number; format: string } | null> {

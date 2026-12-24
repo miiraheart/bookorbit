@@ -39,6 +39,27 @@ export class BookReadingSessionController {
   }
 
   @ResolvesMergedBook({ params: ['bookId'] })
+  @Get(':bookId/sessions/:sessionId/deletion')
+  previewDeletion(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.positions.previewDeletion(bookId, sessionId, user);
+  }
+
+  @ResolvesMergedBook({ params: ['bookId'] })
+  @Post(':bookId/sessions/:sessionId/delete-and-restore')
+  @HttpCode(200)
+  deleteAndRestore(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.positions.deleteAndRestore(bookId, sessionId, user);
+  }
+
+  @ResolvesMergedBook({ params: ['bookId'] })
   @Delete(':bookId/sessions/:sessionId')
   @HttpCode(204)
   async deleteSession(

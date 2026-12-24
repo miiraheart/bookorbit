@@ -70,4 +70,15 @@ describe('BookReadingSessionController', () => {
     await expect(controller.continueFromSession(10, 5, user)).resolves.toBe(moved);
     expect(positions.continueFrom).toHaveBeenCalledWith(10, 5, user);
   });
+
+  it('delegates the deletion preview and the restore to the position service', async () => {
+    const positions = { previewDeletion: vi.fn().mockResolvedValue('preview'), deleteAndRestore: vi.fn().mockResolvedValue('restored') };
+    const controller = new BookReadingSessionController({} as never, positions as never);
+    const user = { id: 7 } as never;
+
+    await expect(controller.previewDeletion(10, 5, user)).resolves.toBe('preview');
+    await expect(controller.deleteAndRestore(10, 5, user)).resolves.toBe('restored');
+    expect(positions.previewDeletion).toHaveBeenCalledWith(10, 5, user);
+    expect(positions.deleteAndRestore).toHaveBeenCalledWith(10, 5, user);
+  });
 });

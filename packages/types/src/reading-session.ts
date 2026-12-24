@@ -92,3 +92,10 @@ export interface ContinueFromSessionResponse {
   // Halves of the book no matching place was found for. They stay where they were.
   left: ReadingPositionHalf[];
 }
+
+export interface SessionDeletionPreview {
+  // Whether the book's saved position is the one this session left.
+  holdsPosition: boolean;
+  // The session the book can go back to, when it is.
+  previous: { sessionId: number; endProgress: number; endedAt: string } | null;
+}

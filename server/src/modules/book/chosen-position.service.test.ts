@@ -24,6 +24,8 @@ function makeFixture() {
       ],
     }),
     saveChosenPosition: vi.fn().mockResolvedValue(undefined),
+    findAudioProgress: vi.fn().mockResolvedValue({ percentage: 29.75 }),
+    findProgress: vi.fn().mockResolvedValue({ percentage: 29.97, narrationPercentage: 45 }),
     findLibraryIdByBookId: vi.fn().mockResolvedValue(3),
   };
   const bookService = {
@@ -97,5 +99,19 @@ describe('ChosenPositionService', () => {
 
   it('continues only formats the reader or the player opens', () => {
     expect(['epub', 'M4B', 'kepub', 'pdf', 'cbz', '', null].filter(holdsChosenPosition)).toEqual(['epub', 'M4B']);
+  });
+
+  it('recognises the saved position by the half the session was made on', async () => {
+    const { service, bookRepo } = makeFixture();
+    const isCurrent = (bookFileId: number, percentage: number) => service.isCurrent(6672, { bookFileId, format: null, percentage }, makeUser());
+
+    await expect(isCurrent(24520, 30)).resolves.toBe(true);
+    await expect(isCurrent(24520, 63.46)).resolves.toBe(false);
+    await expect(isCurrent(24522, 30)).resolves.toBe(true);
+    await expect(isCurrent(24522, 45)).resolves.toBe(true);
+    await expect(isCurrent(24522, 63.46)).resolves.toBe(false);
+
+    bookRepo.findAudioProgress.mockResolvedValue(null);
+    await expect(isCurrent(24520, 0)).resolves.toBe(false);
   });
 });
