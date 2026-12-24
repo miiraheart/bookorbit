@@ -12,6 +12,13 @@ cd "$(dirname "$0")/../.."
 WORKERS="${1:-4}"
 PART="${FORK_GATE_PART:-all}"
 case "$PART" in all | checks | database) ;; *) echo "FORK_GATE_PART=$PART: use all, checks or database"; exit 2 ;; esac
+# The listed upstream failures: the repository's list, or the one a runner names in FORK_GATE_UPSTREAM_LIST, kept outside
+# the judged tree where the judged code cannot swap it. A named list that cannot be read never falls back to the tree's.
+UPSTREAM_LIST="${FORK_GATE_UPSTREAM_LIST-scripts/fork/known-upstream-failures.txt}"
+if [ -n "${FORK_GATE_UPSTREAM_LIST+given}" ] && ! { [ -f "$UPSTREAM_LIST" ] && [ -r "$UPSTREAM_LIST" ]; }; then
+  echo "[FAIL] cannot read the listed upstream failures at FORK_GATE_UPSTREAM_LIST=$UPSTREAM_LIST"
+  exit 2
+fi
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 export BO_TEST_MAX_WORKERS="$WORKERS"
 OUT="${FORK_GATE_OUT:-/tmp/fork-gate-$$}"
@@ -31,6 +38,7 @@ step() {
 step "shared types build"      packages/types npx tsc -p tsconfig.json
 step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 if [ "$PART" != database ]; then
+step "gate list cases"         . bash scripts/fork/test-gate-upstream-list.sh
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
@@ -40,12 +48,12 @@ step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" sr
 # run. A name that is not listed in mode skip is not skipped and fails the gate.
 skip_args=()
 for f in ${FORK_GATE_SKIP:-}; do
-  why=$(awk -v f="$f" '$1 == f && $2 == "skip" { $1 = ""; $2 = ""; sub(/^ +/, ""); print; exit }' scripts/fork/known-upstream-failures.txt)
+  why=$(awk -v f="$f" '$1 == f && $2 == "skip" { $1 = ""; $2 = ""; sub(/^ +/, ""); print; exit }' "$UPSTREAM_LIST")
   if [ -n "$why" ]; then
     skip_args+=(--exclude "$f")
     echo "[SKIPPED] server tests: $f not run on this runner (listed upstream test, unchanged): $why"
   else
-    echo "[FAIL] server tests: $f was passed to skip but is not listed in mode skip in known-upstream-failures.txt"
+    echo "[FAIL] server tests: $f was passed to skip but is not listed in mode skip in $UPSTREAM_LIST"
     failed=1
   fi
 done
