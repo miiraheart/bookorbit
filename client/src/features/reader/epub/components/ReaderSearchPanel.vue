@@ -53,7 +53,6 @@ function onClear() {
 }
 
 function handleNavigate(cfi: string) {
-  if (props.navigationLocked) return
   emit('navigate', cfi)
 }
 </script>
@@ -116,6 +115,7 @@ function handleNavigate(cfi: string) {
             v-for="(result, idx) in results"
             :key="idx"
             class="px-4 py-3 transition-colors"
+            :aria-disabled="props.navigationLocked || undefined"
             :class="props.navigationLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-muted/50'"
             @click="handleNavigate(result.cfi)"
           >

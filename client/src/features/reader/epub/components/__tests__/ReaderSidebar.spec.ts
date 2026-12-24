@@ -337,7 +337,7 @@ describe('ReaderSidebar', () => {
     expect(visibleRows[0]?.text()).toContain('Beta insight')
   })
 
-  it('does not navigate chapters when navigation is locked', async () => {
+  it('dims chapters while navigation is locked, but still passes the tap on so the reader can say why', async () => {
     const wrapper = mount(ReaderSidebar, {
       props: {
         ...makeBaseProps(),
@@ -356,8 +356,9 @@ describe('ReaderSidebar', () => {
     const chapterButton = wrapper.findAll('button').find((btn) => btn.text().includes('Chapter 1'))
     await chapterButton?.trigger('click')
 
-    expect(chapterButton?.attributes('disabled')).toBeDefined()
-    expect(wrapper.emitted('navigateChapter')).toBeUndefined()
+    expect(chapterButton?.attributes('disabled')).toBeUndefined()
+    expect(chapterButton?.attributes('aria-disabled')).toBe('true')
+    expect(wrapper.emitted('navigateChapter')).toEqual([['ch1.xhtml#start']])
   })
 
   it('filters bookmarks, sorts by date, and skips bookmark navigation when CFI is missing', async () => {

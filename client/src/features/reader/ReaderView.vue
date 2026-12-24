@@ -33,6 +33,7 @@ import { useTtsPosition } from '@/features/tts/composables/useTtsPosition'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
+import { useChapterNarration } from './media-overlay/composables/useChapterNarration'
 import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import {
@@ -1014,6 +1015,7 @@ const {
   getSectionFractions,
   getChapters,
   getLocationContext,
+  resolveTarget,
   getRenderer,
   addAnnotation,
   addAnnotations,
@@ -1083,6 +1085,8 @@ function jumpToLyricsLine(fragment: string) {
   if (section === null || !id) return
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
+
+const chapterNarration = useChapterNarration({ getMediaOverlay, getRenderer, resolveTarget })
 
 const readAlongTap = useReadAlongTap({
   getMediaOverlay,
@@ -1434,8 +1438,22 @@ function navigateAnnotationChapterFromSidebar(chapterIndex: number) {
     .catch(() => undefined)
 }
 
+// A chosen chapter takes the page and an open narration session there together; any other page move
+// leaves narration at its sentence. `navigateToTarget` alone decides whether it may while narration plays.
+function goToChapter(href: string): Promise<unknown> | undefined {
+  const goToPromise = navigateToTarget(href)
+  if (!goToPromise) return undefined
+  const pageMove = Promise.resolve(goToPromise)
+  void chapterNarration.follow(href, pageMove).then((moved) => {
+    if (moved) readerComfort.releaseFollow()
+  })
+  return pageMove
+}
+
 function navigateChapterFromSidebar(href: string) {
-  void navigateFromSidebar(href)
+  void goToChapter(href)
+    ?.then(closeSidebarAfterNavigation)
+    .catch(() => undefined)
 }
 
 function closeSearch() {

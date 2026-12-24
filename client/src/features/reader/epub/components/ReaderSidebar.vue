@@ -541,11 +541,8 @@ const TocList = defineComponent({
                 'data-reader-active-row': active ? 'chapter' : undefined,
                 'aria-current': active ? 'location' : undefined,
                 style: { paddingLeft: `${16 + props.depth * 12}px` },
-                disabled: props.navigationLocked,
-                onClick: () => {
-                  if (props.navigationLocked) return
-                  emit('navigate', item.href)
-                },
+                'aria-disabled': props.navigationLocked || undefined,
+                onClick: () => emit('navigate', item.href),
               },
               [
                 hasChildren

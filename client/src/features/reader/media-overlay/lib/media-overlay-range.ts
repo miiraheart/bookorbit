@@ -29,6 +29,17 @@ export function mediaOverlayEntriesOverlapping(range: Range): (item: MediaOverla
   }
 }
 
+// For a chapter that starts inside a text file: accepts what is narrated at `start`, around it or after it.
+export function mediaOverlayEntriesFrom(start: Element): (item: MediaOverlayItem) => boolean {
+  const doc = start.ownerDocument
+  return (item) => {
+    const element = narratedElement(doc, item.text)
+    if (!element) return false
+    const { DOCUMENT_POSITION_FOLLOWING, DOCUMENT_POSITION_CONTAINS } = Node
+    return element === start || !!(start.compareDocumentPosition(element) & (DOCUMENT_POSITION_FOLLOWING | DOCUMENT_POSITION_CONTAINS))
+  }
+}
+
 type SentenceItem = { text: string; sentence?: string | null }
 
 // For a tap: accepts the first item of the sentence `range` touches (the sentence element itself, or

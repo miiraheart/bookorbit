@@ -614,11 +614,11 @@ class MediaOverlay extends EventTarget {
     this.#reported = state
     this.dispatchEvent(new CustomEvent('statechange', { detail: { state } }))
   }
-  #highlight() {
+  #highlight(still = false) {
     const item = this.#activeItem
     if (!item) return
     this.#lit = true
-    this.dispatchEvent(new CustomEvent('highlight', { detail: { ...item, sectionIndex: this.#sectionIndex } }))
+    this.dispatchEvent(new CustomEvent('highlight', { detail: { ...item, sectionIndex: this.#sectionIndex, still } }))
   }
   // BookOrbit: `gap` is true when narration only pauses between two items, so the page keeps the
   // sentence marked and drops the word alone; anything else (seek, stop, new file) clears both.
@@ -955,13 +955,20 @@ class MediaOverlay extends EventTarget {
   }
   // BookOrbit: puts narration at a place, paused, without loading or playing anything, so the player
   // can show from the moment a book opens; Play, a skip or a tap starts from there. A place the filter
-  // does not find falls back to the first narrated item from that section on.
-  async cue(sectionIndex, filter = () => true) {
+  // does not find falls back to the first narrated item from that section on; with `onward`, never to
+  // one before it: the next narrated section follows. In a session already open this moves narration,
+  // which stays playing or paused as it is; the `highlight` it sends then has `still`, so the place is
+  // marked and kept without the page going to it. The filter may be a promise (it needs the page to be
+  // there first), so the move counts from the reader's tap; null means the place is not to be had.
+  async cue(sectionIndex, filter = () => true, onward = false) {
     const playbackId = ++this.#playbackId
+    const open = this.#reported !== null
     this.#moveEpoch++
-    const found = await this.#track(playbackId, async () => {
+    const finding = this.#track(playbackId, async () => {
       try {
-        for (const accept of [filter, () => true]) {
+        const wanted = await filter
+        if (!wanted || playbackId !== this.#playbackId) return false
+        for (const accept of onward ? [wanted] : [wanted, () => true]) {
           for (let index = sectionIndex; index < this.book.sections.length; index++) {
             const section = this.book.sections[index]
             if (!section?.mediaOverlay) continue
@@ -976,7 +983,7 @@ class MediaOverlay extends EventTarget {
               ;[this.#audioIndex, this.#itemIndex] = [a, i]
               return true
             }
-            if (accept === filter) break
+            if (accept === wanted && !onward) break
           }
         }
         return false
@@ -984,9 +991,30 @@ class MediaOverlay extends EventTarget {
         return false
       }
     })
-    if (!found || playbackId !== this.#playbackId) return false
+    this.#lastMove = finding.then(
+      () => {},
+      () => {},
+    )
+    const found = await finding
+    if (playbackId !== this.#playbackId) return false
+    if (!found) {
+      if (open && this.#state !== 'stopped') this.#keepPlace()
+      return false
+    }
+    this.#retry = null
+    this.#aimed = null
+    this.#pauseHeld = false
+    if (open && this.#state === 'playing') {
+      this.#replay(this.#audioIndex, this.#itemIndex)
+      return true
+    }
     this.#state = 'paused'
     this.#report('paused')
+    if (!open) return true
+    this.#unhighlight()
+    if (this.#activeAudio.src === this.#source) this.#seek(this.#activeItem.begin ?? 0)
+    this.#highlight(true)
+    this.dispatchEvent(new CustomEvent('progress', { detail: this.#place() }))
     return true
   }
   // BookOrbit: a start that found no place leaves the session where it was and says so. A move it
@@ -1003,11 +1031,13 @@ class MediaOverlay extends EventTarget {
     this.#audio?.pause()
     this.#report('paused')
   }
-  // BookOrbit: false when there is nothing to play yet (stopped, or the audio is still loading).
+  // BookOrbit: false when there is nothing to play yet (stopped, or a move is still under way: it then
+  // plays from its own place when it lands).
   resume() {
     if (this.#state === 'stopped') return false
     this.#pauseHeld = false
     this.#state = 'playing'
+    if (this.#busy) return false
     if (this.#retry) {
       const retry = this.#retry
       this.#retry = null
@@ -1016,7 +1046,6 @@ class MediaOverlay extends EventTarget {
     }
     const entry = this.#activeAudio
     if (entry && entry.src !== this.#source) {
-      if (this.#busy) return false
       this.#replay(this.#audioIndex, this.#itemIndex)
       return true
     }
@@ -1055,9 +1084,13 @@ class MediaOverlay extends EventTarget {
   // yet counts as done. Undefined (no event) while a new file is under way, null when the chapter's
   // length is unknown.
   #clock() {
-    const entries = this.#entries
-    if (!this.#source || !entries?.length) return undefined
+    if (!this.#source || !this.#entries?.length) return undefined
     if (this.#activeAudio?.src !== this.#source) return undefined
+    return this.#place()
+  }
+  // The same for a place whose audio may not be loaded yet.
+  #place() {
+    const entries = this.#entries
     const segments = this.#segments(entries, this.#sectionIndex)
     const duration = this.#total(segments)
     const position = this.#chapterPosition(segments)

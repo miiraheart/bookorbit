@@ -484,7 +484,7 @@ export class View extends HTMLElement {
         // A follower set by the reader may keep the sentence in view itself (centred, or held still
         // while the reader scrolls away), instead of the page jumping to it.
         const follower = this.mediaOverlayFollower
-        if (holdsTextSelection(this.renderer)) mark()
+        if (e.detail.still || holdsTextSelection(this.renderer)) mark()
         else if (follower?.keepsPlace(resolved.index)) follower.follow(mark(), false)
         else
           this.renderer.goTo(resolved).then(() => {

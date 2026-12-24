@@ -216,6 +216,13 @@ export function useMediaOverlay() {
     return continueAt(moveFn)
   }
 
+  /** Takes the session open on `mo` to a place, leaving it playing or paused as it is; false when it stays where it was. */
+  async function carryTo(mo: FoliateMediaOverlay | null, cueFn: () => Promise<boolean>): Promise<boolean> {
+    if (!mo || instance !== mo || !isActive.value) return false
+    transportCount++
+    return continueAt(cueFn, isPlaying.value)
+  }
+
   function transportMark() {
     return transportCount
   }
@@ -329,6 +336,7 @@ export function useMediaOverlay() {
     skipBack,
     skipForward,
     moveTo,
+    carryTo,
     transportMark,
     setRate,
     setVolume,

@@ -100,7 +100,7 @@ describe('ReaderSearchPanel', () => {
     expect(wrapper.emitted('close')?.length).toBe(1)
   })
 
-  it('does not emit navigate when navigation is locked', async () => {
+  it('dims results while navigation is locked, but still passes the tap on so the reader can say why', async () => {
     const wrapper = mount(ReaderSearchPanel, {
       props: {
         initialQuery: 'dragons',
@@ -117,7 +117,8 @@ describe('ReaderSearchPanel', () => {
       global: globalStubs,
     })
 
+    expect(wrapper.get('li').attributes('aria-disabled')).toBe('true')
     await wrapper.get('li').trigger('click')
-    expect(wrapper.emitted('navigate')).toBeUndefined()
+    expect(wrapper.emitted('navigate')).toEqual([['epubcfi(/6/4)']])
   })
 })

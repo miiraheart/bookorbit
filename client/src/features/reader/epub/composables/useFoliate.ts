@@ -42,6 +42,12 @@ export interface FoliateRenderer {
   getContents?: () => { index: number; doc?: Document }[]
 }
 
+/** Where a link of the book leads: its section, and the element in that section's document, if it names one. */
+export interface FoliateTarget {
+  index: number
+  anchor?: (doc: Document) => Element | Range | number | null
+}
+
 export interface FoliateLocationContext {
   chapterTitle: string | null
   fraction: number | null
@@ -92,9 +98,11 @@ export interface FoliateMediaOverlayItem {
   end?: number
 }
 
+export type FoliateMediaOverlayFilter = (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean
+
 /**
  * The vendored foliate overlay. Events: `highlight` and `unhighlight` (detail: the item, plus
- * `sectionIndex`, and `gap` on unhighlight), `statechange` (`{ state: 'playing' | 'paused' |
+ * `sectionIndex`, `still` on highlight when the page is not to follow, and `gap` on unhighlight), `statechange` (`{ state: 'playing' | 'paused' |
  * 'blocked' | 'ended' }`), `error` (`{ code: 'blocked' | 'load' | 'playback', cause }`) and
  * `progress` (a `MediaOverlayClock`, or null when the chapter's length is unknown; none is sent
  * while a new audio file is under way).
@@ -107,8 +115,13 @@ export interface FoliateMediaOverlay extends EventTarget {
   stop: () => void
   next: () => void
   prev: () => void
-  /** Puts narration at a place, paused, loading nothing; false when nothing is narrated from there on. */
-  cue: (sectionIndex: number, filter?: (item: FoliateMediaOverlayItem, i: number, items: FoliateMediaOverlayItem[]) => boolean) => Promise<boolean>
+  /**
+   * Puts narration at a place, paused, loading nothing; false when nothing is narrated from there on.
+   * A session already open moves there and stays playing or paused as it is. What the filter does not
+   * find falls back to the start of the section, or with `onward` to the next narrated section. The
+   * filter may still be on its way; null leaves narration where it is.
+   */
+  cue: (sectionIndex: number, filter?: FoliateMediaOverlayFilter | Promise<FoliateMediaOverlayFilter | null>, onward?: boolean) => Promise<boolean>
   /** Moves narration by seconds of its audio, across chapters, after any move still under way. */
   seekBy: (seconds: number) => Promise<void>
   /** Whether `filter` accepts a narrated item of the section, without moving narration. */
@@ -387,7 +400,7 @@ export function useFoliate(
           goTo?: (t: string | number) => Promise<unknown>
           goToFraction?: (f: number) => void | Promise<void>
           getSectionFractions?: () => number[]
-          resolveNavigation?: (target: string | number) => { index?: number } | Promise<{ index?: number }>
+          resolveNavigation?: (target: string | number) => FoliateTarget | null | undefined
           getTOCItemOf?: (target: string | number) => Promise<{ label?: string } | null>
           book?: { toc?: unknown[]; media?: { activeClass?: string } }
           renderer?: FoliateRenderer
@@ -456,6 +469,7 @@ export function useFoliate(
     getSectionFractions: (): number[] => getViewEl()?.getSectionFractions?.() ?? [],
     getChapters: (): unknown[] => getViewEl()?.book?.toc ?? [],
     getRenderer: (): FoliateRenderer | null => getViewEl()?.renderer ?? null,
+    resolveTarget: (target: string): FoliateTarget | null => getViewEl()?.resolveNavigation?.(target) ?? null,
     getLocationContext: (target: string): Promise<FoliateLocationContext> => getLocationContext(target),
     addAnnotation: (cfi: string, color = '#FACC15', style = 'highlight') => annotations.addAnnotation(viewRef.value, cfi, color, style),
     addAnnotations: (anns: { cfi: string; color: string; style: string }[]) => annotations.addAnnotations(viewRef.value, anns),
