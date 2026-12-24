@@ -26,6 +26,7 @@ import { MetadataSearchParams } from './metadata-search-params';
 import { OpenLibraryProvider } from './open-library/open-library.provider';
 import { RanobeDbClient } from './ranobedb/ranobedb.client';
 import { RanobeDbProvider } from './ranobedb/ranobedb.provider';
+import { testHardcoverPace } from '../../../common/test-utils/test-hardcover-pace';
 
 vi.mock('./provider-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./provider-utils')>()),
@@ -71,7 +72,7 @@ function buildProvider(key: MetadataProviderKey, config: ProviderConfigurations 
     case MetadataProviderKey.AUDIBLE:
       return new AudibleProvider(providerConfig);
     case MetadataProviderKey.HARDCOVER:
-      return new HardcoverProvider(new HardcoverClient(), providerConfig);
+      return new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig);
     case MetadataProviderKey.COMICVINE:
       return new ComicVineProvider(new ComicVineClient(), providerConfig, new ProviderThrottleTracker());
     case MetadataProviderKey.OPEN_LIBRARY:
