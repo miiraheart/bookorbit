@@ -61,6 +61,9 @@ export interface NearestFragmentOutcome extends Record<string, unknown> {
   reason?: string;
 }
 
+// Every section read here is parsed, and a book of pictures has hundreds without a word.
+const NEAREST_TEXT_SECTIONS = 5;
+
 @Injectable()
 export class PositionConverterService {
   readonly version = CONVERTER_VERSION;
@@ -201,9 +204,11 @@ export class PositionConverterService {
     const section = sizes ? this.sectionAtPercentage(sizes, params.percentage) : null;
     if (!section) return { status: 'failed', reason: 'spine_unavailable' };
 
+    const doc = await this.epubDom.getChapter(params.bookFileId, section.chapterIndex);
+    if (!doc) return { status: 'failed', reason: 'chapter_unavailable', chapterIndex: section.chapterIndex };
+    if (doc.index.collapsedCpLength === 0) return this.nearestTextPositions(params.bookFileId, sizes!, section.chapterIndex);
+
     const { chapterIndex, fraction } = section;
-    const doc = await this.epubDom.getChapter(params.bookFileId, chapterIndex);
-    if (!doc) return { status: 'failed', reason: 'chapter_unavailable', chapterIndex };
 
     const cp = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), Math.max(0, doc.index.collapsedCpLength - 1));
     const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
@@ -256,6 +261,20 @@ export class PositionConverterService {
     const best = bestBefore ?? bestAfter;
     if (!best) return { status: 'failed', reason: 'candidate_fragment_not_found', chapterIndex: resolved.chapterIndex };
     return { status, fragment: best.fragment, chapterIndex: resolved.chapterIndex };
+  }
+
+  /** A cover or a picture page has no text to point at: the text after it starts there, or the text before it ends there. */
+  private async nearestTextPositions(bookFileId: number, sizes: number[], from: number): Promise<FragmentToPositionsOutcome> {
+    const after = sizes.map((_, index) => index).filter((index) => index > from && sizes[index]! > 0);
+    const before = sizes.map((_, index) => index).filter((index) => index < from && sizes[index]! > 0);
+    for (const chapterIndex of [...after.slice(0, NEAREST_TEXT_SECTIONS), ...before.reverse().slice(0, NEAREST_TEXT_SECTIONS)]) {
+      const doc = await this.epubDom.getChapter(bookFileId, chapterIndex);
+      if (!doc || doc.index.collapsedCpLength === 0) continue;
+      const cp = chapterIndex > from ? 0 : doc.index.collapsedCpLength - 1;
+      const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
+      if (cfi) return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
+    }
+    return { status: 'failed', reason: 'no_text', chapterIndex: from };
   }
 
   private sectionAtPercentage(sizes: number[], percentage: number): { chapterIndex: number; fraction: number } | null {

@@ -1,6 +1,6 @@
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { recordBookFileHashHistory, deleteBookFilesWithHashInvalidation, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
-import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { SQL, and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { SUPPORTED_BOOK_FORMATS } from '../upload/upload-validator.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -91,6 +91,12 @@ type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 type MetadataUpdateExecutor = Pick<Db, 'delete' | 'insert' | 'select' | 'update'>;
 type MetadataReadExecutor = Pick<Db, 'select'>;
 type JsonObj = Record<string, unknown>;
+/** Where each half of a book stood when it was read, for a write that must not overtake another. */
+export interface StoredPositionStamps {
+  texts: ReadonlyMap<number, ProgressStamps | null>;
+  audioRevision: number | null;
+}
+
 /** A transaction another repository opened, for a position that must land with its write. */
 export type BookPositionTx = Pick<Db, 'insert' | 'delete'>;
 type BookRepositoryTx = Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
@@ -3070,11 +3076,13 @@ export class BookRepository {
       audio: AudioPosition | null;
       chosenAt: Date;
       writtenBy: string | null;
+      /** The rows the choice was judged on, when it was: a save that moved one since then wins. */
+      expected?: StoredPositionStamps;
     },
     tx?: BookPositionTx,
   ): Promise<void> {
     if (!tx) return this.db.transaction((own) => this.saveChosenPosition(params, own));
-    const { userId, bookId, texts, audio, chosenAt, writtenBy } = params;
+    const { userId, bookId, texts, audio, chosenAt, writtenBy, expected } = params;
     for (const text of texts) {
       const position = {
         cfi: text.cfi,
@@ -3099,10 +3107,16 @@ export class BookRepository {
             }
           : {}),
       };
-      await tx
+      const saved = await tx
         .insert(readingProgress)
         .values({ userId, bookFileId: text.fileId, ...position })
-        .onConflictDoUpdate({ target: [readingProgress.bookFileId, readingProgress.userId], set: position });
+        .onConflictDoUpdate({
+          target: [readingProgress.bookFileId, readingProgress.userId],
+          set: position,
+          ...(expected ? { setWhere: this.progressStampsMatch(expected.texts.get(text.fileId) ?? null) } : {}),
+        })
+        .returning({ fileId: readingProgress.bookFileId });
+      if (saved.length === 0) throw new ConflictException('The position of this book moved in the meantime');
       await tx
         .delete(koreaderProgressResets)
         .where(and(eq(koreaderProgressResets.userId, userId), eq(koreaderProgressResets.bookFileId, text.fileId)));
@@ -3118,13 +3132,17 @@ export class BookRepository {
       updatedAt: chosenAt,
       writtenBy,
     };
-    await tx
+    const unmoved = expected && (expected.audioRevision === null ? sql`false` : eq(audiobookProgress.revision, expected.audioRevision));
+    const saved = await tx
       .insert(audiobookProgress)
       .values({ userId, bookId, ...position })
       .onConflictDoUpdate({
         target: [audiobookProgress.userId, audiobookProgress.bookId],
         set: { ...position, revision: sql`${audiobookProgress.revision} + 1` },
-      });
+        ...(unmoved ? { setWhere: unmoved } : {}),
+      })
+      .returning({ bookId: audiobookProgress.bookId });
+    if (saved.length === 0) throw new ConflictException('The position of this book moved in the meantime');
   }
 
   /**

@@ -275,6 +275,19 @@ describe('PositionConverterService percentages', () => {
     await expect(service.percentageToPositions({ bookFileId: 1, percentage: 50 })).resolves.toEqual(expect.objectContaining({ chapterIndex: 2 }));
   });
 
+  it('takes the text after a picture page, or the text before the last one', async () => {
+    const picture = parseChapterDocument('<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="cover.jpg"/></body></html>');
+    const place = (chapters: Array<ReturnType<typeof parseChapterDocument>>, percentage: number) =>
+      makeSizedService(
+        chapters.map(() => 100),
+        chapters,
+      ).percentageToPositions({ bookFileId: 1, percentage });
+
+    await expect(place([picture, SOURCE_CHAPTER], 10)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1 }));
+    await expect(place([SOURCE_CHAPTER, picture], 90)).resolves.toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 0 }));
+    await expect(place([picture], 90)).resolves.toEqual({ status: 'failed', reason: 'no_text', chapterIndex: 0 });
+  });
+
   it.each([NaN, -1, 100.5])('refuses %s, which is not a percentage', async (percentage) => {
     const service = makeSizedService([100], [SOURCE_CHAPTER]);
 

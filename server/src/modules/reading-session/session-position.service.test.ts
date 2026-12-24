@@ -15,6 +15,7 @@ const PLACED = {
 const WEB = { ...SESSION, endedAt: new Date('2026-12-22T21:00:00.000Z') };
 const PHONE = { id: 1290, bookFileId: 24520, format: 'm4b', endProgress: 30, endedAt: new Date('2026-12-23T21:00:00.000Z') };
 const TX = { transaction: true };
+const STAMPS = { texts: new Map(), audioRevision: 8 };
 
 function makeFixture(session: Partial<typeof SESSION> | { endProgress: null } | null = SESSION) {
   const repo = {
@@ -30,6 +31,9 @@ function makeFixture(session: Partial<typeof SESSION> | { endProgress: null } | 
     save: vi.fn().mockResolvedValue(undefined),
     announce: vi.fn().mockResolvedValue(undefined),
     isCurrent: vi.fn().mockResolvedValue(true),
+    canPlace: vi.fn().mockResolvedValue(true),
+    movesTogether: vi.fn().mockResolvedValue(true),
+    storedStamps: vi.fn().mockResolvedValue(STAMPS),
   };
   return {
     repo,
@@ -101,8 +105,8 @@ describe('SessionPositionService deleting a session', () => {
   });
 
   it('has nowhere to go back to when no earlier session ended in a file that opens', async () => {
-    const { service, repo } = makeFixture();
-    repo.findLatestSessionPositions.mockResolvedValue([PHONE, { ...WEB, format: 'pdf' }]);
+    const { service, chosenPosition } = makeFixture();
+    chosenPosition.canPlace.mockResolvedValue(false);
 
     await expect(service.previewDeletion(6672, 1290, USER)).resolves.toEqual({ holdsPosition: true, previous: null });
     await expect(service.deleteAndRestore(6672, 1290, USER)).rejects.toThrow(ConflictException);
@@ -115,7 +119,16 @@ describe('SessionPositionService deleting a session', () => {
 
     expect(chosenPosition.place).toHaveBeenCalledWith(6672, expect.objectContaining({ bookFileId: 24522, percentage: 63.46 }), USER);
     expect(sessions.deleteSessionByBook).toHaveBeenCalledWith(6672, 1290, USER, expect.any(Function));
-    expect(chosenPosition.save).toHaveBeenCalledExactlyOnceWith(6672, PLACED, USER, TX);
+    expect(chosenPosition.save).toHaveBeenCalledExactlyOnceWith(6672, PLACED, USER, { tx: TX, expected: STAMPS });
+  });
+
+  it('goes back only within the half of the deleted session when text and audio are kept apart', async () => {
+    const { service, repo, chosenPosition } = makeFixture();
+    chosenPosition.movesTogether.mockResolvedValue(false);
+    await expect(service.previewDeletion(6672, 1290, USER)).resolves.toEqual({ holdsPosition: true, previous: null });
+
+    repo.findLatestSessionPositions.mockResolvedValue([PHONE, WEB, { ...PHONE, id: 1200, endProgress: 25 }]);
+    await expect(service.previewDeletion(6672, 1290, USER)).resolves.toMatchObject({ previous: { sessionId: 1200, endProgress: 25 } });
   });
 
   it('deletes nothing when the position has moved on or the earlier place cannot be found', async () => {

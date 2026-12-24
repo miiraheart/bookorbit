@@ -1,10 +1,10 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { getFormatGroup, isAudioFormat, Permission, READER_OPENABLE_FORMATS, type ReadingPositionHalf } from '@bookorbit/types';
+import { isAudioFormat, Permission, READER_OPENABLE_FORMATS, type ReadingPositionHalf } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
-import { backMoveTolerance, progressWriterKey } from '../../common/utils/progress-guard.utils';
+import { backMoveTolerance, progressStampsOf, progressWriterKey } from '../../common/utils/progress-guard.utils';
 import { AudiobookEbookProgressSyncService, type ChosenPlaces } from './audiobook-ebook-progress-sync.service';
-import { BookRepository, type BookPositionTx } from './book.repository';
+import { BookRepository, type BookPositionTx, type StoredPositionStamps } from './book.repository';
 import { BookService } from './book.service';
 
 export interface ChosenPosition {
@@ -24,7 +24,7 @@ export interface PlacedPosition {
 
 export function holdsChosenPosition(format: string | null | undefined): boolean {
   const name = format?.toLowerCase();
-  return !!name && (isAudioFormat(name) || (READER_OPENABLE_FORMATS.has(name) && getFormatGroup(name) === 'epub'));
+  return !!name && (isAudioFormat(name) || READER_OPENABLE_FORMATS.has(name));
 }
 
 /**
@@ -61,10 +61,23 @@ export class ChosenPositionService {
     return this.isNear(text?.percentage, position.percentage) || this.isNear(text?.narrationPercentage, position.percentage);
   }
 
-  async save(bookId: number, placed: PlacedPosition, user: RequestUser, tx?: BookPositionTx): Promise<void> {
+  async save(
+    bookId: number,
+    placed: PlacedPosition,
+    user: RequestUser,
+    within?: { tx: BookPositionTx; expected: StoredPositionStamps },
+  ): Promise<void> {
     await this.bookRepo.saveChosenPosition(
-      { userId: user.id, bookId, texts: placed.places.texts, audio: placed.places.audio, chosenAt: new Date(), writtenBy: progressWriterKey(user) },
-      tx,
+      {
+        userId: user.id,
+        bookId,
+        texts: placed.places.texts,
+        audio: placed.places.audio,
+        chosenAt: new Date(),
+        writtenBy: progressWriterKey(user),
+        expected: within?.expected,
+      },
+      within?.tx,
     );
   }
 
@@ -77,6 +90,31 @@ export class ChosenPositionService {
     }
     const libraryId = await this.bookRepo.findLibraryIdByBookId(bookId);
     if (libraryId !== null) await this.bookService.autoUpdateReadStatusForProgress(user.id, { bookId, libraryId }, placed.percentage);
+  }
+
+  /** Whether a book can be put at this position at all, without reading its files. */
+  async canPlace(bookId: number, position: ChosenPosition): Promise<boolean> {
+    const file = await this.fileOf(bookId, position);
+    if (!file || !isAudioFormat(file.format)) return file !== null;
+    const files = (await this.bookRepo.findAudioEbookProgressSyncFiles(bookId))?.files ?? [];
+    return files.every((candidate) => !candidate.format || !isAudioFormat(candidate.format) || (candidate.durationSeconds ?? 0) > 0);
+  }
+
+  /** Whether a move of the text or of the audio carries the other along for this reader. */
+  async movesTogether(bookId: number, user: RequestUser): Promise<boolean> {
+    return (await this.bookRepo.findReadAloudSyncMode(user.id, bookId)) !== 'disabled';
+  }
+
+  async storedStamps(bookId: number, user: RequestUser): Promise<StoredPositionStamps> {
+    const files = (await this.bookRepo.findAudioEbookProgressSyncFiles(bookId))?.files ?? [];
+    const [audio, ...rows] = await Promise.all([
+      this.bookRepo.findAudioProgress(user.id, bookId),
+      ...files.map((file) => this.bookRepo.findProgress(user.id, file.id)),
+    ]);
+    return {
+      texts: new Map(files.map((file, index) => [file.id, rows[index] ? progressStampsOf(rows[index]) : null])),
+      audioRevision: audio?.revision ?? null,
+    };
   }
 
   private isNear(stored: number | null | undefined, percentage: number): boolean {

@@ -18,13 +18,15 @@ function makeFixture() {
     findAudioEbookProgressSyncFiles: vi.fn().mockResolvedValue({
       primaryFileId: 24522,
       files: [
-        { id: 24520, format: 'm4b' },
+        { id: 24520, format: 'm4b', durationSeconds: 1000 },
         { id: 24522, format: 'epub' },
         { id: 24523, format: 'pdf' },
+        { id: 24524, format: 'kepub' },
       ],
     }),
     saveChosenPosition: vi.fn().mockResolvedValue(undefined),
-    findAudioProgress: vi.fn().mockResolvedValue({ percentage: 29.75 }),
+    findReadAloudSyncMode: vi.fn().mockResolvedValue('auto'),
+    findAudioProgress: vi.fn().mockResolvedValue({ percentage: 29.75, revision: 8 }),
     findProgress: vi.fn().mockResolvedValue({ percentage: 29.97, narrationPercentage: 45 }),
     findLibraryIdByBookId: vi.fn().mockResolvedValue(3),
   };
@@ -56,7 +58,7 @@ describe('ChosenPositionService', () => {
 
   it.each([
     ['a file of another book', { bookFileId: 1, format: 'epub', percentage: 30 }],
-    ['a PDF', { bookFileId: 24523, format: 'pdf', percentage: 30 }],
+    ['a file the reader does not open', { bookFileId: 24524, format: 'kepub', percentage: 30 }],
     ['a session without a file or a format', { bookFileId: null, format: null, percentage: 30 }],
   ])('refuses %s', async (_case, position) => {
     const { service, progressSync } = makeFixture();
@@ -76,11 +78,12 @@ describe('ChosenPositionService', () => {
     const { service, bookRepo } = makeFixture();
     const placed = await service.place(6672, { bookFileId: 24522, format: 'epub', percentage: 63.46 }, makeUser());
     const tx = {} as never;
+    const expected = await service.storedStamps(6672, makeUser());
 
-    await service.save(6672, placed, makeUser(), tx);
+    await service.save(6672, placed, makeUser(), { tx, expected });
 
     expect(bookRepo.saveChosenPosition).toHaveBeenCalledWith(
-      { userId: 7, bookId: 6672, texts: PLACES.texts, audio: PLACES.audio, chosenAt: expect.any(Date), writtenBy: 'session:4' },
+      { userId: 7, bookId: 6672, texts: PLACES.texts, audio: PLACES.audio, chosenAt: expect.any(Date), writtenBy: 'session:4', expected },
       tx,
     );
   });
@@ -98,7 +101,34 @@ describe('ChosenPositionService', () => {
   });
 
   it('continues only formats the reader or the player opens', () => {
-    expect(['epub', 'M4B', 'kepub', 'pdf', 'cbz', '', null].filter(holdsChosenPosition)).toEqual(['epub', 'M4B']);
+    expect(['epub', 'M4B', 'kepub', 'pdf', 'cbz', '', null].filter(holdsChosenPosition)).toEqual(['epub', 'M4B', 'pdf', 'cbz']);
+  });
+
+  it('knows a place it can offer before reading any file', async () => {
+    const { service, bookRepo } = makeFixture();
+    const canPlace = (bookFileId: number | null, format: string) => service.canPlace(6672, { bookFileId, format, percentage: 30 });
+
+    await expect(canPlace(24520, 'm4b')).resolves.toBe(true);
+    await expect(canPlace(24523, 'pdf')).resolves.toBe(true);
+    await expect(canPlace(null, 'cbz')).resolves.toBe(false);
+
+    bookRepo.findAudioEbookProgressSyncFiles.mockResolvedValue({ primaryFileId: 1, files: [{ id: 1, format: 'm4b', durationSeconds: null }] });
+    await expect(canPlace(1, 'm4b')).resolves.toBe(false);
+  });
+
+  it('reads where every half stands, and whether they move together', async () => {
+    const { service, bookRepo } = makeFixture();
+    const row = { updatedAt: new Date(), textUpdatedAt: null, narrationUpdatedAt: null };
+    bookRepo.findProgress.mockImplementation((_user: number, id: number) => Promise.resolve(id === 24522 ? row : null));
+
+    const stamps = await service.storedStamps(6672, makeUser());
+    expect(stamps.audioRevision).toBe(8);
+    expect(stamps.texts.get(24522)).toEqual(row);
+    expect(stamps.texts.get(24523)).toBeNull();
+
+    await expect(service.movesTogether(6672, makeUser())).resolves.toBe(true);
+    bookRepo.findReadAloudSyncMode.mockResolvedValue('disabled');
+    await expect(service.movesTogether(6672, makeUser())).resolves.toBe(false);
   });
 
   it('recognises the saved position by the half the session was made on', async () => {

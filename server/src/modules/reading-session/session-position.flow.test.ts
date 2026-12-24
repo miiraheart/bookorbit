@@ -115,7 +115,7 @@ describe('a phone session that threw the book back to 30 percent', () => {
           onConflictDoUpdate: ({ set }: { set: Row }) => {
             if (table === readingProgress) text = { ...text, ...set };
             if (table === audiobookProgress) audio = { ...audio, ...set, revision: (audio.revision as number) + 1 };
-            return Promise.resolve();
+            return { returning: () => Promise.resolve([{}]) };
           },
         }),
       }),

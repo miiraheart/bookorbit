@@ -2089,11 +2089,12 @@ describe('BookRepository - saveChosenPosition', () => {
   const AUDIO = { currentFileId: 24520, positionSeconds: 1300, percentage: 67.05 };
 
   function makeChosenDb() {
-    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
+    const returning = vi.fn().mockResolvedValue([{ fileId: 24522 }]);
+    const onConflictDoUpdate = vi.fn().mockReturnValue({ returning });
     const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
     const tx = { insert: vi.fn().mockReturnValue({ values }), delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) };
     const db = { insert: vi.fn(), transaction: vi.fn((run: (own: typeof tx) => Promise<void>) => run(tx)) };
-    return { repo: new BookRepository(db as never), db, tx, values, onConflictDoUpdate };
+    return { repo: new BookRepository(db as never), db, tx, values, returning, onConflictDoUpdate };
   }
 
   const params = { userId: 7, bookId: 6672, texts: [TEXT], audio: AUDIO, chosenAt: CHOSEN_AT, writtenBy: 'session:4' };
@@ -2137,6 +2138,19 @@ describe('BookRepository - saveChosenPosition', () => {
     const { set } = onConflictDoUpdate.mock.calls[0]![0];
     expect(set).not.toHaveProperty('positionSeconds');
     expect(set).not.toHaveProperty('narrationUpdatedAt');
+  });
+
+  it('gives way to a save that moved the book after the choice was judged', async () => {
+    const { repo, onConflictDoUpdate, returning } = makeChosenDb();
+    const expected = { texts: new Map([[24522, { updatedAt: CHOSEN_AT, textUpdatedAt: null, narrationUpdatedAt: null }]]), audioRevision: 8 };
+
+    await repo.saveChosenPosition({ ...params, expected });
+    expect(onConflictDoUpdate.mock.calls.every(([conflict]) => conflict.setWhere !== undefined)).toBe(true);
+
+    returning.mockResolvedValueOnce([]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
+    returning.mockResolvedValueOnce([{ fileId: 24522 }]).mockResolvedValueOnce([]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
   });
 
   it('joins a transaction that is already open', async () => {

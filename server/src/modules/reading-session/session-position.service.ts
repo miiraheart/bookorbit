@@ -1,10 +1,10 @@
 import { ConflictException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { ContinueFromSessionResponse, SessionDeletionPreview } from '@bookorbit/types';
+import { isAudioFormat, type ContinueFromSessionResponse, type SessionDeletionPreview } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
-import { ChosenPositionService, holdsChosenPosition, type PlacedPosition } from '../book/chosen-position.service';
+import { ChosenPositionService, type PlacedPosition } from '../book/chosen-position.service';
 import { ReadingSessionRepository, type LatestSessionPosition } from './reading-session.repository';
 import { ReadingSessionService } from './reading-session.service';
 
@@ -64,11 +64,12 @@ export class SessionPositionService {
     this.logger.log(`[${RESTORE_EVENT}] [start] ${ids} - delete reading session and restore position started`);
     try {
       await this.bookService.verifyBookAccess(bookId, user);
+      const expected = await this.chosenPosition.storedStamps(bookId, user);
       const { holdsPosition, previous } = await this.positionAfterDeleting(bookId, sessionId, user);
       if (!holdsPosition || !previous) throw new ConflictException('The position of this book no longer comes from that session');
 
       const placed = await this.chosenPosition.place(bookId, { ...previous, percentage: previous.endProgress }, user);
-      await this.sessions.deleteSessionByBook(bookId, sessionId, user, (tx) => this.chosenPosition.save(bookId, placed, user, tx));
+      await this.sessions.deleteSessionByBook(bookId, sessionId, user, (tx) => this.chosenPosition.save(bookId, placed, user, { tx, expected }));
       await this.chosenPosition.announce(bookId, placed, user);
       this.logEnd(RESTORE_EVENT, ids, startedAt, placed, 'reading session deleted and position restored');
       return this.toResponse(placed);
@@ -92,7 +93,23 @@ export class SessionPositionService {
     if (!(await this.chosenPosition.isCurrent(bookId, { ...latest, percentage: latest.endProgress }, user))) {
       return { holdsPosition: false, previous: null };
     }
-    return { holdsPosition: true, previous: earlier.find((session) => holdsChosenPosition(session.format)) ?? null };
+    return { holdsPosition: true, previous: await this.sessionBefore(bookId, latest, earlier, user) };
+  }
+
+  /** Text and audio kept apart are two positions: going back in one must not touch the other. */
+  private async sessionBefore(
+    bookId: number,
+    deleted: LatestSessionPosition,
+    earlier: LatestSessionPosition[],
+    user: RequestUser,
+  ): Promise<LatestSessionPosition | null> {
+    const together = await this.chosenPosition.movesTogether(bookId, user);
+    const isAudio = (session: LatestSessionPosition) => session.format !== null && isAudioFormat(session.format);
+    for (const session of earlier) {
+      if (!together && (isAudio(session) !== isAudio(deleted) || session.bookFileId !== deleted.bookFileId)) continue;
+      if (await this.chosenPosition.canPlace(bookId, { ...session, percentage: session.endProgress })) return session;
+    }
+    return null;
   }
 
   private toResponse(placed: PlacedPosition): ContinueFromSessionResponse {
