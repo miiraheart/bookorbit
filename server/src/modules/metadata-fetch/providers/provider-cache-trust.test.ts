@@ -17,6 +17,7 @@ import { MetadataSearchParams } from './metadata-search-params';
 import { OpenLibraryProvider } from './open-library/open-library.provider';
 import { RanobeDbClient } from './ranobedb/ranobedb.client';
 import { RanobeDbProvider } from './ranobedb/ranobedb.provider';
+import { testHardcoverPace } from '../../../common/test-utils/test-hardcover-pace';
 
 vi.mock('./provider-utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./provider-utils')>()),
@@ -155,7 +156,7 @@ const SUITES: TrustSuite[] = [
   },
   {
     name: 'hardcover',
-    build: () => new HardcoverProvider(new HardcoverClient(), providerConfig),
+    build: () => new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig),
     params: TITLE_AUTHOR,
     apiErrorBody: () => json({ errors: [{ message: 'field "search" not found in type: query_root' }] }),
     partialFailure: () => json({ data: { search: { results: { hits: [{ document: { id: '1', slug: 'dune' } }], found: 1 } } } }),
@@ -298,7 +299,7 @@ describe('authoritative lookup statuses', () => {
     { name: 'itunes', build: () => new ITunesProvider(providerConfig) as IdentifiableProvider, body: { resultCount: 0, results: [] } },
     {
       name: 'hardcover',
-      build: () => new HardcoverProvider(new HardcoverClient(), providerConfig) as IdentifiableProvider,
+      build: () => new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig) as IdentifiableProvider,
       body: { data: { books: [] } },
     },
   ])('$name keeps an empty lookup answer cacheable', async ({ build, body }) => {
@@ -315,7 +316,7 @@ describe('authoritative lookup statuses', () => {
     { name: 'google', build: () => new GoogleProvider(providerConfig) as IdentifiableProvider },
     { name: 'itunes', build: () => new ITunesProvider(providerConfig) as IdentifiableProvider },
     { name: 'audible', build: () => new AudibleProvider(providerConfig) as IdentifiableProvider },
-    { name: 'hardcover', build: () => new HardcoverProvider(new HardcoverClient(), providerConfig) as IdentifiableProvider },
+    { name: 'hardcover', build: () => new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig) as IdentifiableProvider },
     { name: 'ranobedb', build: () => new RanobeDbProvider(new RanobeDbClient(), providerConfig) as IdentifiableProvider },
   ])('$name does not pass a malformed lookup body off as an answer', async ({ build }) => {
     routeEgress(malformedJson);
@@ -328,7 +329,11 @@ describe('authoritative lookup statuses', () => {
 
   it.each([
     { name: 'audible', build: () => new AudibleProvider(providerConfig) as IdentifiableProvider, body: { message: 'error' } },
-    { name: 'hardcover', build: () => new HardcoverProvider(new HardcoverClient(), providerConfig) as IdentifiableProvider, body: { errors: [{}] } },
+    {
+      name: 'hardcover',
+      build: () => new HardcoverProvider(new HardcoverClient(testHardcoverPace()), providerConfig) as IdentifiableProvider,
+      body: { errors: [{}] },
+    },
   ])('$name does not cache a lookup error body as not found', async ({ build, body }) => {
     routeEgress(() => json(body));
     const provider = build();
