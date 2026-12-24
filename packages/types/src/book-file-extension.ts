@@ -103,7 +103,9 @@ export interface BookFileExtensionBatch {
   requestedBy: string | null;
   renamed: number;
   undone: number;
-  /** Whether Undo can start: some files are renamed and no undo of this batch is waiting or running. */
+  /** Renamed files the caller may put back now: in a library they can edit, no undo waiting, none refused for good. */
+  undoable: number;
+  /** Whether Undo can start: at least one file is undoable. */
   canUndo: boolean;
   records: BookFileExtensionRenameRecord[];
 }

@@ -302,10 +302,14 @@ describe('Book merge (e2e)', () => {
       const shelved = await ctx.db.select().from(schema.collectionBooks).where(eq(schema.collectionBooks.collectionId, shelf.id));
       expect(shelved.map((row) => row.bookId)).toEqual([keptId]);
       const [renameAfter] = await ctx.db
-        .select({ bookId: schema.bookFileExtensionRenames.bookId, bookFileId: schema.bookFileExtensionRenames.bookFileId })
+        .select({
+          bookId: schema.bookFileExtensionRenames.bookId,
+          bookFileId: schema.bookFileExtensionRenames.bookFileId,
+          libraryId: schema.bookFileExtensionRenames.libraryId,
+        })
         .from(schema.bookFileExtensionRenames)
         .where(eq(schema.bookFileExtensionRenames.id, rename!.id));
-      expect(renameAfter).toEqual({ bookId: keptId, bookFileId: sourceFile.bookFileId });
+      expect(renameAfter).toEqual({ bookId: keptId, bookFileId: sourceFile.bookFileId, libraryId: library.libraryId });
 
       const merged = await ctx.app.inject({ method: 'GET', url: `/api/v1/books/${sourceId}`, headers: authHeader(ctx.adminToken) });
       expect(merged.statusCode).toBe(404);

@@ -209,10 +209,34 @@ describe('BookFileExtensionService', () => {
       const history = await service.history(manager);
 
       expect(repo.historyBatches).toHaveBeenCalledWith(null, 20);
-      expect(history.batches.map((batch) => [batch.batchId, batch.canUndo])).toEqual([
-        ['own', true],
-        ['other', false],
+      expect(history.batches.map((batch) => [batch.batchId, batch.undoable, batch.canUndo])).toEqual([
+        ['own', 1, true],
+        ['other', 0, false],
       ]);
+    });
+
+    it('stops offering Undo for a file whose undo was refused, but not for one that only failed', async () => {
+      const row = (id: number, code: string | null) => ({
+        id,
+        batchId: 'own',
+        fileId: id,
+        bookId: id,
+        libraryId: 1,
+        title: 'Flowers',
+        oldRelPath: 'Flowers.epub',
+        newRelPath: 'Flowers.pdf',
+        status: 'renamed',
+        code,
+        renamedAt: new Date(),
+        undoneAt: null,
+        undoWaiting: false,
+      });
+      repo.historyBatches.mockResolvedValue([{ batchId: 'own', createdAt: new Date(), requestedBy: 'mira' }]);
+      repo.historyRecords.mockResolvedValue([row(1, 'file-changed'), row(2, 'error'), row(3, null)]);
+
+      const [batch] = (await service.history(user)).batches;
+
+      expect(batch).toMatchObject({ renamed: 3, undoable: 2, canUndo: true });
     });
   });
 
@@ -255,13 +279,29 @@ describe('BookFileExtensionService', () => {
       failed: 0,
     } as unknown as BulkRunRow;
 
+    it('waits until the boot check has settled interrupted renames', async () => {
+      expect(await service.prepareRun(run, user)).toBe('busy');
+      expect(gate.tryAcquireAll).not.toHaveBeenCalled();
+    });
+
+    it('leaves interrupted renames alone when their libraries are busy at boot', async () => {
+      gate.tryAcquireAll.mockReturnValue(null);
+      repo.inFlight.mockResolvedValue([{ id: 1, libraryId: 3 }]);
+
+      await service.onModuleInit();
+
+      expect(executor.recover).not.toHaveBeenCalled();
+    });
+
     it('waits while a scan or another file operation holds one of its libraries', async () => {
+      await service.onModuleInit();
       gate.tryAcquireAll.mockReturnValue(null);
       expect(await service.prepareRun(run, user)).toBe('busy');
       expect(gate.tryAcquireAll).toHaveBeenCalledWith([1, 2], 'file_extension_fix');
     });
 
     it('frees the files of rows a cancel never reached, tells the libraries, and lets go of the gate', async () => {
+      await service.onModuleInit();
       const release = vi.fn();
       gate.tryAcquireAll.mockReturnValue(release);
       const prepared = await service.prepareRun(run, user);
@@ -288,7 +328,7 @@ describe('BookFileExtensionService', () => {
       executor.recover.mockResolvedValue('committed');
       expect(service.isContinuable()).toBe(false);
 
-      await service.onApplicationBootstrap();
+      await service.onModuleInit();
 
       expect(executor.recover).toHaveBeenCalledTimes(2);
       expect(service.isContinuable()).toBe(true);
@@ -307,7 +347,7 @@ describe('BookFileExtensionService', () => {
         return Promise.resolve('committed');
       });
 
-      await service.onApplicationBootstrap();
+      await service.onModuleInit();
 
       expect(gate.tryAcquireAll).toHaveBeenCalledWith([3, 4], 'file_extension_fix');
       expect(release).toHaveBeenCalledOnce();

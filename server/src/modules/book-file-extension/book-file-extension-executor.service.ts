@@ -16,6 +16,8 @@ import { formatAllowed, nameTakenOnDisk, targetFormatFor } from './book-file-ext
 import { BookFileExtensionRepository, type FileLibrary } from './book-file-extension.repository';
 
 const ITEM_EVENT = 'book_file_extension.item';
+/** How long a failed rename waits for the database before leaving the row to the boot check. */
+export const SETTLE_RETRY_WAITS_MS = [0, 1_000, 5_000, 15_000];
 
 export type RenameDirection = 'rename' | 'undo';
 
@@ -106,7 +108,8 @@ export class BookFileExtensionExecutorService {
     direction: RenameDirection,
     refusal: BookFileExtensionItemCode,
   ): Promise<RenameItemResult> {
-    if (direction === 'rename') await this.repo.setStatus(row.id, 'skipped', refusal);
+    // An undo that cannot run keeps the file renamed and says why, so the batch stops offering it.
+    await this.repo.setStatus(row.id, direction === 'rename' ? 'skipped' : 'renamed', refusal);
     this.logger.log(
       `[${ITEM_EVENT}] [end] renameId=${row.id} bookId=${bookId} direction=${direction} status=skipped code=${refusal} - rename skipped`,
     );
@@ -163,21 +166,25 @@ export class BookFileExtensionExecutorService {
     forward: boolean,
     moved: boolean,
   ): Promise<'landed' | 'reverted' | 'left'> {
-    let current: BookFileExtensionRenameRow | null;
-    try {
-      current = await this.repo.findRow(row.id);
-    } catch {
+    const current = await this.readRowPatiently(row.id);
+    if (current === undefined) {
+      this.logger.error(
+        `[${ITEM_EVENT}] [fail] renameId=${row.id} moved=${moved} - the database did not answer after a failed rename, left for the boot check`,
+      );
       return 'left';
     }
     if (moved && current?.status === (forward ? 'renamed' : 'undone')) return 'landed';
     if (moved) {
+      const rollForward = () =>
+        statMoved(to)
+          .then((stat) => this.repo.commitRename({ row, direction: forward ? 'rename' : 'undo', stat }))
+          .catch(() => false);
+      // Something new took the old name while the file was away: moving back would replace it.
+      if (await nameTakenOnDisk(from)) return (await rollForward()) ? 'landed' : 'left';
       try {
         await moveFileBack(to, from);
       } catch (error) {
-        const rolledForward = await statMoved(to)
-          .then((stat) => this.repo.commitRename({ row, direction: forward ? 'rename' : 'undo', stat }))
-          .catch(() => false);
-        if (rolledForward) return 'landed';
+        if (await rollForward()) return 'landed';
         this.logger.error(
           `[${ITEM_EVENT}] [fail] renameId=${row.id} from="${sanitizeLogValue(to)}" to="${sanitizeLogValue(from)}" error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not put the file back, left for the boot check`,
         );
@@ -188,11 +195,29 @@ export class BookFileExtensionExecutorService {
     return 'reverted';
   }
 
+  /** The manifest row, asked again a few times while the paths stay this server's own; undefined when the database never answers. */
+  private async readRowPatiently(id: number): Promise<BookFileExtensionRenameRow | null | undefined> {
+    for (const waitMs of SETTLE_RETRY_WAITS_MS) {
+      if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      try {
+        return await this.repo.findRow(id);
+      } catch {
+        // The database is still away; the next wait gives it more time.
+      }
+    }
+    return undefined;
+  }
+
   /**
    * Settles a row a crash left mid-rename, from what is on disk: back to where it was when the old
-   * name still exists, renamed when only the new name exists.
+   * name still exists, renamed when only the new name exists. Holds the book, as a run does.
    */
   async recover(row: BookFileExtensionRenameRow): Promise<'committed' | 'reverted' | 'failed'> {
+    if (row.bookId == null) return this.recoverLocked(row);
+    return this.lockService.withLock(bookOperationLockKey(row.bookId), () => this.recoverLocked(row));
+  }
+
+  private async recoverLocked(row: BookFileExtensionRenameRow): Promise<'committed' | 'reverted' | 'failed'> {
     const forward = row.status === 'renaming';
     const from = forward ? row.oldAbsolutePath : row.newAbsolutePath;
     const to = forward ? row.newAbsolutePath : row.oldAbsolutePath;

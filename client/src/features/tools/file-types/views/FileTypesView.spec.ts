@@ -60,6 +60,7 @@ const batch: BookFileExtensionBatch = {
   requestedBy: 'mira',
   renamed: 1,
   undone: 0,
+  undoable: 1,
   canUndo: true,
   records: [
     {

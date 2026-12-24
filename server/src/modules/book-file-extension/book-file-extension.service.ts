@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnModuleInit, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { stat } from 'fs/promises';
 import { relative } from 'path';
@@ -69,7 +69,7 @@ export function bookFileExtensionDoneEvent(run: BulkRunRow): object {
  * Nothing here runs on a schedule; a run only starts from a confirmed preview.
  */
 @Injectable()
-export class BookFileExtensionService implements OnApplicationBootstrap {
+export class BookFileExtensionService implements OnModuleInit {
   private readonly logger = new Logger(BookFileExtensionService.name);
   private bootRecoveryDone = false;
 
@@ -82,13 +82,23 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
     @Optional() private readonly bookChanges?: BookChangesService,
   ) {}
 
-  /** Settles every rename a stop left half done, before any run may continue, holding its libraries so no scan reads them meanwhile. */
-  async onApplicationBootstrap(): Promise<void> {
+  /**
+   * Settles every rename a stop left half done, holding its libraries. It runs in `onModuleInit`, which
+   * Nest completes before any `onApplicationBootstrap`, where the run dispatcher, the file watcher and
+   * the startup scan begin, so none of them sees a half-renamed file.
+   */
+  async onModuleInit(): Promise<void> {
     let release: LibraryOperationRelease | null = null;
     try {
       const rows = await this.repo.inFlight();
       const libraryIds = [...new Set(rows.flatMap((row) => (row.libraryId == null ? [] : [row.libraryId])))];
-      if (libraryIds.length > 0) release = this.libraryGate.tryAcquireAll(libraryIds, 'file_extension_fix');
+      if (libraryIds.length > 0) {
+        release = this.libraryGate.tryAcquireAll(libraryIds, 'file_extension_fix');
+        if (!release) {
+          this.logger.warn(`[${RUN_EVENT}] [fail] count=${rows.length} - libraries busy at boot, interrupted renames left for the next start`);
+          return;
+        }
+      }
       for (const row of rows) {
         const outcome = await this.executor.recover(row).catch((error: Error) => {
           this.logger.warn(
@@ -231,13 +241,18 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
     const batches: BookFileExtensionBatch[] = batchRows.map((batch) => {
       const own = records.filter((record) => record.batchId === batch.batchId);
       const renamed = own.filter((record) => record.status === 'renamed');
+      const undoable = renamed.filter(
+        (record) =>
+          !record.undoWaiting && (record.code === null || record.code === 'error') && record.libraryId !== null && editableSet.has(record.libraryId),
+      ).length;
       return {
         batchId: batch.batchId,
         createdAt: batch.createdAt.toISOString(),
         requestedBy: batch.requestedBy,
         renamed: renamed.length,
         undone: own.filter((record) => record.status === 'undone').length,
-        canUndo: renamed.some((record) => !record.undoWaiting && record.libraryId !== null && editableSet.has(record.libraryId)),
+        undoable,
+        canUndo: undoable > 0,
         records: own.map((record) => ({
           id: record.id,
           fileId: record.fileId,
@@ -259,6 +274,7 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
   async prepareRun(run: BulkRunRow, actor: RequestUser): Promise<{ state: BookFileExtensionRunState } | 'busy'> {
     const options = (run.options ?? {}) as Partial<BookFileExtensionRunOptions>;
     const libraryIds = Array.isArray(options.libraryIds) ? options.libraryIds.filter(isLibraryId) : [];
+    if (!this.bootRecoveryDone) return 'busy';
     const release = this.libraryGate.tryAcquireAll(libraryIds, 'file_extension_fix');
     if (!release) return 'busy';
     const editable = new Set(await this.libraryScope.editableIds(actor));

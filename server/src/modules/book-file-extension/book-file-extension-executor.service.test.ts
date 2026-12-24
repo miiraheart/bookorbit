@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'fs/promises';
+import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'fs/promises';
 import type { Mock } from 'vitest';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
 import type { BookFileExtensionRenameRow } from '../../db/schema';
-import { BookFileExtensionExecutorService } from './book-file-extension-executor.service';
+import { bookOperationLockKey } from '../../common/services/file-lock.service';
+import { BookFileExtensionExecutorService, SETTLE_RETRY_WAITS_MS } from './book-file-extension-executor.service';
 import type { BookFileExtensionRepository } from './book-file-extension.repository';
 
 type Fn = Mock<(...args: never[]) => unknown>;
@@ -55,6 +56,7 @@ describe('BookFileExtensionExecutorService', () => {
   let selfWrites: { begin: Fn; end: Fn };
   let reconciler: { enqueue: Fn };
   let paths: { beginFileWrites: Fn };
+  let lockService: { withLock: Fn };
   let executor: BookFileExtensionExecutorService;
   const editable = new Set([1]);
 
@@ -72,7 +74,7 @@ describe('BookFileExtensionExecutorService', () => {
     selfWrites = { begin: vi.fn(), end: vi.fn() };
     reconciler = { enqueue: vi.fn().mockResolvedValue(undefined) };
     paths = { beginFileWrites: vi.fn().mockResolvedValue(new DisposableStack()) };
-    const lockService = { withLock: vi.fn((_key: string, work: () => Promise<unknown>) => work()) };
+    lockService = { withLock: vi.fn((_key: string, work: () => Promise<unknown>) => work()) };
     executor = new BookFileExtensionExecutorService(
       repo as unknown as BookFileExtensionRepository,
       paths as never,
@@ -83,8 +85,27 @@ describe('BookFileExtensionExecutorService', () => {
   });
 
   afterEach(async () => {
+    await chmod(directory, 0o700);
     await rm(directory, { recursive: true, force: true });
   });
+
+  /** Runs work whose retries wait on timers, moving fake time on while real file work goes ahead. */
+  async function withFakeWaits<T>(work: () => Promise<T>): Promise<T> {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      let settled = false;
+      const pending = work().finally(() => {
+        settled = true;
+      });
+      for (let step = 0; step < 200 && !settled; step++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      return await pending;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
 
   it('marks the row renaming before the file moves, then commits the database while the paths are still its own', async () => {
     const order: string[] = [];
@@ -168,23 +189,62 @@ describe('BookFileExtensionExecutorService', () => {
   it('moves the database forward when the file cannot go back', async () => {
     repo.commitRename
       .mockImplementationOnce(async () => {
-        await mkdir(join(directory, 'Flowers.epub', 'blocker'), { recursive: true });
+        await chmod(directory, 0o500);
         throw new Error('connection lost');
       })
       .mockResolvedValueOnce(true);
 
     expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'succeeded' });
     expect(repo.commitRename).toHaveBeenCalledTimes(2);
-    expect((await readdir(directory)).sort()).toEqual(['Flowers.epub', 'Flowers.pdf']);
+    expect(await readdir(directory)).toEqual(['Flowers.pdf']);
   });
 
-  it('leaves the row in flight for the boot check when the database cannot be read after an error', async () => {
-    repo.commitRename.mockRejectedValue(new Error('connection lost'));
-    repo.findRow.mockRejectedValue(new Error('connection lost'));
+  it('never moves the file back over a new file that took its old name meanwhile', async () => {
+    repo.commitRename
+      .mockImplementationOnce(async () => {
+        await writeFile(join(directory, 'Flowers.epub'), 'a new download');
+        throw new Error('connection lost');
+      })
+      .mockResolvedValueOnce(true);
 
-    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toMatchObject({ outcome: 'failed', code: 'error' });
+    expect(await executor.execute(manifestRow(directory), 'rename', editable)).toEqual({ outcome: 'succeeded' });
+    expect(await readFile(join(directory, 'Flowers.epub'), 'utf8')).toBe('a new download');
+    expect(await readFile(join(directory, 'Flowers.pdf'), 'utf8')).toBe('%PDF-1.7 drawing');
+  });
+
+  it('asks the database again before giving up, and puts the file back once it answers', async () => {
+    repo.commitRename.mockRejectedValue(new Error('connection lost'));
+    repo.findRow.mockRejectedValueOnce(new Error('connection lost')).mockResolvedValueOnce({ status: 'renaming' });
+
+    const result = await withFakeWaits(() => executor.execute(manifestRow(directory), 'rename', editable));
+
+    expect(result).toMatchObject({ outcome: 'failed', code: 'error' });
+    expect(await readdir(directory)).toEqual(['Flowers.epub']);
+    expect(repo.setStatus).toHaveBeenLastCalledWith(7, 'failed', 'error');
+    expect(selfWrites.end).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the row in flight for the boot check when the database never answers, keeping the paths its own until then', async () => {
+    repo.commitRename.mockRejectedValue(new Error('connection lost'));
+    const endedWhileAsking: number[] = [];
+    repo.findRow.mockImplementation(() => {
+      endedWhileAsking.push(selfWrites.end.mock.calls.length);
+      return Promise.reject(new Error('connection lost'));
+    });
+
+    const result = await withFakeWaits(() => executor.execute(manifestRow(directory), 'rename', editable));
+
+    expect(result).toMatchObject({ outcome: 'failed', code: 'error' });
+    expect(endedWhileAsking).toEqual(SETTLE_RETRY_WAITS_MS.map(() => 0));
     expect(await readdir(directory)).toEqual(['Flowers.pdf']);
     expect(repo.setStatus).not.toHaveBeenCalledWith(7, 'failed', 'error');
+  });
+
+  it('keeps the file renamed and says why when an undo cannot run', async () => {
+    const result = await executor.execute(manifestRow(directory, { status: 'renamed' }), 'undo', editable);
+
+    expect(result).toEqual({ outcome: 'skipped', code: 'file-changed' });
+    expect(repo.setStatus).toHaveBeenCalledWith(7, 'renamed', 'file-changed');
   });
 
   it('skips a file whose size changed since the owner confirmed it', async () => {
@@ -219,6 +279,11 @@ describe('BookFileExtensionExecutorService', () => {
   });
 
   describe('recover', () => {
+    it('holds the book while it settles the row, as a run does', async () => {
+      await executor.recover(manifestRow(directory, { status: 'renaming' }));
+      expect(lockService.withLock).toHaveBeenCalledWith(bookOperationLockKey(700), expect.any(Function));
+    });
+
     it('commits the database half when the crash came after the rename', async () => {
       await executor.execute(manifestRow(directory), 'rename', editable);
       repo.commitRename.mockClear();

@@ -330,7 +330,7 @@ export class BookFileExtensionRepository {
       .orderBy(asc(bookFileExtensionRenames.id));
   }
 
-  /** Renamed rows of a batch in these libraries whose undo is not already waiting or under way. */
+  /** Renamed rows of a batch in these libraries whose undo is not already waiting or under way, nor refused for good (an `error` may be tried again). */
   async undoableRows(batchId: string, libraryIds: number[] | null): Promise<BookFileExtensionRenameRow[]> {
     return this.db
       .select()
@@ -339,6 +339,7 @@ export class BookFileExtensionRepository {
         and(
           eq(bookFileExtensionRenames.batchId, batchId),
           eq(bookFileExtensionRenames.status, 'renamed'),
+          or(isNull(bookFileExtensionRenames.code), eq(bookFileExtensionRenames.code, 'error')),
           libraryIds === null ? undefined : inArray(bookFileExtensionRenames.libraryId, libraryIds),
           not(undoOpen),
         ),

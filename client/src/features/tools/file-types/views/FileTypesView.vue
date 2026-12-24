@@ -25,7 +25,7 @@ const canRename = computed(() => canUseTool.value && !isDemoRestrictedAccount.va
 const nothingToShow = computed(() => fixes.loaded.value && fixes.items.value.length === 0 && fixes.batches.value.length === 0)
 const selectAllState = computed(() => (fixes.allReadySelected.value ? 'all' : fixes.selectionCount.value > 0 ? 'some' : 'none'))
 const busy = computed(() => fixes.starting.value || fixes.undoingBatchId.value !== null)
-const undoCount = computed(() => pendingUndo.value?.renamed ?? 0)
+const undoCount = computed(() => pendingUndo.value?.undoable ?? 0)
 
 onMounted(() => {
   if (canUseTool.value) void fixes.load()
