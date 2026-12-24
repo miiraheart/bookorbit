@@ -5,6 +5,8 @@ import { Check, Circle, CircleDashed, Contrast } from '@lucide/vue'
 import type { DiscoverItem } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import BookCardFormatsRow from '@/features/book/components/BookCardFormatsRow.vue'
+import { readAlongStateOfCopies } from '@/features/book/lib/card-formats'
+import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
 import { holdingsLabel } from '../lib/discoverLabels'
 
@@ -32,6 +34,11 @@ const label = computed(() => {
 })
 
 const ownKeys = computed(() => (props.item.bookIds.length > 0 ? (props.item.holdings?.formats ?? []).map((format) => format.toLowerCase()) : []))
+const { stateOf } = useReadAlongBookStates()
+/** The same read-along rule as the library cards: a held copy with its narration built in, or a ready pair. */
+const readAlongReady = computed(
+  () => props.item.bookIds.length > 0 && readAlongStateOfCopies(props.item.holdings?.readAlong === true, props.item.bookIds, stateOf) === 'ready',
+)
 
 const ICON = { owned: Check, partial: Contrast, absent: Circle, checking: CircleDashed }
 const TONE: Record<State, string> = {
@@ -59,6 +66,6 @@ const TONE: Record<State, string> = {
       </TooltipTrigger>
       <TooltipContent>{{ label }}</TooltipContent>
     </Tooltip>
-    <BookCardFormatsRow v-if="ownKeys.length" :own-keys="ownKeys" />
+    <BookCardFormatsRow v-if="ownKeys.length" :own-keys="ownKeys" :read-along-ready="readAlongReady" />
   </span>
 </template>

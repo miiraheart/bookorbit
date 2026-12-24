@@ -168,6 +168,9 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     const formats = await holdings.formats([ids.hungerEbook, ids.hungerLinked]);
     expect([...formats.get(ids.hungerEbook)!].sort()).toEqual(['epub', 'jpg', 'kepub', 'pdf']);
     expect(formats.get(ids.hungerLinked)).toEqual(['epub']);
+    // An EPUB with its narration built in also counts as one that reads along.
+    await ctx.db.update(schema.bookFiles).set({ mediaOverlayAvailable: true }).where(eq(schema.bookFiles.bookId, ids.hungerLinked));
+    expect([...(await holdings.formats([ids.hungerLinked])).get(ids.hungerLinked)!].sort()).toEqual(['epub', 'epub:readalong']);
     await ctx.db.update(schema.books).set({ status: 'missing' }).where(eq(schema.books.id, ids.hungerLinked));
     expect((await holdings.withLinked([ids.hungerEbook])).get(ids.hungerEbook)).toEqual([ids.hungerEbook]);
   });
