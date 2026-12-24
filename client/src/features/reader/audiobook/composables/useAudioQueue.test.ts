@@ -473,6 +473,18 @@ describe('useAudioQueue media error recovery', () => {
     expect(queue.isPlaying.value).toBe(false)
   })
 
+  it('keeps a jump in the same file made between the end of its load and the load event', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 120)
+    const howl = mocks.howls[0]!
+    howl.stateValue = 'loaded'
+    queue.goToAsset(file.assetId, 500)
+    howl.emitLoad()
+
+    expect(howl.position).toBe(500)
+    expect(queue.currentPosition.value).toBe(500)
+  })
+
   it('ignores a refresh that completes after the queue is destroyed', async () => {
     const pending = deferred()
     mocks.refresh.mockReturnValue(pending.promise)

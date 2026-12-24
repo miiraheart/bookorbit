@@ -223,6 +223,7 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
 
     if (howl.state() === 'loaded' || starting.has(howl)) {
       duration.value = howl.duration()
+      pendingSeek = null
       seekLoaded(howl, positionSeconds)
     } else {
       pendingSeek = positionSeconds
