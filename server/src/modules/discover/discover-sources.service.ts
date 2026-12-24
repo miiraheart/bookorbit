@@ -3,6 +3,8 @@ import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettin
 
 import { DiscoverPageCache } from './discover-page-cache';
 import { DiscoverFrenchRepository } from './discover-french.repository';
+import { DiscoverRefreshRunsService } from './discover-refresh-runs.service';
+import { sourceFill } from './discover-source-fill';
 import { sourceStop } from './discover-source-stops';
 import { AVAILABLE_SOURCES, SLOW_SOURCE_KEYS, SOURCE_REQUESTS, sourceOf } from './discover-sources';
 import { DiscoverSourcesRepository } from './discover-sources.repository';
@@ -18,14 +20,16 @@ export class DiscoverSourcesService {
     private readonly repo: DiscoverRepository,
     private readonly cache: DiscoverPageCache,
     private readonly stops: DiscoverFrenchRepository,
+    private readonly runs: DiscoverRefreshRunsService,
   ) {}
 
   async status(): Promise<DiscoverSourceStatus[]> {
-    const [settings, feeds, stops, googleKey] = await Promise.all([
+    const [settings, feeds, stops, googleKey, pass] = await Promise.all([
       this.sources.settings(),
       this.repo.listFeeds(),
       Promise.all(DISCOVER_SOURCE_KEYS.map(async (key) => [key, await sourceStop(this.stops, key, Date.now())] as const)),
       this.sources.googleBooksKey(),
+      this.runs.latestStatus(),
     ]);
     const stopped = new Map(stops);
     return settings.order.map((key, index) => {
@@ -35,9 +39,10 @@ export class DiscoverSourcesService {
         null,
       );
       const failing = own.filter((feed) => feed.lastError).sort((a, b) => (b.lastAttemptAt?.getTime() ?? 0) - (a.lastAttemptAt?.getTime() ?? 0))[0];
+      const enabled = !settings.disabled.includes(key);
       return {
         key,
-        enabled: !settings.disabled.includes(key),
+        enabled,
         priority: index + 1,
         lastSuccessAt: last?.toISOString() ?? null,
         lastError: failing?.lastError ?? null,
@@ -49,6 +54,7 @@ export class DiscoverSourcesService {
         stoppedUntil: stopped.get(key)?.until ?? null,
         stopReason: stopped.get(key)?.reason ?? null,
         needsKey: key === 'google-books' && googleKey === null,
+        fill: sourceFill(key, enabled, pass, own),
       };
     });
   }

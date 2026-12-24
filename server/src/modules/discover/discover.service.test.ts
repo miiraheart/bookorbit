@@ -116,10 +116,14 @@ function setup(
     { settings: () => Promise.resolve(normalizeSources(options.sources ?? null)) } as unknown as DiscoverSourcesRepository,
   );
   pages.now = () => new Date(2026, 11, 10, 12).getTime();
-  const discover = new DiscoverService(repo as unknown as DiscoverRepository, users as unknown as DiscoverUserRepository, pages, {
-    status: () => ({ running: false }),
-  } as unknown as DiscoverRefreshService);
-  return { pages, discover, items, users, repo, history, cache };
+  const refresh = { latest: vi.fn((): Promise<unknown> => Promise.resolve(null)) };
+  const discover = new DiscoverService(
+    repo as unknown as DiscoverRepository,
+    users as unknown as DiscoverUserRepository,
+    pages,
+    refresh as unknown as DiscoverRefreshService,
+  );
+  return { pages, discover, items, users, repo, history, cache, refresh };
 }
 
 describe('DiscoverPageService', () => {
@@ -213,6 +217,38 @@ describe('DiscoverService', () => {
     expect(plain.feeds[0]).toMatchObject({ key: 'gr:chart:all:week', lastError: null, itemCount: 50 });
     const admin = await discover.overview({ ...user, permissions: [Permission.ManageMetadataConfig] } as unknown as RequestUser);
     expect(admin.feeds[0].lastError).toBe('HTTP 503');
+  });
+
+  it('shows everyone how far the pass got, without the request count or the site’s own words', async () => {
+    const { discover, refresh } = setup();
+    expect((await discover.overview(user)).fill).toBeNull();
+    refresh.latest.mockResolvedValue({
+      runId: 3,
+      running: true,
+      startedAt: '2026-12-18T03:30:00.000Z',
+      finishedAt: null,
+      feedsOk: 12,
+      feedsFailed: 1,
+      feedsPlanned: 80,
+      currentSource: 'goodreads-genres',
+      doneSources: ['goodreads-charts', 'apple-fr'],
+      errorCode: null,
+      requests: 40,
+      stopReason: 'bot challenge on /genres/x',
+    });
+    const { fill } = await discover.overview(user);
+    expect(fill).toEqual({
+      runId: 3,
+      running: true,
+      startedAt: '2026-12-18T03:30:00.000Z',
+      finishedAt: null,
+      feedsOk: 12,
+      feedsFailed: 1,
+      feedsPlanned: 80,
+      currentSource: 'goodreads-genres',
+      doneSources: ['goodreads-charts', 'apple-fr'],
+      errorCode: null,
+    });
   });
 
   it('saves shelf choices made whole, and refuses unknown shelves', async () => {

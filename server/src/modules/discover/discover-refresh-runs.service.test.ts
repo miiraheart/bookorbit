@@ -2,7 +2,7 @@ import { DISCOVER_RUN_STALE_MS, DiscoverRefreshRunsService } from './discover-re
 
 const NOW = Date.parse('2026-12-18T03:30:00.000Z');
 const run = { id: 9, requestedBy: null, kind: 'nightly', status: 'running' };
-const counts = { requests: 4, feedsOk: 3, feedsFailed: 1 };
+const counts = { requests: 4, feedsOk: 3, feedsFailed: 1, feedsPlanned: 10, currentSource: null, doneSources: [] };
 
 function makeService() {
   const repo = {
@@ -14,6 +14,7 @@ function makeService() {
     ),
     findByIds: vi.fn(() => Promise.resolve([])),
     dismiss: vi.fn(() => Promise.resolve({ ...run, status: 'failed' })),
+    latest: vi.fn((): Promise<unknown> => Promise.resolve(null)),
   };
   const changes = { notify: vi.fn() };
   return { service: new DiscoverRefreshRunsService(repo as never, changes as never), repo, changes };
@@ -83,5 +84,52 @@ describe('DiscoverRefreshRunsService', () => {
     expect(await service.sweep(NOW)).toBe(0);
     repo.failStale.mockResolvedValueOnce([run]);
     expect(await service.sweep(NOW)).toBe(1);
+  });
+
+  it('writes a source change at once, inside the two-second spacing of ordinary progress', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const { service, repo } = makeService();
+    const record = await service.begin('nightly', null);
+    await record.report(counts);
+    await record.report({ ...counts, currentSource: 'apple-fr' }, true);
+    expect(repo.progress).toHaveBeenCalledTimes(1);
+    expect(repo.progress).toHaveBeenCalledWith(9, expect.objectContaining({ currentSource: 'apple-fr' }));
+  });
+
+  it('reads the newest pass from its row, never above its plan, and keeps the source a stopped pass stopped on', async () => {
+    const { service, repo } = makeService();
+    expect(await service.latestStatus()).toBeNull();
+    const started = new Date(NOW);
+    repo.latest.mockResolvedValue({
+      id: 12,
+      kind: 'full',
+      status: 'failed',
+      startedAt: started,
+      finishedAt: new Date(NOW + 60_000),
+      requests: 30,
+      feedsOk: 14,
+      feedsFailed: 2,
+      feedsPlanned: 10,
+      currentSource: 'goodreads-lists',
+      doneSources: ['goodreads-charts'],
+      errorCode: 'challenge',
+      error: 'bot challenge on /list/show/1',
+    });
+    expect(await service.latestStatus()).toEqual({
+      runId: 12,
+      kind: 'full',
+      running: false,
+      startedAt: started.toISOString(),
+      finishedAt: new Date(NOW + 60_000).toISOString(),
+      feedsOk: 14,
+      feedsFailed: 2,
+      feedsPlanned: 16,
+      currentSource: 'goodreads-lists',
+      doneSources: ['goodreads-charts'],
+      errorCode: 'challenge',
+      requests: 30,
+      stopReason: 'bot challenge on /list/show/1',
+    });
   });
 });

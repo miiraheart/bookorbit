@@ -53,7 +53,7 @@ export function overview(overrides: Partial<DiscoverOverview> = {}): DiscoverOve
       { key: 'literary-fiction', labelKey: 'discover.tabs.literary-fiction', score: 1 },
     ],
     refreshedAt: '2026-12-10T03:40:00.000Z',
-    refreshing: false,
+    fill: null,
     feeds: [],
     ...overrides,
   }

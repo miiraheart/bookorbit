@@ -271,6 +271,21 @@ export const EN = {
   refreshFailed: 'Could not start the refresh',
   refreshStopped: 'Refresh stopped early: {reason}',
   feedsFailed: '{count, plural, one {# list failed last time} other {# lists failed last time}}',
+  fill: {
+    progress: 'Filling now: {done} of {total} lists',
+    starting: 'Filling now: starting',
+    reading: 'reading {source}',
+    lastStopped: 'The last fill stopped early. {reason}',
+    shelfFilling: 'Filling now',
+    states: {
+      reading: 'Reading now',
+      done: 'Done in this fill',
+      failed: 'Failed in this fill: {error}',
+      failedNoReason: 'Failed in this fill',
+      waiting: 'Waiting its turn',
+      'not-reached': 'Not reached: the fill stopped before it',
+    },
+  },
 }
 
 export type DiscoverMessages = typeof EN

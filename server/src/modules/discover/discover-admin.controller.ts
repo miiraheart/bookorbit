@@ -14,15 +14,16 @@ import { DiscoverSourcesService } from './discover-sources.service';
 export class DiscoverAdminController {
   constructor(private readonly refresh: DiscoverRefreshService) {}
 
+  /** The newest pass from its run row, or the idle state before the first one. */
   @Get()
   status() {
-    return this.refresh.status();
+    return this.refresh.adminStatus();
   }
 
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   start(@CurrentUser() user: RequestUser) {
-    return this.refresh.start(true, user.id);
+    return this.refresh.startAndRead(user.id);
   }
 }
 

@@ -42,6 +42,7 @@ function sources(disabled: string[] = []): DiscoverSourceStatus[] {
     stoppedUntil: key === 'livraddict' ? AT : null,
     stopReason: key === 'livraddict' ? 'bot challenge on www.livraddict.com/biblio/toplivres.php?g=Fantasy' : null,
     needsKey: key === 'google-books',
+    fill: null,
   }))
 }
 
@@ -102,6 +103,42 @@ describe('Discover settings', () => {
     await flushPromises()
     const order = mocks.saveSources.mock.calls.at(-1)![0].order
     expect(order.indexOf('paris')).toBe(DISCOVER_SOURCE_KEYS.indexOf('paris') - 1)
+  })
+
+  it('shows where the running fill stands with each source, and follows it until no source is left to read', async () => {
+    vi.useFakeTimers()
+    mocks.permissions.add('manage_metadata_config')
+    const during = sources().map((source) => ({
+      ...source,
+      fill:
+        source.key === 'goodreads-charts'
+          ? { state: 'done' as const, error: null }
+          : source.key === 'apple-fr'
+            ? { state: 'failed' as const, error: 'HTTP 503' }
+            : source.key === 'goodreads-genres'
+              ? { state: 'reading' as const, error: null }
+              : source.key === 'paris'
+                ? { state: 'waiting' as const, error: null }
+                : null,
+    }))
+    mocks.fetchSources.mockResolvedValue(during)
+    const { wrapper } = await renderAt(DiscoverSettings, '/discover')
+    await flushPromises()
+    const state = (key: string) => wrapper.find(`[data-testid="discover-source-${key}"] [data-testid^="discover-source-fill-"]`)
+    expect(state('goodreads-charts').text()).toBe('Done in this fill')
+    expect(state('apple-fr').text()).toBe('Failed in this fill: HTTP 503')
+    expect(state('goodreads-genres').text()).toBe('Reading now')
+    expect(state('paris').text()).toBe('Waiting its turn')
+    expect(state('noosfere').exists()).toBe(false)
+
+    mocks.fetchSources.mockResolvedValue(sources())
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(mocks.fetchSources).toHaveBeenCalledTimes(2)
+    expect(state('goodreads-genres').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(mocks.fetchSources).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 
   it('takes the Google Books key once, sends it only on save, and never shows it again', async () => {

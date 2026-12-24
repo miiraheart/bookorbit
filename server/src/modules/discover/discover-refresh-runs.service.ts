@@ -1,6 +1,8 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import type { DiscoverRefreshStatus } from '@bookorbit/types';
+
 import type { DiscoverRefreshRun, DiscoverRefreshRunKind } from '../../db/schema';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { DiscoverRefreshRunsRepository, type DiscoverRunCounts } from './discover-refresh-runs.repository';
@@ -18,7 +20,8 @@ export type DiscoverRunFailure = { code: string; error: string } | null;
 /** One pass's run row as the pass sees it: report as it reads, end once. */
 export interface DiscoverPassRecord {
   readonly id: number;
-  report(counts: DiscoverRunCounts): Promise<void>;
+  /** Writes at most every couple of seconds; `now` writes at once, for a change the page shows (a new source). */
+  report(counts: DiscoverRunCounts, now?: boolean): Promise<void>;
   end(status: 'completed' | 'failed', counts: DiscoverRunCounts, failure: DiscoverRunFailure): Promise<void>;
 }
 
@@ -56,8 +59,8 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
     let lastWriteAt = Date.now();
     return {
       id: run.id,
-      report: async (counts) => {
-        if (Date.now() - lastWriteAt < PROGRESS_WRITE_MS) return;
+      report: async (counts, now = false) => {
+        if (!now && Date.now() - lastWriteAt < PROGRESS_WRITE_MS) return;
         lastWriteAt = Date.now();
         await this.progress(run, counts);
       },
@@ -84,6 +87,28 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
 
   async finish(run: RunRef, status: 'completed' | 'failed', counts: DiscoverRunCounts, failure: DiscoverRunFailure = null): Promise<void> {
     if (await this.runs.finish(run.id, status, counts, failure)) this.notify(run, true);
+  }
+
+  /** The newest pass as its row says, the one read path of the page, Settings and the admin status. */
+  async latestStatus(): Promise<DiscoverRefreshStatus | null> {
+    const run = await this.runs.latest();
+    if (!run) return null;
+    const ended = run.status !== 'running';
+    return {
+      runId: run.id,
+      kind: run.kind,
+      running: !ended,
+      startedAt: run.startedAt.toISOString(),
+      finishedAt: run.finishedAt?.toISOString() ?? null,
+      feedsOk: run.feedsOk,
+      feedsFailed: run.feedsFailed,
+      feedsPlanned: Math.max(run.feedsPlanned, run.feedsOk + run.feedsFailed),
+      currentSource: run.currentSource,
+      doneSources: run.doneSources,
+      errorCode: run.errorCode,
+      requests: run.requests,
+      stopReason: run.error,
+    };
   }
 
   async findByIds(ids: readonly number[]): Promise<DiscoverRefreshRun[]> {
