@@ -17,10 +17,10 @@ export const FR: typeof EN = {
     hint: 'Ces réglages ne font que choisir des valeurs. Vous pouvez tout modifier ensuite.',
     dyslexia: 'Adapté à la dyslexie',
     dyslexiaHint:
-      'OpenDyslexic en graisse normale, sans italique, texte d’au moins 20 px, interligne 1,8, espace entre les paragraphes, lettres et mots plus espacés, aligné à gauche sans césure, lignes de 65 caractères au plus',
+      'OpenDyslexic en graisse normale, style droit, texte d’au moins 20 px, interligne 1,8, espace entre les paragraphes, espacement large des lettres et des mots, aligné à gauche sans césure, lignes de 65 caractères au plus',
     adhd: 'Concentration TDAH',
     adhdHint:
-      'Atkinson Hyperlegible en graisse normale, sans italique, interligne 1,7, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
+      'Atkinson Hyperlegible en graisse normale, style droit, interligne 1,7, texte non justifié, focus sur le paragraphe, début des mots en gras, lignes de 70 caractères au plus',
     applied: 'Réglage « {name} » appliqué',
   },
   aids: {

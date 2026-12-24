@@ -43,13 +43,13 @@ describe('reader wording', () => {
     const isLoose = (text: string) =>
       / [:;?!]/.test(text) ||
       /[^\s\u00a0\u202f(][;?!]/.test(text) ||
-      /\S:(?!\d)/.test(text.replace(/[\u00a0\u202f]:/g, '')) ||
+      /\S:/.test(text.replace(/[\u00a0\u202f]:|[\d}]:\d/g, '')) ||
       /«[^\u00a0\u202f]|[^\u00a0\u202f]»/.test(text)
     const loose = [...strings(FR as unknown as Catalog, 'comfort.'), ...strings(fr.reader as Catalog, 'reader.')]
       .filter(([, value]) => isLoose(value))
       .map(([key]) => key)
     expect(loose).toEqual([])
-    expect(['Supprimer ?', 'Supprimer?', 'Ratio : 2', 'Ratio: 2', '«Livre»'].filter((text) => !isLoose(text))).toEqual([])
+    expect(['Supprimer ?', 'Supprimer?', 'Ratio : 2', 'Ratio: 2', 'Taille:20 px', '«Livre»'].filter((text) => !isLoose(text))).toEqual([])
     expect(['Supprimer\u00a0?', 'Ratio\u00a0: 4,5:1', '{ratio}:1', 'Aide (?)', '«\u00a0Livre\u00a0»'].filter(isLoose)).toEqual([])
   })
 
@@ -61,7 +61,7 @@ describe('reader wording', () => {
       {
         hints: EN.presets,
         decimal: '.',
-        weight: 'regular weight, no italics',
+        weight: 'regular weight, upright',
         paragraphs: 'space between paragraphs',
         spacing: `${EN.aids.spacingWide.toLowerCase()} letter and word spacing`,
         left: 'left aligned',
@@ -74,9 +74,9 @@ describe('reader wording', () => {
       {
         hints: FR.presets,
         decimal: ',',
-        weight: 'graisse normale, sans italique',
+        weight: 'graisse normale, style droit',
         paragraphs: 'espace entre les paragraphes',
-        spacing: 'lettres et mots plus espacés',
+        spacing: `espacement ${FR.aids.spacingWide.toLowerCase()} des lettres et des mots`,
         left: 'aligné à gauche',
         hyphens: 'sans césure',
         justify: 'non justifié',
