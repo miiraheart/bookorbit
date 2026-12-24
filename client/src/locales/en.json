@@ -18737,6 +18737,26 @@
           "crashed": "The sync stopped on an error. Its books are still pending.",
           "not-connected": "Cancelled: StoryGraph is no longer connected for this account."
         }
+      },
+      "discover-refresh": {
+        "label": "Discover refresh",
+        "title": "Discover refresh",
+        "kinds": {
+          "nightly": "Reading tonight's Discover lists",
+          "full": "Reading every Discover list",
+          "slow": "Reading the slow French sites"
+        },
+        "completed": "Refreshed.",
+        "completedFailed": "{count, plural, one {Refreshed, # list failed.} other {Refreshed, # lists failed.}}",
+        "failedDefault": "The refresh stopped on an error.",
+        "reasons": {
+          "challenge": "Stopped: Goodreads answered with a bot check. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
+          "throttled": "Stopped: Goodreads kept refusing requests. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
+          "paused": "Stopped: Goodreads was paused after a bot check; the lists not reached keep yesterday's books.",
+          "cap": "Stopped at its request cap; the lists not reached keep yesterday's books.",
+          "crashed": "Stopped on an error; the lists not reached keep yesterday's books.",
+          "interrupted": "Ended without a result: the server restarted during the refresh, or its end could not be saved."
+        }
       }
     },
     "reasons": {

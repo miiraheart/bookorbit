@@ -103,13 +103,13 @@ database_copy() {
     (async () => {
       await admin.connect();
       await admin.query(`DROP DATABASE IF EXISTS "${to}" WITH (FORCE)`);
-      await admin.query(`CREATE DATABASE "${to}" TEMPLATE "${from}"`);
+      await admin.query(`CREATE DATABASE "${to}" TEMPLATE "${from}" STRATEGY FILE_COPY`);
       await admin.end();
     })().catch((e) => { console.error(e.message); process.exit(1); });
   ' "$1")
 }
 
-# Every server/test/*.e2e-spec.ts file against the throwaway Postgres named by FORK_GATE_DB_URL (pgvector pg18),
+# Every server/test/**/*.e2e-spec.ts file against the throwaway Postgres named by FORK_GATE_DB_URL (pgvector pg18),
 # each on a fresh copy of a database reset and migrated once by the commit's own e2e:db:prepare. Without one the
 # step fails: no commit passes untested SQL.
 # known-database-failures.txt names, with its bead and reason, a file that is not run (*) or a test that may fail;
@@ -118,9 +118,11 @@ database_copy() {
 # cannot go stale and a file cannot pass by running nothing. Each file has its own library, data and temp folders and
 # at most E2E_FILE_MINUTES.
 E2E_FILE_MINUTES=15
+listed() { F="$1" T="$2" awk -F'\t' '$1 == ENVIRON["F"] && $2 == ENVIRON["T"] {print $3 ": " $4; exit}' "$3"; }
 database_cases() {
   [ -n "${FORK_GATE_DB_URL:-}" ] || { echo "error: no database. Set FORK_GATE_DB_URL to a throwaway Postgres (pgvector pg18) whose database name ends in _e2e"; return 1; }
   local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
+  rm -rf -- "${dir:?}"
   mkdir -p "$dir" "$dir/data"
   command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
   export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
@@ -130,9 +132,10 @@ database_cases() {
   done
   { pnpm run e2e:db:prepare && database_copy save; } > "$dir/prepare.log" 2>&1 \
     || { echo "[FAIL] the database could not be reset, migrated and saved as the template"; tail -5 "$dir/prepare.log"; return 1; }
-  for f in server/test/*.e2e-spec.ts; do
-    f=${f#server/}; name=$(basename "$f" .e2e-spec.ts)
-    entry=$(awk -F'\t' -v f="$f" -v r="$RUNNER" '$1 == f && ($2 == "*" || ($2 == "*server" && r == "server")) {print $3 ": " $4}' "$list")
+  for f in $(cd server && find test -name '*.e2e-spec.ts' | sort); do
+    name=$(echo "${f#test/}" | sed 's/\.e2e-spec\.ts$//; s#/#_#g')
+    entry=$(listed "$f" "*" "$list")
+    [ -n "$entry" ] || [ "$RUNNER" != server ] || entry=$(listed "$f" "*server" "$list")
     if [ -n "$entry" ]; then echo "[NOT RUN] $f ($entry)"; continue; fi
     files=$((files + 1))
     database_copy restore > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be restored from the template"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
@@ -140,30 +143,36 @@ database_cases() {
     (cd server && BOOKS_PATH="$dir/$name/books" APP_DATA_PATH="$dir/$name/data" TMPDIR="$dir/$name/tmp" \
       timeout -k 30 "${E2E_FILE_MINUTES}m" npx vitest run --config vitest.config.e2e.ts "$f" \
       --reporter=default --reporter=json --outputFile.json="$dir/$name.json") > "$dir/$name.log" 2>&1
-    [ "$?" != 124 ] || echo "[FAIL] $f: stopped after ${E2E_FILE_MINUTES} minutes"
+    code=$?
+    if [ "$code" = 124 ] || [ "$code" = 137 ]; then echo "[FAIL] $f: stopped after ${E2E_FILE_MINUTES} minutes"; ok=0; continue; fi
+    # Vitest prints these banners for a hook or suite error and for an error outside the run: no entry waives them.
+    if sed 's/\x1b\[[0-9;]*m//g' "$dir/$name.log" | grep -qE 'Failed Suites [0-9]|Unhandled Errors'; then
+      echo "[FAIL] $f: an error outside any test (a hook, a suite or the runner): see $dir/$name.log"; ok=0
+    fi
     # One line per failed test ("describe > test"), or "FILE <message>" for an error outside any test.
     node -e '
       const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
       for (const t of r.testResults) {
         const failed = t.assertionResults.filter((a) => a.status === "failed");
         for (const a of failed) console.log([...a.ancestorTitles, a.title].join(" > "));
-        if (t.status === "failed" && failed.length === 0) console.log("FILE " + (t.message || "failed").split("\n")[0]);
+        if (t.message || (t.status === "failed" && failed.length === 0)) console.log("FILE " + (t.message || "failed").split("\n")[0]);
         for (const a of t.assertionResults) require("fs").appendFileSync(process.argv[2], [...a.ancestorTitles, a.title].join(" > ") + "\n");
       }
       console.error(`counted ${r.numTotalTests} ran ${r.numPassedTests + r.numFailedTests}`);
     ' "$dir/$name.json" "$dir/$name.titles" > "$dir/$name.failed" 2> "$dir/$name.count" || { echo "[FAIL] $f: no test report (see $dir/$name.log)"; tail -5 "$dir/$name.log"; ok=0; continue; }
+    [ "$code" = 0 ] || [ -s "$dir/$name.failed" ] || { echo "[FAIL] $f: vitest exited $code with no failed test (see $dir/$name.log)"; ok=0; }
     total=$((total + $(sed -n 's/^counted \([0-9]*\) .*/\1/p' "$dir/$name.count")))
     [ "$(sed -n 's/.* ran //p' "$dir/$name.count")" -gt 0 ] || { echo "[FAIL] $f ran no test"; ok=0; }
     while IFS= read -r t; do
       failures=$((failures + 1))
-      entry=$(awk -F'\t' -v f="$f" -v t="$t" '$1 == f && $2 == t {print $3 ": " $4}' "$list")
+      entry=$(listed "$f" "$t" "$list")
       if [ -n "$entry" ]; then echo "[LISTED] $f > $t ($entry)"; else echo "[FAIL] $f > $t"; ok=0; fi
     done < "$dir/$name.failed"
-    awk -F'\t' -v f="$f" '$1 == f && $2 != "*" && $2 != "*server" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
-      if ! grep -qxF "$t" "$dir/$name.titles"; then
+    F="$f" awk -F'\t' '$1 == ENVIRON["F"] && $2 != "*" && $2 != "*server" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
+      if ! grep -qxF -e "$t" "$dir/$name.titles"; then
         echo "[FAIL] $f > $t is listed ($why) but the file has no such test any more: update the entry"
         echo stale >> "$dir/stale"
-      elif ! grep -qxF "$t" "$dir/$name.failed"; then
+      elif ! grep -qxF -e "$t" "$dir/$name.failed"; then
         echo "[NOTE] $f > $t is listed and passed this run ($why): remove the entry once it passes every run"
       fi
     done
@@ -172,7 +181,7 @@ database_cases() {
   [ "$ok" = 1 ] && [ ! -e "$dir/stale" ]
 }
 step "database cases"          . database_cases
-grep -E '^\[(NOT RUN|LISTED|NOTE)\]' "$log"
+grep -E '^\[(NOT RUN|LISTED|NOTE|FAIL)\]|^Database Test Files' "$log"
 fi
 echo "step logs: $OUT"
 if [ "$failed" = 0 ]; then echo "GATE PASS"; else echo "GATE FAIL"; fi
