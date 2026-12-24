@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import * as ttsApi from '../api/tts.api'
-import type { TtsPosition } from '../api/tts.api'
+import type { TtsPosition } from '@bookorbit/types'
 
 interface PendingSave extends TtsPosition {
   bookFileId: number

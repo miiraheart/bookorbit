@@ -16028,6 +16028,7 @@
     "newerPositionDialog": {
       "title": "Continue from another device?",
       "description": "This book was read to {remote} on another device while it was open here at {local}.",
+      "descriptionListen": "You listened to {remote} of this book on another device while it was open here at {local}.",
       "follow": "Go to {pct}",
       "stay": "Stay at {pct}"
     },
