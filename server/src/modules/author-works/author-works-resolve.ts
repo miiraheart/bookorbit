@@ -1,5 +1,6 @@
 import { matchOwnedWorks, sameAuthor, workIdentities, type LocalAuthorBook } from './author-works-match';
-import type { HardcoverAuthorBook, HardcoverAuthorCandidate, HardcoverContributor } from './hardcover-author.client';
+import type { HardcoverContributor } from '../../common/utils/hardcover-credits.utils';
+import type { HardcoverAuthorBook, HardcoverAuthorCandidate } from './hardcover-author.client';
 
 export function candidateBooks(candidate: HardcoverAuthorCandidate): HardcoverAuthorBook[] {
   return [...candidate.works, ...candidate.more].flatMap((entry) => (entry.book ? [entry.book] : []));

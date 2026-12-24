@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, date, index, integer, jsonb, pgTable, serial, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { check, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 
 import { users } from './auth';
 import { bookSeries } from './series';
@@ -62,6 +62,8 @@ export const seriesCatalogEntries = pgTable(
     providerBookId: varchar('provider_book_id', { length: 40 }).notNull(),
     providerSlug: varchar('provider_slug', { length: 255 }),
     title: varchar('title', { length: 500 }).notNull(),
+    authors: jsonb('authors').$type<string[]>().notNull().default([]),
+    coverUrl: text('cover_url'),
     position: varchar('position', { length: 20 }),
     kind: varchar('kind', { length: 20 }).notNull(),
     releaseDate: date('release_date', { mode: 'string' }),
@@ -84,6 +86,18 @@ export const seriesCatalogEntries = pgTable(
     check('series_catalog_entries_kind_chk', sql`${t.kind} in ('main', 'prequel', 'novella', 'companion', 'compilation', 'edition')`),
     check('series_catalog_entries_precision_chk', sql`${t.releasePrecision} in ('day', 'month', 'year', 'none')`),
   ],
+);
+
+/** The ISBN-13s a catalogue entry is known by: they tie an owned book to it and go with a request for it. */
+export const seriesCatalogEntryIsbns = pgTable(
+  'series_catalog_entry_isbns',
+  {
+    entryId: integer('entry_id')
+      .notNull()
+      .references(() => seriesCatalogEntries.id, { onDelete: 'cascade' }),
+    isbn13: varchar('isbn13', { length: 13 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.entryId, t.isbn13] }), index('series_catalog_entry_isbns_isbn13_idx').on(t.isbn13)],
 );
 
 /**

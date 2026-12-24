@@ -1,5 +1,7 @@
 import { parseSeriesIndex, type SeriesIndex } from '@bookorbit/types';
 
+import { mainAuthors, type HardcoverContributor } from '../../common/utils/hardcover-credits.utils';
+
 /** One book row of a Hardcover series, as the catalogue query asks for it. */
 export interface HardcoverSeriesBookRow {
   position: number | null;
@@ -16,6 +18,10 @@ export interface HardcoverSeriesBookRow {
     canonical_id: number | null;
     is_partial_book: boolean | null;
     book_category_id: number | null;
+    image: { url: string | null } | null;
+    contributions: HardcoverContributor[] | null;
+    default_ebook_edition: { isbn_13: string | null } | null;
+    default_physical_edition: { isbn_13: string | null } | null;
   };
 }
 
@@ -39,6 +45,9 @@ export interface CatalogEntryDraft {
   providerBookId: string;
   providerSlug: string | null;
   title: string;
+  authors: string[];
+  coverUrl: string | null;
+  isbn13s: string[];
   position: SeriesIndex | null;
   kind: CatalogEntryKind;
   releaseDate: string | null;
@@ -78,6 +87,13 @@ export function isReleased(date: string | null, precision: ReleasePrecision, tod
         ? new Date(Date.UTC(year, month, 0))
         : new Date(`${date}T00:00:00Z`);
   return lastDay.getTime() <= today.getTime();
+}
+
+const ISBN_13 = /^97[89]\d{10}$/;
+
+function isbn13sOf(book: HardcoverSeriesBookRow['book']): string[] {
+  const isbns = [book.default_ebook_edition?.isbn_13, book.default_physical_edition?.isbn_13];
+  return [...new Set(isbns.filter((isbn): isbn is string => !!isbn && ISBN_13.test(isbn)))];
 }
 
 function normalisedTitle(title: string | null): string {
@@ -122,6 +138,9 @@ export function toCatalogEntries(series: HardcoverSeriesAnswer, today: Date): Ca
       providerBookId: String(row.book.id),
       providerSlug: row.book.slug,
       title: row.book.title?.trim() || `#${row.book.id}`,
+      authors: mainAuthors(row.book.contributions ?? []),
+      coverUrl: row.book.image?.url ?? null,
+      isbn13s: isbn13sOf(row.book),
       position,
       kind,
       releaseDate: row.book.release_date,

@@ -8,7 +8,8 @@ import {
   type GoodreadsRequests,
 } from '@bookorbit/types';
 
-import { isMinorWork, mainAuthors } from './author-works-filter';
+import { mainAuthors } from '../../common/utils/hardcover-credits.utils';
+import { isMinorWork } from './author-works-filter';
 import type { HardcoverAuthorBook } from './hardcover-author.client';
 
 export interface WorkAvailabilityQuery {

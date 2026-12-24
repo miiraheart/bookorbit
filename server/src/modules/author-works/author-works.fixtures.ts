@@ -1,5 +1,6 @@
 import type { LocalAuthorBook } from './author-works-match';
-import type { HardcoverAuthorBook, HardcoverAuthorCandidate, HardcoverAuthorContribution, HardcoverContributor } from './hardcover-author.client';
+import type { HardcoverContributor } from '../../common/utils/hardcover-credits.utils';
+import type { HardcoverAuthorBook, HardcoverAuthorCandidate, HardcoverAuthorContribution } from './hardcover-author.client';
 
 let nextId = 1;
 

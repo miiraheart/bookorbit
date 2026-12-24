@@ -1,7 +1,8 @@
 import { normalizeReadAlongLanguage, readAlongTitleFlags } from '@bookorbit/types';
 
+import { isMainRole, mainAuthors } from '../../common/utils/hardcover-credits.utils';
 import { titlesMatch, workTitleKeys } from './author-works-match';
-import type { HardcoverAuthorBook, HardcoverAuthorContribution, HardcoverContributor } from './hardcover-author.client';
+import type { HardcoverAuthorBook, HardcoverAuthorContribution } from './hardcover-author.client';
 
 export type AuthorWorkDrop = 'no_book' | 'not_main_contributor' | 'translation' | 'anthology' | 'title_noise' | 'language' | 'duplicate_title';
 
@@ -26,14 +27,6 @@ const MINOR_SHARE = 0.002;
 const TRANSLATED_AUTHOR_SHARE = 0.1;
 const TITLE_NOISE =
   /\bstudy guide\b|\bsampler\b|\b(?:library|enhanced) edition\b|\bboxed set\b|\b(?:duology|quartet|quintet)\b|\bfirst (?:two|three|four) (?:volumes|books)\b|\bone-shot\b|#\s?\d/i;
-
-export function isMainRole(role: string | null | undefined): boolean {
-  return !role || role === 'Author';
-}
-
-export function mainAuthors(contributors: readonly HardcoverContributor[]): string[] {
-  return [...new Set(contributors.flatMap((entry) => (entry.author && isMainRole(entry.contribution) ? [entry.author.name] : [])))];
-}
 
 export function workLanguages(book: Pick<HardcoverAuthorBook, 'languages'>): string[] {
   return [...new Set(book.languages.flatMap((entry) => normalizeReadAlongLanguage(entry.language?.code2) ?? []))];

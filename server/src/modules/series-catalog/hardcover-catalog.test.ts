@@ -75,6 +75,38 @@ describe('toCatalogEntries on The Wheel of Time (written by hand from the 2026-1
   });
 });
 
+describe('what a request and a cover need from a Hardcover book', () => {
+  const [series] = fixture('hardcover-series-the-wheel-of-time').filter((candidate) => candidate.id === 1097);
+  const eye = series!.book_series.find((row) => row.book.title === 'The Eye of the World')!;
+  const read = (book: Partial<HardcoverSeriesAnswer['book_series'][number]['book']>) =>
+    toCatalogEntries({ ...series!, book_series: [{ ...eye, book: { ...eye.book, ...book } }] }, TODAY)[0];
+
+  it('keeps the writers without narrators, the cover and each ISBN-13 once', () => {
+    const entry = read({
+      image: { url: 'https://assets.hardcover.app/eye.jpg' },
+      contributions: [
+        { contribution: null, author: { id: 1, name: 'Robert Jordan' } },
+        { contribution: 'Narrator', author: { id: 2, name: 'Kate Reading' } },
+      ],
+      default_ebook_edition: { isbn_13: '9780312850098' },
+      default_physical_edition: { isbn_13: '9780312850098' },
+    });
+    expect(entry).toMatchObject({
+      authors: ['Robert Jordan'],
+      coverUrl: 'https://assets.hardcover.app/eye.jpg',
+      isbn13s: ['9780312850098'],
+    });
+  });
+
+  it('leaves them empty when Hardcover has none, and drops an ISBN that is not thirteen digits', () => {
+    expect(read({ image: null, contributions: [], default_ebook_edition: null, default_physical_edition: { isbn_13: 'n/a' } })).toMatchObject({
+      authors: [],
+      coverUrl: null,
+      isbn13s: [],
+    });
+  });
+});
+
 describe('releasePrecisionOf', () => {
   it.each([
     ['2027-03-12', 'day'],

@@ -19,6 +19,9 @@ const entry = (id: string, position: string | null, kind: CatalogEntryDraft['kin
   providerBookId: id,
   providerSlug: `book-${id}`,
   title: `Book ${id}`,
+  authors: ['Robert Jordan'],
+  coverUrl: null,
+  isbn13s: [],
   position,
   kind,
   releaseDate: '2020-05-04',
@@ -117,6 +120,18 @@ describe('Series catalogue storage (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
       catalogAnnouncedCount: 1,
       catalogNextReleaseDate: '2027-03-12',
     });
+  });
+
+  it('keeps the authors, the cover and the ISBNs of the last read, and drops an ISBN the provider took back', async () => {
+    const columns = { lastReleasedPosition: '1', releasedMainCount: 1, announcedCount: 0, nextReleaseDate: null };
+    const book = { ...entry('isbn-book', '1'), coverUrl: 'https://assets.hardcover.app/eye.jpg' };
+    await catalog.writeEntries(seriesId, [{ ...book, isbn13s: ['9780312850098', '9780812511819'] }], columns);
+    await catalog.writeEntries(seriesId, [{ ...book, isbn13s: ['9780812511819'] }], columns);
+
+    const [stored] = await ctx.db.select().from(schema.seriesCatalogEntries).where(eq(schema.seriesCatalogEntries.providerBookId, 'isbn-book'));
+    expect(stored).toMatchObject({ authors: ['Robert Jordan'], coverUrl: 'https://assets.hardcover.app/eye.jpg' });
+    const isbns = await ctx.db.select().from(schema.seriesCatalogEntryIsbns).where(eq(schema.seriesCatalogEntryIsbns.entryId, stored!.id));
+    expect(isbns.map((row) => row.isbn13)).toEqual(['9780812511819']);
   });
 
   it('reads only series holding a book, never one waiting for a person, and never replaces a person’s link with the job’s', async () => {

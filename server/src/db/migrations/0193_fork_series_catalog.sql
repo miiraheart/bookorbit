@@ -5,6 +5,8 @@ CREATE TABLE "series_catalog_entries" (
 	"provider_book_id" varchar(40) NOT NULL,
 	"provider_slug" varchar(255),
 	"title" varchar(500) NOT NULL,
+	"authors" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"cover_url" text,
 	"position" varchar(20),
 	"kind" varchar(20) NOT NULL,
 	"release_date" date,
@@ -17,6 +19,12 @@ CREATE TABLE "series_catalog_entries" (
 	CONSTRAINT "series_catalog_entries_position_format_chk" CHECK ("series_catalog_entries"."position" is null or "series_catalog_entries"."position" ~ '^[0-9]+([.][0-9]+)?$'),
 	CONSTRAINT "series_catalog_entries_kind_chk" CHECK ("series_catalog_entries"."kind" in ('main', 'prequel', 'novella', 'companion', 'compilation', 'edition')),
 	CONSTRAINT "series_catalog_entries_precision_chk" CHECK ("series_catalog_entries"."release_precision" in ('day', 'month', 'year', 'none'))
+);
+--> statement-breakpoint
+CREATE TABLE "series_catalog_entry_isbns" (
+	"entry_id" integer NOT NULL,
+	"isbn13" varchar(13) NOT NULL,
+	CONSTRAINT "series_catalog_entry_isbns_entry_id_isbn13_pk" PRIMARY KEY("entry_id","isbn13")
 );
 --> statement-breakpoint
 CREATE TABLE "series_catalog_links" (
@@ -70,12 +78,14 @@ ALTER TABLE "book_series" ADD COLUMN "catalog_announced_count" integer;--> state
 ALTER TABLE "book_series" ADD COLUMN "catalog_next_release_date" date;--> statement-breakpoint
 ALTER TABLE "book_series" ADD COLUMN "catalog_refreshed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "series_catalog_entries" ADD CONSTRAINT "series_catalog_entries_series_id_book_series_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."book_series"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "series_catalog_entry_isbns" ADD CONSTRAINT "series_catalog_entry_isbns_entry_id_series_catalog_entries_id_fk" FOREIGN KEY ("entry_id") REFERENCES "public"."series_catalog_entries"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "series_catalog_links" ADD CONSTRAINT "series_catalog_links_series_id_book_series_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."book_series"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "series_catalog_links" ADD CONSTRAINT "series_catalog_links_linked_by_user_id_users_id_fk" FOREIGN KEY ("linked_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "series_catalog_runs" ADD CONSTRAINT "series_catalog_runs_owner_user_id_users_id_fk" FOREIGN KEY ("owner_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "series_catalog_runs" ADD CONSTRAINT "series_catalog_runs_series_id_book_series_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."book_series"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "series_catalog_entries_provider_book_uidx" ON "series_catalog_entries" USING btree ("series_id","provider","provider_book_id");--> statement-breakpoint
 CREATE INDEX "series_catalog_entries_series_order_idx" ON "series_catalog_entries" USING btree ("series_id",(CASE WHEN "position" IS NULL THEN NULL ELSE ARRAY[split_part("position", '.', 1)::numeric, CASE WHEN strpos("position", '.') = 0 THEN -1::numeric ELSE split_part("position", '.', 2)::numeric END] END),"id");--> statement-breakpoint
+CREATE INDEX "series_catalog_entry_isbns_isbn13_idx" ON "series_catalog_entry_isbns" USING btree ("isbn13");--> statement-breakpoint
 CREATE UNIQUE INDEX "series_catalog_links_series_provider_uidx" ON "series_catalog_links" USING btree ("series_id","provider");--> statement-breakpoint
 CREATE INDEX "series_catalog_links_next_refresh_idx" ON "series_catalog_links" USING btree ("next_refresh_at");--> statement-breakpoint
 CREATE INDEX "series_catalog_links_state_idx" ON "series_catalog_links" USING btree ("link_state","series_id");--> statement-breakpoint

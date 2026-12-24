@@ -9,6 +9,9 @@ const DAY = 86_400_000;
 
 const entry = (position: string | null, kind: CatalogEntryDraft['kind'], releaseDate: string | null, released: boolean): CatalogEntryDraft => ({
   providerBookId: String(position),
+  authors: [],
+  coverUrl: null,
+  isbn13s: [],
   providerSlug: null,
   title: `Book ${position}`,
   position,

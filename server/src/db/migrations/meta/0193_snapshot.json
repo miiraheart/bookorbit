@@ -1,5 +1,5 @@
 {
-  "id": "98fb37f3-4c5a-4037-9372-d210c165faf7",
+  "id": "bb555667-75a2-4635-a046-c06b6d0450e4",
   "prevId": "7e4e4d3f-ef41-4be7-b949-ac650a512cc2",
   "version": "7",
   "dialect": "postgresql",
@@ -7777,6 +7777,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "authors": {
+          "name": "authors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "cover_url": {
+          "name": "cover_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "varchar(20)",
@@ -7924,6 +7937,69 @@
           "value": "\"series_catalog_entries\".\"release_precision\" in ('day', 'month', 'year', 'none')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.series_catalog_entry_isbns": {
+      "name": "series_catalog_entry_isbns",
+      "schema": "",
+      "columns": {
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "isbn13": {
+          "name": "isbn13",
+          "type": "varchar(13)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "series_catalog_entry_isbns_isbn13_idx": {
+          "name": "series_catalog_entry_isbns_isbn13_idx",
+          "columns": [
+            {
+              "expression": "isbn13",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "series_catalog_entry_isbns_entry_id_series_catalog_entries_id_fk": {
+          "name": "series_catalog_entry_isbns_entry_id_series_catalog_entries_id_fk",
+          "tableFrom": "series_catalog_entry_isbns",
+          "tableTo": "series_catalog_entries",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "series_catalog_entry_isbns_entry_id_isbn13_pk": {
+          "name": "series_catalog_entry_isbns_entry_id_isbn13_pk",
+          "columns": [
+            "entry_id",
+            "isbn13"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.series_catalog_links": {

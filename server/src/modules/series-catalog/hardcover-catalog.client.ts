@@ -19,13 +19,21 @@ const SERIES_BY_NAME_QUERY = `
   }
 `;
 
+/** Hardcover answers credits in no order, so the writers are asked for alone: the same roles as `mainAuthors`. */
+const WRITERS = `where: { _or: [{ contribution: { _is_null: true } }, { contribution: { _in: ["", "Author"] } }] }, order_by: { id: asc }`;
+
 const SERIES_BOOKS_QUERY = `
   query SeriesBooks($id: Int!, $limit: Int!, $offset: Int!) {
     series_by_pk(id: $id) {
       ${SERIES_FIELDS}
       book_series(order_by: [{ position: asc_nulls_last }, { id: asc }], limit: $limit, offset: $offset) {
         position details featured compilation
-        book { id slug title release_date release_year users_count canonical_id is_partial_book book_category_id }
+        book { id slug title release_date release_year users_count canonical_id is_partial_book book_category_id
+          image { url }
+          contributions(${WRITERS}, limit: 8) { contribution author { id name } }
+          default_ebook_edition { isbn_13 }
+          default_physical_edition { isbn_13 }
+        }
       }
     }
   }

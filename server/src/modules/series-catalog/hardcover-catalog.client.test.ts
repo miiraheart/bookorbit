@@ -41,6 +41,17 @@ describe('HardcoverCatalogClient', () => {
     expect(body.variables).toEqual({ name: 'The Wheel of Time' });
   });
 
+  it('asks for writers only and in a fixed order, so a long list of narrators never pushes the writer out', async () => {
+    fetch.mockResolvedValueOnce(answer({ series_by_pk: { id: 1097, name: 'The Wheel of Time', book_series: [row(1)] } }));
+
+    await new HardcoverCatalogClient(testHardcoverPace()).seriesWithBooks(1097, 'key');
+
+    const { query } = JSON.parse(fetch.mock.calls[0]![1]!.body as string) as { query: string };
+    expect(query).toContain(
+      'contributions(where: { _or: [{ contribution: { _is_null: true } }, { contribution: { _in: ["", "Author"] } }] }, order_by: { id: asc }, limit: 8)',
+    );
+  });
+
   it('reads a series to its end, a page at a time, and says how many calls it took', async () => {
     const page = Array.from({ length: 500 }, (_, i) => row(i));
     fetch

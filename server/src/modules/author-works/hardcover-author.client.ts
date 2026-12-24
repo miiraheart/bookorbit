@@ -2,17 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { HardcoverPace } from '../../common/provider-pace/hardcover-pace';
 import { toBearerAuthorization } from '../../common/utils/bearer-token.utils';
+import type { HardcoverContributor } from '../../common/utils/hardcover-credits.utils';
 import { fetchWithThrottle } from '../metadata-fetch/fetch-with-throttle';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
 import { buildRequestSignal, sanitizeLogError } from '../metadata-fetch/providers/provider-utils';
 
 const GRAPHQL_ENDPOINT = 'https://api.hardcover.app/v1/graphql';
-
-export interface HardcoverContributor {
-  contribution: string | null;
-  author: { id: number; name: string } | null;
-}
 
 export interface HardcoverAuthorBook {
   id: number;

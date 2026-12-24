@@ -4,7 +4,15 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { books, bookSeries, bookSeriesMemberships, seriesCatalogEntries, seriesCatalogLinks, type SeriesCatalogCandidate } from '../../db/schema';
+import {
+  books,
+  bookSeries,
+  bookSeriesMemberships,
+  seriesCatalogEntries,
+  seriesCatalogEntryIsbns,
+  seriesCatalogLinks,
+  type SeriesCatalogCandidate,
+} from '../../db/schema';
 import type { CatalogColumns, CatalogLinkState } from './catalog-summary';
 import type { CatalogEntryDraft } from './hardcover-catalog';
 
@@ -141,7 +149,7 @@ export class SeriesCatalogRepository {
     const now = new Date();
     await this.db.transaction(async (tx) => {
       if (entries.length > 0) {
-        await tx
+        const stored = await tx
           .insert(seriesCatalogEntries)
           .values(
             entries.map((entry) => ({
@@ -150,6 +158,8 @@ export class SeriesCatalogRepository {
               providerBookId: entry.providerBookId,
               providerSlug: entry.providerSlug,
               title: entry.title.slice(0, 500),
+              authors: entry.authors,
+              coverUrl: entry.coverUrl,
               position: entry.position,
               kind: entry.kind,
               releaseDate: entry.releaseDate,
@@ -161,6 +171,8 @@ export class SeriesCatalogRepository {
             set: {
               providerSlug: sql`excluded.provider_slug`,
               title: sql`excluded.title`,
+              authors: sql`excluded.authors`,
+              coverUrl: sql`excluded.cover_url`,
               position: sql`excluded.position`,
               kind: sql`excluded.kind`,
               releaseDate: sql`excluded.release_date`,
@@ -169,7 +181,17 @@ export class SeriesCatalogRepository {
               missedRuns: 0,
               goneAt: null,
             },
-          });
+          })
+          .returning({ id: seriesCatalogEntries.id, providerBookId: seriesCatalogEntries.providerBookId });
+        const isbn13sByBook = new Map(entries.map((entry) => [entry.providerBookId, entry.isbn13s]));
+        const isbns = stored.flatMap((row) => (isbn13sByBook.get(row.providerBookId) ?? []).map((isbn13) => ({ entryId: row.id, isbn13 })));
+        await tx.delete(seriesCatalogEntryIsbns).where(
+          inArray(
+            seriesCatalogEntryIsbns.entryId,
+            stored.map((row) => row.id),
+          ),
+        );
+        if (isbns.length > 0) await tx.insert(seriesCatalogEntryIsbns).values(isbns);
       }
       const seen = entries.map((entry) => entry.providerBookId);
       await tx
