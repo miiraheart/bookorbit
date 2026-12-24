@@ -4,6 +4,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+import { AUDIO_FORMATS } from './discover-holdings';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -153,12 +154,27 @@ export class DiscoverHoldingsRepository {
     return linked;
   }
 
-  /** The file formats of each book, lower case. */
+  /**
+   * The formats of each book's content files, lower case. A supplement is not a format the book is held in,
+   * and neither is a PDF beside the audio of an audiobook: the scanner keeps a whole audiobook folder as one
+   * book and stores its PDF booklet as content, which would otherwise read as an owned ebook.
+   */
   async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
     if (bookIds.length === 0) return new Map();
     const found = await rows<{ bookId: number; format: string }>(
       this.db,
-      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+      sql`
+        select distinct f.book_id as "bookId", lower(f.format) as format
+        from book_files f
+        where f.book_id in (${list(bookIds)}) and f.role = 'content' and f.format is not null
+          and not (
+            lower(f.format) = 'pdf'
+            and exists (
+              select 1 from book_files a
+              where a.book_id = f.book_id and a.role = 'content' and lower(a.format) in (${list(AUDIO_FORMATS)})
+            )
+          )
+      `,
     );
     const formats = new Map<number, string[]>();
     for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);

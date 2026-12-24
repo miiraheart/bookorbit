@@ -44,7 +44,8 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
       .values({ libraryId: library.libraryId, libraryFolderId: library.libraryFolderId, folderPath: `${library.folderPath}/${slug}`, status })
       .returning({ id: schema.books.id });
     await ctx.db.insert(schema.bookMetadata).values({ bookId: book!.id, title, goodreadsId: meta.goodreadsId ?? null, isbn13: meta.isbn13 ?? null });
-    for (const format of formats) {
+    for (const entry of formats) {
+      const [format, role = 'content'] = entry.split('@') as [string, 'content' | 'supplement' | undefined];
       inoSequence += 1;
       await ctx.db.insert(schema.bookFiles).values({
         bookId: book!.id,
@@ -54,7 +55,7 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
         ino: BigInt(inoSequence),
         sizeBytes: 2048,
         format,
-        role: 'content',
+        role,
       });
     }
     ids[name] = book!.id;
@@ -92,6 +93,7 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await copy('catchingFire', 'Catching Fire', { isbn13: `978${run}001` }, ['m4b']);
     await copy('noIds', 'Catching Fire', {}, ['epub']);
     await copy('gone', 'The Hunger Games', { goodreadsId: gid(13) }, ['epub'], 'missing');
+    await copy('audioWithBooklet', 'Mockingjay', {}, ['m4b', 'pdf', 'aac@supplement']);
     const [group] = await ctx.db.insert(schema.bookLinkGroups).values({ leadBookId: null }).returning({ id: schema.bookLinkGroups.id });
     await ctx.db.insert(schema.bookLinks).values([ids.hungerEbook, ids.hungerLinked].map((bookId) => ({ bookId, groupId: group!.id })));
   });
@@ -168,6 +170,7 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     const formats = await holdings.formats([ids.hungerEbook, ids.hungerLinked]);
     expect([...formats.get(ids.hungerEbook)!].sort()).toEqual(['epub', 'jpg', 'kepub', 'pdf']);
     expect(formats.get(ids.hungerLinked)).toEqual(['epub']);
+    expect(await holdings.formats([ids.audioWithBooklet])).toEqual(new Map([[ids.audioWithBooklet, ['m4b']]]));
     await ctx.db.update(schema.books).set({ status: 'missing' }).where(eq(schema.books.id, ids.hungerLinked));
     expect((await holdings.withLinked([ids.hungerEbook])).get(ids.hungerEbook)).toEqual([ids.hungerEbook]);
   });
