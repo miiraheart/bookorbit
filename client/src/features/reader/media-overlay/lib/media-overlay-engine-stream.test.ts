@@ -331,6 +331,7 @@ describe('foliate MediaOverlay engine: narration streamed by range', () => {
     audio().loaded()
     overlay.pause()
     overlay.resume()
+    await settle()
     expect(prepareMedia).toHaveBeenCalledTimes(2)
   })
 
