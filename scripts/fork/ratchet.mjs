@@ -49,7 +49,8 @@ if (!findings[tool] || !reportPath) {
   console.error(`usage: ratchet.mjs <${Object.keys(findings).join("|")}> <report.json> [--update]`);
   process.exit(2);
 }
-const current = [...new Set(findings[tool](JSON.parse(readFileSync(reportPath, "utf8"))))].sort();
+// Repeats are kept: a clone that gains another copy in the same files is one more line, so it fails as new.
+const current = findings[tool](JSON.parse(readFileSync(reportPath, "utf8"))).sort();
 const baselinePath = join("scripts", "fork", "baselines", `${tool}.txt`);
 const read = (path) =>
   existsSync(path)
@@ -65,11 +66,19 @@ if (flag === "--update") {
   process.exit(0);
 }
 
+const counts = (lines) => lines.reduce((map, line) => map.set(line, (map.get(line) ?? 0) + 1), new Map());
+/** The lines of `lines` beyond what `allowed` holds, each repeat counted. */
+const beyond = (lines, allowed) => {
+  const left = counts(allowed);
+  return lines.filter((line) => {
+    const n = left.get(line) ?? 0;
+    left.set(line, n - 1);
+    return n <= 0;
+  });
+};
 const baseline = read(baselinePath) ?? [];
-const known = new Set(baseline);
-const now = new Set(current);
-const added = current.filter((line) => !known.has(line));
-const gone = baseline.filter((line) => !now.has(line));
+const added = beyond(current, baseline);
+const gone = beyond(baseline, current);
 let failed = false;
 for (const line of added) console.log(`[FAIL] new ${tool} finding: ${line}`);
 for (const line of gone) console.log(`[FAIL] ${tool} finding fixed, remove it from ${baselinePath}: ${line}`);
@@ -80,8 +89,7 @@ if (trustedDir) {
   const trusted = read(join(trustedDir, `${tool}.txt`));
   if (trusted === null) console.log(`note: the live branch has no ${tool} baseline yet, so this one is taken as it is`);
   else {
-    const allowed = new Set(trusted);
-    for (const line of baseline.filter((l) => !allowed.has(l))) {
+    for (const line of beyond(baseline, trusted)) {
       console.log(`[FAIL] ${baselinePath} gained a line the live branch does not have: ${line}`);
       failed = true;
     }
