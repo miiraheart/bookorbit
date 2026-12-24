@@ -119,7 +119,6 @@ exports client/src/features/email/lib/email-files.ts KINDLE_EMAIL_FORMATS
 exports client/src/features/email/lib/email-files.ts RECIPIENT_FORMATS
 exports client/src/features/email/lib/email-tabs.ts EMAIL_TABS
 exports client/src/features/goodreads/i18n/index.ts goodreadsShelfLabelKey
-exports client/src/features/goodreads/i18n/index.ts mergeGoodreadsMessages
 exports client/src/features/goodreads/lib/bulk.ts RELEASED_STATUSES
 exports client/src/features/goodreads/lib/readAlongPick.ts READ_ALONG_MATCH_FLOOR
 exports client/src/features/goodreads/lib/readAlongPick.ts isEpubRelease
@@ -198,8 +197,8 @@ exports client/src/features/storygraph/api/storygraph-blocked.ts STORYGRAPH_BLOC
 exports client/src/features/storygraph/i18n/index.ts STORYGRAPH_MESSAGE_ROOT
 exports client/src/features/storygraph/i18n/index.ts installStorygraphMessages
 exports client/src/features/storygraph/i18n/index.ts mergeStorygraphMessages
-exports client/src/features/tools/api/bulk-rename.ts BulkRenameHttpError
-exports client/src/features/tools/api/bulk-rename.ts fetchBulkRenameStatus
+exports client/src/features/tools/api/bulk-rename.ts bulkRenameApi.BulkRenameHttpError
+exports client/src/features/tools/api/bulk-rename.ts bulkRenameApi.fetchBulkRenameStatus
 exports client/src/features/tools/book-duplicates/utils/duplicate-diff.ts DUPLICATE_FIELDS
 exports client/src/features/tools/book-duplicates/utils/duplicate-diff.ts duplicateFieldIsShared
 exports client/src/features/tools/composables/useBulkRename.ts BULK_RENAME_PAGE_SIZE
@@ -223,6 +222,8 @@ exports server/src/common/provider-cache/cache-codec.ts isRecord
 exports server/src/common/text-match/title-match.ts TITLE_MATCH_SCORES
 exports server/src/common/utils/file-move.utils.ts isMissingPathError
 exports server/src/common/utils/metadata-text-normalize.utils.ts normalizeMetadataTextSql
+exports server/src/common/utils/progress-guard.utils.ts PROGRESS_GUARD_EVENT
+exports server/src/common/utils/progress-guard.utils.ts latestStamp
 exports server/src/common/utils/series-index-sql.utils.ts seriesOrderKeySql
 exports server/src/common/utils/series-unit.utils.ts seriesUnitClassRank
 exports server/src/db/book-last-read.ts latestReadingSessionSql
@@ -345,6 +346,7 @@ exports server/src/modules/discover/discover-sources.ts SOURCES_OFF_BY_DEFAULT
 exports server/src/modules/discover/discover-taste.ts foldName
 exports server/src/modules/discover/discover-taste.ts seriesOf
 exports server/src/modules/discover/discover-taste.ts tasteScore
+exports server/src/modules/discover/discover-title-matcher.ts fold
 exports server/src/modules/discover/discover-title-matcher.ts isbnKey
 exports server/src/modules/discover/discover-user.repository.ts DISCOVER_PREFERENCES_CATEGORY
 exports server/src/modules/discover/discover.config.ts GOODREADS_BASE_URL
