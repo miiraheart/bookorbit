@@ -39,7 +39,7 @@ describe('Discover request budget', () => {
   });
 
   /** 46 award pages here: two Choice indexes and their 26 categories, then one page per prize (Goodreads needs a second for some). */
-  it('keeps every kind of night under 200 requests (20 minutes) with its book checks, and every pass under the cap', async () => {
+  it('keeps every kind of night under 200 Goodreads requests, book checks included, and every pass under the cap', async () => {
     const plain = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)]);
     const twiceWeekly = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY)]);
     const awards = await requestsFor([...awardPass(NOW - 7 * DAY), ...periodicPass(NOW - 3 * DAY)]);
@@ -52,7 +52,9 @@ describe('Discover request budget', () => {
     });
     const nights = Math.max(plain, twiceWeekly, awards);
     expect(nights).toBeLessThan(200);
-    expect((nights * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(20);
+    // The pass keeps its 20 minutes; the book checks follow on their own, wider spacing.
+    expect(((nights - CHECKS) * DISCOVER_POLITENESS.spacingMs) / 60_000).toBeLessThan(20);
+    expect((CHECKS * DISCOVER_OWNERSHIP.spacingMs) / 60_000).toBeLessThanOrEqual(15);
     expect(Math.max(nights - CHECKS, admin - CHECKS)).toBeLessThan(DISCOVER_POLITENESS.maxRequestsPerRun);
   }, 60_000);
 });
