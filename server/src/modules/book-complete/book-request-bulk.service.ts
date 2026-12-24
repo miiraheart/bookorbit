@@ -31,6 +31,7 @@ import {
   half,
   halfFromError,
   halfFromSubmit,
+  ENDED_REQUEST_STATUSES,
   keepEarlier,
   kindsFor,
   presentHalf,
@@ -271,7 +272,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       const earlier = this.earlierHalves(item);
       const halves = kindsFor(batch.action).map(
         (mediaKind) =>
-          earlier.find((made) => made.mediaKind === mediaKind && made.outcome === 'requested') ??
+          earlier.find((made) => made.mediaKind === mediaKind && made.outcome !== 'failed') ??
           half(mediaKind, { outcome: 'failed', message: 'The requester can no longer sign in' }),
       );
       await this.repository.finishItem(item.id, halves, null);
@@ -357,6 +358,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const ordered = keepEarlier(
       earlier,
       kinds.map((kind) => halves.get(kind)!),
+      await this.endedRequests(earlier),
     );
     await record?.(ordered);
     const completionId =
@@ -366,6 +368,12 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           })
         : null;
     return { halves: ordered, completionId, stop };
+  }
+
+  /** Which of the requests earlier tries made have since ended, so a retry no longer follows them. */
+  private async endedRequests(earlier: readonly BulkRequestHalfResult[]): Promise<Set<number>> {
+    const statuses = await this.repository.findRequestStatuses(requestedIds([...earlier]));
+    return new Set([...statuses].filter(([, status]) => ENDED_REQUEST_STATUSES.has(status)).map(([id]) => id));
   }
 
   /**

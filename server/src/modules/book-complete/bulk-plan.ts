@@ -85,16 +85,25 @@ export function stoppedHalves(action: BulkRequestAction, reason: BulkSkipReason)
   return kindsFor(action).map((mediaKind) => half(mediaKind, { reason }));
 }
 
+/** A request in one of these will never bring its book: an item does not follow it any more. */
+export const ENDED_REQUEST_STATUSES: ReadonlySet<string> = new Set(['failed', 'cancelled', 'rejected']);
+
 /**
  * This item's own earlier request stays the record when a later try failed, found that same
- * request, or found the format on the shelf (which that very request may have brought). A later try
- * that names another request means the earlier one is gone: the item follows the newer one.
+ * request, or found the format on the shelf (which that very request may have brought). The later
+ * try wins when the earlier request is gone: it is in `ended`, the later try names another request,
+ * or it finds somebody else's request on the key, which only happens once the item's own has left it.
  */
-export function keepEarlier(earlier: readonly BulkRequestHalfResult[], later: BulkRequestHalfResult[]): BulkRequestHalfResult[] {
+export function keepEarlier(
+  earlier: readonly BulkRequestHalfResult[],
+  later: BulkRequestHalfResult[],
+  ended: ReadonlySet<number> = new Set(),
+): BulkRequestHalfResult[] {
   return later.map((laterHalf) => {
     const before = earlier.find((half) => half.mediaKind === laterHalf.mediaKind);
-    if (before?.outcome !== 'requested' || before.requestId === null) return laterHalf;
+    if (before?.outcome !== 'requested' || before.requestId === null || ended.has(before.requestId)) return laterHalf;
     const otherRequest = laterHalf.requestId !== null && laterHalf.requestId !== before.requestId;
-    return otherRequest ? laterHalf : before;
+    const someoneElses = laterHalf.reason === 'requested' && !laterHalf.requestVisible;
+    return otherRequest || someoneElses ? laterHalf : before;
   });
 }

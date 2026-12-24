@@ -144,7 +144,22 @@ describe('keepEarlier, a request the item made itself', () => {
   it('gives way to a later request with another id: the earlier one is gone and the item now waits on the new one', () => {
     const newer = half('ebook', { outcome: 'requested', requestId: 88, requestVisible: true });
     expect(keepEarlier([own], [newer])).toEqual([newer]);
-    const someoneElses = half('ebook', { reason: 'requested', requestId: 90, requestVisible: false });
+  });
+
+  it('gives way when a later try finds a request somebody else made on its key: its own has ended', () => {
+    const someoneElses = skipFromAvailability('ebook', {
+      ...none,
+      existingRequestId: 90,
+      existingRequestStatus: 'searching',
+      alreadySubscribed: false,
+    })!;
     expect(keepEarlier([own], [someoneElses])).toEqual([someoneElses]);
+  });
+
+  it('gives way when its own request has since failed, been cancelled or rejected', () => {
+    const owned = half('ebook', { reason: 'owned', bookId: 9 });
+    expect(keepEarlier([own], [owned], new Set([41]))).toEqual([owned]);
+    expect(keepEarlier([own], [half('ebook', { reason: 'selfServeLimit' })], new Set([41]))).toEqual([half('ebook', { reason: 'selfServeLimit' })]);
+    expect(keepEarlier([own], [owned], new Set([77]))).toEqual([own]);
   });
 });
