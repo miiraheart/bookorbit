@@ -115,6 +115,7 @@ export async function createMigrationCalibreWebAutomatedE2EContext<TSourceFixtur
       base ? closeE2EContext(base) : Promise.resolve(),
       cwa ? removeCalibreWebAutomatedContainer(cwa, true) : Promise.resolve(),
     ]);
+    await reclaimOwnership(calibreWebAutomatedImage(), fixtureRoot).catch(() => undefined);
     await rm(fixtureRoot, { recursive: true, force: true }).catch(() => undefined);
     restoreEnv(envSnapshot);
     throw error;
@@ -195,7 +196,7 @@ async function startCalibreWebAutomatedContainer(paths: {
 }): Promise<CalibreWebAutomatedService> {
   await runCommand('docker', ['version', '--format', '{{.Server.Version}}']);
   const containerName = `bookorbit-migration-cwa-${randomUUID()}`;
-  const image = process.env.CWA_E2E_IMAGE || DEFAULT_CWA_IMAGE;
+  const image = calibreWebAutomatedImage();
   const uid = typeof process.getuid === 'function' ? String(process.getuid()) : '1000';
   const gid = typeof process.getgid === 'function' ? String(process.getgid()) : '1000';
   await runCommand('docker', [
@@ -253,6 +254,10 @@ async function startCalibreWebAutomatedContainer(paths: {
     await removeCalibreWebAutomatedContainer(service, true);
     throw error;
   }
+}
+
+function calibreWebAutomatedImage(): string {
+  return process.env.CWA_E2E_IMAGE || DEFAULT_CWA_IMAGE;
 }
 
 async function ensureRealProgressSchemas(service: CalibreWebAutomatedService): Promise<void> {
