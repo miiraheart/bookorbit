@@ -50,7 +50,7 @@ function setup(options: { raw?: string | null; imported?: boolean; books?: numbe
       return Promise.resolve(true);
     }),
     failStale: vi.fn(() => Promise.resolve([] as Run[])),
-    heartbeat: vi.fn((_id: number, _report: Record<string, unknown>) => Promise.resolve()),
+    heartbeat: vi.fn<(id: number, report: Record<string, unknown>) => Promise<void>>(() => Promise.resolve()),
     lastCompletedReport: vi.fn(() => Promise.resolve([...runs].reverse().find((run) => run.status === 'completed')?.report ?? null)),
   };
   const fingerprint = { value: options.fingerprint ?? 'fp-1' };

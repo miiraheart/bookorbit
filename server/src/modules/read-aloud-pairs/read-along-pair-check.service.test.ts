@@ -49,7 +49,7 @@ function setup(
   };
   const proposals = {
     findFor: vi.fn((ids: readonly number[]) => Promise.resolve(held.filter((row) => ids.includes(row.audiobookBookId!)))),
-    put: vi.fn((_wanted: RelinkProposalWanted) => Promise.resolve<'created' | 'kept' | 'refreshed'>('created')),
+    put: vi.fn<(wanted: RelinkProposalWanted) => Promise<'created' | 'kept' | 'refreshed'>>(() => Promise.resolve('created')),
     deleteFor: vi.fn((ids: readonly number[]) => Promise.resolve(ids.length)),
     deleteOrphans: vi.fn(() => Promise.resolve(2)),
   };
