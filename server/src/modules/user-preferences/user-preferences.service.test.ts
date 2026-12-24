@@ -545,7 +545,8 @@ describe('UserPreferencesService', () => {
     for (const formatBadgeStyle of ['seal', 'stack']) {
       repo.upsert.mockClear();
       await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, formatBadgeStyle } as unknown as Record<string, unknown>);
-      expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.not.objectContaining({ formatBadgeStyle: expect.anything() }));
+      expect(repo.upsert).toHaveBeenCalledTimes(1);
+      expect(repo.upsert.mock.calls[0]![2]).not.toHaveProperty('formatBadgeStyle');
     }
   });
 

@@ -51,6 +51,12 @@ export const PLACEHOLDER_COVER_STYLES = [
 ] as const;
 export type PlaceholderCoverStyle = (typeof PLACEHOLDER_COVER_STYLES)[number];
 
+/**
+ * Display settings no longer offered. Saved rows and pages opened before they were retired still carry
+ * them, so they are dropped on the way in instead of failing the strict schema.
+ */
+export const RETIRED_DISPLAY_PREFERENCE_FIELDS = ["formatBadgeStyle"] as const;
+
 export interface DisplayPreferences {
   portraitCoverSize: number;
   squareCoverSize: number;
