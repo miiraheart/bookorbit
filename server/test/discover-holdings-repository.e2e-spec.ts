@@ -22,6 +22,9 @@ import {
 
 let inoSequence = 980_000;
 
+/** A cutoff no stored check is after: only a known work settles a side, as before misses were settled. */
+const NO_MISS_SETTLED = new Date(8.64e15);
+
 describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
   let ctx!: AuthorizationMatrixE2EContext;
   let library!: CreatedLibrary;
@@ -118,13 +121,16 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     await french.saveMatch(`gr:${gid(11)}`, gid(11), now, `w${run}1`);
     await french.saveMatch(`gr:${gid(2)}`, gid(2), now, `w${run}2`);
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([{ itemKey: `gr:${gid(2)}`, libraryKey: `isbn:978${run}001` }]);
+    expect([...(await holdings.checking([gid(2)], since)).keys()]).toEqual([gid(2)]);
     await french.saveMatch(`isbn:978${run}001`, null, now, null);
     expect(mine(await holdings.unsettledPairs(since, 1000))).toEqual([]);
+    expect([...(await holdings.checking([gid(2)], since)).keys()]).toEqual([]);
+    expect([...(await holdings.checking([gid(2)], new Date(now.getTime() + 1000))).keys()]).toEqual([gid(2)]);
   });
 
   it('names the present copies still being matched for each Discover book, so a page can keep the ones its viewer sees', async () => {
     await ctx.db.delete(schema.discoverTitleMatches).where(like(schema.discoverTitleMatches.key, `%${run}%`));
-    expect(await holdings.checking([gid(1), gid(2)])).toEqual(
+    expect(await holdings.checking([gid(1), gid(2)], NO_MISS_SETTLED)).toEqual(
       new Map([
         [gid(1), [ids.hungerEbook]],
         [gid(2), [ids.catchingFire]],
@@ -132,9 +138,9 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
     );
     const now = new Date();
     await french.saveMatch(`gr:${gid(1)}`, gid(1), now, `w${run}1`);
-    expect((await holdings.checking([gid(1)])).get(gid(1))).toEqual([ids.hungerEbook]);
+    expect((await holdings.checking([gid(1)], NO_MISS_SETTLED)).get(gid(1))).toEqual([ids.hungerEbook]);
     await french.saveMatch(`gr:${gid(11)}`, gid(11), now, `w${run}1`);
-    expect(await holdings.checking([gid(1), gid(2)])).toEqual(new Map([[gid(2), [ids.catchingFire]]]));
+    expect(await holdings.checking([gid(1), gid(2)], NO_MISS_SETTLED)).toEqual(new Map([[gid(2), [ids.catchingFire]]]));
     await french.saveMatch(`gr:${gid(2)}`, gid(2), now, `w${run}2`);
   });
 
@@ -145,7 +151,7 @@ describe('Discover holdings (e2e)', { timeout: 90_000 }, () => {
       .values({ libraryId: other.libraryId, libraryFolderId: other.libraryFolderId, folderPath: `${other.folderPath}/elsewhere`, status: 'present' })
       .returning({ id: schema.books.id });
     await ctx.db.insert(schema.bookMetadata).values({ bookId: book!.id, title: 'Catching Fire', isbn13: `978${run}001` });
-    expect((await holdings.checking([gid(2)])).get(gid(2))).toEqual([ids.catchingFire, book!.id].sort((a, b) => a - b));
+    expect((await holdings.checking([gid(2)], NO_MISS_SETTLED)).get(gid(2))).toEqual([ids.catchingFire, book!.id].sort((a, b) => a - b));
     await ctx.db.delete(schema.books).where(eq(schema.books.id, book!.id));
   });
 

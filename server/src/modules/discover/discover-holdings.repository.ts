@@ -80,17 +80,19 @@ export class DiscoverHoldingsRepository {
 
   /**
    * The books still being matched, each with the library copies of its title that wait for one side's work to be
-   * known. Every library is read here: the caller keeps only the copies its viewer may see.
+   * known. Every library is read here: the caller keeps only the copies its viewer may see. A side Goodreads had no
+   * work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it: nothing will ask again before
+   * then, so the book is not left "checking" for good.
    */
-  async checking(goodreadsIds: readonly string[]): Promise<Map<string, number[]>> {
+  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Map<string, number[]>> {
     if (goodreadsIds.length === 0) return new Map();
     const found = await rows<{ gid: string; bookId: number }>(
       this.db,
       sql`
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
         select distinct substr(item_key, 4) as gid, book_id as "bookId" from pairs p
-        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
-           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
         order by 1, 2
       `,
     );
