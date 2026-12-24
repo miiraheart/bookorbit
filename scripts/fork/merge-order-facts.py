@@ -108,11 +108,20 @@ def gate_of(checks, behind, live_at):
             jobs[c["name"]] = c
     if not runs:
         return None
-    jobs = runs[max(runs)]
+    finished = [r for r in sorted(runs) if verdict(runs[r], behind, live_at) != "RUNNING"]
+    latest = verdict(runs[max(runs)], behind, live_at)
+    if latest == "RUNNING" and finished:
+        return f"RUNNING (last finished: {verdict(runs[finished[-1]], behind, live_at)})"
+    return latest
+
+
+def verdict(jobs, behind, live_at):
     if any(j["status"] != "COMPLETED" for j in jobs.values()):
         return "RUNNING"
-    if any(name not in jobs for name in GATE_JOBS):
+    if any(name not in jobs for name in GATE_JOBS[:2]):
         return "OLD GATE without the database cases, rerun"
+    if GATE_JOBS[2] not in jobs:
+        return "RUNNING"
     failed = [jobs[name]["conclusion"] for name in GATE_JOBS if jobs[name]["conclusion"] != "SUCCESS"]
     if failed:
         return failed[0]

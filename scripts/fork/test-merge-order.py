@@ -232,7 +232,13 @@ def plan_checks():
     check("two siblings with the same migration are duplicates", "#2 and #3" in out.split("DUPLICATE MIGRATIONS")[1].split("\n")[0], True)
     out = run_plan([fact("1", migrations=[mig("0003_fork_s.sql", "s", 150)]), fact("2")], shares=[["1", "2"]])
     check("pull requests that share commits are named", "#1 and #2" in out.split("SHARE COMMITS")[1].split("\n")[0], True)
-    check("a pull request that shares commits is not numbered", "rebase first" in row(out, 1), True)
+    check("a pull request that shares commits is still numbered", row(out, 1).split("|")[7].strip(), "0003_fork_s.sql -> 0003")
+    out = run_plan([fact("1", migrations=[mig("0003_fork_j.sql", "j", 150)]), fact("2", migrations=[mig("0003_fork_j.sql", "j", 150)])],
+                   shares=[["1", "2"]])
+    check("two pull requests sharing commits with the same migration are duplicates", "#1 and #2" in out.split("DUPLICATE MIGRATIONS")[1].split("\n")[0], True)
+    out = run_plan([fact("1", migrations=[mig("0003_fork_r.sql", "regenerated", 150)]),
+                    fact("2", parents=["1"], base="b1", migrations=[mig("0003_fork_r.sql", "first", 140)])])
+    check("a child's copy under the parent's name but older SQL is a stale copy", "#2 0003_fork_r.sql" in out.split("STALE COPY")[1].split("\n")[0], True)
     out = run_plan([fact("1", migrations=[mig("0003_fork_l.sql", "l", 150, on_live="0002_fork_l.sql")])])
     check("a migration live has under another name is not numbered", "#1 0003_fork_l.sql" in out.split("MERGE LIVE IN FIRST")[1].split("\n")[0], True)
     out = run_plan([fact("1", migration_changes=[{"status": "D", "file": f"{MIG}/0001_x.sql"}])])
@@ -253,6 +259,9 @@ def gate_checks():
     check("gate: queued jobs are running, not done",
           g([job("Fork gate checks", 1, "QUEUED", ""), job("Fork gate database cases", 1, "QUEUED", "")], 0, live_at), "RUNNING")
     check("gate: the old single job is not the whole gate", g([job("Fork gate", 1)], 0, live_at), "OLD GATE without the database cases, rerun")
+    check("gate: parts green, the last job not listed yet", g(three(1)[:2], 0, live_at), "RUNNING")
+    check("gate: a new run in flight shows the last finished one", g([*three(1), *three(2, state="QUEUED", conclusion="")], 0, live_at),
+          "RUNNING (last finished: SUCCESS)")
     check("gate: parts green but the last job queued", g([*three(1)[:2], job("Fork gate", 1, "QUEUED", "")], 0, live_at), "RUNNING")
     check("gate: the latest run counts, not the first listed", g([*three(1), *three(2, conclusion="FAILURE")], 0, live_at), "FAILURE")
     check("gate: a later green run replaces a failed one", g([*three(2), *three(1, conclusion="FAILURE")], 0, live_at), "SUCCESS")

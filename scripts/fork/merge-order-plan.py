@@ -41,16 +41,17 @@ def ancestors_of(parents, n):
     return seen
 
 
-def split_migrations(F, anc):
+def split_migrations(F, anc, sharing):
     """Own migrations of each pull request, and the ones that are not its own to number."""
     own, inherited_stale, on_live, live_named = {}, [], [], []
     for n, f in F.items():
         inherited = [(p, x) for p in anc[n] for x in F[p]["migrations"]]
+        related = inherited + [(p, x) for p in sharing[n] for x in F[p]["migrations"]]
         own[n] = []
         for m in f["migrations"]:
-            if any(m["file"] == x["file"] or m["blob"] == x["blob"] for _, x in inherited):
+            if any(m["blob"] == x["blob"] for _, x in inherited):
                 continue
-            stale = next((p for p, x in inherited if suffix(x["file"]) == suffix(m["file"])), None)
+            stale = next((p for p, x in related if suffix(x["file"]) == suffix(m["file"]) and m["blob"] != x["blob"]), None)
             if stale:
                 inherited_stale.append((n, m["file"], stale))
             elif m.get("on_live"):
@@ -94,7 +95,7 @@ def plan(d, status):
         partners[a].add(b)
         partners[b].add(a)
 
-    own, stale_copies, on_live, live_named = split_migrations(F, anc)
+    own, stale_copies, on_live, live_named = split_migrations(F, anc, sharing)
 
     def ready(n):
         f = F[n]
@@ -118,9 +119,6 @@ def plan(d, status):
     newest_when = d["live_max_when"]
     assign, claimed, duplicates, set_when, unlisted = {}, {}, [], [], []
     for n in order:
-        if sharing[n]:
-            assign[n] = None
-            continue
         news = []
         for m in own[n]:
             file = m["file"]
@@ -156,13 +154,10 @@ def plan(d, status):
     for i, n in enumerate(order, 1):
         f = F[n]
         stacked = ", ".join(f"#{p}" for p in sorted(direct[n], key=int)) or "live"
-        if assign[n] is None:
-            mig = "shares commits: rebase first, not numbered"
-        else:
-            mig = "; ".join(f"{file} -> {num}" + ("" if file.startswith(num) else " (regenerate)") + (" (set when)" if (n, file) in flagged else "")
-                            for file, num in assign[n]) or "-"
-            if any(not file.startswith(num) for file, num in assign[n]):
-                regen.append(n)
+        mig = "; ".join(f"{file} -> {num}" + ("" if file.startswith(num) else " (regenerate)") + (" (set when)" if (n, file) in flagged else "")
+                        for file, num in assign[n]) or "-"
+        if any(not file.startswith(num) for file, num in assign[n]):
+            regen.append(n)
         tables = ", ".join(sorted({t for m in own[n] for t in m["tables"]})) or "-"
         live = "unrelated history" if f["unrelated"] else str(len(f["live_conflicts"]) or "")
         if f.get("parents"):
@@ -185,7 +180,7 @@ def plan(d, status):
     out("MERGE LIVE IN FIRST (carry a migration live already has):", "; ".join(f"#{n} {file} (live: {name})" for n, file, name in on_live) or "none")
     out("LIVE HAS A MIGRATION OF THE SAME NAME (another number or other SQL: check by hand, not numbered):",
         "; ".join(f"#{n} {file} (live: {name})" for n, file, name in live_named) or "none")
-    out("STALE COPY OF A PARENT'S MIGRATION (rebase onto the parent, not numbered):",
+    out("STALE COPY OF A PARENT'S MIGRATION (or of one in a pull request it shares commits with: rebase onto it, not numbered):",
         "; ".join(f"#{n} {file} (#{p})" for n, file, p in stale_copies) or "none")
     out("CHANGES A MIGRATION LIVE HAS (renamed, edited or deleted: never do that):",
         "; ".join(f"#{n} " + ", ".join(f"{c['status']} {c['file'].rsplit('/', 1)[-1]}" + (f" -> {c['to'].rsplit('/', 1)[-1]}" if c.get("to") else "") for c in F[n]["migration_changes"])
