@@ -138,6 +138,8 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     const covers = await repo.coverUrls();
     expect(covers).toContain('https://img/5.jpg');
     expect(covers).not.toContain('https://img/4.jpg');
+    expect(await repo.knowsCover('https://img/5.jpg')).toBe(true);
+    expect(await repo.knowsCover('https://img/4.jpg')).toBe(false);
   });
 
   it('keeps the ISBN a store lists a title-only book under now, and never clears it for a listing without one', async () => {

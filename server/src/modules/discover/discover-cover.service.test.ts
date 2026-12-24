@@ -12,11 +12,18 @@ import { coverFileName, localCover } from './discover-covers';
 
 const COVER = 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1/1._SY475_.jpg';
 
-async function setup(answer: () => Promise<{ buffer: Buffer; contentType: string }>) {
+async function setup(answer: () => Promise<{ buffer: Buffer; contentType: string }>, known: readonly string[] = [COVER]) {
   const dir = await mkdtemp(join(tmpdir(), 'discover-covers-'));
   const covers = { proxyImage: vi.fn(answer) };
   const config = { get: () => dir } as unknown as ConfigService;
-  return { service: new DiscoverCoverService(config, covers as unknown as CoverService), covers, dir };
+  const store = { knowsCover: vi.fn((url: string) => Promise.resolve(known.includes(url))) };
+  const service = new DiscoverCoverService(
+    config,
+    covers as unknown as CoverService,
+    store as never,
+    { knowsCover: () => Promise.resolve(false) } as never,
+  );
+  return { service, covers, dir };
 }
 
 describe('Discover covers', () => {
@@ -71,8 +78,25 @@ describe('Discover covers', () => {
 
   it('prunes nothing when no cover was ever kept', async () => {
     const { service, dir } = await setup(() => Promise.reject(new Error('unused')));
-    const missing = new DiscoverCoverService({ get: () => join(dir, 'nowhere') } as unknown as ConfigService, {} as CoverService);
+    const missing = new DiscoverCoverService(
+      { get: () => join(dir, 'nowhere') } as unknown as ConfigService,
+      {} as CoverService,
+      {} as never,
+      {} as never,
+    );
     expect(await missing.prune([COVER])).toEqual({ kept: 0, removed: 0 });
     expect(service).toBeDefined();
+  });
+
+  it('fetches only covers a stored book or list shows, so no reader can make the server fetch and keep any image', async () => {
+    const { service, covers } = await setup(() => Promise.reject(new Error('unused')), []);
+    expect(await service.file(`${COVER}?x=1`)).toBeNull();
+    expect(covers.proxyImage).not.toHaveBeenCalled();
+  });
+
+  it('keeps a BnF announcement cover on BookOrbit too, never hotlinked', () => {
+    const bnf =
+      'https://nouveautes-editeurs.bnf.fr/image.html?app=NE&idImage=1350723&maxlargeur=200&maxhauteur=360&couverture=1&type=thumbnaildetail&typeDoc=4';
+    expect(localCover(bnf)).toBe(`/api/v1/discover/cover?u=${encodeURIComponent(bnf)}`);
   });
 });
