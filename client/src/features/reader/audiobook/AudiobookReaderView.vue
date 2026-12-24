@@ -294,15 +294,21 @@ function updateMediaPlaybackState() {
 // ── Controls ──────────────────────────────────────────────────────────────────
 
 function togglePlay() {
-  if (!queue) return
-  if (queue.isPlaying.value) {
-    queue.pause()
-    isPlaying.value = false
-  } else {
-    queue.play()
-    isPlaying.value = true
-    session.onActivity()
-  }
+  if (queue?.isPlaying.value) pausePlayback()
+  else startPlayback()
+}
+
+function startPlayback() {
+  if (!queue || queue.isPlaying.value) return
+  queue.play()
+  isPlaying.value = true
+  session.onActivity()
+}
+
+function pausePlayback() {
+  if (!queue?.isPlaying.value) return
+  queue.pause()
+  isPlaying.value = false
 }
 
 function skipBack() {
@@ -761,8 +767,8 @@ onMounted(async () => {
 
     mediaSession.offerMetadata(mediaSessionBook(detailRes))
     mediaSession.registerHandlers({
-      play: togglePlay,
-      pause: togglePlay,
+      play: startPlayback,
+      pause: pausePlayback,
       previoustrack: prevTrack,
       nexttrack: nextTrack,
       seekbackward: skipBack,

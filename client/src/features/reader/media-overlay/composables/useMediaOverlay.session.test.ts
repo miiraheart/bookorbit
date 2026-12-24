@@ -109,6 +109,22 @@ describe('useMediaOverlay session', () => {
     tts.clearHandlers()
   })
 
+  it('opens a cued narration without taking the lock screen from a player that is playing', async () => {
+    const tts = useTtsMediaSession()
+    const ttsPlay = vi.fn<() => void>()
+    tts.setMetadata({ ...book, title: 'Spoken book' })
+    tts.registerHandlers({ play: ttsPlay, pause: vi.fn<() => void>(), previoustrack: vi.fn<() => void>(), nexttrack: vi.fn<() => void>() })
+    tts.setPlaybackState('playing')
+
+    const cued = await player.cue(makeFakeMediaOverlay(), async () => true, book)
+
+    expect(cued).toBe(true)
+    expect(session.metadata?.title).toBe('Spoken book')
+    expect(session.playbackState).toBe('playing')
+    expect(session.setActionHandler.mock.calls.filter(([action]) => action === 'play').at(-1)?.[1]).toBe(ttsPlay)
+    tts.clearHandlers()
+  })
+
   it('pauses narration that is still loading when another player takes the speakers', () => {
     const mo = makeFakeMediaOverlay()
     player.start(mo, () => undefined, book)

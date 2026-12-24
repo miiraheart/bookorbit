@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   revokeObjectURL: vi.fn<(url: string) => void>(),
 }))
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
+let activeQueue: { isPlaying: ReturnType<typeof ref<boolean>>; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> } | null = null
+const openSessions: ReturnType<typeof useTtsMediaSession>[] = []
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key) }),
@@ -63,11 +65,9 @@ vi.mock('../composables/useAudioProgress', () => ({
 vi.mock('../composables/useAudioQueue', () => ({
   useAudioQueue: () => ({
     currentIndex: ref(0),
-    isPlaying: ref(false),
+    ...(activeQueue = { isPlaying: ref(false), play: vi.fn<() => void>(), pause: vi.fn<() => void>() }),
     loadError: (activeQueueLoadError = ref<string | null>(null)),
     activateIndex: vi.fn<(index: number, positionSeconds: number) => void>(),
-    play: vi.fn<() => void>(),
-    pause: vi.fn<() => void>(),
     seek: vi.fn<(positionSeconds: number) => void>(),
     position: vi.fn<() => number>().mockReturnValue(0),
     setSpeed: vi.fn<(rate: number) => void>(),
@@ -271,6 +271,7 @@ describe('AudiobookReaderView', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    for (const session of openSessions.splice(0)) session.clearHandlers()
     vi.unstubAllGlobals()
     Reflect.deleteProperty(navigator, 'mediaSession')
   })
@@ -346,9 +347,10 @@ describe('AudiobookReaderView', () => {
     expect(names).toContain('reader.skip.forward {"count":30}')
   })
 
-  it('leaves a running read-aloud session its lock screen controls when the audiobook opens and closes', async () => {
+  it('leaves a running read-aloud session its lock screen controls when the audiobook opens, until it plays', async () => {
     const session = stubMediaSession()
     const tts = useTtsMediaSession()
+    openSessions.push(tts)
     tts.setMetadata({ title: 'Read Aloud Book', author: null, coverUrl: null })
     tts.registerHandlers({ play: () => {}, pause: () => {}, previoustrack: () => {}, nexttrack: () => {}, stop: () => {} })
     tts.setPlaybackState('playing')
@@ -356,12 +358,37 @@ describe('AudiobookReaderView', () => {
     setActionHandler.mockClear()
 
     serve(bookDetail())
-    await mountView()
-    wrapper?.unmount()
-    wrapper = null
-
+    const view = await mountView()
+    expect(view.text()).toContain('The Long Orbit')
     expect(setActionHandler).not.toHaveBeenCalled()
     expect(session.metadata).toMatchObject({ title: 'Read Aloud Book' })
-    tts.clearHandlers()
+
+    await view.find('button.w-16.bg-white').trigger('click')
+    expect(session.metadata).toMatchObject({ title: 'The Long Orbit' })
+    expect(setActionHandler).toHaveBeenCalledWith('seekbackward', expect.any(Function))
+
+    wrapper?.unmount()
+    wrapper = null
+    expect(session.metadata).toMatchObject({ title: 'Read Aloud Book' })
+  })
+
+  it('answers lock screen play and pause as asked, never as a toggle', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    await mountView()
+    const setActionHandler = navigator.mediaSession.setActionHandler as unknown as ReturnType<typeof vi.fn>
+    const handler = (action: string) => setActionHandler.mock.calls.filter(([name]) => name === action).at(-1)?.[1] as () => void
+
+    handler('pause')()
+    expect(activeQueue!.play).not.toHaveBeenCalled()
+
+    handler('play')()
+    activeQueue!.isPlaying.value = true
+    handler('play')()
+    expect(activeQueue!.play).toHaveBeenCalledOnce()
+    expect(activeQueue!.pause).not.toHaveBeenCalled()
+
+    handler('pause')()
+    expect(activeQueue!.pause).toHaveBeenCalledOnce()
   })
 })

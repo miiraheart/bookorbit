@@ -4,6 +4,8 @@ import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwor
 // The browser has one media session. The player that last started owns it: a paused player's late
 // updates (a chapter title, a position) must not show on the controls of the one playing now.
 let owner: symbol | null = null
+/** The open players, the most recently active last; the one left takes the lock screen back when the owner closes. */
+const players = new Map<symbol, { lastState: () => MediaSessionPlaybackState; takeOver: () => void }>()
 
 /** The book a player shows on the lock screen. */
 export type MediaSessionBook = Pick<TtsCurrentBook, 'title' | 'author' | 'coverUrl'>
@@ -28,6 +30,22 @@ export function useTtsMediaSession() {
   const owns = () => owner === null || owner === me
   let shown: { book: MediaSessionBook; chapterTitle: string | null } | null = null
   let actions: MediaHandlers | null = null
+  let lastState: MediaSessionPlaybackState = 'none'
+
+  function markActive() {
+    players.delete(me)
+    players.set(me, { lastState: () => lastState, takeOver })
+  }
+
+  /** Takes the lock screen back from a player that closed: this player's book, actions and state. */
+  function takeOver() {
+    owner = me
+    clearPositionState()
+    if (shown) publishMetadata(shown.book, shown.chapterTitle)
+    else navigator.mediaSession.metadata = null
+    if (actions) applyHandlers(actions)
+    navigator.mediaSession.playbackState = lastState
+  }
 
   function releaseArtwork() {
     metadataRevision++
@@ -39,6 +57,7 @@ export function useTtsMediaSession() {
   function claim(): boolean {
     if (owner === me) return false
     owner = me
+    markActive()
     clearPositionState()
     return true
   }
@@ -96,6 +115,7 @@ export function useTtsMediaSession() {
   /** A player that starts playing takes the media session back; a paused one only updates its own. */
   function setPlaybackState(state: 'playing' | 'paused' | 'none') {
     if (!('mediaSession' in navigator)) return
+    lastState = state
     if (state === 'playing') {
       if (claim()) {
         if (shown) publishMetadata(shown.book, shown.chapterTitle)
@@ -127,6 +147,7 @@ export function useTtsMediaSession() {
   function registerHandlers(handlers: MediaHandlers) {
     if (!('mediaSession' in navigator)) return
     actions = handlers
+    if (!players.has(me)) markActive()
     if (owns()) applyHandlers(handlers)
   }
 
@@ -147,9 +168,15 @@ export function useTtsMediaSession() {
     actions = null
     shown = null
     releaseArtwork()
+    players.delete(me)
     if (!owns()) return
     owner = null
     for (const action of ACTIONS) setAction(action, null)
+    const remaining = [...players.values()].reverse()
+    const next = remaining.find((player) => player.lastState() === 'playing') ?? remaining[0]
+    if (next) return next.takeOver()
+    navigator.mediaSession.metadata = null
+    navigator.mediaSession.playbackState = 'none'
   }
 
   return {

@@ -51,7 +51,6 @@ describe('useTtsMediaSession: one media session shared by the players', () => {
     audiobook.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: back, seekforward: noop })
     audiobook.setPlaybackState('playing')
     expect(media.handlers.get('seekbackward')).toBe(back)
-    audiobook.clearHandlers()
 
     const narration = open()
     narration.setMetadata(book)
@@ -59,6 +58,41 @@ describe('useTtsMediaSession: one media session shared by the players', () => {
 
     expect(media.handlers.get('seekbackward')).toBeNull()
     expect(media.handlers.get('seekforward')).toBeNull()
+  })
+
+  it('gives the lock screen back to the player still open when the one that took it closes', () => {
+    const tts = open()
+    const ttsPlay = vi.fn<() => void>()
+    tts.setMetadata(book)
+    tts.registerHandlers({ play: ttsPlay, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+    tts.setPlaybackState('playing')
+    tts.setPlaybackState('paused')
+
+    const audiobook = open()
+    audiobook.offerMetadata({ ...book, title: 'Another Book' })
+    audiobook.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: noop, seekforward: noop })
+    audiobook.setPlaybackState('playing')
+    expect(media.session.metadata).toMatchObject({ title: 'Another Book' })
+
+    audiobook.clearHandlers()
+
+    expect(media.handlers.get('play')).toBe(ttsPlay)
+    expect(media.handlers.get('seekbackward')).toBeNull()
+    expect(media.session.metadata).toMatchObject({ title: 'The Long Orbit' })
+    expect(media.session.playbackState).toBe('paused')
+  })
+
+  it('empties the lock screen when the last player closes', () => {
+    const audiobook = open()
+    audiobook.setMetadata(book)
+    audiobook.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop })
+    audiobook.setPlaybackState('playing')
+
+    audiobook.clearHandlers()
+
+    expect(media.session.metadata).toBeNull()
+    expect(media.session.playbackState).toBe('none')
+    expect(media.handlers.get('play')).toBeNull()
   })
 
   it('keeps the controls of the player that is playing when another one opens, until that one plays', () => {

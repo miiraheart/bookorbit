@@ -266,7 +266,8 @@ export function useMediaOverlay() {
     mo.setVolume(volume.value)
     attach(mo)
 
-    mediaSession.setMetadata(book)
+    if (playing) mediaSession.setMetadata(book)
+    else mediaSession.offerMetadata(book)
     mediaSession.registerHandlers({
       play: resume,
       pause,
