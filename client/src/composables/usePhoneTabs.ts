@@ -2,9 +2,9 @@ import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
 import { Search } from '@lucide/vue'
-import { useAuth } from '@/features/auth/composables/useAuth'
-import { api } from '@/lib/api'
-import { chosenPhoneTabs, DEFAULT_PHONE_TABS, parsePhoneNav, PHONE_TAB_LIMIT, type PhoneNavPrefs } from '@/lib/phone-tabs'
+import { useOutstandingRequestTotal } from '@/features/book-requests/composables/useOutstandingRequestTotal'
+import { chosenPhoneTabs, DEFAULT_PHONE_TABS } from '@/lib/phone-tabs'
+import { usePhoneNavPrefs } from './usePhoneNavPrefs'
 import { SIDEBAR_SECTIONS } from './useSidebarSections'
 import { useSidebarNav, type SidebarNavBadge, type SidebarNavSignal } from './useSidebarNav'
 
@@ -28,8 +28,8 @@ export interface PhoneTab {
 export function usePhoneTabs() {
   const { t } = useI18n()
   const route = useRoute()
-  const { user, me } = useAuth()
-  const { zones } = useSidebarNav()
+  const outstandingRequestTotal = useOutstandingRequestTotal()
+  const { zones } = useSidebarNav(() => outstandingRequestTotal.value)
 
   const catalogue = computed<PhoneTab[]>(() => {
     const entries = zones.value.flatMap((zone) =>
@@ -59,7 +59,7 @@ export function usePhoneTabs() {
     return [...home, ...sections, search, ...rest]
   })
 
-  const prefs = computed<PhoneNavPrefs>(() => parsePhoneNav(user.value?.settings?.phoneNav))
+  const { prefs, update } = usePhoneNavPrefs()
   const enabled = computed(() => prefs.value.enabled)
   const tabs = computed<PhoneTab[]>(() => {
     const byId = new Map(catalogue.value.map((tab) => [tab.id, tab]))
@@ -69,26 +69,16 @@ export function usePhoneTabs() {
     ).map((id) => byId.get(id)!)
   })
 
-  async function save(next: PhoneNavPrefs) {
-    if (!user.value) return
-    const res = await api('/api/v1/users/me/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: { phoneNav: { enabled: next.enabled, tabs: next.tabs.slice(0, PHONE_TAB_LIMIT) } } }),
-    })
-    if (res.ok) await me()
-  }
-
   function setEnabled(value: boolean) {
-    return save({ ...prefs.value, enabled: value })
+    update({ ...prefs.value, enabled: value })
   }
 
   function setTabs(ids: string[]) {
-    return save({ ...prefs.value, tabs: ids })
+    update({ ...prefs.value, tabs: ids })
   }
 
   function resetTabs() {
-    return save({ ...prefs.value, tabs: [...DEFAULT_PHONE_TABS] })
+    update({ ...prefs.value, tabs: [...DEFAULT_PHONE_TABS] })
   }
 
   return { catalogue, tabs, enabled, setEnabled, setTabs, resetTabs }

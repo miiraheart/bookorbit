@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { Menu } from '@lucide/vue'
 import { useSidebar } from '@/components/ui/sidebar'
+import { useBottomChrome } from '@/composables/useBottomChrome'
 import { usePhoneTabs, type PhoneTab } from '@/composables/usePhoneTabs'
 import { useCommandPalette } from '@/features/command-palette/composables/useCommandPalette'
 import JobsNeedsYouDot from '@/features/jobs/components/JobsNeedsYouDot.vue'
@@ -14,9 +16,11 @@ import { useJobsNeedsYou } from '@/features/jobs/composables/useJobsSummary'
  * fixed to the window clear it through `--bottom-chrome`.
  */
 const { t } = useI18n()
+const route = useRoute()
 const { isMobile, openMobile, setOpenMobile } = useSidebar()
 const { tabs, enabled } = usePhoneTabs()
-const { openPalette } = useCommandPalette()
+const { isOpen: paletteOpen, openPalette } = useCommandPalette()
+const { setShown } = useBottomChrome()
 const needsYou = useJobsNeedsYou()
 const descriptionId = useId()
 
@@ -24,8 +28,7 @@ const descriptionId = useId()
 const typing = ref(false)
 const shown = computed(() => isMobile.value && enabled.value && !typing.value)
 
-const BAR_SPACE = 'calc(3.5rem + var(--shell-gap))'
-watch(shown, (value) => document.documentElement.style.setProperty('--bottom-chrome', value ? BAR_SPACE : '0px'), { immediate: true })
+watch(shown, setShown, { immediate: true })
 
 function isTextField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -41,6 +44,16 @@ function handleFocusOut(event: FocusEvent) {
   if (!isTextField(event.relatedTarget)) typing.value = false
 }
 
+/** A field removed while focused sends no focusout, so leaving a page or the palette asks again. */
+function recheckTyping() {
+  typing.value = isTextField(document.activeElement)
+}
+
+watch(() => route.fullPath, recheckTyping)
+watch(paletteOpen, (open) => {
+  if (!open) recheckTyping()
+})
+
 onMounted(() => {
   document.addEventListener('focusin', handleFocusIn)
   document.addEventListener('focusout', handleFocusOut)
@@ -48,11 +61,26 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('focusin', handleFocusIn)
   document.removeEventListener('focusout', handleFocusOut)
-  document.documentElement.style.setProperty('--bottom-chrome', '0px')
+  setShown(false)
 })
 
+/** Only work waiting on her lights a tab, as in the sidebar: a library total is not news. */
+function waitingCount(tab: PhoneTab): number {
+  return tab.badge?.tone === 'accent' && tab.badge.value > 0 ? tab.badge.value : 0
+}
+
+function hasDot(tab: PhoneTab): boolean {
+  return waitingCount(tab) > 0 || tab.signal?.failed === true
+}
+
 function accessibleName(tab: PhoneTab): string {
-  return tab.badge?.label ? `${tab.label}, ${tab.badge.label}` : tab.label
+  const count = waitingCount(tab)
+  if (count === 0) return tab.label
+  return `${tab.label}, ${tab.badge?.label ?? t('components.phoneTabs.waiting', { count })}`
+}
+
+function failureId(tab: PhoneTab): string | undefined {
+  return tab.signal?.failed ? `${descriptionId}-${tab.id}` : undefined
 }
 
 function handleSearch() {
@@ -64,7 +92,12 @@ function handleMore() {
 }
 
 const tabClass =
-  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none'
+  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none'
+const labelClass = 'line-clamp-2 w-full break-words text-center leading-[1.1]'
+// The label stays in the text colour: a light accent (marigold, yellow) is about 2:1 on the light
+// shell, too faint for 11 px text. The wash, the weight, the bar and the icon mark the current tab.
+const activeClass = 'bg-(--shell-accent-wash) font-semibold text-foreground'
+const idleClass = 'font-medium text-muted-foreground hover:text-foreground'
 </script>
 
 <template>
@@ -78,35 +111,37 @@ const tabClass =
       <RouterLink
         v-if="tab.to"
         :to="tab.to"
-        :class="[tabClass, tab.isActive ? 'bg-(--shell-accent-wash) text-primary' : 'text-muted-foreground hover:text-foreground']"
+        :class="[tabClass, tab.isActive ? activeClass : idleClass]"
         :aria-current="tab.isActive ? 'page' : undefined"
         :aria-label="accessibleName(tab)"
+        :aria-describedby="failureId(tab)"
         :data-phone-tab="tab.id"
       >
-        <component :is="tab.icon" :size="20" aria-hidden="true" />
-        <span class="w-full truncate text-center">{{ tab.label }}</span>
         <span
-          v-if="tab.badge || tab.signal?.failed"
+          v-if="tab.isActive"
+          class="pointer-events-none absolute inset-x-0 top-0 mx-auto h-0.5 w-5 rounded-full bg-primary"
+          aria-hidden="true"
+          data-phone-tab-indicator
+        />
+        <component :is="tab.icon" :size="20" :class="tab.isActive ? 'text-primary' : undefined" aria-hidden="true" />
+        <span :class="labelClass">{{ tab.label }}</span>
+        <span
+          v-if="hasDot(tab)"
           class="pointer-events-none absolute end-[calc(50%-1.1rem)] top-1 size-2 rounded-full ring-2 ring-(--shell-surface)"
           :class="tab.signal?.failed ? 'bg-destructive' : 'bg-primary'"
           aria-hidden="true"
+          data-phone-tab-dot
         />
+        <span v-if="tab.signal?.failed" :id="failureId(tab)" hidden>{{ tab.signal.description }}</span>
       </RouterLink>
-      <button
-        v-else
-        type="button"
-        :class="[tabClass, 'text-muted-foreground hover:text-foreground']"
-        :aria-label="tab.label"
-        :data-phone-tab="tab.id"
-        @click="handleSearch"
-      >
+      <button v-else type="button" :class="[tabClass, idleClass]" :aria-label="tab.label" :data-phone-tab="tab.id" @click="handleSearch">
         <component :is="tab.icon" :size="20" aria-hidden="true" />
-        <span class="w-full truncate text-center">{{ tab.label }}</span>
+        <span :class="labelClass">{{ tab.label }}</span>
       </button>
     </template>
     <button
       type="button"
-      :class="[tabClass, 'text-muted-foreground hover:text-foreground']"
+      :class="[tabClass, idleClass]"
       aria-haspopup="dialog"
       :aria-expanded="openMobile"
       :aria-describedby="needsYou > 0 ? descriptionId : undefined"
@@ -114,7 +149,7 @@ const tabClass =
       @click="handleMore"
     >
       <Menu :size="20" aria-hidden="true" />
-      <span class="w-full truncate text-center">{{ t('components.phoneTabs.more') }}</span>
+      <span :class="labelClass">{{ t('components.phoneTabs.more') }}</span>
       <JobsNeedsYouDot :description-id="descriptionId" ring="shell" />
     </button>
   </nav>

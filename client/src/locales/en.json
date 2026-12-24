@@ -587,7 +587,8 @@
             "moveUp": "Move {name} up",
             "moveDown": "Move {name} down",
             "reset": "Use the default tabs"
-          }
+          },
+          "saveError": "Your tab choice could not be saved. The tabs are back as they were."
         }
       },
       "behavior": {
@@ -13456,8 +13457,9 @@
       "eclipse": "Eclipse"
     },
     "phoneTabs": {
-      "label": "Main",
-      "more": "More"
+      "label": "Main navigation",
+      "more": "More",
+      "waiting": "{count, plural, one {# waiting} other {# waiting}}"
     }
   },
   "customIcons": {

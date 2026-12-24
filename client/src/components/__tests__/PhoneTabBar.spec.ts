@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { BookOpen, Compass, House } from '@lucide/vue'
 import type { PhoneTab } from '@/composables/usePhoneTabs'
@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   enabled: { value: true },
   tabs: { value: [] as PhoneTab[] },
 }))
+const paletteOpen = ref(false)
+const route = reactive({ fullPath: '/' })
+
+vi.mock('vue-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-router')>()), useRoute: () => route }))
 
 vi.mock('@/components/ui/sidebar', () => ({
   useSidebar: () => ({
@@ -20,7 +24,9 @@ vi.mock('@/components/ui/sidebar', () => ({
     setOpenMobile: state.setOpenMobile,
   }),
 }))
-vi.mock('@/features/command-palette/composables/useCommandPalette', () => ({ useCommandPalette: () => ({ openPalette: state.openPalette }) }))
+vi.mock('@/features/command-palette/composables/useCommandPalette', () => ({
+  useCommandPalette: () => ({ isOpen: paletteOpen, openPalette: state.openPalette }),
+}))
 vi.mock('@/composables/usePhoneTabs', () => ({
   usePhoneTabs: () => ({ enabled: computed(() => state.enabled.value), tabs: computed(() => state.tabs.value) }),
 }))
@@ -61,6 +67,8 @@ describe('phone tab bar', () => {
   afterEach(() => {
     document.body.innerHTML = ''
     document.documentElement.style.removeProperty('--bottom-chrome')
+    paletteOpen.value = false
+    route.fullPath = '/'
   })
 
   it('shows her four tabs and More, with the current page marked', () => {
@@ -89,7 +97,68 @@ describe('phone tab bar', () => {
   it('names a tab with its count of work waiting, and marks More when jobs need her', () => {
     const wrapper = mountBar()
     expect(wrapper.get('[data-phone-tab="discover"]').attributes('aria-label')).toContain('3 new')
-    expect(wrapper.get('[data-phone-tab="more"]').attributes('aria-describedby')).toBeTruthy()
+    const describedBy = wrapper.get('[data-phone-tab="more"]').attributes('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy!)?.textContent).toContain('2')
+    wrapper.unmount()
+  })
+
+  it('lights a tab only for work waiting on her, never for a library total', () => {
+    state.tabs.value = [
+      tab('next-up', { label: 'Next up', badge: { value: 12 } }),
+      tab('authors', { label: 'Authors', badge: { value: 80, tone: 'default' } }),
+      tab('book-dock', { label: 'Book dock', badge: { value: 2, tone: 'accent' } }),
+      tab('jobs', { label: 'Jobs', signal: { activity: null, failed: true, attention: false, details: ['1 failed'], description: '1 job failed' } }),
+    ]
+    const wrapper = mountBar()
+    const dot = (id: string) => wrapper.find(`[data-phone-tab="${id}"] [data-phone-tab-dot]`).exists()
+    expect(dot('next-up')).toBe(false)
+    expect(dot('authors')).toBe(false)
+    expect(dot('book-dock')).toBe(true)
+    expect(dot('jobs')).toBe(true)
+    expect(wrapper.get('[data-phone-tab="next-up"]').attributes('aria-label')).toBe('Next up')
+    expect(wrapper.get('[data-phone-tab="authors"]').attributes('aria-label')).toBe('Authors')
+    const dockName = wrapper.get('[data-phone-tab="book-dock"]').attributes('aria-label')!
+    expect(dockName.startsWith('Book dock, ')).toBe(true)
+    expect(dockName).toContain('2')
+    const failure = wrapper.get('[data-phone-tab="jobs"]').attributes('aria-describedby')
+    expect(failure && document.getElementById(failure)?.textContent).toBe('1 job failed')
+    wrapper.unmount()
+  })
+
+  it('marks the current tab without colouring its label in the accent', () => {
+    const wrapper = mountBar()
+    const current = wrapper.get('[data-phone-tab="dashboard"]')
+    expect(current.find('[data-phone-tab-indicator]').exists()).toBe(true)
+    expect(current.classes()).toContain('text-foreground')
+    expect(current.classes()).not.toContain('text-primary')
+    expect(wrapper.get('[data-phone-tab="discover"]').find('[data-phone-tab-indicator]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('comes back after a focused field goes away without a focusout', async () => {
+    const wrapper = mountBar()
+    const field = document.createElement('input')
+    document.body.append(field)
+    field.focus()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('nav').exists()).toBe(false)
+    field.remove()
+    route.fullPath = '/books/1'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('nav').exists()).toBe(true)
+    paletteOpen.value = true
+    const search = document.createElement('input')
+    document.body.append(search)
+    search.focus()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('nav').exists()).toBe(false)
+    search.remove()
+    paletteOpen.value = false
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('nav').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -113,8 +182,10 @@ describe('phone tab bar', () => {
     off.unmount()
     state.enabled.value = true
     state.isMobile.value = false
+    document.documentElement.style.setProperty('--bottom-chrome', '99px')
     const wide = mountBar()
     expect(wide.find('nav').exists()).toBe(false)
+    expect(document.documentElement.style.getPropertyValue('--bottom-chrome')).toBe('0px')
     wide.unmount()
   })
 })

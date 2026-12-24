@@ -11,7 +11,8 @@ export interface PhoneNavPrefs {
 
 /**
  * The stored choice, read safely. Unknown ids are kept, so a tab a newer app added survives a visit
- * from an older one; they are skipped when the bar is drawn.
+ * from an older one; they are skipped when the bar is drawn. An edit saves the tabs as drawn, which
+ * drops those ids and any tab she may no longer see.
  */
 export function parsePhoneNav(raw: unknown): PhoneNavPrefs {
   const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}

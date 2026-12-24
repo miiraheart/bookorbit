@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, RotateCcw } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -18,25 +18,38 @@ function choicesFor(id: string) {
 }
 
 function handleEnabled(value: boolean) {
-  void setEnabled(value)
+  setEnabled(value)
+}
+
+const list = ref<HTMLOListElement | null>(null)
+
+/** The row moved under her finger: keep focus on it, on the other arrow once this one is spent. */
+async function keepFocus(id: string, direction: 'up' | 'down') {
+  await nextTick()
+  const row = list.value?.querySelector(`[data-phone-tab-row="${id}"]`)
+  const same = row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]`)
+  const other = row?.querySelector<HTMLButtonElement>(`[data-move="${direction === 'up' ? 'down' : 'up'}"]`)
+  ;(same && !same.disabled ? same : other)?.focus()
 }
 
 function move(index: number, by: -1 | 1) {
   const next = [...ids.value]
   const target = index + by
   if (target < 0 || target >= next.length) return
-  ;[next[index], next[target]] = [next[target]!, next[index]!]
-  void setTabs(next)
+  const id = next[index]!
+  ;[next[index], next[target]] = [next[target]!, id]
+  setTabs(next)
+  void keepFocus(id, by === -1 ? 'up' : 'down')
 }
 
 function replace(index: number, event: Event) {
   const next = [...ids.value]
   next[index] = (event.target as HTMLSelectElement).value
-  void setTabs(next)
+  setTabs(next)
 }
 
 function handleReset() {
-  void resetTabs()
+  resetTabs()
 }
 
 const iconButtonClass =
@@ -64,7 +77,7 @@ const iconButtonClass =
           <p class="settings-label">{{ t('settings.appearance.layout.phoneTabs.tabs.label') }}</p>
           <p class="settings-hint">{{ t('settings.appearance.layout.phoneTabs.tabs.hint') }}</p>
         </div>
-        <ol class="space-y-1.5">
+        <ol ref="list" class="space-y-1.5">
           <li v-for="(tab, index) in tabs" :key="tab.id" class="flex items-center gap-2" :data-phone-tab-row="tab.id">
             <component :is="tab.icon" :size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />
             <select

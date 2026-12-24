@@ -5,6 +5,7 @@ import TtsMiniPlayer from './TtsMiniPlayer.vue'
 import * as ttsApi from '../api/tts.api'
 import { useTtsPlayer } from '../composables/useTtsPlayer'
 import { useTtsVoices } from '../composables/useTtsVoices'
+import { useBottomChrome } from '@/composables/useBottomChrome'
 
 vi.mock('../composables/useTtsPlayer', async () => {
   const { ref } = await import('vue')
@@ -77,5 +78,24 @@ describe('TtsMiniPlayer', () => {
     await flushPromises()
 
     expect(getVoices).not.toHaveBeenCalled()
+  })
+
+  it('measures its toast clearance again when the phone tab bar comes or goes', async () => {
+    vi.spyOn(ttsApi, 'getVoices').mockResolvedValue([HEART])
+    const { setShown } = useBottomChrome()
+    setShown(false)
+    let top = 700
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top, height: 60, width: 300 }) as DOMRect)
+    useTtsPlayer().playbackState.value = 'playing'
+    mountPlayer()
+    await flushPromises()
+    const clearance = () => document.documentElement.style.getPropertyValue('--tts-mini-player-clearance')
+    const before = clearance()
+    top = 632
+    setShown(true)
+    await flushPromises()
+    expect(clearance()).not.toBe(before)
+    expect(clearance()).toBe(`${window.innerHeight - 632 + 12}px`)
+    setShown(false)
   })
 })

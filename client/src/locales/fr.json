@@ -587,7 +587,8 @@
             "moveUp": "Monter {name}",
             "moveDown": "Descendre {name}",
             "reset": "Revenir aux onglets par défaut"
-          }
+          },
+          "saveError": "Votre choix d'onglets n'a pas pu être enregistré. Les onglets sont revenus comme avant."
         }
       },
       "behavior": {
@@ -12977,7 +12978,8 @@
     },
     "phoneTabs": {
       "label": "Navigation principale",
-      "more": "Plus"
+      "more": "Plus",
+      "waiting": "{count, plural, one {# en attente} other {# en attente} many {# en attente}}"
     }
   },
   "customIcons": {

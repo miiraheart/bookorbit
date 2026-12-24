@@ -95,7 +95,8 @@ describe('BookMetadataFetchWidget', () => {
     expect(wrapper.text()).toContain('Enriching authors')
     expect(wrapper.text()).toContain('2 remaining')
     expect(container.classes()).toContain('bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--bottom-chrome,0px))]')
-    expect(container.classes()).toContain('sm:bottom-6')
+    // The phone tab bar shows up to 768 px, past the sm breakpoint, so the wider offset clears it too.
+    expect(container.classes()).toContain('sm:bottom-[calc(1.5rem+var(--bottom-chrome,0px))]')
     expect(container.classes()).toContain('end-3')
     expect(container.classes()).toContain('sm:end-6')
   })

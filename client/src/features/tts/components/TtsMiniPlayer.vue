@@ -8,12 +8,14 @@ import { useTtsVoices } from '../composables/useTtsVoices'
 import TtsMiniPlayerExpanded from './TtsMiniPlayerExpanded.vue'
 import { formatVoiceDisplayName } from '../lib/voice-display'
 import CoverFill from '@/features/book/components/CoverFill.vue'
+import { useBottomChrome } from '@/composables/useBottomChrome'
 
 const { playbackState, currentBook, currentBlockIndex, currentChapterIndex, speed, currentProviderId, currentVoiceId, togglePlayPause } =
   useTtsPlayer()
 
 const { t } = useI18n()
 const { mode, isReaderFooterVisible, setMode } = useTtsMiniPlayerUi()
+const { shown: bottomChromeShown } = useBottomChrome()
 const { allVoices, loadVoices } = useTtsVoices()
 const isVisible = computed(() => playbackState.value !== 'idle')
 const miniPlayerRootRef = ref<HTMLElement | null>(null)
@@ -176,7 +178,7 @@ onMounted(() => {
   )
 
   watch(
-    () => [isVisible.value, mode.value, isReaderFooterVisible.value] as const,
+    () => [isVisible.value, mode.value, isReaderFooterVisible.value, bottomChromeShown.value] as const,
     () => {
       void nextTick(() => {
         updateToasterClearance()
