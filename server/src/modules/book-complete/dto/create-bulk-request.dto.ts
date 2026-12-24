@@ -1,7 +1,9 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { BULK_REQUEST_ACTIONS, MAX_BULK_REQUEST_ITEMS } from '@bookorbit/types';
-import type { BulkRequestAction, BulkRequestDestination, BulkRequestItemPayload, CreateBulkRequestPayload } from '@bookorbit/types';
+import type { BulkRequestAction, BulkRequestDestination, BulkRequestItemPayload, CreateBulkRequestPayload, SeriesIndex } from '@bookorbit/types';
+
+import { RequestSeriesIndex } from '../../../common/decorators/request-series-index.decorator';
 
 export class BulkRequestDestinationDto implements BulkRequestDestination {
   @IsOptional()
@@ -63,11 +65,8 @@ export class BulkRequestItemDto implements BulkRequestItemPayload {
   @MaxLength(500)
   seriesName?: string;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  seriesIndex?: number;
+  @RequestSeriesIndex()
+  seriesIndex?: SeriesIndex;
 
   @IsOptional()
   @IsString()

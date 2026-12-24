@@ -55,7 +55,7 @@ export const bookRequests = pgTable(
     subtitle: varchar('subtitle', { length: 500 }),
     authors: jsonb('authors').$type<string[]>().notNull().default([]),
     seriesName: varchar('series_name', { length: 500 }),
-    seriesIndex: integer('series_index'),
+    seriesIndex: varchar('series_index', { length: 20 }),
     isbn10: varchar('isbn10', { length: 20 }),
     isbn13: varchar('isbn13', { length: 20 }),
     publishedYear: integer('published_year'),
@@ -199,7 +199,7 @@ export const bookRequests = pgTable(
       'book_requests_status_chk',
       sql`${t.status} in ('pending', 'approved', 'rejected', 'cancelled', 'searching', 'grabbed', 'downloading', 'importing', 'needs_review', 'available', 'failed')`,
     ),
-    check('book_requests_series_index_nonnegative_chk', sql`${t.seriesIndex} is null or ${t.seriesIndex} >= 0`),
+    check('book_requests_series_index_format_chk', sql`${t.seriesIndex} is null or ${t.seriesIndex} ~ '^[0-9]+([.][0-9]+)?$'`),
   ],
 );
 

@@ -1,7 +1,9 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { BOOK_REQUEST_MEDIA_KINDS } from '@bookorbit/types';
-import type { BookRequestMediaKind } from '@bookorbit/types';
+import type { BookRequestMediaKind, SeriesIndex } from '@bookorbit/types';
+
+import { RequestSeriesIndex } from '../../../common/decorators/request-series-index.decorator';
 
 /**
  * One provider's record of the same work, as the shared `BookRequestMetadataSource` describes it.
@@ -75,11 +77,8 @@ export class BookRequestWorkDto {
   @MaxLength(500)
   seriesName?: string;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  seriesIndex?: number;
+  @RequestSeriesIndex()
+  seriesIndex?: SeriesIndex;
 
   @IsOptional()
   @IsString()

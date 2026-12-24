@@ -41,7 +41,7 @@
         "J. R. R. Tolkien"
       ],
       "seriesName": "The Lord of the Rings",
-      "seriesIndex": 1,
+      "seriesIndex": "1",
       "isbn13": null,
       "isbn10": null,
       "isbns": [],
@@ -57,7 +57,7 @@
         "J. R. R. Tolkien"
       ],
       "seriesName": "The Lord of the Rings",
-      "seriesIndex": 1,
+      "seriesIndex": "1",
       "isbn13": "9780547928210",
       "isbn10": null,
       "isbns": [

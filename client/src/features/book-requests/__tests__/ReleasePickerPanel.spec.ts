@@ -68,6 +68,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     authors: ['Penn Cole'],
     seriesName: null,
     seriesIndex: null,
+    seriesPosition: null,
     isbn10: null,
     isbn13: null,
     publishedYear: 2024,

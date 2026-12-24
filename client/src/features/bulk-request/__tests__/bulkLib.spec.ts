@@ -38,7 +38,7 @@ describe('bulk request payloads', () => {
     })
   })
 
-  it('asks for a library book from that book, with a whole series position only', () => {
+  it('asks for a library book from that book, with its series position as written', () => {
     expect(
       libraryBookPayload({
         id: 7,
@@ -56,13 +56,19 @@ describe('bulk request payloads', () => {
       authors: ['Frank Herbert'],
       language: 'en',
       seriesName: 'Dune',
-      seriesIndex: 1,
+      seriesIndex: '1',
     })
     expect(libraryBookPayload({ id: 8, title: null, authors: ['A'], seriesIndex: '1.5' })).toEqual({
       key: 'book-8',
       title: '#8',
       targetBookId: 8,
       authors: ['A'],
+      seriesIndex: '1.5',
+    })
+    expect(libraryBookPayload({ id: 9, title: 'Omnibus', seriesIndex: '1-2' })).toEqual({
+      key: 'book-9',
+      title: 'Omnibus',
+      targetBookId: 9,
     })
   })
 
@@ -80,7 +86,7 @@ describe('bulk request payloads', () => {
       key: 'g1',
       title: 'Circe',
       authors: ['Madeline Miller'],
-      seriesIndex: 2,
+      seriesIndex: '02',
       isbn13: '978',
       publishedYear: 2018,
       providerKey: 'hardcover',

@@ -130,7 +130,7 @@ describe('verifyAgainstRequest', () => {
 
   it('holds a different volume when the imported metadata states its series position', () => {
     const outcome = verifyAgainstRequest(
-      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 }),
+      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }),
       metadata({ title: 'Example Title 3', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '3' }),
       null,
     );
@@ -139,9 +139,55 @@ describe('verifyAgainstRequest', () => {
     expect(outcome.reason).toContain('position 3 does not match requested position 1');
   });
 
+  it('passes a half-numbered request against a file at that position, and holds the whole number beside it', () => {
+    const asked = request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3.5' });
+    const novella = verifyAgainstRequest(
+      asked,
+      metadata({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3.5' }),
+      null,
+    );
+    const book3 = verifyAgainstRequest(
+      asked,
+      metadata({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
+      null,
+    );
+
+    expect(novella).toMatchObject({ passed: true, score: 100 });
+    expect(book3).toMatchObject({ passed: false, score: 0, code: 'below_threshold' });
+  });
+
+  it('holds a half-numbered file for a request of the whole number', () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3' }),
+      metadata({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: '3.5' }),
+      null,
+    );
+
+    expect(outcome).toMatchObject({ passed: false, score: 0 });
+  });
+
+  it('holds a file at 3.1 for a request of 3.10', () => {
+    const outcome = verifyAgainstRequest(
+      request({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.10' }),
+      metadata({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.1' }),
+      null,
+    );
+
+    expect(outcome).toMatchObject({ passed: false, score: 0 });
+  });
+
+  it('reads 3.5 after the series name in an imported title that states no position', () => {
+    const imported = metadata({ title: 'The Empyrean 3.5: Threshing Day', authors: ['Rebecca Yarros'], seriesName: null, seriesIndex: null });
+    const asked = (seriesIndex: string) =>
+      verifyAgainstRequest(request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }), imported, null);
+
+    expect(asked('3.5').score).toBeGreaterThan(0);
+    expect(asked('3').reason).toContain('position 3.5 does not match requested position 3');
+  });
+
   it('holds a different volume inferred from the imported title', () => {
     const outcome = verifyAgainstRequest(
-      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 }),
+      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }),
       metadata({ title: 'Example Title Vol. 3', authors: ['Author Name'], seriesName: null, seriesIndex: null }),
       null,
     );
@@ -151,7 +197,7 @@ describe('verifyAgainstRequest', () => {
 
   it('keeps an unnumbered matching title eligible for normal verification', () => {
     const outcome = verifyAgainstRequest(
-      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: 1 }),
+      request({ title: 'Example Title', authors: ['Author Name'], seriesName: 'Example Title', seriesIndex: '1' }),
       metadata({ title: 'Example Title', authors: ['Author Name'], seriesName: null, seriesIndex: null }),
       null,
     );
