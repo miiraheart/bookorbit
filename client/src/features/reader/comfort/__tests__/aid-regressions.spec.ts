@@ -71,7 +71,7 @@ describe('reduced motion, switched on', () => {
       document,
       comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page: null }),
     )
-    const sheet = (document.getElementById('bo-reader-comfort') as HTMLStyleElement).sheet!
+    const sheet = document.querySelector<HTMLStyleElement>('style[data-bo-reader-comfort]')!.sheet!
     const rules = Array.from(sheet.cssRules)
     const fades = rules.filter((rule) => rule.cssText.includes('transition'))
     expect(fades.length).toBeGreaterThan(0)
