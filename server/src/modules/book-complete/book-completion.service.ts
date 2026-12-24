@@ -230,9 +230,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     try {
       const job = await this.builds.build({ audiobookBookId: step.audiobookBookId, ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user);
       await this.save(row, { ...ids, state: 'building', reason: step.note, readAlongJobId: job.id });
-      this.logger.log(
-        `[book_completion.build] [end] completionId=${row.id} jobId=${job.id} durationMs=${this.advanceMs(row)} - read-along queued`,
-      );
+      this.logger.log(`[book_completion.build] [end] completionId=${row.id} jobId=${job.id} durationMs=${this.advanceMs(row)} - read-along queued`);
     } catch (error) {
       // Another job for the book (the automatic build, or one started by hand) is followed next pass.
       if (error instanceof ConflictException) return;
