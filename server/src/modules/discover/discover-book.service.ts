@@ -77,8 +77,8 @@ export class DiscoverBookService {
   private readonly failedUntil = new Map<string, number>();
   /** A Goodreads lookup still on its way: a second caller for the same book waits for it, uncharged. */
   private readonly lookups = new Map<string, Promise<LookupOutcome>>();
-  /** What the fallback found (or that it found nothing), kept as long as a failed lookup is. */
-  private readonly fallbacks = new Map<string, { candidate: MetadataCandidate | null; until: number }>();
+  /** A match the fallback found, kept as long as a failed lookup is; a miss (or a provider that timed out) is asked again. */
+  private readonly fallbacks = new Map<string, { candidate: MetadataCandidate; until: number }>();
 
   constructor(
     private readonly repo: DiscoverRepository,
@@ -166,12 +166,16 @@ export class DiscoverBookService {
    */
   async details(user: RequestUser, goodreadsId: string, french = false): Promise<DiscoverBookDetails> {
     const item = await this.storedItem(user, goodreadsId);
-    const now = this.clock.now();
-    const kept = await this.kept(goodreadsId);
-    if (kept.fresh) return { candidate: kept.candidate, detailStatus: 'cached' };
-    const stale = kept.candidate;
     let running = this.lookups.get(goodreadsId);
+    let stale: MetadataCandidate | null = null;
     if (!running) {
+      const kept = await this.kept(goodreadsId);
+      if (kept.fresh) return { candidate: kept.candidate, detailStatus: 'cached' };
+      stale = kept.candidate;
+      running = this.lookups.get(goodreadsId);
+    }
+    if (!running) {
+      const now = this.clock.now();
       if ((this.failedUntil.get(goodreadsId) ?? 0) > now || this.pace.isPaused(now)) return this.orFallback(user, item, stale, 'unavailable', french);
       if (!this.everyone.canTake(EVERYONE) || !this.perUser.tryTake(user.id)) return this.orFallback(user, item, stale, 'rate-limited', french);
       this.everyone.tryTake(EVERYONE);
@@ -192,16 +196,16 @@ export class DiscoverBookService {
     if (stale) return { candidate: stale, detailStatus: 'cached' };
     const key = `${item.goodreadsId}:${french ? 'fr' : 'all'}`;
     const remembered = this.fallbacks.get(key);
-    let found = remembered && remembered.until > this.clock.now() ? remembered.candidate : undefined;
+    let found: MetadataCandidate | null | undefined = remembered && remembered.until > this.clock.now() ? remembered.candidate : undefined;
     if (found === undefined) {
       if (!this.fallbackPerUser.tryTake(user.id)) return { candidate: null, detailStatus: 'rate-limited' };
       found = await this.fallback(item, french);
-      this.remember(key, found);
+      if (found) this.remember(key, found);
     }
     return found ? { candidate: withStoredBlurb(found, item), detailStatus: 'fallback' } : { candidate: null, detailStatus: status };
   }
 
-  private remember(key: string, candidate: MetadataCandidate | null): void {
+  private remember(key: string, candidate: MetadataCandidate): void {
     const now = this.clock.now();
     if (this.fallbacks.size >= REMEMBERED_PRUNE_AT) {
       for (const [old, entry] of this.fallbacks) {

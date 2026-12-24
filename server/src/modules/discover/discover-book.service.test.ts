@@ -150,14 +150,28 @@ describe('DiscoverBookService', () => {
 
   it('shares a Goodreads lookup still on its way with a second caller, who is not charged for it', async () => {
     let answer!: (found: { candidate: MetadataCandidate }) => void;
-    const { service, metadata } = setup({ lookup: () => new Promise((resolve) => (answer = resolve)) });
-    const first = service.details(user(1), '1001');
-    const second = service.details(user(2), '1001');
-    await vi.waitFor(() => expect(metadata.lookupById).toHaveBeenCalledTimes(1));
+    let hold = false;
+    const stored = Array.from({ length: 21 }, (_, n) => discoverItem({ id: n + 1 }));
+    const { service, metadata } = setup({
+      stored,
+      lookup: () => (hold ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({ candidate })),
+    });
+    for (let n = 1; n <= 20; n += 1) await service.details(user(2), String(1000 + n));
+    hold = true;
+    const first = service.details(user(1), '1021');
+    await vi.waitFor(() => expect(metadata.lookupById).toHaveBeenCalledTimes(21));
+    const second = service.details(user(2), '1021');
     answer({ candidate });
     expect(await first).toMatchObject({ detailStatus: 'fetched', candidate: { pageCount: 320 } });
     expect(await second).toMatchObject({ detailStatus: 'fetched', candidate: { pageCount: 320 } });
-    expect(metadata.lookupById).toHaveBeenCalledTimes(1);
+    expect(metadata.lookupById).toHaveBeenCalledTimes(21);
+  });
+
+  it('asks the fallback again after a miss, since a provider may only have timed out', async () => {
+    const { service, metadata } = setup({ lookup: unavailable, fallback: null });
+    expect(await service.details(user(), '1001')).toMatchObject({ detailStatus: 'unavailable', candidate: null });
+    await service.details(user(), '1001');
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(2);
   });
 
   it('does not count a pause that starts while a lookup waits as a failure of the book', async () => {
