@@ -92,6 +92,101 @@ describe('Hidden books and authors', () => {
   });
 });
 
+describe('Hidden authors in any script', () => {
+  const item = (authors: string[]) => ({ goodreadsId: '1', authors }) as StoredDiscoverItem;
+
+  it('keys an author in any script by their own letters, never by an empty key', () => {
+    for (const name of ['Харуки Мураками', '村上春樹', 'Νίκος Καζαντζάκης', 'نجيب محفوظ', 'Jo Nesbø', 'Stanisław Lem']) {
+      expect(authorKey(name).length).toBeGreaterThan(0);
+    }
+    expect(authorKey('ХАРУКИ  Мураками!')).toBe(authorKey('Харуки Мураками'));
+    expect(authorKey('RÉBECCA  yarros.')).toBe('rebecca yarros');
+  });
+
+  it('hides only the author she hid, not every author written in another script', () => {
+    const hidden = hiddenBy({ hiddenBooks: [], hiddenAuthors: [{ key: authorKey('Харуки Мураками'), label: 'Харуки Мураками', hiddenAt: AT }] });
+    expect(hidden(item(['Харуки Мураками']))).toBe(true);
+    expect(hidden(item(['Лев Толстой']))).toBe(false);
+    expect(hidden(item(['村上春樹']))).toBe(false);
+    const nesbo = hiddenBy({ hiddenBooks: [], hiddenAuthors: [{ key: authorKey('Jo Nesbø'), label: 'Jo Nesbø', hiddenAt: AT }] });
+    expect(nesbo(item(['Jo Nesbø']))).toBe(true);
+    expect(nesbo(item(['Jo Nesb']))).toBe(false);
+  });
+
+  it('keeps the marks that make a different name outside Latin and Greek, and still ignores accents', () => {
+    for (const [one, other] of [
+      ['कमला दास', 'कमल दास'],
+      ['অমীর', 'অমর'],
+      ['よしもとばなな', 'よしもとはなな'],
+      ['ジョン', 'ション'],
+      ['Йосиф', 'Иосиф'],
+    ]) {
+      expect(authorKey(one)).not.toBe(authorKey(other));
+    }
+    expect(authorKey('Νίκος Καζαντζάκης')).toBe(authorKey('ΝΙΚΟΣ καζαντζακης'));
+    expect(authorKey('Émile Zola')).toBe('emile zola');
+    expect(hiddenBy({ hiddenBooks: [], hiddenAuthors: [{ key: authorKey('कमला दास'), label: 'कमला दास', hiddenAt: AT }] })(item(['कमल दास']))).toBe(
+      false,
+    );
+  });
+
+  it('keys a stored author again from its name when read, so an empty or old key starts working', () => {
+    const read = normalizePreferences({
+      hiddenAuthors: [
+        { key: '', label: '村上春樹', hiddenAt: AT },
+        { key: 'jo nesb', label: 'Jo Nesbø', hiddenAt: AT },
+        { key: 'rebecca yarros', label: 'Rebecca Yarros', hiddenAt: AT },
+      ],
+    });
+    expect(read.hiddenAuthors).toEqual([
+      { key: authorKey('村上春樹'), label: '村上春樹', hiddenAt: AT },
+      { key: authorKey('Jo Nesbø'), label: 'Jo Nesbø', hiddenAt: AT },
+      { key: 'rebecca yarros', label: 'Rebecca Yarros', hiddenAt: AT },
+    ]);
+    expect(read.hiddenAuthors.every((entry) => entry.key.length > 0)).toBe(true);
+    expect(hiddenBy(read)(item(['村上春樹']))).toBe(true);
+  });
+
+  it('keeps hiding an author whose name grows past 300 characters when keyed', () => {
+    const name = '\u0958'.repeat(200);
+    expect(name.length).toBe(200);
+    expect(name.normalize('NFKD').length).toBeGreaterThan(300);
+    const read = normalizePreferences({ hiddenAuthors: [{ key: 'old', label: name, hiddenAt: AT }] });
+    expect(read.hiddenAuthors).toHaveLength(1);
+    expect(read.hiddenAuthors[0].key.length).toBeLessThanOrEqual(300);
+    expect(hiddenBy(read)(item([name]))).toBe(true);
+    const saved = withHiddenEntry(normalizePreferences(null), 'authors', { key: name, label: name }, AT);
+    expect(hiddenBy(saved)(item([name]))).toBe(true);
+    expect(withoutHiddenEntry(saved, 'authors', saved.hiddenAuthors[0].key).hiddenAuthors).toEqual([]);
+  });
+
+  it('never leaves half of a character at the end of a cut key', () => {
+    const name = '\uFB01a' + '\u{20000}'.repeat(149);
+    expect(name.length).toBe(300);
+    const key = authorKey(name);
+    expect(key.length).toBe(299);
+    expect(key.length).toBeLessThanOrEqual(300);
+    expect(key).not.toMatch(/[\uD800-\uDBFF]$/);
+    expect(authorKey(key)).toBe(key);
+    expect(hiddenBy(normalizePreferences({ hiddenAuthors: [{ key: 'old', label: name, hiddenAt: AT }] }))(item([name]))).toBe(true);
+  });
+
+  it('keeps the newest of two stored spellings of one author last', () => {
+    const LATER = '2026-12-18T10:00:00.000Z';
+    const read = normalizePreferences({
+      hiddenAuthors: [
+        { key: 'Ann Author', label: 'Ann Author', hiddenAt: AT },
+        { key: 'bob author', label: 'Bob Author', hiddenAt: AT },
+        { key: 'ann author', label: 'Ann Author', hiddenAt: LATER },
+      ],
+    });
+    expect(read.hiddenAuthors).toEqual([
+      { key: 'bob author', label: 'Bob Author', hiddenAt: AT },
+      { key: 'ann author', label: 'Ann Author', hiddenAt: LATER },
+    ]);
+  });
+});
+
 describe('Saving hidden books and authors', () => {
   const stored = normalizePreferences({
     order: ['top-week'],

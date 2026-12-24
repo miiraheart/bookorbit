@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MetadataProviderKey, type MetadataCandidate } from '@bookorbit/types';
 
+import { runAsBackgroundWork } from '../../common/provider-pace/pace-lane';
 import { ProviderRegistry } from '../metadata-fetch/provider-registry';
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isIdentifiable, type MetadataProvider } from '../metadata-fetch/providers/metadata-provider';
@@ -86,7 +87,7 @@ export class CommunityRatingBackfillService {
       lastBookId: 0,
       stopReason: null,
     };
-    void this.runAll(restart).catch((err: unknown) => {
+    void runAsBackgroundWork(() => this.runAll(restart)).catch((err: unknown) => {
       this.finish(`failed: ${err instanceof Error ? err.message : String(err)}`);
     });
     return this.status();

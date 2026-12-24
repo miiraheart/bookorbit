@@ -6,6 +6,7 @@ import { join } from 'path';
 import type {
   BrokenCoverEntry,
   BrokenCoverSlot,
+  ContentFilterRules,
   CoverMedium,
   CoverSweep,
   MissingBookEntry,
@@ -58,7 +59,7 @@ export class MissingResourcesService {
 
   async getSummary(user: RequestUser): Promise<MissingResourcesSummary> {
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
-    const missingBooks = await this.repo.countMissingBooks(libraryIds);
+    const missingBooks = await this.repo.countMissingBooks(libraryIds, this.contentFilters(user));
     return { missingBooks, sweep: this.toSweep(this.store.get(user.id)) };
   }
 
@@ -76,8 +77,8 @@ export class MissingResourcesService {
 
   async listMissingBooks(user: RequestUser, page: number, pageSize: number): Promise<MissingResourcePage<MissingBookEntry>> {
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
-    const total = await this.repo.countMissingBooks(libraryIds);
-    const rows = await this.repo.findMissingBooks(libraryIds, (page - 1) * pageSize, pageSize);
+    const total = await this.repo.countMissingBooks(libraryIds, this.contentFilters(user));
+    const rows = await this.repo.findMissingBooks(libraryIds, (page - 1) * pageSize, pageSize, this.contentFilters(user));
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -138,8 +139,11 @@ export class MissingResourcesService {
     const startedAt = Date.now();
     const visibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
     const editableLibraryIds = await this.libraryService.findEditableLibraryIds(user);
-    const requestedIds = dto.all ? await this.repo.findMissingBookIds(editableLibraryIds, 0, MAX_CLEANUP_IDS) : this.requireBookIds(dto);
-    const targets = dto.all ? requestedIds : await this.repo.filterStillMissingBookIds(requestedIds, editableLibraryIds);
+    const contentFilters = this.contentFilters(user);
+    const requestedIds = dto.all
+      ? await this.repo.findMissingBookIds(editableLibraryIds, 0, MAX_CLEANUP_IDS, contentFilters)
+      : this.requireBookIds(dto);
+    const targets = dto.all ? requestedIds : await this.repo.filterStillMissingBookIds(requestedIds, editableLibraryIds, contentFilters);
 
     this.logger.log(`[${event}] [start] userId=${user.id} requested=${requestedIds.length} targets=${targets.length} - missing book cleanup started`);
     try {
@@ -155,7 +159,7 @@ export class MissingResourcesService {
           cleaned += result.total;
         }
       });
-      const remaining = await this.repo.countMissingBooks(visibleLibraryIds);
+      const remaining = await this.repo.countMissingBooks(visibleLibraryIds, contentFilters);
       this.logger.log(
         `[${event}] [end] userId=${user.id} requested=${requestedIds.length} cleaned=${cleaned} stillOnDisk=${stillOnDisk} remaining=${remaining} durationMs=${Date.now() - startedAt} - missing book cleanup completed`,
       );
@@ -280,6 +284,10 @@ export class MissingResourcesService {
    * remounted brings content back, and the next scan restores the book with its reading history, so
    * a book with any content file on disk is left alone. A file that cannot be checked counts as present.
    */
+  private contentFilters(user: RequestUser): ContentFilterRules | undefined {
+    return user.isSuperuser ? undefined : user.contentFilters;
+  }
+
   private async filterContentGoneFromDisk(bookIds: number[]): Promise<number[]> {
     const pathsByBook = new Map<number, string[]>();
     for (const file of await this.repo.findContentFilePaths(bookIds)) {
