@@ -1,7 +1,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DiscoverThrottledError, type DiscoverFetcher } from './discover-fetcher';
 import { GOOGLE_BOOKS_LIMITS, GOOGLE_BOOKS_QUERIES, googleBooksPath } from './discover-google-books.config';
@@ -100,12 +101,19 @@ describe('Google Books French new releases', () => {
   });
 
   it('keeps the pages already read when a later page fails, but not when the first does or the source must stop', async () => {
+    const warnings: string[] = [];
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void warnings.push(String(line)));
     for (const failure of [null, new Error('HTTP 500 on /books/v1/volumes')]) {
       const later = fetcherAnswering((start) => (start === 0 ? fullPage : failure));
       const feed = await fetchGoogleBooksFeed(later.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], later.matcher, NOW);
       expect(feed.entries.map((entry) => entry.book.title)).toEqual(["La Cour de l'Hiver", 'Les Gardiens de Ji']);
       expect(later.asked.filter((ask) => ask.path.startsWith('/books/v1/'))).toHaveLength(2);
     }
+    warn.mockRestore();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(
+      /^\[discover\.google_books\] \[fail\] tab=fantasy startIndex=20 durationMs=\d+ errorClass=Error error="HTTP 500 on \/books\/v1\/volumes" - later page failed, kept earlier pages$/,
+    );
     const first = fetcherAnswering(() => null);
     await expect(fetchGoogleBooksFeed(first.fetcher, 'k', GOOGLE_BOOKS_QUERIES[0], first.matcher, NOW)).rejects.toThrow(
       'no Google Books answer for fantasy',

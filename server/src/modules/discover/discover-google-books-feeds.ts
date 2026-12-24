@@ -1,3 +1,6 @@
+import { Logger } from '@nestjs/common';
+
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import {
   GOOGLE_BOOKS_LIMITS,
   googleBooksFeedKey,
@@ -43,6 +46,8 @@ export async function fetchGoogleBooksFeed(
   };
 }
 
+const logger = new Logger('DiscoverGoogleBooks');
+
 /**
  * One page of results. The first page must answer; a later one that is missing or fails ends the paging and
  * keeps what was read. A bot check, a throttle or the run cap still stops the source.
@@ -54,12 +59,17 @@ async function readPage(
   startIndex: number,
 ): Promise<string | null> {
   const first = startIndex === 0;
+  const startedAt = Date.now();
   try {
     const body = await fetcher.page(googleBooksPath(query.words, startIndex), googleBooksOrigin(key));
     if (body === null && first) throw new Error(`no Google Books answer for ${query.tab}`);
     return body;
   } catch (err) {
     if (first || isStop(err)) throw err;
+    const error = err instanceof Error ? err : new Error(String(err));
+    logger.warn(
+      `[discover.google_books] [fail] tab=${query.tab} startIndex=${startIndex} durationMs=${Date.now() - startedAt} errorClass=${error.name} error="${sanitizeLogValue(error.message.slice(0, 200))}" - later page failed, kept earlier pages`,
+    );
     return null;
   }
 }
