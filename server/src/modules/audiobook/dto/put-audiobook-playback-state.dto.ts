@@ -1,4 +1,4 @@
-import { IsISO8601, IsInt, IsString, IsUUID, Matches, Min } from 'class-validator';
+import { IsISO8601, IsInt, IsOptional, IsString, IsUUID, Matches, Min } from 'class-validator';
 
 export class PutAudiobookPlaybackStateDto {
   @IsString()
@@ -22,4 +22,9 @@ export class PutAudiobookPlaybackStateDto {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   manifestRevision!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  seenRevision?: number;
 }
