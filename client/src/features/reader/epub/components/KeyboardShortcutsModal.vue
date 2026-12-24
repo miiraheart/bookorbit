@@ -7,6 +7,11 @@ import { useLegalNotices } from '@/components/legal/useLegalNotices'
 const { t } = useI18n()
 const { openLegalNotices } = useLegalNotices()
 
+const props = defineProps<{
+  /** The book has narration, so its keys are listed. */
+  narration?: boolean
+}>()
+
 const emit = defineEmits<{
   close: []
 }>()
@@ -29,14 +34,18 @@ const shortcutGroups = computed(() => [
       { key: 'End', description: t('reader.shortcuts.goToEnd') },
     ],
   },
-  {
-    title: t('reader.shortcuts.groups.narration'),
-    shortcuts: [
-      { key: 'Space', description: t('reader.shortcuts.narrationPlayPause') },
-      { key: '← →', description: t('reader.shortcuts.narrationSentence') },
-      { key: '+ −', description: t('reader.shortcuts.narrationSpeed') },
-    ],
-  },
+  ...(props.narration
+    ? [
+        {
+          title: t('reader.shortcuts.groups.narration'),
+          shortcuts: [
+            { key: 'Space', description: t('reader.shortcuts.narrationPlayPause') },
+            { key: '← →', description: t('reader.shortcuts.narrationSentence') },
+            { key: '+ −', description: t('reader.shortcuts.narrationSpeed') },
+          ],
+        },
+      ]
+    : []),
   {
     title: t('reader.shortcuts.groups.actions'),
     shortcuts: [

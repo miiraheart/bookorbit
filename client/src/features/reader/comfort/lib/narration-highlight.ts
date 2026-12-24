@@ -72,6 +72,12 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
   return { color, mark, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
 
+/**
+ * The offset of the filled style's line, which is a shadow: under horizontal text, beside vertical text.
+ * `applyComfortStyle` sets it for a vertical document, whose block end is a side.
+ */
+export const READ_ALONG_LINE_VARIABLE = '--bo-read-along-line'
+
 /** Thick enough to read as bold at any size, thin enough to keep counters open. */
 const BOLD_STROKE = '0.035em'
 
@@ -90,7 +96,7 @@ function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'
       // A fill pale enough to keep the text readable can be close to the page; the line under it is not.
       // A shadow, not a border: it adds no height to a lit paragraph, and the page colour rule that
       // sets every border to the text colour leaves it alone.
-      return `${shape} background-color: ${fill} !important; box-shadow: inset 0 -0.08em 0 0 ${color} !important;`
+      return `${shape} background-color: ${fill} !important; box-shadow: inset var(${READ_ALONG_LINE_VARIABLE}, 0 -0.08em) 0 0 ${color} !important;`
   }
 }
 

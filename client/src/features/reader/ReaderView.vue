@@ -1925,7 +1925,7 @@ onUnmounted(() => {
 
     <TranslationSheet v-if="showTranslation && isMobile" :text="translationText" @close="showTranslation = false" />
 
-    <KeyboardShortcutsModal v-if="showHelpModal" @close="showHelpModal = false" />
+    <KeyboardShortcutsModal v-if="showHelpModal" :narration="isMediaOverlayAvailable" @close="showHelpModal = false" />
   </div>
 </template>
 

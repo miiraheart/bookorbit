@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { mount } from '@vue/test-utils'
+import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { useFoliateInput } from '../useFoliateInput'
 
 interface ViewLike {
@@ -515,6 +518,45 @@ describe('useFoliateInput', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
     expect(canNavigate).toHaveBeenCalledTimes(1)
     input.cleanup()
+  })
+
+  it('turns the page on the arrows while a narrated book shows its player paused, from the page and the book frame', () => {
+    const next = vi.fn<() => void>()
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const nextSentence = vi.fn<() => void>()
+    let narration!: ReturnType<typeof useTtsKeyboard>
+    const player = mount(
+      defineComponent({
+        setup() {
+          const noop = () => {}
+          narration = useTtsKeyboard(
+            () => true,
+            { togglePlayPause: noop, prevBlock: noop, nextBlock: nextSentence, increaseSpeed: noop, decreaseSpeed: noop },
+            () => false,
+          )
+          return () => null
+        },
+      }),
+    )
+    const input = useFoliateInput(
+      () => view,
+      undefined,
+      vi.fn<() => void>(),
+      vi.fn<() => void>(),
+      () => true,
+      undefined,
+      undefined,
+      narration.handleKey,
+    )
+    const doc = makeDocTarget()
+    input.attachIframeClicks(doc)
+
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(next).toHaveBeenCalledTimes(2)
+    expect(nextSentence).not.toHaveBeenCalled()
+    input.cleanup()
+    player.unmount()
   })
 
   it('leaves Space to a focused button instead of turning the page', () => {

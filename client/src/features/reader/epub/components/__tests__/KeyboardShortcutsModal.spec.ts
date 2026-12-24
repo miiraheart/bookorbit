@@ -28,8 +28,9 @@ describe('KeyboardShortcutsModal', () => {
     expect(text).toContain('Previous/next page')
   })
 
-  it('lists the narration keys apart from page turns', () => {
-    const text = mount(KeyboardShortcutsModal, { global: globalStubs }).text()
+  it('lists the narration keys apart from page turns in a book with narration, and only there', () => {
+    expect(mount(KeyboardShortcutsModal, { global: globalStubs }).text()).not.toContain('Play or pause narration')
+    const text = mount(KeyboardShortcutsModal, { props: { narration: true }, global: globalStubs }).text()
     expect(text).toContain('Narration')
     expect(text).toContain('Play or pause narration')
     expect(text).toContain('Previous/next sentence while narration plays')

@@ -389,6 +389,27 @@ describe('narration highlight', () => {
     },
   )
 
+  it.each([
+    ['horizontal-tb', /0px -1\.28px inset/],
+    ['vertical-rl', /1\.28px 0px inset/],
+    ['vertical-lr', /-1\.28px 0px inset/],
+  ])('draws the filled line on the block end in %s text', (writingMode, offsets) => {
+    document.head.innerHTML = ''
+    document.body.innerHTML = WORD_BOOK
+    document.body.style.writingMode = writingMode
+    applyComfortStyle(
+      document,
+      comfortCss({
+        comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'filled', readAlongHighlightUnit: 'word', readAlongHighlightColor: '#ffd54f' },
+        activeClass: ACTIVE,
+        themeHighlight: null,
+        page: pageOf('default', true),
+      }),
+    )
+    expect(getComputedStyle(document.getElementById('w0')!).boxShadow).toMatch(offsets)
+    document.body.style.writingMode = ''
+  })
+
   it('adds no border to a lit paragraph, so the page never grows as narration moves on', () => {
     render(`<p id="para" class="${ACTIVE}">You barely knew.</p><p id="next">Then</p>`, pageOf('cream', false), {
       readAlongHighlightStyle: 'filled',

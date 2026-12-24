@@ -390,7 +390,18 @@ describe('lyrics view', () => {
       increaseSpeed: vi.fn<() => void>(),
       decreaseSpeed: vi.fn<() => void>(),
     }
-    const narrationKeys = mount(defineComponent({ setup: () => (useTtsKeyboard(() => true, actions), () => null) }))
+    const narrationKeys = mount(
+      defineComponent({
+        setup: () => (
+          useTtsKeyboard(
+            () => true,
+            actions,
+            () => true,
+          ),
+          () => null
+        ),
+      }),
+    )
     for (const key of [' ', 'ArrowRight', '+']) scroller.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
     expect(actions.togglePlayPause).toHaveBeenCalledTimes(1)
     expect(actions.nextBlock).toHaveBeenCalledTimes(1)
