@@ -296,6 +296,20 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-4' });
   });
 
+  it('follows a merged book to building while a job for it runs, and says so when that job fails', async () => {
+    const running = setup({ requests: available, linked: true, job: { id: 'job-5', status: 'processing' } });
+    running.rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await running.service.advance(running.rows.get(1)!);
+    expect(running.builds.build).not.toHaveBeenCalled();
+    expect(running.rows.get(1)).toMatchObject({ state: 'building', readAlongJobId: 'job-5' });
+
+    const failed = setup({ requests: available, linked: true, job: { id: 'job-6', status: 'failed' } });
+    failed.rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await failed.service.advance(failed.rows.get(1)!);
+    expect(failed.builds.build).not.toHaveBeenCalled();
+    expect(failed.rows.get(1)).toMatchObject({ state: 'failed', reason: 'READ_ALONG_FAILED', readAlongJobId: 'job-6' });
+  });
+
   it('still follows to ready a merged book whose read-along a person made by hand', async () => {
     const { service, rows } = setup({ requests: available, linked: true, job: { id: 'job-9', status: 'completed' } });
     rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
