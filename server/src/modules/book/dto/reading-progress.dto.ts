@@ -106,6 +106,10 @@ export class ReadingProgressWriteDto {
   editedAt?: string;
 
   @IsOptional()
+  @IsISO8601({ strict: true })
+  seenAt?: string;
+
+  @IsOptional()
   @ValidateNested()
   @Type(() => ReadingTextWriteDto)
   text?: ReadingTextWriteDto;
