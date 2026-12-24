@@ -405,7 +405,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
         if (!isRefusal(error)) {
           const sofar = kinds.flatMap((done) => halves.get(done) ?? earlier.find((before) => before.mediaKind === done) ?? []);
           const partial = keepEarlier(earlier, sofar);
-          if (partial.length > 0) await record?.(partial);
+          // The save goes to the same database: its failure must not replace what was sent without an answer.
+          if (partial.length > 0) await record?.(partial).catch(() => undefined);
           throw new ItemInterruptedError(partial, error, [kind]);
         }
         const refused = halfFromError(kind, error);

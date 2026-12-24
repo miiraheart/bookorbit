@@ -325,12 +325,15 @@ describe('BookRequestBulkService', () => {
     }
   });
 
-  it('counts as its own a request that was saved just before the database dropped, not as one already asked for', async () => {
+  it.each([
+    ['', false],
+    [', also when what it had made could not be saved either', true],
+  ])('counts as its own a request that was saved just before the database dropped, not as one already asked for%s', async (_when, saveDrops) => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
       const made: Record<string, number> = {};
-      const { service, requests, items } = setup({
-        searchMs: 1,
+      const { service, repository, requests, items } = setup({
+        searchMs: 0,
         availability: (_title, kind) =>
           made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
       });
@@ -340,7 +343,13 @@ describe('BookRequestBulkService', () => {
       requests.submit.mockImplementation((dto: { title: string; mediaKind: string }) => {
         const result = firstSubmit(dto);
         made[dto.mediaKind] = result.request.id;
-        if (dto.mediaKind === 'audiobook' && drops-- > 0) throw dropped;
+        if (dto.mediaKind === 'audiobook' && drops-- > 0) {
+          if (saveDrops)
+            repository.recordHalves.mockImplementationOnce(() => {
+              throw dropped;
+            });
+          throw dropped;
+        }
         return result;
       });
       service.kick = () => null;
