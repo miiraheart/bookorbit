@@ -37,7 +37,7 @@ function handleRequest(row: GoodreadsShelfRow, kind: BookRequestMediaKind) {
 </script>
 
 <template>
-  <ul v-if="placeholders" class="grid w-full items-start p-3" :style="gridStyle" data-testid="goodreads-grid-placeholders">
+  <ul v-if="placeholders" class="grid w-full items-start p-3" :style="gridStyle" aria-hidden="true" data-testid="goodreads-grid-placeholders">
     <li v-for="n in placeholders" :key="n" class="min-w-0">
       <BookCoverSkeleton :cover-aspect-ratio="coverAspectRatio" />
     </li>

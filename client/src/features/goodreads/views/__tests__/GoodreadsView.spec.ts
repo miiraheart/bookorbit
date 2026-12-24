@@ -190,6 +190,7 @@ describe('GoodreadsView', () => {
     vi.mocked(fetchGoodreadsShelf).mockImplementation(() => new Promise((resolve) => (release = resolve)) as never)
     const wrapper = await mountView()
     expect(wrapper.find('[data-testid="goodreads-grid-placeholders"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="goodreads-grid-placeholders"]').attributes('aria-hidden')).toBe('true')
     release({ total: 0, items: [], cards: [] })
     await flushPromises()
     expect(wrapper.find('[data-testid="goodreads-grid-placeholders"]').exists()).toBe(false)
