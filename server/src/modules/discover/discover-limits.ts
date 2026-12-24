@@ -67,8 +67,25 @@ function isHiddenEntry(value: unknown): value is DiscoverHiddenEntry {
 /** Stored hidden entries, each key once, newest kept last. */
 function hiddenEntries(value: unknown): DiscoverHiddenEntry[] {
   const entries = Array.isArray(value) ? value.filter(isHiddenEntry) : [];
-  const byKey = new Map(entries.map((entry) => [entry.key, { key: entry.key, label: entry.label, hiddenAt: entry.hiddenAt }]));
+  const byKey = new Map<string, DiscoverHiddenEntry>();
+  for (const entry of entries) {
+    byKey.delete(entry.key);
+    byKey.set(entry.key, { key: entry.key, label: entry.label, hiddenAt: entry.hiddenAt });
+  }
   return [...byKey.values()].slice(-HIDDEN_LIMIT);
+}
+
+/**
+ * Hidden authors keyed again from their name on every read. Keys stored by an earlier fold that dropped
+ * non-Latin letters (empty for a Cyrillic or Japanese name, cut short for "Nesbø") match again this way.
+ */
+function keyedAuthors(value: unknown): unknown[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry: unknown) => {
+    const stored = entry as Partial<DiscoverHiddenEntry> | null;
+    if (typeof stored?.key !== 'string' || typeof stored.label !== 'string') return entry;
+    return { ...stored, key: authorKey(stored.label) || authorKey(stored.key) };
+  });
 }
 
 /** Stored choices made whole: unknown keys dropped, every known shelf present once, new shelves in their default place at the end. */
@@ -81,7 +98,7 @@ export function normalizePreferences(data: Record<string, unknown> | null): Disc
     order,
     hidden: [...new Set(hidden.filter((key): key is DiscoverShelfKey => typeof key === 'string' && KNOWN.has(key)))],
     hiddenBooks: hiddenEntries(data?.hiddenBooks),
-    hiddenAuthors: hiddenEntries(data?.hiddenAuthors).map((entry) => ({ ...entry, key: authorKey(entry.key) })),
+    hiddenAuthors: hiddenEntries(keyedAuthors(data?.hiddenAuthors)),
     hiddenLists: hiddenEntries(data?.hiddenLists),
   };
 }
