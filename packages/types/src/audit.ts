@@ -280,7 +280,7 @@ export const AUDIT_CATEGORY_PREFIXES: Record<Exclude<AuditCategory, "other">, re
   access: ["auth.", "magic_link."],
   users: ["user.", "reading_insights."],
   libraries: ["library."],
-  books: ["book.", "book_dock.", "ai_job.", "story_guide."],
+  books: ["book.", "book_dock.", "ai_job.", "story_guide.", "series."],
   requests: ["book_request.", "download_client.", "request_indexer."],
   collections: ["collection.", "smart_scope."],
   devices: ["kobo.", "email."],

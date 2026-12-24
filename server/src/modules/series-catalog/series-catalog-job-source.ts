@@ -24,7 +24,7 @@ export interface SeriesCatalogJobRow extends SourceRow {
 
 const BLANK = { kind: null, phase: null, percent: null, position: null, cost: null, requester: null, pausedAt: null, finishedAt: null };
 
-function stateAllows(run: Pick<SeriesCatalogRunRow, 'status' | 'dismissedAt'>, action: JobActionKind): boolean {
+function stateAllows(run: Pick<SeriesCatalogRunRow, 'status' | 'errorCode' | 'dismissedAt'>, action: JobActionKind): boolean {
   switch (action) {
     case 'cancel':
       return run.status === 'queued' || run.status === 'running' || run.status === 'paused';
@@ -60,12 +60,14 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
     this.registry.register(this);
   }
 
-  /** Runs belong to nobody; anyone who edits metadata or manages the providers sees them. */
+  /** Runs belong to nobody, so they show to whoever manages the providers, as the metadata fetch does. Editors pick a series from its own page. */
   access(user: RequestUser): JobAccess {
-    const may =
-      user.active &&
-      (user.isSuperuser || user.permissions.includes(Permission.LibraryEditMetadata) || user.permissions.includes(Permission.ManageMetadataConfig));
-    return { own: may, all: may };
+    return {
+      own: false,
+      all:
+        user.active &&
+        (user.isSuperuser || user.permissions.includes(Permission.ManageMetadataConfig) || user.permissions.includes(Permission.ManageAppSettings)),
+    };
   }
 
   async list(query: SourceListQuery, viewer: JobViewer): Promise<SeriesCatalogJobRow[]> {
@@ -111,7 +113,7 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
   }
 
   /** A one-series read opens on its series; a sweep and the review row open on the series to pick. */
-  describe(rows: readonly SeriesCatalogJobRow[]): Promise<Map<string, JobSubject>> {
+  describe(rows: SeriesCatalogJobRow[]): Promise<Map<string, JobSubject>> {
     return Promise.resolve(
       new Map(
         rows.map((row) => {
@@ -138,7 +140,7 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
   }
 
   private async actOn(action: JobActionKind, id: string, run: SeriesCatalogRunRow | null, viewer: JobViewer): Promise<SourceActionResult> {
-    if (!run || !viewer.access.own) return { id, outcome: 'not-found', status: null };
+    if (!run || !viewer.access.all) return { id, outcome: 'not-found', status: null };
     if (!stateAllows(run, action)) return { id, outcome: 'skipped', status: run.status as JobStatus };
     const startedAt = Date.now();
     try {

@@ -3,7 +3,7 @@ import { Permission } from '@bookorbit/types';
 import { SERIES_CATALOG_REVIEW_URL, SeriesCatalogJobSource } from './series-catalog-job-source';
 
 const user = (permissions: string[]) => ({ id: 4, active: true, isSuperuser: false, permissions }) as never;
-const viewer = (permissions: string[]) => ({ user: user(permissions), access: { own: true, all: true } }) as never;
+const viewer = (permissions: string[]) => ({ user: user(permissions), access: { own: false, all: true } }) as never;
 const run = (status: string, extra: Record<string, unknown> = {}) => ({
   id: 9,
   ownerUserId: null,
@@ -52,11 +52,11 @@ function setup() {
 const query = (view: string) => ({ view, owner: { id: 4, ownerless: true }, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 50 }) as never;
 
 describe('SeriesCatalogJobSource', () => {
-  it('shows to people who edit metadata or manage the providers, and to nobody else', () => {
+  it('shows to people who manage the providers or the settings, and gives an editor no view of everyone', () => {
     const { source } = setup();
-    expect(source.access(user([Permission.LibraryEditMetadata]))).toEqual({ own: true, all: true });
-    expect(source.access(user([Permission.ManageMetadataConfig]))).toEqual({ own: true, all: true });
-    expect(source.access(user([Permission.BookRequestAccess]))).toEqual({ own: false, all: false });
+    expect(source.access(user([Permission.ManageMetadataConfig]))).toEqual({ own: false, all: true });
+    expect(source.access(user([Permission.ManageAppSettings]))).toEqual({ own: false, all: true });
+    expect(source.access(user([Permission.LibraryEditMetadata]))).toEqual({ own: false, all: false });
   });
 
   it('lists runs with their progress, failures and series to pick', async () => {
@@ -97,6 +97,14 @@ describe('SeriesCatalogJobSource', () => {
     const { source } = setup();
     const row = { nativeId: '9', key: {} as never, run: run('paused', { errorCode: 'daily_budget' }) as never, item: {} as never };
     expect(source.actions(row).actions).toEqual(['cancel']);
+  });
+
+  it('refuses an action to a viewer who may not see the runs', async () => {
+    const { source, runs } = setup();
+    runs.findByIds.mockResolvedValue([run('running')]);
+    const editor = { user: user([Permission.LibraryEditMetadata]), access: { own: false, all: false } } as never;
+    expect(await source.act('cancel', ['9'], editor)).toEqual([{ id: '9', outcome: 'not-found', status: null }]);
+    expect(runs.cancel).not.toHaveBeenCalled();
   });
 
   it('retries a failed run as the same work, a new run of its scope, and leaves Failed', async () => {

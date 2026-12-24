@@ -49,7 +49,12 @@ export class SeriesCatalogController {
 
   @Put(':seriesId/catalog/link')
   @RequirePermission(Permission.LibraryEditMetadata)
-  @Auditable({ action: AuditAction.SeriesCatalogLink, resource: AuditResource.Series, getResourceId: (req) => Number(req.params.seriesId) })
+  @Auditable({
+    action: AuditAction.SeriesCatalogLink,
+    resource: AuditResource.Series,
+    getResourceId: (req) => Number(req.params['seriesId']),
+    description: (req) => `Picked the Hardcover series of series #${req.params['seriesId']}`,
+  })
   pick(
     @CurrentUser() user: RequestUser,
     @Param('seriesId', ParseIntPipe) seriesId: number,
