@@ -116,6 +116,19 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect(prize[0]).toMatchObject({ shelf: 'award', awardName: 'Hugo Award', awardYear: 2026, awardRole: 'winner' });
   });
 
+  it('keeps the first store ISBN of a book no Goodreads edition is known for, whichever feed runs later', async () => {
+    const listed = (name: string, isbn13?: string) =>
+      repo.replaceFeed(
+        feed(name, [{ book: book(60, { source: 'title', isbn13 }), tab: 'romance', rank: 1, award: null }], { shelf: 'chart', language: 'fr' }),
+      );
+    await listed('store-winner');
+    expect(await itemRow(60)).toMatchObject({ source: 'title', frIsbn13: null });
+    await listed('store-apple', '9782017349563');
+    await listed('store-noosfere', '9782070000001');
+    await listed('store-winner');
+    expect(await itemRow(60)).toMatchObject({ frIsbn13: '9782017349563' });
+  });
+
   it('keeps a French prize language when an English feed lists the same edition', async () => {
     await repo.replaceFeed(
       feed('goncourt', [{ book: book(3), tab: 'literary-fiction', rank: 1, award: { name: 'Prix Goncourt', year: 2026, role: 'winner' } }], {
