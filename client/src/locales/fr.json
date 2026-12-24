@@ -10720,6 +10720,11 @@
       "failed": "Échec de l'actualisation des métadonnées",
       "completed": "{processed, plural, one {Métadonnées actualisées pour # livre} other {Métadonnées actualisées pour # livres} many {Métadonnées actualisées pour # livres}}",
       "completedWithFailures": "{processed, plural, one {# livre actualisé, {failed} en échec} other {# livres actualisés, {failed} en échec} many {# livres actualisés, {failed} en échec}}"
+    },
+    "generation": {
+      "reasons": {
+        "library_view_only": "Vous pouvez consulter cette bibliothèque, mais pas la modifier."
+      }
     }
   },
   "bookMetadataFetch": {
@@ -15900,6 +15905,10 @@
       "nextPageHint": "Cliquez sur les 30 % de droite",
       "toggleFooter": "Afficher ou masquer le pied de page",
       "toggleFooterHint": "Cliquez sur le bord du bas (64 px)"
+    },
+    "skip": {
+      "back": "Reculer de {count} secondes",
+      "forward": "Avancer de {count} secondes"
     }
   },
   "readingHistory": {
@@ -18186,6 +18195,46 @@
           "requester-gone": "Arrêtée : le compte qui l'a lancée a été supprimé.",
           "error": "Arrêtée sur une erreur.",
           "unknown-kind": "Ce serveur ne sait pas exécuter ce type d'action groupée."
+        }
+      },
+      "storygraph-sync": {
+        "label": "Synchronisation StoryGraph",
+        "title": "Synchronisation StoryGraph",
+        "kinds": {
+          "manual": "Envoi de vos livres à StoryGraph",
+          "auto": "Envoi de vos changements à StoryGraph",
+          "retry": "Nouvel envoi de vos livres à StoryGraph"
+        },
+        "progress": "{done} livres sur {total}",
+        "completed": "Synchronisé.",
+        "completedFailed": "{count, plural, one {Synchronisé, # livre en échec.} other {Synchronisé, # livres en échec.}}",
+        "cancelledAt": "Annulée après {done} livres sur {total}.",
+        "failedDefault": "La synchronisation s’est arrêtée sur une erreur. Ses livres restent en attente.",
+        "reasons": {
+          "bot-check": "En pause : StoryGraph bloque le serveur (contrôle anti-robot). Elle réessaie d’elle-même.",
+          "interrupted": "A cessé de répondre : redémarrage du serveur ou synchronisation bloquée. Ses livres restent en attente et partent avec la prochaine synchronisation.",
+          "crashed": "La synchronisation s’est arrêtée sur une erreur. Ses livres restent en attente.",
+          "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
+        }
+      },
+      "discover-refresh": {
+        "label": "Actualisation de Découvrir",
+        "title": "Actualisation de Découvrir",
+        "kinds": {
+          "nightly": "Lecture des listes de la nuit",
+          "full": "Lecture de toutes les listes",
+          "slow": "Lecture des sites français lents"
+        },
+        "completed": "Actualisé.",
+        "completedFailed": "{count, plural, one {Actualisé, # liste en échec.} other {Actualisé, # listes en échec.}}",
+        "failedDefault": "L’actualisation s’est arrêtée sur une erreur.",
+        "reasons": {
+          "challenge": "Arrêtée : Goodreads a répondu par un contrôle anti-robot. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
+          "throttled": "Arrêtée : Goodreads refusait les requêtes. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
+          "paused": "Arrêtée : Goodreads était en pause après un contrôle anti-robot ; les listes non atteintes gardent les livres de la veille.",
+          "cap": "Arrêtée à son plafond de requêtes ; les listes non atteintes gardent les livres de la veille.",
+          "crashed": "Arrêtée sur une erreur ; les listes non atteintes gardent les livres de la veille.",
+          "interrupted": "Terminée sans résultat : le serveur a redémarré pendant l’actualisation, ou sa fin n’a pas pu être enregistrée."
         }
       }
     },

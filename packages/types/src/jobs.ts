@@ -23,6 +23,8 @@ export const JOB_TYPES = [
   "author-enrichment",
   "bulk-run",
   "story-guide-import",
+  "storygraph-sync",
+  "discover-refresh",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -74,6 +76,7 @@ export const JOBS_VIEW_PERMISSIONS: readonly [Permission, Permission, ...Permiss
   Permission.ManageBookRequests,
   Permission.ManageLibraries,
   Permission.ManageMetadataConfig,
+  Permission.StorygraphSync,
 ];
 
 export interface JobSubject {
