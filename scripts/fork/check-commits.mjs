@@ -65,10 +65,14 @@ function trailers(message) {
   return found;
 }
 
-const records = readFileSync(process.argv[2], "utf8")
-  .split("\0")
-  .map((record) => record.replace(/^\n+/, ""))
-  .filter((record) => record.trim());
+const read = (file) =>
+  readFileSync(file, "utf8")
+    .split("\0")
+    .map((record) => record.replace(/^\n+/, ""))
+    .filter((record) => record.trim());
+// Merge commits, in a list of their own, keep the subject git or GitHub gives them. Every other rule holds for them too.
+const merges = process.argv[3] ? read(process.argv[3]) : [];
+const records = [...read(process.argv[2]), ...merges];
 let failed = 0;
 for (const record of records) {
   const cut = record.indexOf("\n");
@@ -81,9 +85,11 @@ for (const record of records) {
     .map((line) => line.trim())
     .join(" ");
   const problems = [];
-  if (!SUBJECT.test(subject)) problems.push(`subject is not "type: description" with a type of ${TYPES.join(", ")}`);
-  if (subject.length > 50) problems.push(`subject is ${subject.length} characters, more than 50`);
-  const trailer = trailers(message)[0];
+  const isMerge = merges.includes(record);
+  if (!isMerge && !SUBJECT.test(subject)) problems.push(`subject is not "type: description" with a type of ${TYPES.join(", ")}`);
+  if (!isMerge && subject.length > 50) problems.push(`subject is ${subject.length} characters, more than 50`);
+  // GitHub writes the pull request's title under a merge's subject, and git reads "fix: a change" there as a trailer.
+  const trailer = trailers(message).find((line) => !(isMerge && TYPES.includes(line.split(":")[0])));
   if (trailer) problems.push(`has a trailer line (Co-authored-by and the like): "${trailer}"`);
   if (CO_AUTHOR.test(message) && !trailer) problems.push("has a Co-authored-by line");
   if (DASH.test(message)) problems.push("has an em or en dash");

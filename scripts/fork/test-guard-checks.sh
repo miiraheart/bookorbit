@@ -50,6 +50,19 @@ check "commit: a vendor name is found" "$(commit_verdict "fix: written with $(ec
 check "commit: a vendor name glued to letters is found (17)" "$(commit_verdict "fix: written with $(echo Pynhqrpbqr | rot13)")" "fail: names an assistant, model or vendor"
 check "commit: a vendor name glued to digits is found (17)" "$(commit_verdict "fix: written with $(echo TCG5 | rot13)")" "fail: names an assistant, model or vendor"
 check "commit: a vendor name with an accent is found (17)" "$(commit_verdict "fix: written with $(echo "Pynhq" | rot13)$ACCENT")" "fail: names an assistant, model or vendor"
+# A merge commit keeps the subject git or GitHub gives it, but no trailer, dash or name.
+merge_verdict() {
+  local repo="$SCRATCH/merges-$RANDOM$RANDOM"
+  git init -q "$repo"
+  git -C "$repo" commit -q --allow-empty --cleanup=verbatim -m "$1"
+  git -C "$repo" $LOG_OPTS -1 > "$repo.merges"
+  : > "$repo.list"
+  if node "$COMMITS_CHECK" "$repo.list" "$repo.merges" > "$repo.out" 2>&1; then echo pass; else echo "fail: $(grep -m1 '^\[FAIL\]' "$repo.out" | sed 's/.*": //')"; fi
+}
+check "merge: the long subject GitHub writes passes" "$(merge_verdict $'Merge pull request #153 from someone/BO-fork-a-branch-with-a-long-name\n\nfix: a change')" pass
+check "merge: a co-author line is found" "$(merge_verdict $'Merge branch live\n\nCo-authored-by: x <x@x>')" 'fail: has a trailer line (Co-authored-by and the like): "Co-authored-by: x <x@x>"'
+check "merge: another trailer is found" "$(merge_verdict $'Merge branch live\n\nSigned-off-by: x <x@x>')" 'fail: has a trailer line (Co-authored-by and the like): "Signed-off-by: x <x@x>"'
+check "merge: a list of merges that cannot be read fails" "$(: > "$SCRATCH/none"; node "$COMMITS_CHECK" "$SCRATCH/none" "$SCRATCH/no-such-file" > /dev/null 2>&1 && echo pass || echo fail)" fail
 check "commit: ordinary words with no name pass" "$(commit_verdict "fix: philanthropic misanthropic codes")" pass
 
 # ---- guard changes ----
@@ -80,7 +93,7 @@ write_lists() {
   git -C "$REPO" -c core.quotePath=false diff $DIFF_OPTS live...HEAD > "$REPO.diff"
 }
 guard_verdict() {
-  (cd "$REPO" && node "$GUARD_CHECK" "$REPO.diff" "$REPO.commits") > "$REPO.out" 2>&1
+  (cd "$REPO" && node "$GUARD_CHECK" "$REPO.diff" "$REPO.commits" ${FORK_GATE_UPSTREAM_FILES:+"$FORK_GATE_UPSTREAM_FILES"}) > "$REPO.out" 2>&1
   local code=$?
   echo "$code $(tail -1 "$REPO.out")"
 }
@@ -425,7 +438,7 @@ for event in pull_request workflow_dispatch; do
     "$(tr '\0' '\n' < "$C.tmp/commits" 2>/dev/null | grep -E '^(fix|feat|chore)' | sort | paste -sd, -)" "fix: pr one,fix: pr two"
   check "workflow $event: the diff is of the change only" "$(grep '^diff --git' "$C.tmp/diff" 2>/dev/null | paste -sd, -)" "diff --git a/p b/p,diff --git a/u b/u"
   check "workflow $event: the live branch's checkers are handed over" "$(cat "$C.tmp/checkers/check-commits.mjs" 2>/dev/null)" 'console.log("live")'
-  check "workflow $event: the gate is told where they are" "$(cut -d= -f1 "$C.env" | paste -sd, -)" "FORK_GATE_COMMITS,FORK_GATE_DIFF,FORK_GATE_TRUSTED_CHECKERS"
+  check "workflow $event: the gate is told where they are" "$(cut -d= -f1 "$C.env" | paste -sd, -)" "FORK_GATE_COMMITS,FORK_GATE_MERGES,FORK_GATE_DIFF,FORK_GATE_TRUSTED_CHECKERS,FORK_GATE_UPSTREAM_FILES"
 done
 
 # ---- the workflow hands the pull request description over in a file, never through the shell's command line ----
@@ -450,6 +463,68 @@ for file in "$HOST_GATE" "$WORKFLOW"; do
   check "runner $(basename "$file"): lists commits with the options tested here" "$(grep -cF -- "log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B'" "$file")" 1
   check "runner $(basename "$file"): leaves out upstream's tags only" "$(grep -cF 'https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*"' "$file")" 1
 done
+# ---- ports: gate files that come unchanged from an accepted upstream release ----
+# port_repo: a fork cut from upstream v1 that changed vitest.config.ts, and upstream v2, which changes eslint.config.ts,
+# vitest.config.ts and app.ts and adds a script. The live branch lists v2 as accepted.
+FILES_CHECK="$ROOT/scripts/fork/check-upstream-files.sh"
+MACHINE=client/eslint.config.ts
+port_repo() {
+  new_repo
+  echo 'export default 1' > "$REPO/$MACHINE"
+  echo 'export default 1' > "$REPO/client/vitest.config.ts"
+  commit_change "chore: upstream v1"
+  git -C "$REPO" switch -q -c upstream
+  echo 'export default 2' > "$REPO/$MACHINE"
+  echo 'export default 2' > "$REPO/client/vitest.config.ts"
+  echo 'export const x = 1' > "$REPO/client/scripts/locale-source-keys.mjs"
+  app_change
+  commit_change "feat: release two of upstream"
+  V2=$(git -C "$REPO" rev-parse HEAD)
+  git -C "$REPO" update-ref refs/upstream-tags/v2 "$V2"
+  git -C "$REPO" switch -q change
+  echo 'export default 1 // ours' > "$REPO/client/vitest.config.ts"
+  printf '# accepted\nv2 %s\n' "${1:-$V2}" > "$REPO/scripts/fork/upstream-releases.txt"
+  commit_change "chore: accept v2"
+  git -C "$REPO" branch -q -f live
+}
+# port <commit to merge>: the merge, with vitest.config.ts kept as the fork has it.
+port() {
+  git -C "$REPO" merge -q --no-ff --no-commit -X ours "$1" > /dev/null 2>&1
+  git -C "$REPO" checkout -q live -- client/vitest.config.ts
+  git -C "$REPO" commit -q -m "chore: merge upstream v2"
+}
+port_run() {
+  local tags
+  tags=$(git -C "$REPO" for-each-ref --format='%(refname)' refs/upstream-tags/)
+  git -C "$REPO" $LOG_OPTS live..HEAD --not $tags > "$REPO.commits"
+  git -C "$REPO" -c core.quotePath=false diff $DIFF_OPTS live...HEAD > "$REPO.diff"
+  bash "$FILES_CHECK" "$REPO" live HEAD > "$REPO.upstream" || { echo "files check failed"; return; }
+  FORK_GATE_UPSTREAM_FILES="$REPO.upstream" guard_verdict
+}
+port_repo; port "$V2"
+check "port: gate files of an accepted release pass" "$(port_run | cut -c1)" 0
+check "port: each of them is named with its release" "$(grep '^\[NOTE\]' "$REPO.out" | sort | paste -sd'|' -)" \
+  "[NOTE] gate file from upstream v2, unchanged: client/eslint.config.ts|[NOTE] gate file from upstream v2, unchanged: client/scripts/locale-source-keys.mjs"
+echo 'export default 3' > "$REPO/$MACHINE"; commit_change "fix: our own edit"
+check "port: a gate file edited after the merge is refused" "$(port_run | cut -c1)" 1
+port_repo; git -C "$REPO" switch -q -c made-up upstream
+echo 'export default 9' > "$REPO/$MACHINE"; commit_change "feat: release two of upstream"
+FAKE=$(git -C "$REPO" rev-parse HEAD); git -C "$REPO" tag v2 "$FAKE"; git -C "$REPO" switch -q change; port "$FAKE"
+check "port: a made-up upstream commit with a changed gate file is refused" "$(port_run | cut -c1)" 1
+port_repo; git -C "$REPO" switch -q -c made-up upstream
+echo 'export default 9' > "$REPO/$MACHINE"; commit_change "feat: release three of upstream"
+FAKE=$(git -C "$REPO" rev-parse HEAD); git -C "$REPO" switch -q change; port "$FAKE"
+printf 'v2 %s\nv3 %s\n' "$V2" "$FAKE" > "$REPO/scripts/fork/upstream-releases.txt"; commit_change "chore: accept v3"
+check "port: a release the branch itself accepts does not count" "$(port_run | cut -c1)" 1
+port_repo 0000000000000000000000000000000000000000; port "$V2"
+check "port: a tag at another commit than the accepted one does not count" "$(port_run | cut -c1)" 1
+port_repo; git -C "$REPO" checkout -q "$V2" -- "$MACHINE"; commit_change "fix: take a gate file"
+check "port: a copied gate file without the release merged is refused" "$(port_run | cut -c1)" 1
+port_repo; port "$V2"; git -C "$REPO" checkout -q "$V2" -- client/vitest.config.ts; commit_change "fix: take upstream's"
+check "port: upstream's version of a gate file the fork changed is refused" "$(port_run | cut -c1)" 1
+port_repo; port "$V2"; mv "$REPO/scripts/fork/known-upstream-failures.txt" "$REPO/scripts/fork/gone.txt"; commit_change "fix: move a list"
+check "port: other gate changes beside it are refused" "$(port_run | cut -c1)" 1
+
 # The host gates a commit once more after its merge, when live already holds it: its change must still be judged.
 eval "$(sed -n '/^change_base() {/,/^}/p' "$HOST_GATE")"
 type change_base > /dev/null 2>&1 || change_base() { git -C "$REPO" rev-parse "$2"; }
@@ -468,9 +543,48 @@ check "runner bookorbit-gate: a merged tip of live starts at its first parent" "
 check "runner bookorbit-gate: a merged tip of live has commits to judge" "$(git -C "$REPO" log --no-merges --format=%s "$(change_base "$merged" "$merged")..$merged")" "fix: a change to judge"
 root=$(git -C "$REPO" rev-list --max-parents=0 HEAD | tail -1)
 check "runner bookorbit-gate: a commit of live with no parent is refused" "$(change_base "$root" "$merged" > /dev/null 2>&1 && echo judged || echo refused)" refused
-check "runner bookorbit-gate: the commits, the diff and the checkers use that start" \
-  "$(grep -cE '"\$CHANGE_BASE(\.\.\.?\$SHA)?"' "$HOST_GATE")" 4
-check "runner bookorbit-gate: hands the checker the judged commit's lists" "$(grep -cF -e '-e FORK_GATE_JUDGED=/gate/judged' "$HOST_GATE")" 1
+# The merges of live after its last gated commit are judged too, each on its own: a guard change beside an ordinary one
+# is right in two pull requests and refused in one diff.
+eval "$(sed -n '/^ungated_merges() {/,/^}/p' "$HOST_GATE")"
+type ungated_merges > /dev/null 2>&1 || ungated_merges() { echo none; }
+LOGS="$SCRATCH/gate-logs"; mkdir -p "$LOGS"
+git -C "$REPO" commit -q --allow-empty -m "fix: second"; second=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" commit -q --allow-empty -m "fix: third"; third=$(git -C "$REPO" rev-parse HEAD)
+check "runner bookorbit-gate: with no known pass, it says so" "$(ungated_merges "$third"; echo "code $?")" "code 1"
+echo "GATE PASS $live_before now" > "$LOGS/$live_before.log"
+check "runner bookorbit-gate: every merge since the last pass is judged, oldest first" "$(ungated_merges "$third" | paste -sd' ' -)" "$merged $second"
+echo "GATE FAIL $second now" > "$LOGS/$second.log"
+check "runner bookorbit-gate: a failed gate is not a pass" "$(ungated_merges "$third" | paste -sd' ' -)" "$merged $second"
+echo "GATE PASS $second now" > "$LOGS/$second.log"
+check "runner bookorbit-gate: nothing more to judge after a gated parent" "$(ungated_merges "$third"; echo "code $?")" "code 0"
+# The host's own writing step and the gate's loop over earlier merges, run for real on: a guard change and an ordinary
+# one (right apart, refused in one diff), then a merge whose message carries a co-author line.
+eval "$(sed -n '/^write_change() {/,/^}/p' "$HOST_GATE")"
+upstream_tags=""
+new_repo
+cp "$ROOT"/scripts/fork/check-*.mjs "$ROOT/scripts/fork/check-upstream-files.sh" "$REPO/scripts/fork/"
+commit_change "chore: checkers on live"
+echo '// stricter' >> "$REPO/client/scripts/validate-locales.mjs"
+commit_change $'fix: stricter check\n\nGuard: the reason for this change'; guard_step=$(git -C "$REPO" rev-parse HEAD)
+app_change; commit_change "fix: ordinary work"; app_step=$(git -C "$REPO" rev-parse HEAD)
+git -C "$REPO" switch -q -c side; app_change; commit_change "fix: side work"
+git -C "$REPO" switch -q change
+git -C "$REPO" merge -q --no-ff -m $'Merge side\n\nCo-authored-by: x <x@x>' side; merge_step=$(git -C "$REPO" rev-parse HEAD)
+earlier_run() {
+  local step_commit dir="$SCRATCH/earlier-$RANDOM$RANDOM"
+  for step_commit in "$@"; do write_change "$step_commit^1" "$step_commit" "$dir/$step_commit" || { echo unwritten; return; }; done
+  (
+    failed=0; log="$dir/log"
+    step() { local name=$1; shift 2; if "$@" > "$log" 2>&1; then echo "PASS ${name%% of*}"; else echo "FAIL ${name%% of*}"; fi; }
+    FORK_GATE_EARLIER="$dir"
+    eval "$(sed -n '/^for earlier in /,/^done/p' "$ROOT/scripts/fork/gate.sh")"
+  ) | paste -sd, -
+}
+check "earlier merges: a guard change passes on its own" "$(earlier_run "$guard_step")" "PASS commit messages,PASS guard changes"
+check "earlier merges: ordinary work passes on its own" "$(earlier_run "$app_step")" "PASS commit messages,PASS guard changes"
+check "earlier merges: a co-author line in a merge is refused" "$(earlier_run "$merge_step")" "FAIL commit messages,PASS guard changes"
+check "earlier merges: none to judge, nothing runs" "$(earlier_run)" ""
+check "runner bookorbit-gate: hands the checker the judged commit's lists" "$(grep -cF -e '-e FORK_GATE_JUDGED=/gate/changes/current/judged' "$HOST_GATE")" 1
 
 echo "Guard check cases: $passed passed, $failures failed"
 [ "$failures" = 0 ]

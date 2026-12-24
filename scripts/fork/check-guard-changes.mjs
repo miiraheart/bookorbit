@@ -19,10 +19,12 @@
 // additions", and the pull request description must list it on a line of its own: the runner writes the description
 // to the file FORK_GATE_PR_BODY names; without it (the host runner) the check notes that it was not made. A count
 // raised in a baseline stays a guard change.
+// A gate file that comes unchanged from an accepted upstream release (check-upstream-files.sh) is not a guard change; it
+// is printed by name.
 // A change holding a guard change must (1) have a commit whose message carries a line `Guard: <reason>`, and (2)
 // change nothing else apart from the rules and skills that describe it (*.md, .agents/**) and the dependency
 // manifests a new checker needs (package.json, pnpm-lock.yaml).
-// Usage: node check-guard-changes.mjs <diff file> <commits file>, from the root of the tree the diff ends at.
+// Usage: node check-guard-changes.mjs <diff file> <commits file> [upstream files], from the root of the tree the diff ends at.
 //   diff: `git diff --no-renames -U0` from where the change starts to that tree, with the options the runners pass (plain a/ and b/ prefixes,
 //   no colour, no external diff); commits: `git log -z --format='%H%n%B'` as for check-commits.mjs.
 // Whatever cannot be read for certain (a line of the diff, a path, a tree that does not match the diff) fails.
@@ -228,9 +230,22 @@ function jobCheckChange(file) {
   return null;
 }
 
+const [diffPath, commitsPath, upstreamPath] = process.argv.slice(2);
+// The files that come unchanged from an accepted upstream release, as check-upstream-files.sh lists them.
+const FROM_UPSTREAM = new Map(
+  (upstreamPath ? readFileSync(upstreamPath, "utf8") : "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.split("\t")),
+);
+
 /** Why a changed file is a guard change, or null when it is not. New baseline entries under a reason go to `ratchet`. */
 function guardReason(file, ratchet) {
-  if (GATE_MACHINERY.some((pattern) => pattern.test(file.path))) return "changes the gate or a checker";
+  if (GATE_MACHINERY.some((pattern) => pattern.test(file.path))) {
+    if (!FROM_UPSTREAM.has(file.path)) return "changes the gate or a checker";
+    console.log(`[NOTE] gate file from upstream ${FROM_UPSTREAM.get(file.path)}, unchanged: ${file.path}`);
+    return null;
+  }
   try {
     if (ADD_ONLY.some((pattern) => pattern.test(file.path))) {
       const { gained, fresh, raised } = gainedEntries(file);
@@ -254,7 +269,6 @@ function refuse(problem) {
   process.exit(1);
 }
 
-const [diffPath, commitsPath] = process.argv.slice(2);
 const diff = readFileSync(diffPath, "utf8");
 const parsed = parseDiff(diff);
 if (parsed.error) refuse(parsed.error);

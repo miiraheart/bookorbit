@@ -63,17 +63,25 @@ jobs:
           # shellcheck disable=SC2086
           git log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED..$TO" --not $upstream_tags > "$RUNNER_TEMP/commits"
           echo "FORK_GATE_COMMITS=$RUNNER_TEMP/commits" >> "$GITHUB_ENV"
+          # shellcheck disable=SC2086
+          git log -z --merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED..$TO" --not $upstream_tags > "$RUNNER_TEMP/merges"
+          echo "FORK_GATE_MERGES=$RUNNER_TEMP/merges" >> "$GITHUB_ENV"
           git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ -U0 \
             "$TREE_BASE" HEAD > "$RUNNER_TEMP/diff"
           echo "FORK_GATE_DIFF=$RUNNER_TEMP/diff" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/checkers"
           listing=$(git ls-tree --name-only "$TRUSTED" scripts/fork/)
-          mapfile -t checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.mjs$')
+          mapfile -t checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.(mjs|sh)$')
           if [ "${#checkers[@]}" -gt 0 ]; then
             git archive "$TRUSTED" "${checkers[@]}" | tar -x -C "$RUNNER_TEMP/checkers" --strip-components=2
             for f in "${checkers[@]}"; do [ -s "$RUNNER_TEMP/checkers/${f##*/}" ] || { echo "cannot read $f of $TRUSTED"; exit 1; }; done
           fi
           echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/upstream-files"
+          if [ -f "$RUNNER_TEMP/checkers/check-upstream-files.sh" ]; then
+            bash "$RUNNER_TEMP/checkers/check-upstream-files.sh" . "$TREE_BASE" HEAD > "$RUNNER_TEMP/upstream-files"
+          fi
+          echo "FORK_GATE_UPSTREAM_FILES=$RUNNER_TEMP/upstream-files" >> "$GITHUB_ENV"
 
       # The pull request's description, which must list each ratchet addition (check-guard-changes.mjs). It comes
       # through the environment into a file, so no text in it is ever read as part of a command. The event holds

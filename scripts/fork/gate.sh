@@ -34,21 +34,40 @@ if [ "$PART" != database ]; then
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
-# The commits this change adds, listed by the runner (no merges, no upstream commits): the fork's message rules.
-# The checkers come from the live branch when the runner provides them (FORK_GATE_TRUSTED_CHECKERS), so a change
-# cannot loosen the check that judges it; a checker the live branch does not have yet runs from the change.
+# The change is described by the runner: its commits and merges (no upstream commits), its diff, and the checkers of the
+# live branch it is judged by (FORK_GATE_TRUSTED_CHECKERS), so a change cannot loosen the check that judges it; a
+# checker the live branch does not have yet runs from the change.
 checker() { if [ -f "${FORK_GATE_TRUSTED_CHECKERS:-/nonexistent}/$1" ]; then echo "$FORK_GATE_TRUSTED_CHECKERS/$1"; else echo "scripts/fork/$1"; fi; }
 if [ -n "${FORK_GATE_COMMITS:-}" ]; then
-  step "commit messages"       . node "$(checker check-commits.mjs)" "$FORK_GATE_COMMITS"
+  step "commit messages"       . node "$(checker check-commits.mjs)" "$FORK_GATE_COMMITS" ${FORK_GATE_MERGES:+"$FORK_GATE_MERGES"}
 else
   echo "[SKIPPED] commit messages: the runner gave no commit list (FORK_GATE_COMMITS)"
 fi
 # A change to the gate, its lists or its baselines comes on its own, with a "Guard:" reason (check-guard-changes.mjs).
 if [ -n "${FORK_GATE_COMMITS:-}" ] && [ -n "${FORK_GATE_DIFF:-}" ]; then
-  step "guard changes"         . node "$(checker check-guard-changes.mjs)" "$FORK_GATE_DIFF" "$FORK_GATE_COMMITS"
+  step "guard changes"         . node "$(checker check-guard-changes.mjs)" "$FORK_GATE_DIFF" "$FORK_GATE_COMMITS" ${FORK_GATE_UPSTREAM_FILES:+"$FORK_GATE_UPSTREAM_FILES"}
+  grep '^\[NOTE\]' "$log"
 else
   echo "[SKIPPED] guard changes: the runner gave no diff and commit list (FORK_GATE_DIFF, FORK_GATE_COMMITS)"
 fi
+# The merges of live no server gate judged yet (FORK_GATE_EARLIER, server runner only), each on its own and by the
+# checkers live had before it. One older than a checker is not judged by that checker, and that is printed.
+for earlier in ${FORK_GATE_EARLIER:+"$FORK_GATE_EARLIER"/*/}; do
+  [ -d "$earlier" ] || continue
+  merge=$(basename "$earlier")
+  if [ -f "$earlier/checkers/check-commits.mjs" ]; then
+    step "commit messages of earlier merge $merge" . node "$earlier/checkers/check-commits.mjs" "$earlier/commits" "$earlier/merges"
+  else
+    echo "[SKIPPED] commit messages of earlier merge $merge: live had no check for them yet"
+  fi
+  if [ -f "$earlier/checkers/check-guard-changes.mjs" ]; then
+    step "guard changes of earlier merge $merge" . env FORK_GATE_JUDGED="$earlier/judged" \
+      node "$earlier/checkers/check-guard-changes.mjs" "$earlier/diff" "$earlier/commits" "$earlier/upstream-files"
+    grep '^\[NOTE\]' "$log"
+  else
+    echo "[SKIPPED] guard changes of earlier merge $merge: live had no check for them yet"
+  fi
+done
 step "guard check cases"       . bash scripts/fork/test-guard-checks.sh
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
