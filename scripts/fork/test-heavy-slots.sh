@@ -167,8 +167,8 @@ if [ -d /proc/self/fd ]; then
   echo change > "$E2E/bookorbit/src"
   echo new > "$E2E/bookorbit/added"
   E_HEAD=$(git -C "$E2E/bookorbit" add -A && git -C "$E2E/bookorbit" -c user.name=t -c user.email=t@t commit -q -m head && git -C "$E2E/bookorbit" rev-parse HEAD)
-  mkdir -p "$E2E/wt-pr29/node_modules"
   git -C "$E2E/bookorbit" worktree add -q --detach "$E2E/wt-pr29" "$E_HEAD"
+  mkdir -p "$E2E/wt-pr29/node_modules"
   sha256sum "$E2E/bookorbit/pnpm-lock.yaml" | cut -d' ' -f1 > "$E2E/wt-pr29/node_modules/.lockfile-hash"
   # The test container's view of the worktree: what src holds and whether the file the base lacks is there.
   cat > "$SCRATCH/bin/docker" << SHIM
