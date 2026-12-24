@@ -166,6 +166,7 @@ vi.mock('../composables/useRequestDestinationDefault', async (importOriginal) =>
 
 // Static, so every mock factory above has run by the time `beforeEach` reaches for its refs.
 import RequestSearchPanel from '../components/RequestSearchPanel.vue'
+import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
 import { toast } from 'vue-sonner'
 
 type ToastOptions = { description?: string; action?: { label: string; onClick: () => void } }
@@ -714,6 +715,20 @@ describe('RequestSearchPanel provider sources', () => {
       params: { id: 31 },
       query: { tab: 'all', status: 'pending', isbn: '9780441013593' },
     })
+  })
+})
+
+describe('RequestSearchPanel bulk request', () => {
+  it('tells the page once a bulk request was sent, so the count of my requests is read again', async () => {
+    const wrapper = await render()
+    wrapper.findComponent(BulkRequestDock).vm.$emit('sent')
+    expect(wrapper.emitted('submitted')).toHaveLength(1)
+  })
+
+  it('tells the page again once the batch is done, when every request of it exists', async () => {
+    const wrapper = await render()
+    wrapper.findComponent(BulkRequestDock).vm.$emit('finished')
+    expect(wrapper.emitted('submitted')).toHaveLength(1)
   })
 })
 

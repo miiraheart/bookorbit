@@ -13,6 +13,7 @@ const view = vi.hoisted(() => ({
   states: {} as Record<number, string>,
   pairWith: {} as Record<number, number>,
   push: vi.fn<(to: unknown) => void>(),
+  viewOnly: new Set<number>(),
 }))
 
 vi.mock('vue-router', async (importOriginal) => ({
@@ -27,6 +28,11 @@ vi.mock('../../composables/useReadAlongBookStates', () => ({
     pairTarget: (id: number) => (view.enabled ? (view.pairWith[id] ?? null) : null),
   }),
 }))
+vi.mock('@/features/library/composables/useLibraryPermissions', () => ({
+  useLibraryPermissions: () => ({
+    hasLibraryPermission: (_permission: string, libraryId: number | null | undefined) => !view.viewOnly.has(libraryId ?? -1),
+  }),
+}))
 vi.mock('../../api/read-along-pairs.api', () => ({
   fetchPairedAudiobooks: vi.fn<typeof pairsApi.fetchPairedAudiobooks>(),
   onReadAlongPairWrite: vi.fn<typeof pairsApi.onReadAlongPairWrite>(() => () => true),
@@ -36,7 +42,12 @@ const api = vi.mocked(pairsApi)
 
 const PairEbookSheetStub = defineComponent({
   name: 'PairEbookSheet',
-  props: { open: Boolean, bookId: { type: Number, default: null }, title: { type: String, default: null }, preselect: { type: Object, default: null } },
+  props: {
+    open: Boolean,
+    bookId: { type: Number, default: null },
+    title: { type: String, default: null },
+    preselect: { type: Object, default: null },
+  },
   emits: ['update:open', 'changed', 'regenerate'],
   template: '<div data-test="pair-sheet" />',
 })
@@ -58,7 +69,16 @@ function book(files: FileSpec[], linkedBooks?: LinkedBookSummary[]): BookDetail 
 }
 
 function linked(bookId: number, mediaKind: 'audiobook' | 'ebook', status = 'present'): LinkedBookSummary {
-  return { bookId, libraryId: 2, libraryName: 'Audio', title: 'Circe', formats: [mediaKind === 'audiobook' ? 'm4b' : 'epub'], mediaKind, status, isLead: false }
+  return {
+    bookId,
+    libraryId: 2,
+    libraryName: 'Audio',
+    title: 'Circe',
+    formats: [mediaKind === 'audiobook' ? 'm4b' : 'epub'],
+    mediaKind,
+    status,
+    isLead: false,
+  }
 }
 
 const EPUB = { id: 1, format: 'epub' }
@@ -83,6 +103,7 @@ beforeEach(() => {
   view.states = {}
   view.pairWith = {}
   view.push.mockReset()
+  view.viewOnly = new Set()
   api.fetchPairedAudiobooks.mockReset()
   api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [] })
 })
@@ -100,16 +121,20 @@ describe('BookReadAlongAction', () => {
   })
 
   it('opens the read-along of the audiobook an ebook is paired with', async () => {
-    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 22, title: 'Circe (Unabridged)', readAlongFileId: 901 }] })
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 22, title: 'Circe (Unabridged)', readAlongFileId: 901, canEdit: true }] })
     const wrapper = await render(book([EPUB]))
 
     expect(api.fetchPairedAudiobooks).toHaveBeenCalledWith(10)
     expect(wrapper.get('[data-test="read-along-action"]').attributes('data-step')).toBe('open')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'reader', params: { bookId: 22, fileId: 901 }, query: { format: 'epub' } })
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'reader',
+      params: { bookId: 22, fileId: 901 },
+      query: { format: 'epub' },
+    })
   })
 
   it('offers to create the read-along on the paired audiobook when it has none yet', async () => {
-    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 22, title: 'Circe', readAlongFileId: null }] })
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 22, title: 'Circe', readAlongFileId: null, canEdit: true }] })
     const wrapper = await render(book([EPUB]))
 
     const action = wrapper.get('[data-test="read-along-action"]')
@@ -120,6 +145,31 @@ describe('BookReadAlongAction', () => {
       params: { bookId: 22 },
       query: { tab: 'files', readAloud: 'create' },
     })
+  })
+
+  it('offers no read-along to create on a paired audiobook the person may not change', async () => {
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 22, title: 'Circe', readAlongFileId: null, canEdit: false }] })
+    const wrapper = await render(book([EPUB]))
+    expect(wrapper.find('[data-step="create"]').exists()).toBe(false)
+  })
+
+  it('offers to create on a later paired audiobook the person may change when the first is not theirs to change', async () => {
+    api.fetchPairedAudiobooks.mockResolvedValue({
+      audiobooks: [
+        { bookId: 22, title: 'Circe', readAlongFileId: null, canEdit: false },
+        { bookId: 23, title: 'Circe (other narrator)', readAlongFileId: null, canEdit: true },
+      ],
+    })
+    const wrapper = await render(book([EPUB]))
+    expect(wrapper.find('[data-step="create"]').exists()).toBe(true)
+    expect(JSON.stringify(wrapper.getComponent(RouterLinkStub).props('to'))).toContain('23')
+  })
+
+  it('pairs with a later linked audiobook the person may change when the first is in a library they may only view', async () => {
+    view.viewOnly = new Set([2])
+    const wrapper = await render(book([EPUB], [linked(40, 'audiobook'), { ...linked(41, 'audiobook'), libraryId: 3 }]))
+    await wrapper.get('[data-test="read-along-action"]').trigger('click')
+    expect(wrapper.getComponent(PairEbookSheetStub).props('bookId')).toBe(41)
   })
 
   it('asks the page to create the read-along of a book that can make one itself', async () => {
@@ -168,13 +218,25 @@ describe('BookReadAlongAction', () => {
     expect(wrapper.getComponent(PairEbookSheetStub).props()).toMatchObject({ bookId: 40, preselect: { ebookBookId: 10, ebookFileId: 1 } })
   })
 
+  it('offers no pairing with a linked audiobook in a library the person may only view', async () => {
+    view.viewOnly = new Set([2])
+    const wrapper = await render(book([EPUB], [linked(40, 'audiobook')]))
+    expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+  })
+
+  it('offers no pairing from an audiobook record in a library the person may only view', async () => {
+    view.viewOnly = new Set([7])
+    const wrapper = await render({ ...book([M4B], [linked(41, 'ebook')]), libraryId: 7 })
+    expect(wrapper.find('[data-test="read-along-action"]').exists()).toBe(false)
+  })
+
   it('keeps the sheet open on the audiobook it was opened for after pairing changes the step', async () => {
     view.states = { 10: 'pairable' }
     view.pairWith = { 10: 31 }
     const wrapper = await render(book([EPUB]))
     await wrapper.get('[data-test="read-along-action"]').trigger('click')
 
-    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 31, title: 'Circe', readAlongFileId: null }] })
+    api.fetchPairedAudiobooks.mockResolvedValue({ audiobooks: [{ bookId: 31, title: 'Circe', readAlongFileId: null, canEdit: true }] })
     wrapper.getComponent(PairEbookSheetStub).vm.$emit('changed')
     await flushPromises()
 

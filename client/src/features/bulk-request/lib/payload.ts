@@ -8,6 +8,7 @@ import { goodreadsWork } from '@/features/goodreads/api/goodreads.api'
  */
 export function goodreadsItemPayload(item: GoodreadsShelfItem, language: string | null): BulkRequestItemPayload {
   const work = goodreadsWork(item, language)
+  const coverUrl = normalizeCoverUrl(work.coverUrl)
   return {
     key: item.key,
     title: work.title,
@@ -15,7 +16,7 @@ export function goodreadsItemPayload(item: GoodreadsShelfItem, language: string 
     providerKey: work.providerKey,
     providerId: work.providerId,
     ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
-    ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+    ...(coverUrl ? { coverUrl } : {}),
     ...(work.language ? { language: work.language } : {}),
   }
 }

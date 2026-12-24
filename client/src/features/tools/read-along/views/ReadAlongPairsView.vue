@@ -40,6 +40,7 @@ const createLanguage = ref<string | null>(null)
 const unpaired = ref<{ bookId: number; result: UnpairEbookResponse } | null>(null)
 const exactConfirmOpen = ref(false)
 const exactCount = ref(0)
+const exactLibraryId = ref<number | undefined>(undefined)
 const searchText = ref('')
 
 const sheetTitle = computed(() => list.items.value.find((row) => row.audiobook.bookId === sheetBookId.value)?.audiobook.title ?? null)
@@ -169,7 +170,10 @@ function handleSheetChanged(): void {
 
 async function handleAskExact(): Promise<void> {
   try {
-    exactCount.value = await list.countExact()
+    const counted = await list.countExact()
+    if (counted === null) return
+    exactCount.value = counted.paired
+    exactLibraryId.value = counted.libraryId
     exactConfirmOpen.value = true
   } catch (reason) {
     toast.error(errorMessage(reason, 'tools.readAlong.errors.list'))
@@ -177,7 +181,7 @@ async function handleAskExact(): Promise<void> {
 }
 
 async function handleConfirmExact(): Promise<void> {
-  const result = await list.pairAllExact()
+  const result = await list.pairAllExact(exactLibraryId.value)
   exactConfirmOpen.value = false
   if (result) toast.success(t('tools.readAlong.toast.acceptedExact', { count: result.paired }))
 }
@@ -212,7 +216,12 @@ function handleCancelExact(): void {
           <option v-for="library in libraries" :key="library.id" :value="String(library.id)">{{ library.name }}</option>
         </Select>
       </label>
-      <Button size="sm" :disabled="list.accepting.value || list.loading.value" data-testid="read-along-accept-exact" @click="handleAskExact">
+      <Button
+        size="sm"
+        :disabled="list.accepting.value || list.counting.value || list.loading.value"
+        data-testid="read-along-accept-exact"
+        @click="handleAskExact"
+      >
         <CheckCheck aria-hidden="true" />{{ t('tools.readAlong.acceptExact.action') }}
       </Button>
     </section>

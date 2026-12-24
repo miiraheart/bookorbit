@@ -13,6 +13,7 @@ export const MARKS_FR: typeof MARKS_EN = {
   pairHint: 'Associer dans Outils, Lecture synchronisée',
   readyShort: 'Synchro',
   pairedShort: 'Associé',
+  pairableShort: 'Paire possible',
   readAlong: 'Lecture synchronisée',
   readAlongHint: 'Ouvrir la lecture synchronisée : le texte se surligne pendant la narration',
   createReadAlong: 'Créer la lecture synchronisée',

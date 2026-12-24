@@ -17457,7 +17457,9 @@
         "dismissPrevious": "Ne plus suggérer le livre numérique précédent",
         "language": "Langue",
         "languageAuto": "Automatique",
-        "hiddenEbook": "un livre numérique auquel vous n'avez pas accès"
+        "hiddenEbook": "un livre numérique auquel vous n'avez pas accès",
+        "viewOnly": "Vous pouvez voir cette association. La modifier demande l'accès en modification à la bibliothèque du livre audio.",
+        "viewOnlyUnpaired": "Associer ce livre audio demande l'accès en modification à sa bibliothèque."
       },
       "actions": {
         "pair": "Associer",

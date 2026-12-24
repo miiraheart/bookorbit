@@ -99,7 +99,11 @@ export class ReadAloudPairListService {
     const view = await this.index.forUser(user);
     const audio = view.findAudio(bookId);
     if (!audio) throw new BadRequestException('This book has no audiobook file');
-    const [store, [resolved]] = await Promise.all([this.pairs.read(), this.pairs.resolvePairs([bookId])]);
+    const [store, [resolved], editable] = await Promise.all([
+      this.pairs.read(),
+      this.pairs.resolvePairs([bookId]),
+      this.libraries.findEditableLibraryIds(user),
+    ]);
     const dismissed = dismissedFor(store, bookId);
     const pair = visiblePair(view, resolved?.pair);
 
@@ -115,6 +119,7 @@ export class ReadAloudPairListService {
       candidates,
       dismissedEbookBookIds: dismissed.filter((id) => view.isVisible(id)),
       dismissed: options.showDismissed ? view.scoreDismissed(audio, dismissed) : [],
+      canEdit: editable.includes(audio.libraryId),
     };
   }
 
@@ -169,12 +174,20 @@ export class ReadAloudPairListService {
       const audio = view.findAudio(pair.audiobookBookId);
       return audio ? [{ pair, audio }] : [];
     });
-    const outputs = await this.files.findReadAlongOutputs(visible.map(({ pair }) => pair.audiobookBookId));
+    const [outputs, editable] = await Promise.all([
+      this.files.findReadAlongOutputs(visible.map(({ pair }) => pair.audiobookBookId)),
+      this.libraries.findEditableLibraryIds(user),
+    ]);
     return {
       audiobooks: visible.map(({ pair, audio }) => {
         const latest = outputs.filter((output) => output.bookId === pair.audiobookBookId).at(-1);
         const fromPair = latest && (latest.epubFileId === null || madeFromPair(latest, pair));
-        return { bookId: audio.bookId, title: audio.title, readAlongFileId: fromPair ? latest.fileId : null };
+        return {
+          bookId: audio.bookId,
+          title: audio.title,
+          readAlongFileId: fromPair ? latest.fileId : null,
+          canEdit: editable.includes(audio.libraryId),
+        };
       }),
     };
   }

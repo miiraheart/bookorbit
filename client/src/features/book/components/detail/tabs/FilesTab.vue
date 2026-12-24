@@ -14,6 +14,7 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useBookFileTree, type SortKey, type TreeFile } from '@/features/book/composables/useBookFileTree'
 import { findFileWriteTarget } from '@/features/book/lib/file-write-targets'
+import { hasReadAlong } from '@/features/book/lib/file-capabilities'
 import FilesHeroBar from '../files/FilesHeroBar.vue'
 import FileListCard from '../files/FileListCard.vue'
 import FileDetailCard from '../files/FileDetailCard.vue'
@@ -22,6 +23,7 @@ import AddBookFileModal from './AddBookFileModal.vue'
 import ReadAloudDialog from '@/features/read-aloud/components/ReadAloudDialog.vue'
 import ReadAloudJobCard from '@/features/read-aloud/components/ReadAloudJobCard.vue'
 import PairEbookSheet from '@/features/read-along-pairs/components/PairEbookSheet.vue'
+import { announceReadAlongFileChange } from '@/features/read-along-pairs/api/read-along-pairs.api'
 import { useReadAloud } from '@/features/read-aloud/composables/useReadAloud'
 import { isCompletedJob, readAloudEntryNote, resolveReadAloudEntry } from '@/features/read-aloud/lib/read-aloud'
 
@@ -391,6 +393,7 @@ async function confirmDelete() {
     deleteTarget.value = null
     sheetOpen.value = false
     if (deletesReadAloud) void readAloud.reload()
+    if (deletesReadAloud || hasReadAlong(target)) announceReadAlongFileChange()
     emit('refetch')
   } catch (error) {
     deleteError.value = error instanceof Error ? error.message : t('book.detail.files.deleteFailed')

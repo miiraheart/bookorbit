@@ -6,6 +6,8 @@ import type { BookCard, GoodreadsItemDetail, GoodreadsShelfRow, MetadataCandidat
 import { i18n } from '@/i18n'
 import { ApiError } from '@/lib/api-json'
 
+const showBookRequests = ref(true)
+vi.mock('@/features/book-requests/composables/useBookRequestVisibility', () => ({ useBookRequestVisibility: () => ({ showBookRequests }) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isSuperuser: ref(true), isDemoRestrictedAccount: ref(false) }),
 }))
@@ -96,6 +98,7 @@ async function mountAt(path: string) {
 
 describe('GoodreadsDetailView', () => {
   beforeEach(() => {
+    showBookRequests.value = true
     vi.mocked(fetchGoodreadsItem).mockReset().mockResolvedValue(fixture)
     vi.mocked(lookupGoodreadsBook).mockReset().mockResolvedValue(candidate)
     vi.mocked(requestGoodreadsBook).mockReset().mockResolvedValue({ request: { id: 6, status: 'pending' }, subscribed: false })
@@ -147,6 +150,13 @@ describe('GoodreadsDetailView', () => {
 
     expect(requestGoodreadsBook).toHaveBeenCalledWith(fixture.item, null, 'audiobook', false)
     expect(fetchGoodreadsItem).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no request to someone who hid book requests', async () => {
+    showBookRequests.value = false
+    const { wrapper } = await mountAt('/goodreads/book/me/55401')
+    expect(wrapper.find('[data-testid="goodreads-detail-title"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="goodreads-detail-request-audiobook"]').exists()).toBe(false)
   })
 
   it('reads the next book when the address changes on the same page', async () => {

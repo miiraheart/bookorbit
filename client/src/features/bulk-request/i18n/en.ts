@@ -120,5 +120,6 @@ export const EN = {
     label: 'Build read-along automatically for new ebook+audiobook pairs',
     hint: 'Every time you pair an ebook with an audiobook, its read-along is queued. Pairs made before you turn this on are left alone.',
     failed: 'Could not save the setting',
+    loadFailed: 'Could not read the setting',
   },
 }

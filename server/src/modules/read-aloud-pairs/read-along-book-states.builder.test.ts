@@ -166,6 +166,21 @@ describe('readAlongStatesForUser', () => {
     });
   });
 
+  it('offers an ebook the first suggested audiobook the person may pair with, skipping ones they may not', () => {
+    const snapshot = {
+      version: 2,
+      computedAt: NOW.toISOString(),
+      pairs: [],
+      suggestions: [
+        [10, 30, false],
+        [11, 30, false],
+      ],
+      built: [],
+    } as never;
+    expect(readAlongStatesForUser(snapshot, new Set([10, 11, 30]), (audio) => audio === 11).pairWith).toEqual({ 11: 11, 30: 11 });
+    expect(readAlongStatesForUser(snapshot, new Set([10, 11, 30]), () => false).pairWith).toEqual({});
+  });
+
   it('answers empty without a snapshot', () => {
     expect(readAlongStatesForUser(null, new Set([1]))).toEqual({ states: {}, both: [], pairWith: {} });
   });

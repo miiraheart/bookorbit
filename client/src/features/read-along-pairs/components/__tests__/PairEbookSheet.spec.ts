@@ -175,6 +175,80 @@ describe('PairEbookSheet', () => {
     expect(wrapper.emitted('regenerate')).toEqual([[2238]])
   })
 
+  it('never lets a load from an earlier opening undo the language picked after reopening', async () => {
+    let first!: (value: ReturnType<typeof candidates>) => void
+    api.fetchCandidates.mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+    const wrapper = await mountSheet()
+    await wrapper.setProps({ open: false })
+    api.fetchCandidates.mockResolvedValueOnce(
+      candidates({ pair: pair({ audiobookBookId: 2240 }), pairState: 'ok', candidates: [candidate(), other()] }),
+    )
+    await wrapper.setProps({ open: true, bookId: 2240 })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="pair-language"]').setValue('fr')
+    first(candidates({ pair: pair({ language: 'de' }), pairState: 'ok' }))
+    await flushPromises()
+
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('drops a search typed just before closing, so the next opening starts on the stored pair with no filter', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+    await wrapper.get('[data-testid="pair-search"]').setValue('other')
+    await wrapper.setProps({ open: false })
+    let reopened!: (value: ReturnType<typeof candidates>) => void
+    api.fetchCandidates.mockReturnValueOnce(new Promise((resolve) => (reopened = resolve)))
+    await wrapper.setProps({ open: true })
+
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    reopened(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok', candidates: [candidate(), other()] }))
+    await flushPromises()
+
+    expect(api.fetchCandidates).toHaveBeenLastCalledWith(2238, { q: undefined, showDismissed: true })
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    expect((wrapper.get('[data-testid="pair-candidate-select-11728"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('names the new ebook in the header once a change leaves a read-along to rebuild, and drops that notice on unpair', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [candidate(), other()] }))
+    api.pairEbook.mockResolvedValue({ pair: pair({ ebookBookId: 2699, ebookFileId: 12218 }), readAlongStale: true })
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-current"]').text()).toContain('Circe')
+
+    api.fetchCandidates.mockResolvedValue(
+      candidates({ pair: pair({ ebookBookId: 2699, ebookFileId: 12218 }), pairState: 'ok', candidates: [candidate(), other()] }),
+    )
+    await wrapper.get('[data-testid="pair-candidate-select-12218"]').setValue(true)
+    await wrapper.get('[data-testid="pair-save"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="pair-stale"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="pair-current"]').text()).toContain('Circe (other)')
+
+    api.unpairEbook.mockResolvedValue({ removed: pair(), readAlongs: [], canDeleteReadAlong: true })
+    api.fetchCandidates.mockResolvedValue(candidates({ candidates: [candidate(), other()] }))
+    await wrapper.get('[data-testid="pair-unpair"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pair-stale"]').exists()).toBe(false)
+  })
+
+  it('keeps naming the paired ebook while a search hides it from the list', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [candidate(), other()] }))
+    const wrapper = await mountSheet()
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', candidates: [other()] }))
+
+    await wrapper.get('[data-testid="pair-search"]').setValue('other')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+
+    expect(api.fetchCandidates).toHaveBeenLastCalledWith(2238, { q: 'other', showDismissed: true })
+    expect(wrapper.get('[data-testid="pair-current"]').text()).toContain('Circe')
+    expect(wrapper.get('[data-testid="pair-current"]').text()).not.toContain('2614')
+  })
+
   it('unpairs, then deletes the read-along only when asked', async () => {
     api.fetchCandidates.mockResolvedValueOnce(candidates({ pair: pair(), pairState: 'ok' }))
     api.unpairEbook.mockResolvedValue({
@@ -272,6 +346,48 @@ describe('PairEbookSheet', () => {
     await wrapper.get('[data-testid="unpair-keep-read-along"]').trigger('click')
     expect(wrapper.find('[data-testid="unpair-offer"]').exists()).toBe(false)
     expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
+  })
+
+  it('only shows the pair to someone who may not change it, with no action the server would refuse', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', canEdit: false }))
+    const wrapper = await mountSheet()
+
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="pair-view-only"]').text()).toContain('edit access to the audiobook')
+    for (const id of ['pair-unpair', 'pair-save', 'pair-search', 'pair-candidates', 'pair-language', 'pair-dismiss-2614']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
+  it('says a view-only audiobook with no pair needs edit access, and claims no pair', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: null, canEdit: false }))
+    const wrapper = await mountSheet()
+    const line = wrapper.get('[data-testid="pair-view-only"]').text()
+    expect(line).toContain('edit access')
+    expect(line).not.toContain('You can see this pair')
+  })
+
+  it('says when the pair could not be read, and reads it again on Retry', async () => {
+    api.fetchCandidates.mockRejectedValueOnce(new Error('Server error'))
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-load-error"]').text()).toContain('Server error')
+
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok' }))
+    await wrapper.get('[data-testid="pair-load-error"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pair-load-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    await wrapper.get('[data-testid="pair-language"]').setValue('de')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows no edit control before it knows the person may change the pair', async () => {
+    api.fetchCandidates.mockReturnValue(new Promise(() => undefined))
+    const wrapper = await mountSheet()
+    for (const id of ['pair-save', 'pair-search', 'pair-language', 'pair-unpair']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
   })
 
   it('starts on a preselected ebook the matcher did not list', async () => {

@@ -3,6 +3,7 @@ import { Permission } from '@bookorbit/types';
 
 import { FORBIDDEN_PERMISSION_KEY } from '../../common/decorators/forbid-permission.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { DB } from '../../db';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
@@ -70,6 +71,7 @@ describe('ReadAloudPairController', () => {
         { provide: LibraryService, useValue: libraries },
         { provide: ReadAloudService, useValue: {} },
         { provide: UserPreferencesService, useValue: {} },
+        { provide: BookChangesService, useValue: { listen: vi.fn(() => () => undefined) } },
       ],
     }).compile();
     const list = moduleRef.get(ReadAloudPairListService) as unknown as Record<string, unknown>;

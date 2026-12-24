@@ -1,8 +1,8 @@
-import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch, type WatchStopHandle } from 'vue'
 import { Permission, type ReadAlongBookState, type ReadAlongBookStatesResponse } from '@bookorbit/types'
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { fetchReadAlongBookStates, onReadAlongPairWrite } from '../api/read-along-pairs.api'
+import { fetchReadAlongBookStates, onReadAlongFileChange, onReadAlongPairWrite } from '../api/read-along-pairs.api'
 import { installReadAlongMarksMessages } from '../i18n'
 
 export const READ_ALONG_BOOK_STATES_REFRESH_MS = 5 * 60 * 1000
@@ -57,9 +57,12 @@ export function refreshReadAlongBookStates(): Promise<void> {
 
 installReadAlongMarksMessages()
 
-onReadAlongPairWrite(() => {
+function refreshIfLoaded(): void {
   if (loadedAt > 0) void refreshReadAlongBookStates()
-})
+}
+
+onReadAlongPairWrite(refreshIfLoaded)
+onReadAlongFileChange(refreshIfLoaded)
 
 /** Test helper: forget what was loaded. */
 export function resetReadAlongBookStates(): void {
@@ -86,22 +89,36 @@ export function useReadAlongBookStates() {
   const mine = computed(() => (enabled.value && loadedFor.value === me.value ? snapshot.value : EMPTY))
   const mineBoth = computed(() => (mine.value === snapshot.value ? both.value : new Set<number>()))
 
-  onMounted(() => {
-    if (!enabled.value) return
+  // The right can be given or taken while the page is open: polling follows it, and a page only
+  // ever releases the share it took.
+  let holding = false
+  function hold(): void {
+    if (holding) return
+    holding = true
     users += 1
     viewer.value = me.value
     const stale = loadedFor.value !== me.value || Date.now() - loadedAt >= READ_ALONG_BOOK_STATES_REFRESH_MS
     if (stale && (!inFlight || requestedFor !== me.value)) void refreshReadAlongBookStates()
     timer ??= setInterval(() => void refreshReadAlongBookStates(), READ_ALONG_BOOK_STATES_REFRESH_MS)
-  })
-
-  onUnmounted(() => {
-    if (!enabled.value || users === 0) return
+  }
+  function release(): void {
+    if (!holding) return
+    holding = false
     users -= 1
     if (users === 0 && timer) {
       clearInterval(timer)
       timer = null
     }
+  }
+
+  let stopFollowing: WatchStopHandle | null = null
+  onMounted(() => {
+    stopFollowing = watch(enabled, (on) => (on ? hold() : release()), { immediate: true })
+  })
+
+  onUnmounted(() => {
+    stopFollowing?.()
+    release()
   })
 
   return {

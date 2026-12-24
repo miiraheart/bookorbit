@@ -124,6 +124,16 @@ export class ReadAloudMatchIndexRepository {
     return result.rows;
   }
 
+  /** The library of each of these books. */
+  async libraryIdsOf(bookIds: readonly number[]): Promise<Map<number, number>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: books.id, libraryId: books.libraryId })
+      .from(books)
+      .where(sql`${books.id} = ANY(${sql.param([...new Set(bookIds)])}::int[])`);
+    return new Map(rows.map((row) => [row.id, row.libraryId]));
+  }
+
   /** Which of these few books this user may open in these libraries, content filters included. */
   async visibleAmong(user: RequestUser, libraryIds: number[], bookIds: readonly number[]): Promise<Set<number>> {
     if (libraryIds.length === 0 || bookIds.length === 0) return new Set();
@@ -167,11 +177,16 @@ export class ReadAloudMatchIndexRepository {
     }));
   }
 
-  /** Every record holding a narrated EPUB: one row per built read-along, so bounded by those, not by the library. */
-  async findNarratedBookIds(): Promise<number[]> {
+  /**
+   * Every record holding a narrated EPUB: one row per built read-along, so bounded by those, not by
+   * the library. `among` limits it to those records.
+   */
+  async findNarratedBookIds(among?: readonly number[]): Promise<number[]> {
+    if (among?.length === 0) return [];
+    const scope = among ? sql`AND f.book_id = ANY(${sql.param([...new Set(among)])}::int[])` : sql``;
     const result = await this.db.execute<{ book_id: number }>(sql`
       SELECT DISTINCT f.book_id FROM book_files f
-      WHERE f.media_overlay_available AND lower(f.format) = 'epub'
+      WHERE f.media_overlay_available AND lower(f.format) = 'epub' ${scope}
     `);
     return result.rows.map((row) => Number(row.book_id));
   }

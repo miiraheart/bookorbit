@@ -1450,6 +1450,26 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "read-along-states": {
+    id: "read-along-states",
+    name: "Read-Along States",
+    timeout: 60,
+    lane: "full",
+    description:
+      "Read-along filters and states on Postgres: each state as the card shows it, counterparts the user cannot open, the read-along right (demo, superuser), and the narrated-EPUB lookup behind the Ready list",
+    vitestTarget: "test/read-along-states-filter.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/read-along-states-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/book/book-media-rules.ts",
+      "server/src/modules/book/book-query-builder.service.ts",
+      "server/src/modules/read-aloud-pairs/read-along-book-states.*",
+      "server/src/modules/read-aloud-pairs/read-aloud-match-index.repository.ts",
+      "server/test/read-along-states-filter.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "bulk-runs": {
     id: "bulk-runs",
     name: "Bulk Runs",

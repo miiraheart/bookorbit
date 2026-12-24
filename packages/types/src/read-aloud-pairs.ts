@@ -96,6 +96,8 @@ export type ReadAlongCandidatesResponse = {
   /** Ebook records dismissed for this audiobook. Their candidates are listed only when asked for. */
   dismissedEbookBookIds: number[];
   dismissed: ReadAlongCandidate[];
+  /** Whether this user may edit the audiobook's library, which pairing, changing, unpairing and dismissing need. */
+  canEdit: boolean;
 };
 
 export type PairEbookResponse = {
@@ -123,6 +125,12 @@ export type AcceptExactRequest = { libraryId?: number; dryRun?: boolean };
 export type AcceptExactResponse = { paired: number; skipped: number };
 
 /** An audiobook paired with an ebook, seen from the ebook's record. */
-export type ReadAlongPairedAudiobook = { bookId: number; title: string; readAlongFileId: number | null };
+export type ReadAlongPairedAudiobook = {
+  bookId: number;
+  title: string;
+  readAlongFileId: number | null;
+  /** Whether this user may edit the audiobook's library, which making its read-along needs. */
+  canEdit: boolean;
+};
 
 export type ReadAlongPairedAudiobooksResponse = { audiobooks: ReadAlongPairedAudiobook[] };

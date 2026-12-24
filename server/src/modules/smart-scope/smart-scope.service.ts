@@ -116,6 +116,7 @@ export class SmartScopeService {
       const where = this.queryBuilder.buildWhere(filter, {
         accessibleLibraryIds: libraryIds,
         userId: user.id,
+        viewer: user,
         timeZone,
         contentFilters: user.isSuperuser ? undefined : user.contentFilters,
       });
@@ -330,6 +331,7 @@ export class SmartScopeService {
     const where = this.queryBuilder.buildWhere(filter, {
       accessibleLibraryIds: restrictedLibraryIds,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone,
       contentFilters: user.isSuperuser ? undefined : user.contentFilters,

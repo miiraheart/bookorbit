@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 import type { AuthorWork, AuthorWorksResult, BookRequestMediaKind, GoodreadsShelfRow } from '@bookorbit/types'
-import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { requestGoodreadsBook } from '@/features/goodreads/api/goodreads.api'
 import { useReadAlongAccess } from '@/features/goodreads/composables/useReadAlongAccess'
@@ -13,6 +12,7 @@ import { errorMessage } from '@/lib/api-json'
 import { fetchAuthorWorks, type AuthorWorksSource } from '../api/author-works.api'
 import { installAuthorWorksMessages } from '../i18n'
 import { toShelfRow } from '../lib/authorWorkRow'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 
 installGoodreadsMessages()
 installAuthorWorksMessages()
@@ -24,7 +24,6 @@ installAuthorWorksMessages()
 export function useAuthorWorks(source: () => AuthorWorksSource | null) {
   const { t } = useI18n()
   const router = useRouter()
-  const { hasPermission } = usePermissions()
   const language = useRequestLanguageDefault()
   const readAlongAccess = useReadAlongAccess()
   const result = shallowRef<AuthorWorksResult | null>(null)
@@ -38,7 +37,7 @@ export function useAuthorWorks(source: () => AuthorWorksSource | null) {
   const remote = computed(() => (result.value?.works ?? []).filter((work) => work.ownedBookIds.length === 0))
   const minorCount = computed(() => remote.value.filter((work) => work.minor).length)
   const visible = computed(() => (showAll.value ? remote.value : remote.value.filter((work) => !work.minor)))
-  const canRequest = computed(() => hasPermission('book_request_access'))
+  const canRequest = useCanRequestBooks()
 
   async function load(): Promise<void> {
     const mine = ++generation
@@ -68,12 +67,16 @@ export function useAuthorWorks(source: () => AuthorWorksSource | null) {
     requestingSlug.value = work.slug
     try {
       const outcome = await requestGoodreadsBook(toShelfRow(work), language.resolveLanguage(null), kind, requestAnyway)
-      announceGoodreadsRequest(t, {
-        settled: settledOnShelf(outcome),
-        message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: work.title }),
-        again: requestAnyway ? null : () => void request(work, kind, true),
-        joinedRequestId: joinedRequestId(outcome),
-      }, router)
+      announceGoodreadsRequest(
+        t,
+        {
+          settled: settledOnShelf(outcome),
+          message: t(`${GOODREADS_MESSAGE_ROOT}.requested`, { title: work.title }),
+          again: requestAnyway ? null : () => void request(work, kind, true),
+          joinedRequestId: joinedRequestId(outcome),
+        },
+        router,
+      )
       await load()
     } catch (reason) {
       if (!announceHeldRequest(t, router, reason, requestAnyway ? null : () => void request(work, kind, true))) {

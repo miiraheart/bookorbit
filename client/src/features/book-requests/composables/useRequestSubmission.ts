@@ -491,11 +491,12 @@ function halfPayload(half: BookRequestPairHalfPayload): BookRequestPairHalfPaylo
   }
 }
 
+/** A cover address the server's request checks accept (`@IsUrl`, at most 2048 characters), else null so it is left out. */
 export function normalizeCoverUrl(value: string | null | undefined): string | null {
-  if (!value) return null
+  if (!value || value.length > 2048 || /[\s<>]/.test(value)) return null
   try {
-    const protocol = new URL(value).protocol
-    return protocol === 'http:' || protocol === 'https:' ? value : null
+    const { protocol, hostname } = new URL(value)
+    return (protocol === 'http:' || protocol === 'https:') && !hostname.includes('_') ? value : null
   } catch {
     return null
   }

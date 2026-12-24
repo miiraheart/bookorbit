@@ -40,7 +40,7 @@ vi.mock('vue-router', async (importOriginal) => {
 })
 
 vi.mock('@/features/auth/composables/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name) }),
+  usePermissions: () => ({ hasPermission: (name: string) => mocks.permissions.has(name), isDemoRestrictedAccount: { value: false } }),
 }))
 
 function makeContext(
@@ -53,6 +53,7 @@ function makeContext(
     outstandingRequestLabel: string
     browseCounts: BrowseCounts | null
     storyGuidesBuilding: boolean
+    demoRestricted: boolean
   }> = {},
 ) {
   const permissions = overrides.permissions ?? []
@@ -65,6 +66,7 @@ function makeContext(
     outstandingRequestLabel: overrides.outstandingRequestLabel ?? '',
     browseCounts: overrides.browseCounts ?? null,
     storyGuidesBuilding: overrides.storyGuidesBuilding,
+    demoRestricted: overrides.demoRestricted,
   }
 }
 
@@ -184,6 +186,13 @@ describe('sidebar nav registry', () => {
     const resolved = resolveNavEntry(entry('book-requests'), makeContext({ permissions: ['book_request_access'] }), makeRoute(routeName), 'Requests')
 
     expect(resolved.isActive).toBe(true)
+  })
+
+  it('hides Tools from a demo account whose only tool is the read-along one, which it may not open', () => {
+    expect(allowedIds(makeContext({ permissions: ['library_generate_read_aloud'], demoRestricted: true }))).not.toContain('tools')
+    expect(allowedIds(makeContext({ permissions: ['library_generate_read_aloud', 'library_edit_metadata'], demoRestricted: true }))).toContain(
+      'tools',
+    )
   })
 
   it.each(['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata', 'library_generate_read_aloud'])(

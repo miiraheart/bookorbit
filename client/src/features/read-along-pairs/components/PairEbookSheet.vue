@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, ref, shallowRef, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { Link2, Loader2, Search, TriangleAlert } from '@lucide/vue'
 import { READ_ALOUD_QUARTZNET_LANGUAGES, type UnpairEbookResponse } from '@bookorbit/types'
 
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -29,16 +30,31 @@ const staleNotice = ref(false)
 const unpaired = ref<UnpairEbookResponse | null>(null)
 
 const result = computed(() => candidates.result.value)
+/** Someone who may only view the audiobook's library sees the pair and nothing the server would refuse. */
+const viewOnly = computed(() => result.value?.canEdit === false)
+/** Edit controls show only once the answer says the person may change the pair. */
+const canChange = computed(() => result.value?.canEdit === true)
 const pair = computed(() => result.value?.pair ?? null)
+const viewOnlyText = computed(() =>
+  t(pair.value || result.value?.pairHidden ? 'tools.readAlong.sheet.viewOnly' : 'tools.readAlong.sheet.viewOnlyUnpaired'),
+)
 const list = computed(() => result.value?.candidates ?? [])
 const dismissed = computed(() => result.value?.dismissed ?? [])
+/** Every title an answer named, so a search that hides the paired ebook from the list still lets the header name it. */
+const knownTitles = shallowRef(new Map<number, string>())
+watch(result, (answer) => {
+  if (!answer) return
+  const next = new Map(knownTitles.value)
+  for (const candidate of [...answer.candidates, ...answer.dismissed]) {
+    next.set(candidate.ebookBookId, candidate.title)
+    for (const copy of candidate.otherCopies) next.set(copy.ebookBookId, candidate.title)
+  }
+  knownTitles.value = next
+})
 const pairedTitle = computed(() => {
   const current = pair.value
   if (!current) return result.value?.pairHidden ? t('tools.readAlong.sheet.hiddenEbook') : null
-  const match = [...list.value, ...dismissed.value].find(
-    (candidate) => candidate.ebookBookId === current.ebookBookId || candidate.otherCopies.some((copy) => copy.ebookBookId === current.ebookBookId),
-  )
-  return match?.title ?? t('tools.readAlong.sheet.ebookNumber', { id: current.ebookBookId })
+  return knownTitles.value.get(current.ebookBookId) ?? t('tools.readAlong.sheet.ebookNumber', { id: current.ebookBookId })
 })
 const changing = computed(() => pair.value !== null && selected.value !== null && selected.value.ebookBookId !== pair.value.ebookBookId)
 const storedLanguage = computed(() => language.value || (result.value?.pairAutoLanguage ?? null))
@@ -59,11 +75,14 @@ const languageOptions = computed(() =>
   READ_ALOUD_QUARTZNET_LANGUAGES.map((code) => ({ code, name: formatLanguageName(code) })).sort((a, b) => a.name.localeCompare(b.name, locale.value)),
 )
 
+let awaitingFirstAnswer = false
+
 watch(
   () => [props.open, props.bookId] as const,
   ([open, bookId]) => {
     if (!open || bookId === null) return
     candidates.reset()
+    knownTitles.value = new Map()
     searchText.value = ''
     showDismissed.value = false
     staleNotice.value = false
@@ -71,22 +90,29 @@ watch(
     dismissPrevious.value = false
     selected.value = props.preselect ?? null
     language.value = ''
-    void candidates.load().then(() => {
-      if (pair.value) language.value = pair.value.language ?? ''
-      if (!selected.value) {
-        const best = list.value[0]
-        selected.value = pair.value
-          ? { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
-          : best
-            ? { ebookBookId: best.ebookBookId, ebookFileId: best.ebookFileId }
-            : null
-      }
-    })
+    awaitingFirstAnswer = true
+    void candidates.load()
   },
   { immediate: true },
 )
 
-const runSearch = useDebounceFn((value: string) => candidates.search(value), 300)
+/** Whichever load answers first after an opening sets the sheet up; a later answer never undoes a choice made since. */
+watch(result, (answer) => {
+  if (!answer || !awaitingFirstAnswer) return
+  awaitingFirstAnswer = false
+  if (pair.value) language.value = pair.value.language ?? ''
+  if (!selected.value) {
+    const best = list.value[0]
+    selected.value = pair.value
+      ? { ebookBookId: pair.value.ebookBookId, ebookFileId: pair.value.ebookFileId }
+      : best
+        ? { ebookBookId: best.ebookBookId, ebookFileId: best.ebookFileId }
+        : null
+  }
+})
+
+/** A search typed before the sheet closed is dropped: the next opening starts with an empty field. */
+const runSearch = useDebounceFn((value: string) => (value === searchText.value ? candidates.search(value) : undefined), 300)
 
 function handleSearch(value: string | number): void {
   searchText.value = String(value)
@@ -121,14 +147,20 @@ async function handleSave(): Promise<void> {
   const response = await candidates.pair(target, { dismissPrevious: changing.value && dismissPrevious.value, language: language.value || null })
   if (!response) return
   emit('changed')
-  if (response.readAlongStale) staleNotice.value = true
-  else emit('update:open', false)
+  if (!response.readAlongStale) {
+    emit('update:open', false)
+    return
+  }
+  staleNotice.value = true
+  // The sheet stays open on the notice, so its header has to name the ebook now paired.
+  await candidates.load()
 }
 
 async function handleUnpair(): Promise<void> {
   const response = await candidates.unpair()
   if (!response) return
   emit('changed')
+  staleNotice.value = false
   selected.value = null
   if (response.readAlongs.length > 0) unpaired.value = response
 }
@@ -141,6 +173,10 @@ function handleUnpairDone(deleted: boolean): void {
 function handleRegenerate(): void {
   if (props.bookId !== null) emit('regenerate', props.bookId)
   emit('update:open', false)
+}
+
+function handleRetryLoad(): void {
+  void candidates.load()
 }
 
 function handleClose(): void {
@@ -173,61 +209,77 @@ function handleClose(): void {
               t('tools.readAlong.sheet.needsAttention')
             }}</span>
           </p>
-          <Button size="sm" variant="destructive-outline" :disabled="candidates.busy.value" data-testid="pair-unpair" @click="handleUnpair">
+          <Button
+            v-if="canChange"
+            size="sm"
+            variant="destructive-outline"
+            :disabled="candidates.busy.value"
+            data-testid="pair-unpair"
+            @click="handleUnpair"
+          >
             {{ t('tools.readAlong.actions.unpair') }}
           </Button>
         </div>
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
-        <label class="relative block">
-          <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <span class="sr-only">{{ t('tools.readAlong.sheet.search') }}</span>
-          <Input
-            class="ps-8"
-            :model-value="searchText"
-            :placeholder="t('tools.readAlong.sheet.search')"
-            data-testid="pair-search"
-            @update:model-value="handleSearch"
-          />
-        </label>
-
-        <div v-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
+        <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ viewOnlyText }}</p>
+        <LoadErrorPanel
+          v-else-if="!result && candidates.error.value"
+          :message="candidates.error.value"
+          data-testid="pair-load-error"
+          @retry="handleRetryLoad"
+        />
+        <div v-else-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
           <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
         </div>
-        <p v-else-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
-        <p v-if="!preselectListed" class="text-xs text-muted-foreground" data-testid="pair-preselected">
-          {{ t('tools.readAlong.sheet.preselected') }}
-        </p>
-        <ul class="space-y-2" data-testid="pair-candidates">
-          <PairCandidateItem
-            v-for="candidate in list"
-            :key="candidate.ebookFileId"
-            :candidate="candidate"
-            :selected-file-id="selected?.ebookFileId ?? null"
-            :busy="candidates.busy.value"
-            @select="handleSelect"
-            @dismiss="handleDismiss"
-          />
-        </ul>
+        <template v-else-if="canChange">
+          <label class="relative block">
+            <Search class="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <span class="sr-only">{{ t('tools.readAlong.sheet.search') }}</span>
+            <Input
+              class="ps-8"
+              :model-value="searchText"
+              :placeholder="t('tools.readAlong.sheet.search')"
+              data-testid="pair-search"
+              @update:model-value="handleSearch"
+            />
+          </label>
 
-        <label v-if="dismissed.length > 0 || (result?.dismissedEbookBookIds.length ?? 0) > 0" class="flex items-center gap-2 text-sm">
-          <input v-model="showDismissed" type="checkbox" class="size-4 accent-primary" data-testid="pair-show-dismissed" />
-          {{ t('tools.readAlong.sheet.showDismissed', { count: result?.dismissedEbookBookIds.length ?? 0 }) }}
-        </label>
-        <ul v-if="showDismissed" class="space-y-2" data-testid="pair-dismissed">
-          <PairCandidateItem
-            v-for="candidate in dismissed"
-            :key="candidate.ebookFileId"
-            :candidate="candidate"
-            :selected-file-id="null"
-            dismissed
-            :busy="candidates.busy.value"
-            @undismiss="candidates.undismiss"
-          />
-        </ul>
+          <p v-if="list.length === 0" class="text-sm text-muted-foreground">{{ t('tools.readAlong.sheet.empty') }}</p>
+          <p v-if="!preselectListed" class="text-xs text-muted-foreground" data-testid="pair-preselected">
+            {{ t('tools.readAlong.sheet.preselected') }}
+          </p>
+          <ul class="space-y-2" data-testid="pair-candidates">
+            <PairCandidateItem
+              v-for="candidate in list"
+              :key="candidate.ebookFileId"
+              :candidate="candidate"
+              :selected-file-id="selected?.ebookFileId ?? null"
+              :busy="candidates.busy.value"
+              @select="handleSelect"
+              @dismiss="handleDismiss"
+            />
+          </ul>
+
+          <label v-if="dismissed.length > 0 || (result?.dismissedEbookBookIds.length ?? 0) > 0" class="flex items-center gap-2 text-sm">
+            <input v-model="showDismissed" type="checkbox" class="size-4 accent-primary" data-testid="pair-show-dismissed" />
+            {{ t('tools.readAlong.sheet.showDismissed', { count: result?.dismissedEbookBookIds.length ?? 0 }) }}
+          </label>
+          <ul v-if="showDismissed" class="space-y-2" data-testid="pair-dismissed">
+            <PairCandidateItem
+              v-for="candidate in dismissed"
+              :key="candidate.ebookFileId"
+              :candidate="candidate"
+              :selected-file-id="null"
+              dismissed
+              :busy="candidates.busy.value"
+              @undismiss="candidates.undismiss"
+            />
+          </ul>
+        </template>
       </div>
 
-      <div class="space-y-2 border-t border-border bg-background px-4 py-3">
+      <div v-if="canChange" class="space-y-2 border-t border-border bg-background px-4 py-3">
         <div v-if="staleNotice" class="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="pair-stale">
           <p class="min-w-0 flex-1">{{ t('tools.readAlong.sheet.stale') }}</p>
           <Button size="sm" data-testid="pair-regenerate" @click="handleRegenerate">{{ t('tools.readAlong.actions.regenerate') }}</Button>

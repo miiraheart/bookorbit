@@ -2,11 +2,13 @@ import { api } from '@/lib/api'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   acceptExact,
+  announceReadAlongFileChange,
   deleteReadAlongFile,
   dismissCandidate,
   fetchCandidates,
   fetchPairedAudiobooks,
   listReadAlong,
+  onReadAlongFileChange,
   pairEbook,
   undismissCandidate,
   unpairEbook,
@@ -106,6 +108,23 @@ describe('read-along pairs API', () => {
       expect.objectContaining({ method: 'POST', body: '{"libraryId":14,"dryRun":true}' }),
     )
     expect(api).toHaveBeenNthCalledWith(2, '/api/v1/books/2614/read-aloud/paired-audiobooks', undefined)
+  })
+
+  it('tells the read-along file listeners once a read-along is deleted, never when the delete fails', async () => {
+    const heard = vi.fn<() => void>()
+    const stop = onReadAlongFileChange(heard)
+    vi.mocked(api)
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'no' }), { status: 403 }))
+
+    await deleteReadAlongFile(9)
+    expect(heard).toHaveBeenCalledTimes(1)
+    await expect(deleteReadAlongFile(10)).rejects.toMatchObject({ status: 403 })
+    expect(heard).toHaveBeenCalledTimes(1)
+
+    stop()
+    announceReadAlongFileChange()
+    expect(heard).toHaveBeenCalledTimes(1)
   })
 
   it('throws on a refused pair', async () => {
