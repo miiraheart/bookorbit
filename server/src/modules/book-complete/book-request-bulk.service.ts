@@ -408,6 +408,8 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const ownedBookId = [...halves.values()].find((half) => half.reason === 'owned')?.bookId ?? null;
     const sourceBookId = payload.targetBookId ?? ownedBookId;
     let stop = false;
+    // Media sent with no answer back, the pair's included: a request may exist for them.
+    const noAnswer = new Set<BookRequestMediaKind>();
 
     if (wanted.length === 2 && sourceBookId === null) {
       try {
@@ -420,9 +422,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       } catch (error) {
         // Each half is then asked for alone, to learn which one failed; one the pair already made is joined.
         if (isDatabaseUnreachable(error)) throw new ItemInterruptedError(live, error, wanted);
+        if (!isRefusal(error)) for (const kind of wanted) noAnswer.add(kind);
       }
     }
-    const failures: { kind: BookRequestMediaKind; error: unknown }[] = [];
+    const failures: unknown[] = [];
     for (const kind of wanted) {
       if (halves.has(kind) || stop) continue;
       try {
@@ -436,13 +439,16 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
           user,
         );
         halves.set(kind, halfFromSubmit(kind, result, user.id));
+        noAnswer.delete(kind);
       } catch (error) {
         if (!isRefusal(error)) {
-          failures.push({ kind, error });
+          failures.push(error);
+          noAnswer.add(kind);
           // With the database gone the other half would only fail too; any other failure is this half's alone.
           if (isDatabaseUnreachable(error)) break;
           continue;
         }
+        noAnswer.delete(kind);
         const refused = halfFromError(kind, error);
         if (refused.half.reason === 'owned' && refused.half.bookId === null) refused.half.bookId = sourceBookId;
         halves.set(kind, refused.half);
@@ -454,12 +460,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
       const partial = keepEarlier(live, sofar);
       // The save goes to the same database: its failure must not replace what was sent without an answer.
       if (partial.length > 0) await record?.(partial).catch(() => undefined);
-      const { error } = failures.find((failure) => isDatabaseUnreachable(failure.error)) ?? failures[0]!;
-      throw new ItemInterruptedError(
-        partial,
-        error,
-        failures.map((failure) => failure.kind),
-      );
+      throw new ItemInterruptedError(partial, failures.find(isDatabaseUnreachable) ?? failures[0], [...noAnswer]);
     }
     for (const kind of kinds) if (!halves.has(kind)) halves.set(kind, half(kind, { reason: 'selfServeLimit' }));
 

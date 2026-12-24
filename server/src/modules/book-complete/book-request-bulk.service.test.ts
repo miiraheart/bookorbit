@@ -460,6 +460,42 @@ describe('BookRequestBulkService', () => {
     }
   });
 
+  it('counts both requests of a pair as its own when the pair failed after saving them and the database then dropped', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const made: Record<string, number> = {};
+      const { service, requests, items } = setup({
+        searchMs: 1,
+        availability: (_title, kind) =>
+          made[kind] ? { ...none, existingRequestId: made[kind], existingRequestStatus: 'searching', alreadySubscribed: true } : none,
+      });
+      const pair = requests.submitPair.getMockImplementation()!;
+      requests.submitPair.mockImplementationOnce((dto: { title: string }) => {
+        const saved = pair(dto);
+        made.ebook = saved.ebook.request.id;
+        made.audiobook = saved.audiobook.request.id;
+        throw new Error('canceling statement due to statement timeout');
+      });
+      requests.submit.mockImplementationOnce(() => {
+        throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+      });
+      service.kick = () => null;
+      await service.enqueue({ action: 'both', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      await service.kick();
+      await vi.waitFor(() => expect(items[0]!.status).toBe('done'));
+
+      expect(items[0]!.halves.map((half) => [half.mediaKind, half.outcome, half.requestId])).toEqual([
+        ['ebook', 'requested', made.ebook],
+        ['audiobook', 'requested', made.audiobook],
+      ]);
+      expect(requests.submitPair).toHaveBeenCalledTimes(1);
+      expect(requests.submit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("never counts somebody else's request as its own after a try that got no answer", async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
