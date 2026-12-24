@@ -269,6 +269,15 @@ describe('PositionConverterService percentages', () => {
     expect(end).toEqual(expect.objectContaining({ status: 'repaired', chapterIndex: 1, cfi: expect.any(String) }));
   });
 
+  it.each([10, 50, 83.4])('reads %s percent back from the place it gave', async (percentage) => {
+    const service = makeSizedService([300, 100], [SOURCE_CHAPTER, STORYTELLER_CHAPTER]);
+    const { cfi } = await service.percentageToPositions({ bookFileId: 1, percentage });
+
+    const back = await service.cfiToPercentage({ bookFileId: 1, cfi: cfi! });
+    expect(Math.abs(back! - percentage)).toBeLessThan(2);
+    await expect(service.cfiToPercentage({ bookFileId: 1, cfi: 'nothing' })).resolves.toBeNull();
+  });
+
   it('starts the next section exactly on its boundary and skips sections without weight', async () => {
     const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
 

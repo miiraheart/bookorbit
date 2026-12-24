@@ -31,7 +31,10 @@ function makeFixture(session: Partial<typeof SESSION> | { endProgress: null } | 
     save: vi.fn().mockResolvedValue(undefined),
     announce: vi.fn().mockResolvedValue(undefined),
     isCurrent: vi.fn().mockResolvedValue(true),
-    canPlace: vi.fn().mockResolvedValue(true),
+    sourceOf: vi.fn((_book: number, position: { format: string; bookFileId: number }) =>
+      Promise.resolve(position.format === 'm4b' ? 'audio' : position.bookFileId),
+    ),
+    moves: vi.fn().mockReturnValue(true),
     movesTogether: vi.fn().mockResolvedValue(true),
     storedStamps: vi.fn().mockResolvedValue(STAMPS),
   };
@@ -106,10 +109,19 @@ describe('SessionPositionService deleting a session', () => {
 
   it('has nowhere to go back to when no earlier session ended in a file that opens', async () => {
     const { service, chosenPosition } = makeFixture();
-    chosenPosition.canPlace.mockResolvedValue(false);
+    chosenPosition.place.mockRejectedValue(new UnprocessableEntityException());
 
     await expect(service.previewDeletion(6672, 1290, USER)).resolves.toEqual({ holdsPosition: true, previous: null });
     await expect(service.deleteAndRestore(6672, 1290, USER)).rejects.toThrow(ConflictException);
+  });
+
+  it('skips an earlier session that would leave the half of the deleted one where it is', async () => {
+    const { service, repo, chosenPosition } = makeFixture();
+    repo.findLatestSessionPositions.mockResolvedValue([PHONE, WEB, { ...PHONE, id: 1200, endProgress: 25 }]);
+    chosenPosition.moves.mockReturnValueOnce(false);
+
+    await expect(service.previewDeletion(6672, 1290, USER)).resolves.toMatchObject({ previous: { sessionId: 1200, endProgress: 25 } });
+    expect(chosenPosition.moves).toHaveBeenCalledWith(PLACED, 'audio');
   });
 
   it('deletes the phone session and restores 63.46 in one transaction', async () => {
@@ -136,8 +148,8 @@ describe('SessionPositionService deleting a session', () => {
     chosenPosition.isCurrent.mockResolvedValueOnce(false);
     await expect(service.deleteAndRestore(6672, 1290, USER)).rejects.toThrow(ConflictException);
 
-    chosenPosition.place.mockRejectedValue(new UnprocessableEntityException());
-    await expect(service.deleteAndRestore(6672, 1290, USER)).rejects.toThrow(UnprocessableEntityException);
+    chosenPosition.place.mockRejectedValue(new Error('unreadable file'));
+    await expect(service.deleteAndRestore(6672, 1290, USER)).rejects.toThrow('unreadable file');
     expect(sessions.deleteSessionByBook).not.toHaveBeenCalled();
   });
 

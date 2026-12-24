@@ -145,6 +145,24 @@ describe('a phone session that threw the book back to 30 percent', () => {
     await expect(service.previewDeletion(BOOK, PHONE_SESSION.id, WEB_USER)).resolves.toEqual({ holdsPosition: false, previous: null });
   });
 
+  it('leaves the narration on the scale of the text, so the next save of any player lands', async () => {
+    await service.continueFrom(BOOK, WEB_SESSION.id, WEB_USER);
+
+    expect(text.narrationPercentage).toBe(63.46);
+    const next = { percentage: 63.45, tolerance: backMoveTolerance(AUDIO_SECONDS) };
+    expect(isStaleBackMove(storedNarrationPosition(text as never), next, PHONE_WRITER)).toBe(false);
+  });
+
+  it('puts the text where the audio is, not at the percentage of the audio', async () => {
+    await service.continueFrom(BOOK, PHONE_SESSION.id, WEB_USER);
+
+    // 300 seconds in, the slow reader is on the 29th of 100 sentences.
+    expect(text.mediaOverlayFragment).toBe('OPS/ch1.xhtml#s28');
+    expect(text.percentage).toBeCloseTo(28, 0);
+    expect(text.narrationPercentage).toBe(text.percentage);
+    expect(audio.percentage).toBe(30);
+  });
+
   it('is not thrown back again by the phone sending its old place', async () => {
     const oldRevision = audio.revision;
     await service.continueFrom(BOOK, WEB_SESSION.id, WEB_USER);

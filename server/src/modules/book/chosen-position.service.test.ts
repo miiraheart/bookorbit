@@ -104,16 +104,16 @@ describe('ChosenPositionService', () => {
     expect(['epub', 'M4B', 'kepub', 'pdf', 'cbz', '', null].filter(holdsChosenPosition)).toEqual(['epub', 'M4B', 'pdf', 'cbz']);
   });
 
-  it('knows a place it can offer before reading any file', async () => {
-    const { service, bookRepo } = makeFixture();
-    const canPlace = (bookFileId: number | null, format: string) => service.canPlace(6672, { bookFileId, format, percentage: 30 });
+  it('knows what a position was made on, and whether a placement moves it', async () => {
+    const { service } = makeFixture();
+    const sourceOf = (bookFileId: number | null, format: string) => service.sourceOf(6672, { bookFileId, format, percentage: 30 });
 
-    await expect(canPlace(24520, 'm4b')).resolves.toBe(true);
-    await expect(canPlace(24523, 'pdf')).resolves.toBe(true);
-    await expect(canPlace(null, 'cbz')).resolves.toBe(false);
+    await expect(sourceOf(24520, 'm4b')).resolves.toBe('audio');
+    await expect(sourceOf(24523, 'pdf')).resolves.toBe(24523);
+    await expect(sourceOf(null, 'cbz')).resolves.toBeNull();
 
-    bookRepo.findAudioEbookProgressSyncFiles.mockResolvedValue({ primaryFileId: 1, files: [{ id: 1, format: 'm4b', durationSeconds: null }] });
-    await expect(canPlace(1, 'm4b')).resolves.toBe(false);
+    const placed = { places: { texts: [{ fileId: 24522 }], audio: null, left: ['audio'] } } as never;
+    expect([24522, 24523, 'audio' as const].map((source) => service.moves(placed, source))).toEqual([true, false, false]);
   });
 
   it('reads where every half stands, and whether they move together', async () => {

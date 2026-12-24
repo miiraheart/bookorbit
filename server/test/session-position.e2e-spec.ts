@@ -49,7 +49,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     const library = await createLibraryWithFolder(ctx, { name: `session-position-${randomUUID()}` });
     const epubPath = join(library.folderPath, 'read-along.epub');
     await writeReadAlongEpub(epubPath);
-    const pdfPath = await createPdfFixture(library.folderPath, 'pages.pdf', { title: 'Pages' });
+    const pdfPath = await createPdfFixture(library.folderPath, 'pages.pdf', 'Pages');
     await triggerAndWaitForLibraryScan(ctx, library.libraryId);
     epub = await locateBookByAbsolutePath(ctx, epubPath);
     pdf = await locateBookByAbsolutePath(ctx, pdfPath);
@@ -180,18 +180,22 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     });
 
   const putText = async (token: string, percentage: number) => {
+    const write = { fileId: epub.bookFileId, kind: 'text', percentage, text: { cfi: null } };
+    return putProgress(token, write);
+  };
+
+  const putNarration = (token: string, percentage: number) =>
+    putProgress(token, { fileId: epub.bookFileId, kind: 'narration', percentage, narration: { seconds: percentage * 10 } });
+
+  const putProgress = async (token: string, write: Record<string, unknown>) => {
     const response = await ctx.app.inject({
       method: 'PUT',
       url: '/api/v1/reading-progress',
       headers: authHeader(token),
-      payload: {
-        writes: [
-          { fileId: epub.bookFileId, kind: 'text', percentage, text: { cfi: null } },
-          { fileId: epub.bookFileId, kind: 'narration', percentage, narration: { seconds: percentage * 10 } },
-        ],
-      },
+      payload: { writes: [write] },
     });
-    return response.json<ReadingProgressWriteResponse>().results.map((result) => result.status);
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<ReadingProgressWriteResponse>().results[0]!.status;
   };
 
   /** Lets `during` run once the earlier place is worked out, before anything is written. */
@@ -209,6 +213,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     expect(text.percentage).toBeCloseTo(63.46, 2);
     expect(text.cfi).toMatch(/^epubcfi\(/);
     expect(text.mediaOverlayFragment).toBe('OPS/ch1.xhtml#s63');
+    expect(text.narrationPercentage).toBeCloseTo(63.46, 2);
     expect(audio.percentage).toBeCloseTo(67.05, 1);
     expect(audio.revision).toBe(9);
     expect(text.textWrittenBy).toMatch(/^session:\d+$/);
@@ -240,6 +245,25 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     expectAtWebSession(after);
     expect(after.sessionIds).toEqual([webSession, phoneSession]);
     expect((await get(web, route(phoneSession, 'deletion'))).json()).toEqual({ holdsPosition: false, previous: null });
+  });
+
+  it("lets another sign-in's player save the narration right after, on the text scale it sends", async () => {
+    expect((await post(web, route(webSession, 'continue'))).statusCode).toBe(200);
+
+    expect(await putNarration(iphone, 63.45)).toBe('saved');
+  });
+
+  it('does not bring back a position that was cleared while the earlier place is worked out', async () => {
+    whilePlacing(async () => {
+      await ctx.db.delete(schema.readingProgress).where(eq(schema.readingProgress.userId, userId));
+    });
+
+    expect((await post(web, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(409);
+
+    const after = await stored();
+    expect(after.text).toBeUndefined();
+    expect(after.audio).toMatchObject({ percentage: 30, revision: 8 });
+    expect(after.sessionIds).toEqual([webSession, phoneSession]);
   });
 
   it('moves a PDF by its percentage and forgets the old page', async () => {
@@ -310,7 +334,8 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
   it('is not thrown back by a second sign-in that sends 30 on every half afterwards', async () => {
     expect((await post(web, route(phoneSession, 'delete-and-restore'))).statusCode).toBe(200);
 
-    expect(await putText(iphone, 30)).toEqual(['superseded', 'superseded']);
+    expect(await putText(iphone, 30)).toBe('superseded');
+    expect(await putNarration(iphone, 30)).toBe('superseded');
     const current = (await get(iphone, `/api/v1/audiobooks/${epub.bookId}/playback-state`)).json<AudiobookPlaybackState>();
     const resent = await putPlayback(iphone, 300_000, current.revision);
     expect(resent.statusCode).toBe(409);

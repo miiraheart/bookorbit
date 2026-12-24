@@ -14,6 +14,8 @@ export interface ChosenPosition {
   percentage: number;
 }
 
+export type PositionSource = 'audio' | number;
+
 export interface PlacedPosition {
   fileId: number;
   format: string;
@@ -92,12 +94,16 @@ export class ChosenPositionService {
     if (libraryId !== null) await this.bookService.autoUpdateReadStatusForProgress(user.id, { bookId, libraryId }, placed.percentage);
   }
 
-  /** Whether a book can be put at this position at all, without reading its files. */
-  async canPlace(bookId: number, position: ChosenPosition): Promise<boolean> {
+  /** What a position was made on: the audio, or one text file. Null when no file here opens at it. */
+  async sourceOf(bookId: number, position: ChosenPosition): Promise<PositionSource | null> {
     const file = await this.fileOf(bookId, position);
-    if (!file || !isAudioFormat(file.format)) return file !== null;
-    const files = (await this.bookRepo.findAudioEbookProgressSyncFiles(bookId))?.files ?? [];
-    return files.every((candidate) => !candidate.format || !isAudioFormat(candidate.format) || (candidate.durationSeconds ?? 0) > 0);
+    if (!file) return null;
+    return isAudioFormat(file.format) ? 'audio' : file.id;
+  }
+
+  /** Whether saving this placement moves the audio, or that text file. */
+  moves(placed: PlacedPosition, source: PositionSource): boolean {
+    return source === 'audio' ? placed.places.audio !== null : placed.places.texts.some((text) => text.fileId === source);
   }
 
   /** Whether a move of the text or of the audio carries the other along for this reader. */

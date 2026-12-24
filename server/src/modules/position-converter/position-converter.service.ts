@@ -277,6 +277,21 @@ export class PositionConverterService {
     return { status: 'failed', reason: 'no_text', chapterIndex: from };
   }
 
+  /** How far into the text a CFI is, as a reader counts it: the reverse of `percentageToPositions`. */
+  async cfiToPercentage(params: { bookFileId: number; cfi: string }): Promise<number | null> {
+    const parsed = parseCfi(params.cfi);
+    const chapterIndex = parsed ? chapterIndexFromSpineStep(parsed.spineStep) : null;
+    if (chapterIndex == null) return null;
+    const sizes = await this.epubDom.getSpineSizes(params.bookFileId);
+    const doc = await this.epubDom.getChapter(params.bookFileId, chapterIndex);
+    if (!sizes || !doc || doc.index.collapsedCpLength === 0) return null;
+    const cp = cfiPointToCollapsedCp(doc, params.cfi);
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    if (cp == null || total <= 0) return null;
+    const before = sizes.slice(0, chapterIndex).reduce((sum, size) => sum + size, 0);
+    return ((before + (cp / doc.index.collapsedCpLength) * (sizes[chapterIndex] ?? 0)) / total) * 100;
+  }
+
   private sectionAtPercentage(sizes: number[], percentage: number): { chapterIndex: number; fraction: number } | null {
     const total = sizes.reduce((sum, size) => sum + size, 0);
     if (total <= 0) return null;

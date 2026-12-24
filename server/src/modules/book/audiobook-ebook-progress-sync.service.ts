@@ -332,7 +332,7 @@ export class AudiobookEbookProgressSyncService {
     const startedAt = Date.now();
     try {
       const resolution = await this.resolveProgress({ bookId, ...audio });
-      return resolution?.targets.map((target) => this.toChosenText(target)) ?? [];
+      return await this.toChosenTexts(resolution?.targets ?? []);
     } catch (error: unknown) {
       this.logChosenFail(bookId, audio.currentFileId, startedAt, error);
       return [];
@@ -360,7 +360,7 @@ export class AudiobookEbookProgressSyncService {
       const item = this.findItemBySeconds(playlist, overlaySeconds);
       if (item?.textFragment && source.id === file.id) {
         text.narration = {
-          percentage: this.clampPercentage((overlaySeconds / playlist.durationSeconds) * 100),
+          percentage: text.percentage,
           positionSeconds: overlaySeconds,
           mediaOverlayFragment: this.itemFragment(item),
           mediaOverlaySectionIndex: item.sectionIndex,
@@ -381,15 +381,28 @@ export class AudiobookEbookProgressSyncService {
       };
       const audio = this.mapOverlayPositionToAudio(position);
       const siblings = await this.resolveSiblingEpubTargets(position, audio ? null : text.percentage);
-      return { siblings: siblings.map((target) => this.toChosenText(target)), audio };
+      return { siblings: await this.toChosenTexts(siblings), audio };
     } catch (error: unknown) {
       this.logChosenFail(bookId, file.id, startedAt, error);
       return nothing;
     }
   }
 
-  private toChosenText(target: EpubProgressResolution): ChosenTextPlace {
-    const { positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex, percentage } = target;
+  private async toChosenTexts(targets: EpubProgressResolution[]): Promise<ChosenTextPlace[]> {
+    const texts: ChosenTextPlace[] = [];
+    for (const target of targets) {
+      const percentage = await this.positionConverter.cfiToPercentage({ bookFileId: target.targetFile.id, cfi: target.cfi });
+      if (percentage !== null) texts.push(this.toChosenText(target, this.clampPercentage(percentage)));
+    }
+    return texts;
+  }
+
+  /**
+   * Readers save both the text and its narration as a percentage of the text. The share of the
+   * audio that was played is another number, and the next save would be judged against it.
+   */
+  private toChosenText(target: EpubProgressResolution, percentage: number): ChosenTextPlace {
+    const { positionSeconds, mediaOverlayFragment, mediaOverlaySectionIndex } = target;
     const marked = positionSeconds !== null && mediaOverlayFragment !== null && mediaOverlaySectionIndex !== null;
     return {
       fileId: target.targetFile.id,

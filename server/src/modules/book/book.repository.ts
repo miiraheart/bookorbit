@@ -3115,8 +3115,8 @@ export class BookRepository {
           set: position,
           ...(expected ? { setWhere: this.progressStampsMatch(expected.texts.get(text.fileId) ?? null) } : {}),
         })
-        .returning({ fileId: readingProgress.bookFileId });
-      if (saved.length === 0) throw new ConflictException('The position of this book moved in the meantime');
+        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+      this.assertUnmoved(saved, (expected?.texts.get(text.fileId) ?? null) !== null);
       await tx
         .delete(koreaderProgressResets)
         .where(and(eq(koreaderProgressResets.userId, userId), eq(koreaderProgressResets.bookFileId, text.fileId)));
@@ -3141,8 +3141,15 @@ export class BookRepository {
         set: { ...position, revision: sql`${audiobookProgress.revision} + 1` },
         ...(unmoved ? { setWhere: unmoved } : {}),
       })
-      .returning({ bookId: audiobookProgress.bookId });
-    if (saved.length === 0) throw new ConflictException('The position of this book moved in the meantime');
+      .returning({ inserted: sql<boolean>`(xmax = 0)` });
+    this.assertUnmoved(saved, (expected?.audioRevision ?? null) !== null);
+  }
+
+  /** Nothing written means a newer save won. A new row where one was expected means it was cleared. */
+  private assertUnmoved(saved: { inserted: boolean }[], rowExpected: boolean): void {
+    if (saved.length === 0 || (rowExpected && saved[0]!.inserted)) {
+      throw new ConflictException('The position of this book moved in the meantime');
+    }
   }
 
   /**

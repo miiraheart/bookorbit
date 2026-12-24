@@ -2089,7 +2089,7 @@ describe('BookRepository - saveChosenPosition', () => {
   const AUDIO = { currentFileId: 24520, positionSeconds: 1300, percentage: 67.05 };
 
   function makeChosenDb() {
-    const returning = vi.fn().mockResolvedValue([{ fileId: 24522 }]);
+    const returning = vi.fn().mockResolvedValue([{ inserted: false }]);
     const onConflictDoUpdate = vi.fn().mockReturnValue({ returning });
     const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
     const tx = { insert: vi.fn().mockReturnValue({ values }), delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) };
@@ -2148,6 +2148,9 @@ describe('BookRepository - saveChosenPosition', () => {
     expect(onConflictDoUpdate.mock.calls.every(([conflict]) => conflict.setWhere !== undefined)).toBe(true);
 
     returning.mockResolvedValueOnce([]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
+
+    returning.mockResolvedValueOnce([{ inserted: true }]);
     await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
     returning.mockResolvedValueOnce([{ fileId: 24522 }]).mockResolvedValueOnce([]);
     await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');

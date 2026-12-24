@@ -149,6 +149,7 @@ function makeFixture(audioDuration = 100, syncFiles: ReturnType<typeof makeFiles
       Promise.resolve({ status: 'exact', cfi: `epubcfi(${bookFileId}-${fragment})`, koreaderProgress: `/body/${bookFileId}/${fragment}` }),
     ),
     nearestFragmentForPosition: vi.fn().mockResolvedValue({ status: 'exact', fragment: 'second', chapterIndex: 0 }),
+    cfiToPercentage: vi.fn().mockResolvedValue(48.2),
   };
   return {
     bookRepo,
@@ -1058,13 +1059,13 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
           cfi: 'epubcfi(/6/2!/4/2)',
           koreaderProgress: '/body/text',
           narration: {
-            percentage: expect.closeTo(33.33, 1),
+            percentage: 63.46,
             positionSeconds: 100,
             mediaOverlayFragment: 'OPS/chapter.xhtml#b',
             mediaOverlaySectionIndex: 0,
           },
         },
-        expect.objectContaining({ fileId: 20, cfi: 'epubcfi(20-b)', narration: null }),
+        expect.objectContaining({ fileId: 20, percentage: 48.2, cfi: 'epubcfi(20-b)', narration: null }),
       ],
       audio: { currentFileId: 10, positionSeconds: 500, percentage: 50 },
       left: [],
@@ -1085,8 +1086,8 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
       expect.objectContaining({ fileId: 20, cfi: 'epubcfi(20-b)', narration: null }),
       expect.objectContaining({
         fileId: 30,
-        percentage: 50,
-        narration: { percentage: 50, positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b', mediaOverlaySectionIndex: 0 },
+        percentage: 48.2,
+        narration: { percentage: 48.2, positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b', mediaOverlaySectionIndex: 0 },
       }),
     ]);
   });
