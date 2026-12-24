@@ -37,10 +37,12 @@ app_probe() {
   local owner
   owner=$(docker exec bookorbit sh -c 'for p in /proc/[0-9]*; do [ "${p#/proc/}" != "$$" ] || continue; if grep -q dist/main.js "$p/cmdline" 2>/dev/null; then stat -c %u:%g "$p"; break; fi; done') || return 1
   [ -n "$owner" ] || { echo "none: no running server process"; return 1; }
-  docker exec -i -u "$owner" -e PROBE="$1" -e ID_QUERY="$ID_QUERY" bookorbit node - <<'JS'
+  docker exec -i -u "$owner" -e PROBE="$1" -e ID_QUERY="$ID_QUERY" bookorbit node - <<< "$PROBE_JS"
+}
+PROBE_JS=$(cat <<'JS'
 const fs = require('fs');
-let env;
-for (const pid of fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
+let env = process.env.PROBE === 'candidate' ? process.env : undefined;
+for (const pid of env ? [] : fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
   try {
     if (!fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('dist/main.js')) continue;
     env = Object.fromEntries(fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean).map((e) => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
@@ -49,10 +51,13 @@ for (const pid of fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
 }
 const fail = (why) => { console.log(`none: ${why}`); process.exit(3); };
 if (!env) fail('the environment of the server process cannot be read');
-if (process.env.PROBE === 'database') {
+if (process.env.PROBE === 'database' || process.env.PROBE === 'candidate') {
   if (!env.DATABASE_URL) fail('the server process has no database address');
   const { Client } = require('/app/node_modules/pg');
-  const client = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  // A server that connects and then stops answering must not hold a deploy or a rollback: the query has its own
+  // deadline, and the whole probe gives up after 10 s without keeping a quick answer waiting.
+  const client = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000, query_timeout: 5000 });
+  setTimeout(() => fail('probe timed out'), 10000).unref();
   client.connect().then(() => client.query(process.env.ID_QUERY)).then((r) => { console.log(Object.values(r.rows[0])[0]); return client.end(); }).catch((e) => fail(e.name));
 } else {
   const url = env.READ_ALOUD_WORKER_URL?.trim().replace(/\/$/, '');
@@ -64,14 +69,52 @@ if (process.env.PROBE === 'database') {
     .catch((e) => fail(e.name));
 }
 JS
+)
+# The database a container started now by compose would use, asked before it can change anything: a one-off
+# container of the image the live tag points at, with the service's resolved database settings and secret files,
+# on the service's networks, without its proxy labels and with its entrypoint replaced, so nothing runs at startup
+# and no traffic reaches it. The address is built the way server/entrypoint.sh builds it.
+# The probe's settings, read from `docker compose config --format json` on stdin. Compose writes every $ of a value
+# doubled there, so it is undone; an unset value (null) is left out, as compose leaves it out of the container.
+compose_jq() { jq -r 'def plain: gsub("\\$\\$"; "$"); '"$1"; }
+probe_image() { compose_jq '.services.bookorbit.image | plain'; }
+probe_args() {
+  compose_jq '. as $r | .services.bookorbit | (.networks // {} | keys[] | "--network", ($r.networks[.].name // .)),
+    (.volumes[]? | select(.target | startswith("/run/secrets/")) | "-v", "\(.source | plain):\(.target):ro")'
+}
+probe_env() {
+  compose_jq '.services.bookorbit.environment // {} | to_entries[] | select((.key | test("^(DATABASE_URL|POSTGRES_)")) and .value != null) | "\(.key)=\(.value | plain)"'
+}
+compose_probe() {
+  local config image args
+  config=$(cd "$APP" && docker compose config --format json) || { echo "none: compose configuration cannot be read"; return 1; }
+  image=$(probe_image <<< "$config")
+  mapfile -t args < <(probe_args <<< "$config")
+  # Run as the service runs (the image's own user), so it reads the same secret files the real start reads.
+  docker run --rm -i --pull never --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+    --env-file <(probe_env <<< "$config") \
+    -e PROBE=candidate -e ID_QUERY="$ID_QUERY" -e PROBE_JS="$PROBE_JS" "${args[@]}" --entrypoint sh "$image" -c '
+      . /app/file-env.sh && load_file_env >/dev/null 2>&1 || { echo "none: the secret files of the service cannot be read"; exit 3; }
+      enc() { node -e "process.stdout.write(encodeURIComponent(process.argv[1]))" "$1"; }
+      [ -n "$DATABASE_URL" ] || DATABASE_URL="postgres://$(enc "$POSTGRES_USER"):$(enc "$POSTGRES_PASSWORD")@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/$(enc "$POSTGRES_DB")"
+      export DATABASE_URL
+      printf "%s" "$PROBE_JS" | node -' 2>&1 | tail -1
+  [ "${PIPESTATUS[0]}" = 0 ]
 }
 # The database the dump, the checks and the record use is the one in bookorbit-db. It must be the one the running
 # server uses, or a backup of the wrong database would look valid.
+# With "next", it is the database a container started now by compose would use (compose_probe).
+# Returns 1 when it is another database, 2 when either side cannot be read.
 same_database() {
-  local app db
-  app=$(app_probe database) || { echo "the server's database cannot be read ($app)"; return 1; }
-  db=$(q "$ID_QUERY") || { echo "bookorbit-db cannot be read"; return 1; }
-  [ -n "$db" ] && [ "$app" = "$db" ] || { echo "the server uses another database than bookorbit-db"; return 1; }
+  local app db who="the server"
+  if [ "${1:-}" = next ]; then
+    who="the next container"
+    app=$(compose_probe) || { echo "the database $who would use cannot be read ($app)"; return 2; }
+  else
+    app=$(app_probe database) || { echo "the server's database cannot be read ($app)"; return 2; }
+  fi
+  db=$(q "$ID_QUERY") && [ -n "$db" ] || { echo "bookorbit-db cannot be read"; return 2; }
+  [ "$app" = "$db" ] || { echo "$who would use another database than bookorbit-db"; return 1; }
 }
 # Work that a switch would cut off. A query that fails refuses; it never counts as nothing running. Queued
 # read-aloud jobs due within the next 20 minutes count, since the server would hand one to the worker any moment.
@@ -85,6 +128,32 @@ assert_idle() {
   [ "$due" = 0 ] || refuse "$due read-aloud jobs are queued and due: pause them or wait"
   worker=$(app_probe worker) || refuse "cannot ask the read-aloud worker whether it is busy ($worker)"
   case "$worker" in idle*) ;; *) refuse "read-aloud worker: $worker" ;; esac
+}
+# The local live branch follows what is live. When a worktree has it checked out, that worktree moves with it, and
+# only when it holds no uncommitted changes to tracked files, so nobody's work is lost (reset --keep also refuses
+# a move that would touch a changed file). An ignored file at a path the move brings in is refused too: reset --keep
+# would take it over without a word.
+live_branch_holder() {
+  git -C "$REPO" worktree list --porcelain | awk -v b="branch refs/heads/$LIVE_BRANCH" '/^worktree /{w=substr($0,10)} $0==b{print w}'
+}
+live_branch_movable() {
+  local wt changes ignored
+  wt=$(live_branch_holder)
+  [ -n "$wt" ] || return 0
+  changes=$(git -C "$wt" status --porcelain --untracked-files=no 2> /dev/null) \
+    || { echo "$LIVE_BRANCH is checked out in $wt, which cannot be read (a removed folder needs git worktree prune)"; return 1; }
+  [ -z "$changes" ] || { echo "$LIVE_BRANCH is checked out in $wt with uncommitted changes: commit them or put them aside"; return 1; }
+  [ -n "${1:-}" ] || return 0
+  ignored=$(git -C "$wt" diff --name-only -z HEAD "$1" | xargs -0 -r git -C "$wt" ls-files --others --ignored --exclude-standard -- | paste -sd' ' -)
+  [ -z "$ignored" ] || { echo "$LIVE_BRANCH is checked out in $wt, where moving to ${1:0:9} would overwrite ignored files: $ignored"; return 1; }
+}
+move_live_branch() {
+  local wt why
+  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$1" ] || return 0
+  wt=$(live_branch_holder)
+  if [ -z "$wt" ]; then git -C "$REPO" branch -f "$LIVE_BRANCH" "$1"; return; fi
+  why=$(live_branch_movable "$1") || { echo "$why" >&2; return 1; }
+  git -C "$wt" reset --quiet --keep "$1"
 }
 record() {
   echo "$(date -u +%FT%TZ) $1" >> "$LOGS/deploys.log"
@@ -106,9 +175,21 @@ roll_back() {
   echo "NOT HEALTHY ($1): switching back to the previous image"
   write_state rolling-back
   docker tag "$OLD" bookorbit-custom:3.12.0
-  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$OLDSHA"
-  settled_on "$OLD" || bring_up || echo "the compose command failed while switching back"
+  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] || move_live_branch "$OLDSHA" || echo "the local $LIVE_BRANCH could not be put back to $OLDSHA"
   local db=""
+  if ! settled_on "$OLD"; then
+    # Only a different database stops the way back: these settings pointed at bookorbit-db when the deploy
+    # started, so an answer that cannot be read (a timeout, Docker busy) is retried, then not held against it.
+    local rc
+    for _ in 1 2 3; do
+      db=$(same_database next) && rc=0 || rc=$?
+      [ "$rc" = 2 ] || break
+      sleep 5
+    done
+    [ "$rc" != 1 ] || { echo "ROLLBACK NOT STARTED: $db. Recreating the app now could change a database the dump $dump does not cover. Look at the compose settings, then run bookorbit-deploy --resume"; exit 5; }
+    [ "$rc" = 0 ] || echo "switching back without a database answer ($db): the same settings pointed at bookorbit-db when this deploy started"
+    bring_up || echo "the compose command failed while switching back"
+  fi
   if wait_settled "$OLD" 60 && db=$(same_database); then
     record "rolled back from ${NEW:7:12} commit $SHA to ${OLD:7:12} commit $OLDSHA reason \"$1\" dump $dump"
     close_state rolled-back
@@ -137,14 +218,18 @@ finish() {
   reason=$(same_database) || roll_back "$reason"
   # Pointed at the new image again before the record, so it never names an image the next recreation would not start.
   docker tag "$NEW" bookorbit-custom:3.12.0
-  [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" = "$SHA" ] || git -C "$REPO" branch -f "$LIVE_BRANCH" "$SHA"
+  local branch="$LIVE_BRANCH here at ${SHA:0:9}"
+  move_live_branch "$SHA" || branch="WARNING: the local $LIVE_BRANCH could not be moved to ${SHA:0:9}, move it by hand"
   record "live image ${NEW:7:12} tag $TAG commit $SHA replaced ${OLD:7:12} commit $OLDSHA rollback bookorbit-custom:rollback-$stamp dump $dump migrations $before->$(q "select count(*) from drizzle.__drizzle_migrations")$1"
   close_state deployed
-  echo "DEPLOYED. $LIVE_BRANCH here at ${SHA:0:9}, merged on GitHub."
+  echo "DEPLOYED. $branch. Merged on GitHub."
 }
 # A deploy watches the new image for up to eight minutes after the switch, so it must not start within ten minutes
 # of the nightly updater (04:15 to 05:10 UTC).
 assert_window() { t=$(date -u +%H%M); { [ "$t" -lt 0405 ] || [ "$t" -gt 0510 ]; } || refuse "too close to the nightly updater"; }
+
+# scripts/fork/test-bookorbit-deploy.sh loads the functions above without running a deploy.
+[ "${BOOKORBIT_DEPLOY_FUNCTIONS_ONLY:-}" != 1 ] || return 0
 
 # One deploy at a time, from the first check to the last line of the log.
 exec 8>>"$LOGS/deploy.lock"
@@ -178,10 +263,8 @@ git -C "$REPO" merge-base --is-ancestor "$OLDSHA" "$SHA" || refuse "commit $SHA 
 assert_window
 reason=$(same_database) || refuse "$reason"
 assert_idle
-worktrees=$(git -C "$REPO" worktree list --porcelain)
-if [ "$(git -C "$REPO" rev-parse "$LIVE_BRANCH")" != "$SHA" ] && grep -qx "branch refs/heads/$LIVE_BRANCH" <<< "$worktrees"; then
-  refuse "$LIVE_BRANCH is checked out in a worktree, so it cannot be moved to $SHA: switch that worktree to another branch first"
-fi
+why=$(live_branch_movable "$SHA") || refuse "$why. Until then it cannot be moved to $SHA"
+reason=$(same_database next) || refuse "$reason"
 echo "checks passed: image ${NEW:7:12} commit ${SHA:0:9} replaces ${OLD:7:12} commit ${OLDSHA:0:9}"
 [ "$MODE" != "--check" ] || { echo "check only: nothing changed"; exit 0; }
 
@@ -197,6 +280,11 @@ assert_window
 docker tag "$OLD" "bookorbit-custom:rollback-$stamp"
 write_state forward
 docker tag "$NEW" bookorbit-custom:3.12.0
+if ! reason=$(same_database next); then
+  docker tag "$OLD" bookorbit-custom:3.12.0
+  close_state refused
+  refuse "with the new image, $reason. Nothing was switched; the dump is $dump"
+fi
 bring_up || roll_back "the compose command failed"
 wait_settled "$NEW" 60 || roll_back "state=$(docker inspect bookorbit --format '{{.State.Status}} {{.State.Health.Status}}' 2>/dev/null) image=$(running_image | cut -c8-19)"
 finish ""
