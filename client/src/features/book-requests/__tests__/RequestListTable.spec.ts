@@ -17,6 +17,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     authors: ['Brian Kilmeade'],
     seriesName: null,
     seriesIndex: null,
+    seriesPosition: null,
     isbn10: null,
     isbn13: null,
     publishedYear: 2021,

@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api } from '@/lib/api'
-import { BOOK_REQUEST_MEDIA_KINDS, bookRequestSubmitErrorCode } from '@bookorbit/types'
+import { BOOK_REQUEST_MEDIA_KINDS, bookRequestSubmitErrorCode, parseSeriesIndex } from '@bookorbit/types'
 import type {
   BookRequestAvailability,
   BookRequestFailureMeta,
@@ -77,16 +77,6 @@ export function candidateKey(candidate: MetadataCandidate): string {
 
 export function candidateTitle(candidate: MetadataCandidate): string {
   return candidate.displayTitle ?? candidate.title ?? ''
-}
-
-/**
- * A candidate's series index is a label ("01", "1.5"); a request stores a whole number. A request
- * for book 1.5 is still a request for that book, so narrow rather than refuse the submission.
- */
-export function requestSeriesIndex(candidate: MetadataCandidate): number | null {
-  if (candidate.seriesIndex == null) return null
-  const parsed = Number.parseFloat(candidate.seriesIndex)
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : null
 }
 
 /** One answer per medium asked about, so a pair search can hold both without one overwriting the other. */
@@ -261,7 +251,8 @@ export function useRequestSubmission() {
       subtitle: candidate.subtitle ?? null,
       authors: candidate.authors ?? [],
       seriesName: candidate.seriesName ?? null,
-      seriesIndex: requestSeriesIndex(candidate),
+      // The label as the book carries it ("1.5", "3.10"); a range such as "1-2" names no single book and is left out.
+      seriesIndex: parseSeriesIndex(candidate.seriesIndex),
       isbn10: extra.isbn10 !== undefined ? extra.isbn10 : (candidate.isbn10 ?? null),
       isbn13: extra.isbn13 !== undefined ? extra.isbn13 : (candidate.isbn13 ?? null),
       publishedYear: candidate.publishedYear ?? null,

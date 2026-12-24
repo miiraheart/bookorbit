@@ -13,6 +13,19 @@ export function parseSeriesIndex(value: unknown): SeriesIndex | null {
   return isValidSeriesIndex(candidate) ? candidate : null;
 }
 
+const LARGEST_INTEGER = 2_147_483_647;
+
+/**
+ * The whole volume a position names, "02" as 2. Null for "3.5" and "3.10", which a number would misstate or merge with 3.1,
+ * and past the largest integer this field could hold while the column was one.
+ */
+export function wholeSeriesIndex(value: unknown): number | null {
+  const parsed = parseSeriesIndex(value);
+  if (parsed === null || !/^\d+(?:\.0+)?$/.test(parsed)) return null;
+  const whole = Number(parsed);
+  return whole <= LARGEST_INTEGER ? whole : null;
+}
+
 export function isPositiveSeriesIndex(value: SeriesIndex): boolean {
   return /[1-9]/.test(value);
 }

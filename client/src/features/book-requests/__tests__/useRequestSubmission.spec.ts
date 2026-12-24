@@ -45,6 +45,30 @@ describe('useRequestSubmission', () => {
     )
   })
 
+  it('asks for a half-numbered book at its own position, and drops a range it cannot name', async () => {
+    api.mockResolvedValue({
+      ok: true,
+      json: async () => ({ request: { id: 12, status: 'pending' }, subscribed: false }),
+    } as Response)
+    const candidate = (seriesIndex: string): MetadataCandidate => ({
+      provider: MetadataProviderKey.HARDCOVER,
+      providerId: 'threshing-day',
+      title: 'Threshing Day',
+      seriesName: 'The Empyrean',
+      seriesIndex,
+    })
+    const scope = effectScope()
+    const state = scope.run(() => useRequestSubmission())!
+
+    await state.submit(candidate('3.5'), {})
+    await state.submit(candidate('1-2'), {})
+    scope.stop()
+
+    const bodies = api.mock.calls.filter(([url]) => url === '/api/v1/book-requests').map(([, init]) => JSON.parse(init!.body as string))
+    expect(bodies[0]).toEqual(expect.objectContaining({ seriesName: 'The Empyrean', seriesIndex: '3.5' }))
+    expect(bodies[1]).toEqual(expect.objectContaining({ seriesIndex: null }))
+  })
+
   it('submits grouped provenance without inventing one winning provider or ISBN', async () => {
     api.mockResolvedValueOnce({
       ok: true,
@@ -231,7 +255,9 @@ describe('useRequestSubmission for a pair', () => {
       const answer = (possiblyOwnedBookId: number | null) =>
         ({
           ok: true,
-          json: async () => [{ ownedBookId: null, possiblyOwnedBookId, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }],
+          json: async () => [
+            { ownedBookId: null, possiblyOwnedBookId, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false },
+          ],
         }) as Response
       api.mockResolvedValueOnce(answer(7)).mockResolvedValueOnce(answer(null))
       const scope = effectScope()
