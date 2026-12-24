@@ -22,6 +22,7 @@ function resetEnv(): void {
   delete process.env.JWT_REFRESH_EXPIRES_IN;
   delete process.env.SETUP_BOOTSTRAP_TOKEN;
   delete process.env.DISABLE_LOCAL_AUTH;
+  delete process.env.AUTH_SESSION_MAX_AGE;
   delete process.env.APP_DATA_PATH;
   delete process.env.BOOK_DOCK_PATH;
   delete process.env.LIBRARY_BROWSE_ROOT;
@@ -106,6 +107,15 @@ describe('config', () => {
     expect(appConfig().host).toBe(host);
   });
 
+  it('reads the absolute session lifetime as a duration and keeps 30 days for anything it cannot read', () => {
+    process.env.AUTH_SESSION_MAX_AGE = '90d';
+    expect(authConfig().sessionMaxAgeMs).toBe(90 * 24 * 60 * 60 * 1000);
+    for (const value of ['30', 'never', '0d', '']) {
+      process.env.AUTH_SESSION_MAX_AGE = value;
+      expect(authConfig().sessionMaxAgeMs).toBe(30 * 24 * 60 * 60 * 1000);
+    }
+  });
+
   it('falls back to false when OIDC_ALLOW_LOCAL_ISSUERS is invalid', () => {
     process.env.OIDC_ALLOW_LOCAL_ISSUERS = 'maybe';
     expect(appConfig().oidcAllowLocalIssuers).toBe(false);
@@ -120,6 +130,7 @@ describe('config', () => {
       setupBootstrapToken: '',
       refreshRotationGraceMs: 30_000,
       passwordLoginEnabled: true,
+      sessionMaxAgeMs: 30 * 24 * 60 * 60 * 1000,
     });
     expect(emailConfig().encryptionKey).toBe('');
     expect(migrationConfig()).toEqual({ encryptionKey: '', importRoot: undefined });

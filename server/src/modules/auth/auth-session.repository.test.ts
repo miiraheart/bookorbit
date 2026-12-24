@@ -1,11 +1,22 @@
 import { Test } from '@nestjs/testing';
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
-import { AuthSessionRepository } from './auth-session.repository';
+import { AuthSessionRepository, SESSION_MAX_AGE_REACHED } from './auth-session.repository';
 
+const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-09-12T12:00:00Z');
 const expiresAt = new Date(now.getTime() + 60_000);
-const session = { id: 7, userId: 2, tokenVersion: 3, authenticationMethod: 'password', clientKind: 'native', revokedAt: null, expiresAt };
+const maxAgeMs = 30 * DAY;
+const session = {
+  id: 7,
+  userId: 2,
+  tokenVersion: 3,
+  authenticationMethod: 'password',
+  clientKind: 'native',
+  revokedAt: null,
+  createdAt: new Date(now.getTime() - DAY),
+  expiresAt,
+};
 const token = {
   id: 10,
   sessionId: 7,
@@ -17,7 +28,7 @@ const token = {
   replacedByTokenHash: null,
   expiresAt,
 };
-const params = { sessionId: 7, userId: 2, tokenVersion: 3, tokenHashes: ['old', 'next', 'latest'], expiresAt, now, graceMs: 30_000 };
+const params = { sessionId: 7, userId: 2, tokenVersion: 3, tokenHashes: ['old', 'next', 'latest'], expiresAt, now, graceMs: 30_000, maxAgeMs };
 
 async function fixture(options: { session?: object | null; user?: object | null; tokens?: object[] } = {}) {
   const results = [
@@ -130,5 +141,105 @@ describe('AuthSessionRepository refresh transactions', () => {
     });
     expect(await repository.exchange(params)).toBeNull();
     expect(writes.some((write) => write.table === schema.users)).toBe(false);
+  });
+
+  describe('absolute session lifetime', () => {
+    const daysAgo = (days: number) => new Date(now.getTime() - days * DAY);
+
+    it('refreshes on day 29 and caps every new expiry at day 30', async () => {
+      const createdAt = daysAgo(29);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const { repository, writes } = await fixture({ session: { ...session, createdAt } });
+      const result = await repository.exchange({ ...params, expiresAt: new Date(now.getTime() + 7 * DAY) });
+      expect(result).toMatchObject({ tokenIndex: 1, session: { expiresAt: deadline }, refresh: { expiresAt: deadline, createdAt: now } });
+      expect(writes).toContainEqual({ table: schema.authSessions, value: { expiresAt: deadline } });
+      expect(writes).toContainEqual({ table: schema.oidcSessions, value: { expiresAt: deadline } });
+    });
+
+    it('keeps the sliding window while it ends before the lifetime', async () => {
+      const { repository, writes } = await fixture({ session: { ...session, createdAt: daysAgo(10) } });
+      await repository.exchange(params);
+      expect(writes).toContainEqual({ table: schema.authSessions, value: { expiresAt } });
+    });
+
+    it('refuses on day 31 with its own reason and ends the sign-in, even with the expiries already capped', async () => {
+      const createdAt = daysAgo(31);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const { repository, writes, tx } = await fixture({
+        session: { ...session, createdAt, expiresAt: deadline },
+        tokens: [{ ...token, expiresAt: deadline }],
+      });
+      expect(await repository.exchange(params)).toBe(SESSION_MAX_AGE_REACHED);
+      expect(writes).toEqual([
+        { table: schema.authSessions, value: { revokedAt: now } },
+        { table: schema.refreshTokens, value: { revokedAt: now } },
+        { table: schema.oidcSessions, value: { revoked: true } },
+      ]);
+      expect(tx.insert).not.toHaveBeenCalled();
+    });
+
+    it('gives the same reason again to a browser that retries after the refusal', async () => {
+      const createdAt = daysAgo(31);
+      const { repository, writes } = await fixture({ session: { ...session, createdAt, revokedAt: now } });
+      expect(await repository.exchange(params)).toBe(SESSION_MAX_AGE_REACHED);
+      expect(writes).toEqual([]);
+    });
+
+    it('does not hand back a grace-window replacement once the lifetime is over', async () => {
+      const { repository } = await fixture({
+        session: { ...session, createdAt: new Date(now.getTime() - maxAgeMs) },
+        tokens: [
+          { ...token, revokedAt: now, rotatedAt: now, replacedByTokenHash: 'next' },
+          { ...token, id: 11, tokenHash: 'next' },
+        ],
+      });
+      expect(await repository.exchange(params)).toBe(SESSION_MAX_AGE_REACHED);
+    });
+
+    it('treats a sign-in that went unused before its lifetime ended as an ordinary expiry', async () => {
+      const { repository, writes } = await fixture({ session: { ...session, createdAt: daysAgo(31), expiresAt: daysAgo(10) } });
+      expect(await repository.exchange(params)).toBeNull();
+      expect(writes).toEqual([]);
+    });
+
+    it('ends a sign-in from before the limit existed, whose stored expiry runs past day 30', async () => {
+      const { repository } = await fixture({ session: { ...session, createdAt: daysAgo(31), expiresAt: new Date(now.getTime() + 5 * DAY) } });
+      expect(await repository.exchange(params)).toBe(SESSION_MAX_AGE_REACHED);
+    });
+
+    it('keeps the ordinary refusal for a sign-in that was revoked before its lifetime ended', async () => {
+      const createdAt = daysAgo(31);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const { repository, writes } = await fixture({
+        session: { ...session, createdAt, expiresAt: deadline, revokedAt: new Date(deadline.getTime() - DAY) },
+      });
+      expect(await repository.exchange(params)).toBeNull();
+      expect(writes).toEqual([]);
+    });
+
+    it('caps a replacement from before the limit when a lost response is recovered', async () => {
+      const createdAt = daysAgo(29);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const lateExpiry = new Date(now.getTime() + 7 * DAY);
+      const { repository, writes } = await fixture({
+        session: { ...session, createdAt, expiresAt: lateExpiry },
+        tokens: [
+          { ...token, revokedAt: now, rotatedAt: now, replacedByTokenHash: 'next' },
+          { ...token, id: 11, tokenHash: 'next', expiresAt: lateExpiry },
+        ],
+      });
+      expect(await repository.exchange(params)).toMatchObject({ tokenIndex: 1, session: { expiresAt: deadline }, refresh: { expiresAt: deadline } });
+      expect(writes).toEqual([
+        { table: schema.refreshTokens, value: { expiresAt: deadline } },
+        { table: schema.authSessions, value: { expiresAt: deadline } },
+        { table: schema.oidcSessions, value: { expiresAt: deadline } },
+      ]);
+    });
+
+    it('still refuses a changed account without a reason, whatever its age', async () => {
+      const { repository, writes } = await fixture({ session: { ...session, createdAt: daysAgo(31) }, user: { active: true, tokenVersion: 4 } });
+      expect(await repository.exchange(params)).toBeNull();
+      expect(writes).toEqual([]);
+    });
   });
 });

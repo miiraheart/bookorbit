@@ -6,11 +6,14 @@ import {
   getValidToken,
   NetworkError,
   onAuthRecovered,
+  onSessionEndChange,
+  readSessionEnd,
   refreshAccessToken,
   setAccessToken,
   setOnAuthFailure,
 } from '@/lib/api'
 import { setI18nLocale } from '@/i18n'
+import { SessionEndCode } from '@bookorbit/types'
 
 /** A token shaped like a real JWT, so the client can read `exp` out of it. Never verified here. */
 function signedToken(expiresInSeconds: number): string {
@@ -107,6 +110,57 @@ describe('api wrapper', () => {
     setOnAuthFailure(onFail)
     await expect(api('/api/v1/books/1')).rejects.toThrow('Session expired')
     expect(onFail).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a sign-in that reached its lifetime', () => {
+    const aged = () =>
+      new Response(JSON.stringify({ statusCode: 401, errorCode: SessionEndCode.MAX_AGE_REACHED, errorMeta: { days: 30 } }), { status: 401 })
+
+    beforeEach(() => localStorage.clear())
+
+    it('keeps the reason from a silent refresh through the bare refusal that follows it', async () => {
+      let refreshes = 0
+      globalThis.fetch = vi.fn<typeof fetch>((input: RequestInfo | URL) => {
+        if (!urlOf(input).endsWith('/api/v1/auth/refresh')) return Promise.resolve(new Response('', { status: 401 }))
+        refreshes++
+        return Promise.resolve(refreshes === 1 ? aged() : new Response('', { status: 401 }))
+      }) as never
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
+      await expect(api('/api/v1/books/1')).rejects.toThrow('Session expired')
+      setAccessToken(null)
+
+      expect(onFail).toHaveBeenCalledTimes(1)
+      expect(readSessionEnd()).toEqual({ code: SessionEndCode.MAX_AGE_REACHED, days: 30 })
+    })
+
+    it('tells a page already open in this tab when the reason is recorded and when it is cleared', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(aged())) as never
+      const listener = vi.fn<() => void>()
+      const stop = onSessionEndChange(listener)
+
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
+      setAccessToken(signedToken(900))
+      stop()
+      setAccessToken(null)
+
+      expect(listener).toHaveBeenCalledTimes(2)
+    })
+
+    it('records nothing for an ordinary refusal', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 401 }))) as never
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
+      expect(readSessionEnd()).toBeNull()
+    })
+
+    it('forgets the reason once someone signs in again', async () => {
+      globalThis.fetch = vi.fn<typeof fetch>(() => Promise.resolve(aged())) as never
+      await expect(refreshAccessToken()).rejects.toThrow('refresh failed')
+      setAccessToken(signedToken(900))
+      expect(readSessionEnd()).toBeNull()
+    })
   })
 
   describe('server unavailable during a refresh', () => {
@@ -272,6 +326,26 @@ describe('api wrapper', () => {
       setAccessToken(signedToken(-60))
 
       await expect(getValidToken()).resolves.toBe(fresh)
+    })
+
+    it('getValidToken renews a token with less than the asked validity left, and keeps one with more', async () => {
+      const fresh = signedToken(900)
+      const fetchMock = vi.fn<typeof fetch>((input: RequestInfo | URL) => {
+        if (urlOf(input).endsWith('/api/v1/auth/refresh')) {
+          return Promise.resolve(new Response(JSON.stringify({ accessToken: fresh }), { status: 200 }))
+        }
+        return Promise.resolve(new Response('', { status: 200 }))
+      })
+      globalThis.fetch = fetchMock as never
+      const longLived = signedToken(600)
+      setAccessToken(longLived)
+      await expect(getValidToken({ minValidityMs: 120_000 })).resolves.toBe(longLived)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      setAccessToken(signedToken(90))
+      await expect(getValidToken()).resolves.not.toBe(fresh)
+      await expect(getValidToken({ minValidityMs: 120_000 })).resolves.toBe(fresh)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
     it('getValidToken reports no token rather than refreshing when nobody is signed in', async () => {

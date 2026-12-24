@@ -96,7 +96,12 @@ function makeService(dbOverrides?: Record<string, unknown>) {
     refreshTokenExpiresAt: new Date(Date.now() + 604_800_000).toISOString(),
     sessionId: 1,
   };
-  const sessions = { issue: vi.fn().mockResolvedValue(credentials), refresh: vi.fn().mockResolvedValue(credentials) };
+  const sessions = {
+    issue: vi.fn().mockResolvedValue(credentials),
+    refresh: vi.fn().mockResolvedValue(credentials),
+    expiry: vi.fn(() => new Date(Date.now() + 604_800_000)),
+    oldestAllowedStart: vi.fn(() => new Date(Date.now() - 2_592_000_000)),
+  };
   const sessionRepo = { list: vi.fn(), findSession: vi.fn(), revoke: vi.fn(), isActive: vi.fn() };
 
   const magicLinkRepo = {

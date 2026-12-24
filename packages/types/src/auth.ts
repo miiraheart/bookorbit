@@ -16,6 +16,15 @@ export enum LoginErrorCode {
   PASSWORD_AUTH_DISABLED = "password_auth_disabled",
 }
 
+/**
+ * Why a browser's refresh was refused, when the reason is one the sign-in page explains. Native
+ * clients get the plain 401 they always got, so their decoders see no new shape.
+ */
+export enum SessionEndCode {
+  /** The sign-in reached its absolute lifetime; `errorMeta.days` is that lifetime in days. */
+  MAX_AGE_REACHED = "session_max_age_reached",
+}
+
 export const AuthenticationMethod = {
   Password: "password",
   Oidc: "oidc",

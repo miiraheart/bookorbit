@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { SessionEndCode } from '@bookorbit/types';
 import { AuthService } from './auth.service';
 
 const raw = 'a'.repeat(64);
@@ -21,7 +22,13 @@ async function fixture() {
     isActive: vi.fn().mockResolvedValue(true),
     list: vi.fn(),
   };
-  const sessions = { issue: vi.fn().mockResolvedValue(credentials), refresh: vi.fn().mockResolvedValue(credentials) };
+  const oldestAllowedStart = new Date(Date.now() - 30 * 86_400_000);
+  const sessions = {
+    issue: vi.fn().mockResolvedValue(credentials),
+    refresh: vi.fn().mockResolvedValue(credentials),
+    expiry: vi.fn(() => new Date(Date.now() + 604_800_000)),
+    oldestAllowedStart: vi.fn(() => oldestAllowedStart),
+  };
   const users = { findByIdWithPermissions: vi.fn().mockResolvedValue(user), incrementTokenVersion: vi.fn() };
   const policy = { isPasswordLoginEnabled: vi.fn().mockReturnValue(true) };
   const magic = { hasActiveByUserId: vi.fn().mockResolvedValue(true) };
@@ -93,6 +100,39 @@ describe('Auth native and web transports', () => {
     expect(sessions.refresh).not.toHaveBeenCalled();
   });
 
+  const agedRefusal = () =>
+    new UnauthorizedException({ message: 'Session reached its maximum age', errorCode: SessionEndCode.MAX_AGE_REACHED, errorMeta: { days: 30 } });
+
+  it('gives a native app the plain refusal it always had when the sign-in is past its lifetime', async () => {
+    const { service, req, res, sessions, reply } = await fixture();
+    sessions.refresh.mockRejectedValue(agedRefusal());
+    const refusal = await service.refresh(req, res, { refreshToken: raw }).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(UnauthorizedException);
+    expect((refusal as UnauthorizedException).getResponse()).toEqual(new UnauthorizedException().getResponse());
+    expect(reply.setCookie).not.toHaveBeenCalled();
+  });
+
+  it('tells the browser why, and clears its cookies, when the sign-in is past its lifetime', async () => {
+    const { service, request, res, sessions, repository, reply } = await fixture();
+    repository.findSession.mockResolvedValue({ id: 7, userId: 2, clientKind: 'web' });
+    sessions.refresh.mockRejectedValue(agedRefusal());
+    const refusal = await service.refresh(request(raw), res, {}).catch((error: unknown) => error);
+    expect((refusal as UnauthorizedException).getResponse()).toMatchObject({ errorCode: SessionEndCode.MAX_AGE_REACHED });
+    expect(reply.setCookie).toHaveBeenCalledWith('refresh_token', '', expect.anything());
+    expect(reply.setCookie).toHaveBeenCalledWith('access_token', '', expect.anything());
+  });
+
+  it('keeps the web refresh cookie for the sliding window, not the capped token expiry', async () => {
+    const { service, request, res, sessions, repository, reply } = await fixture();
+    repository.findSession.mockResolvedValue({ id: 7, userId: 2, clientKind: 'web' });
+    const sliding = new Date(Date.now() + 604_800_000);
+    sessions.expiry.mockReturnValue(sliding);
+    sessions.refresh.mockResolvedValue({ ...credentials, refreshTokenExpiresAt: new Date(Date.now() + 60_000).toISOString() });
+    await service.refresh(request(raw), res, {});
+    const [, , options] = reply.setCookie.mock.calls.find(([name]) => name === 'refresh_token')!;
+    expect(options.maxAge).toBeGreaterThan(604_790);
+  });
+
   it.each([null, { userId: 2, sessionId: null }])('rejects missing and pre-migration refresh sessions', async (row) => {
     const { service, req, res, repository } = await fixture();
     repository.findRefresh.mockResolvedValue(row);
@@ -135,9 +175,9 @@ describe('Auth native and web transports', () => {
   });
 
   it('checks the session and account on every authenticated request', async () => {
-    const { service, repository } = await fixture();
+    const { service, repository, sessions } = await fixture();
     expect(await service.validateSessionUser(2, 3, 'password', 7)).toMatchObject({ id: 2, sessionId: 7 });
-    expect(repository.isActive).toHaveBeenCalledWith(7, 2, 3, 'password');
+    expect(repository.isActive).toHaveBeenCalledWith(7, 2, 3, 'password', sessions.oldestAllowedStart());
     repository.isActive.mockResolvedValue(false);
     await expect(service.validateSessionUser(2, 3, 'password', 7)).rejects.toThrow(UnauthorizedException);
   });

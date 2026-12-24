@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { ArrowRight, CircleAlert, CircleCheck, KeyRound, Lock, RefreshCw } from '@lucide/vue'
+import { ArrowRight, CircleAlert, CircleCheck, Clock, KeyRound, Lock, RefreshCw } from '@lucide/vue'
 import { LoginErrorCode, type OidcProviderPublic } from '@bookorbit/types'
+import { onSessionEndChange, readSessionEnd } from '@/lib/api'
 import { LoginError, useAuth } from './composables/useAuth'
 import { useOidc } from './composables/useOidc'
 import { useSetupStatus } from './composables/useSetupStatus'
@@ -24,6 +25,14 @@ const allowRegistration = computed(() => loginOptions.value?.allowRegistration =
 const route = useRoute()
 const justRegistered = computed(() => route.query.registered === '1')
 const justReset = computed(() => route.query.reset === '1')
+const sessionEnd = ref(readSessionEnd())
+const sessionEndNotice = computed(() => (sessionEnd.value ? t('auth.login.sessionMaxAgeNotice', { days: sessionEnd.value.days }) : null))
+const stopWatchingSessionEnd = onSessionEndChange(refreshSessionEnd)
+onUnmounted(stopWatchingSessionEnd)
+
+function refreshSessionEnd() {
+  sessionEnd.value = readSessionEnd()
+}
 
 const username = ref('')
 const password = ref('')
@@ -122,6 +131,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
     <div class="flex flex-col gap-4">
       <AuthAlert v-if="justRegistered" tone="notice" :icon="CircleCheck">{{ t('auth.login.registeredNotice') }}</AuthAlert>
       <AuthAlert v-else-if="justReset" tone="notice" :icon="CircleCheck">{{ t('auth.login.resetNotice') }}</AuthAlert>
+      <AuthAlert v-else-if="sessionEndNotice" tone="notice" :icon="Clock">{{ sessionEndNotice }}</AuthAlert>
 
       <AuthAlert v-if="error" id="login-error" :icon="accountLocked ? Lock : CircleAlert">
         {{ error }}

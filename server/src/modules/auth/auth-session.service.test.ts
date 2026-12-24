@@ -2,13 +2,15 @@ import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { authConfig } from '../../config/config';
-import { AuthSessionRepository } from './auth-session.repository';
+import { SessionEndCode } from '@bookorbit/types';
+import { AuthSessionRepository, SESSION_MAX_AGE_REACHED } from './auth-session.repository';
 import { AuthSessionService } from './auth-session.service';
 import { hashRefreshToken, nextRefreshToken } from './refresh-token.utils';
 
 const secret = 'unit-test-session-secret';
+const DAY = 24 * 60 * 60 * 1000;
 const user = { id: 9, userId: 1, tokenVersion: 2, authenticationMethod: 'password' };
-async function fixture() {
+async function fixture(sessionMaxAgeMs = 30 * DAY) {
   const repository = { create: vi.fn().mockImplementation((data: object) => Promise.resolve({ ...user, ...data })), exchange: vi.fn() };
   const jwt = new JwtService({ secret, signOptions: { expiresIn: '15m', algorithm: 'HS256' } });
   const module = await Test.createTestingModule({
@@ -16,7 +18,10 @@ async function fixture() {
       AuthSessionService,
       { provide: AuthSessionRepository, useValue: repository },
       { provide: JwtService, useValue: jwt },
-      { provide: authConfig.KEY, useValue: { jwtSecret: secret, jwtRefreshExpiresIn: '7d', refreshRotationGraceMs: 30_000 } },
+      {
+        provide: authConfig.KEY,
+        useValue: { jwtSecret: secret, jwtExpiresIn: '15m', jwtRefreshExpiresIn: '7d', refreshRotationGraceMs: 30_000, sessionMaxAgeMs },
+      },
     ],
   }).compile();
   return { service: module.get(AuthSessionService), repository, jwt };
@@ -71,6 +76,39 @@ describe('AuthSessionService', () => {
     const { service, repository } = await fixture();
     repository.exchange.mockResolvedValue(null);
     await expect(service.refresh('a'.repeat(64), 1, 2, 9)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('starts a sign-in with the sliding window, or the lifetime when that is shorter', async () => {
+    const long = await fixture();
+    const before = Date.now();
+    await long.service.issue(1, 2, 'password');
+    const longExpiry = long.repository.create.mock.calls[0][0].expiresAt.getTime();
+    expect(longExpiry - before).toBeGreaterThanOrEqual(7 * DAY);
+    expect(longExpiry - before).toBeLessThan(7 * DAY + 5_000);
+
+    const short = await fixture(2 * DAY);
+    await short.service.issue(1, 2, 'password');
+    const { createdAt, expiresAt } = short.repository.create.mock.calls[0][0];
+    expect(expiresAt.getTime() - createdAt.getTime()).toBe(2 * DAY);
+  });
+
+  it('hands the lifetime to the exchange and refuses an aged sign-in with a coded 401', async () => {
+    const { service, repository } = await fixture();
+    repository.exchange.mockResolvedValue(SESSION_MAX_AGE_REACHED);
+    const refusal = await service.refresh('a'.repeat(64), 1, 2, 9).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(UnauthorizedException);
+    expect((refusal as UnauthorizedException).getResponse()).toMatchObject({ errorCode: SessionEndCode.MAX_AGE_REACHED, errorMeta: { days: 30 } });
+    expect(repository.exchange).toHaveBeenCalledWith(expect.objectContaining({ maxAgeMs: 30 * DAY }));
+  });
+
+  it('ends the access token with the sign-in when that comes first', async () => {
+    const { service, repository, jwt } = await fixture();
+    const sessionEnd = new Date(Date.now() + 60_000);
+    repository.exchange.mockResolvedValue({ session: user, refresh: { expiresAt: sessionEnd }, tokenIndex: 1 });
+    const result = await service.refresh('a'.repeat(64), 1, 2, 9);
+    const { exp } = jwt.decode<{ exp: number }>(result.accessToken);
+    expect(exp * 1000).toBeLessThanOrEqual(sessionEnd.getTime());
+    expect(new Date(result.accessTokenExpiresAt).getTime()).toBeLessThanOrEqual(sessionEnd.getTime());
   });
 
   it('uses a keyed, domain-separated successor rather than a publicly computable hash', () => {

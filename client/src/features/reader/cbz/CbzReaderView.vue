@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getValidToken, refreshAccessToken } from '@/lib/api'
+import { keepMediaSignIn, MEDIA_SIGN_IN_MARGIN_MS } from '@/features/reader/shared/lib/media-sign-in'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints, useLocalStorage, useMediaQuery } from '@vueuse/core'
@@ -112,8 +114,41 @@ function openPageText() {
 function onTextOpenChange(open: boolean) {
   showPageText.value = open
 }
-function onImageError() {
+/**
+ * Page images load with the session cookie. It is kept fresh while the comic is open, as the narration
+ * player keeps it; one that still lapsed (after sleep, or a renewal that failed) fails every page until
+ * the session is renewed, so the first failure renews it and loads the pages again. A page that fails
+ * again after that keeps the error and its Retry button, until it loads, Retry is pressed or the page
+ * changes; failures soon after a renewal ended (however long it took) renew nothing either.
+ */
+const stopMediaSignIn = keepMediaSignIn(ref(true), () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }))
+onUnmounted(stopMediaSignIn)
+const AUTH_RECOVERY_COOLDOWN_MS = 5_000
+let authRecovery: Promise<void> | null = null
+let authRecoveryEndedAt: number | null = null
+const recoveredPages = new Set<number>()
+function failedPage(event: Event): number {
+  const holder = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-page]') : null
+  const page = Number(holder?.dataset.page)
+  return Number.isInteger(page) ? page : -1
+}
+function onImageError(event: Event) {
   imageError.value = true
+  const page = failedPage(event)
+  if (authRecovery || recoveredPages.has(page)) return
+  if (authRecoveryEndedAt !== null && Date.now() - authRecoveryEndedAt < AUTH_RECOVERY_COOLDOWN_MS) return
+  recoveredPages.add(page)
+  authRecovery = refreshAccessToken()
+    .then(() => (disposed ? undefined : retryImages()))
+    .catch(() => undefined)
+    .finally(() => {
+      authRecovery = null
+      authRecoveryEndedAt = Date.now()
+    })
+}
+function retryPageImages() {
+  recoveredPages.clear()
+  void retryImages()
 }
 async function retryImages() {
   await load()
@@ -560,6 +595,7 @@ function loadMoreNotes() {
 
 watch(renderKey, () => {
   imageError.value = false
+  recoveredPages.clear()
   const spread = currentSpread.value
   const expected = spread?.pages.length ?? 0
   pendingImageLoads.value = expected
@@ -616,6 +652,7 @@ function onPaginatedImageLoad(pageIndex: number, e: Event) {
   const target = e.target
   if (!(target instanceof HTMLImageElement)) return
   setPageRatio(pageIndex, target.naturalWidth, target.naturalHeight)
+  recoveredPages.delete(pageIndex)
 
   loadedImageCount.value += 1
   if (loadedImageCount.value >= pendingImageLoads.value) {
@@ -627,6 +664,7 @@ function onStripImageLoad(pageIndex: number, e: Event) {
   const target = e.target
   if (!(target instanceof HTMLImageElement)) return
   setPageRatio(pageIndex, target.naturalWidth, target.naturalHeight)
+  recoveredPages.delete(pageIndex)
 }
 
 // ── Series handoff ─────────────────────────────────────────────────────────────
@@ -1532,7 +1570,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-          @click="retryImages"
+          @click="retryPageImages"
         >
           {{ t('common.retry') }}
         </button>

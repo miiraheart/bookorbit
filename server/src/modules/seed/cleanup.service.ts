@@ -2,8 +2,11 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/comm
 import { sql } from 'drizzle-orm';
 import { eq, isNotNull, lt, or } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { type ConfigType } from '@nestjs/config';
+import ms, { type StringValue } from 'ms';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
+import { authConfig } from '../../config/config';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { getSanitizedErrorInfo } from './seed-log.util';
@@ -12,7 +15,10 @@ import { getSanitizedErrorInfo } from './seed-log.util';
 export class CleanupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(CleanupService.name);
 
-  constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+  constructor(
+    @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
+    @Inject(authConfig.KEY) private readonly auth: ConfigType<typeof authConfig>,
+  ) {}
 
   async onApplicationBootstrap() {
     await this.cleanup();
@@ -51,9 +57,12 @@ export class CleanupService implements OnApplicationBootstrap {
 
       const now = new Date();
 
-      const { rowCount: refreshCount } = await this.db.delete(schema.refreshTokens).where(lt(schema.refreshTokens.expiresAt, now));
+      // Ended sign-ins stay for one refresh window: a browser still holding the cookie is then told
+      // why its refresh was refused (the session lifetime) instead of a bare "signed out".
+      const endedBefore = new Date(now.getTime() - ms(this.auth.jwtRefreshExpiresIn as StringValue));
+      const { rowCount: refreshCount } = await this.db.delete(schema.refreshTokens).where(lt(schema.refreshTokens.expiresAt, endedBefore));
 
-      await this.db.delete(schema.authSessions).where(lt(schema.authSessions.expiresAt, now));
+      await this.db.delete(schema.authSessions).where(lt(schema.authSessions.expiresAt, endedBefore));
 
       const { rowCount: resetCount } = await this.db
         .delete(schema.passwordResetTokens)

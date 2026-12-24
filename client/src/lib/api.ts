@@ -1,4 +1,4 @@
-import type { RefreshResponse } from '@bookorbit/types'
+import { SessionEndCode, type RefreshResponse } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 
 /**
@@ -12,6 +12,7 @@ const REFRESH_COOLDOWN_MS = 5_000
 
 const AUTH_PROXY_RELOAD_KEY = 'bookorbit:auth-proxy-reload-at'
 const AUTH_PROXY_RELOAD_WINDOW_MS = 15_000
+const SESSION_END_KEY = 'bookorbit:session-end'
 
 let _accessToken: string | null = null
 let _accessTokenExpiresAt: number | null = null
@@ -40,6 +41,7 @@ function readExpiry(token: string | null): number | null {
 }
 
 export function setAccessToken(token: string | null): void {
+  if (token) forgetSessionEnd()
   _accessToken = token
   _accessTokenExpiresAt = readExpiry(token)
   _sawAuthFailure = false
@@ -51,9 +53,9 @@ export function getAccessToken(): string | null {
 }
 
 /** A token with an unknown expiry is never stale: only a decoded `exp` can condemn it. */
-function isTokenStale(): boolean {
+function isTokenStale(skewMs = EXPIRY_SKEW_MS): boolean {
   if (_accessTokenExpiresAt === null) return false
-  return Date.now() >= _accessTokenExpiresAt - EXPIRY_SKEW_MS
+  return Date.now() >= _accessTokenExpiresAt - skewMs
 }
 
 /**
@@ -61,8 +63,8 @@ function isTokenStale(): boolean {
  * time. Deliberately silent: a proactive refresh that fails changes nothing, and the 401 path still
  * decides whether the session is actually gone.
  */
-async function ensureFreshToken(): Promise<void> {
-  if (!_accessToken || !isTokenStale()) return
+async function ensureFreshToken(skewMs = EXPIRY_SKEW_MS): Promise<void> {
+  if (!_accessToken || !isTokenStale(skewMs)) return
   if (Date.now() < _refreshCooldownUntil) return
   try {
     await refreshAccessToken()
@@ -74,10 +76,12 @@ async function ensureFreshToken(): Promise<void> {
 /**
  * The token every non-`api()` consumer should use: websocket handshakes, upload requests, the
  * reader's token fetcher. `getAccessToken()` returns whatever is in memory, which after a sleeping
- * tab wakes up is routinely a token the server will reject.
+ * tab wakes up is routinely a token the server will reject. It is renewed when it expires within
+ * `minValidityMs` (30 s by default); a caller whose requests carry the session cookie instead, such
+ * as a streamed `<audio>`, asks for a longer margin so the cookie cannot lapse between two checks.
  */
-export async function getValidToken(): Promise<string | null> {
-  await ensureFreshToken()
+export async function getValidToken({ minValidityMs = EXPIRY_SKEW_MS }: { minValidityMs?: number } = {}): Promise<string | null> {
+  await ensureFreshToken(minValidityMs)
   return _accessToken
 }
 
@@ -94,6 +98,68 @@ export function onAuthRecovered(listener: () => void): () => void {
 
 export function setOnAuthFailure(fn: () => void): void {
   _onAuthFailure = fn
+}
+
+export interface SessionEnd {
+  code: SessionEndCode
+  /** The sign-in lifetime the server enforces, in days. */
+  days: number
+}
+
+/**
+ * Why the server ended the sign-in, for the sign-in page to explain, until someone signs in again.
+ * Kept from the one refusal that carried it, which is often a silent background refresh: the server
+ * clears the cookies on that answer, so every later refusal, in this tab or another, is bare.
+ */
+export function readSessionEnd(): SessionEnd | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SESSION_END_KEY) ?? 'null') as Partial<SessionEnd> | null
+    if (stored?.code !== SessionEndCode.MAX_AGE_REACHED || typeof stored.days !== 'number') return null
+    return { code: stored.code, days: stored.days }
+  } catch {
+    return null
+  }
+}
+
+const _sessionEndListeners = new Set<() => void>()
+
+/**
+ * Calls `listener` whenever the recorded reason changes, in this tab or in another one, so a sign-in
+ * page already open learns about a refusal that happened elsewhere. Returns the unsubscribe.
+ */
+export function onSessionEndChange(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SESSION_END_KEY || event.key === null) listener()
+  }
+  _sessionEndListeners.add(listener)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    _sessionEndListeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+function writeSessionEnd(end: SessionEnd | null): void {
+  try {
+    if (end) localStorage.setItem(SESSION_END_KEY, JSON.stringify(end))
+    else if (localStorage.getItem(SESSION_END_KEY) === null) return
+    else localStorage.removeItem(SESSION_END_KEY)
+  } catch {
+    // Storage can be unavailable (private mode, blocked); the notice is then simply not shown.
+    return
+  }
+  for (const listener of _sessionEndListeners) listener()
+}
+
+function forgetSessionEnd(): void {
+  writeSessionEnd(null)
+}
+
+async function rememberSessionEnd(res: Response): Promise<void> {
+  const body = (await res.json().catch(() => null)) as { errorCode?: unknown; errorMeta?: { days?: unknown } } | null
+  if (body?.errorCode !== SessionEndCode.MAX_AGE_REACHED) return
+  const days = body.errorMeta?.days
+  writeSessionEnd({ code: SessionEndCode.MAX_AGE_REACHED, days: typeof days === 'number' && days > 0 ? days : 30 })
 }
 
 /**
@@ -179,6 +245,7 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
 
 async function attemptRefresh(): Promise<string> {
   const res = await rawFetch('/api/v1/auth/refresh', { method: 'POST' })
+  if (res.status === 401) await rememberSessionEnd(res)
   if (!res.ok) throw isServerUnavailableStatus(res.status) ? new NetworkError(`refresh answered ${res.status}`) : new Error('refresh failed')
   const data: RefreshResponse = await res.json()
   const recovered = _sawAuthFailure

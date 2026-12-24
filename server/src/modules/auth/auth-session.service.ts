@@ -2,11 +2,13 @@ import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomBytes } from 'crypto';
-import type { AuthClientOptions, AuthenticationMethod, NativeCredentials } from '@bookorbit/types';
+import { SessionEndCode, type AuthClientOptions, type AuthenticationMethod, type NativeCredentials } from '@bookorbit/types';
 import { authConfig } from '../../config/config';
-import { AuthSessionRepository, type OidcSessionInput } from './auth-session.repository';
+import { AuthSessionRepository, SESSION_MAX_AGE_REACHED, type OidcSessionInput } from './auth-session.repository';
 import { hashRefreshToken, nextRefreshToken } from './refresh-token.utils';
 import ms, { type StringValue } from 'ms';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthSessionService {
@@ -16,8 +18,14 @@ export class AuthSessionService {
     @Inject(authConfig.KEY) private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
+  /** The sliding refresh window from `base`, before the absolute session lifetime caps it. */
   expiry(base = new Date()) {
     return new Date(base.getTime() + ms(this.config.jwtRefreshExpiresIn as StringValue));
+  }
+
+  /** Sessions signed in before this are past the absolute lifetime, whatever their stored expiry says. */
+  oldestAllowedStart(now = new Date()) {
+    return new Date(now.getTime() - this.config.sessionMaxAgeMs);
   }
 
   async issue(
@@ -28,6 +36,7 @@ export class AuthSessionService {
     oidc?: OidcSessionInput,
   ) {
     const refreshToken = randomBytes(32).toString('hex');
+    const now = new Date();
     const session = await this.repository.create(
       {
         userId,
@@ -35,7 +44,8 @@ export class AuthSessionService {
         authenticationMethod,
         clientKind: options.clientKind ?? 'web',
         deviceLabel: options.deviceLabel?.trim() || null,
-        expiresAt: this.expiry(),
+        createdAt: now,
+        expiresAt: new Date(Math.min(this.expiry(now).getTime(), now.getTime() + this.config.sessionMaxAgeMs)),
       },
       hashRefreshToken(refreshToken),
       oidc,
@@ -56,7 +66,14 @@ export class AuthSessionService {
       now,
       expiresAt: this.expiry(now),
       graceMs: this.config.refreshRotationGraceMs,
+      maxAgeMs: this.config.sessionMaxAgeMs,
     });
+    if (result === SESSION_MAX_AGE_REACHED)
+      throw new UnauthorizedException({
+        message: 'Session reached its maximum age',
+        errorCode: SessionEndCode.MAX_AGE_REACHED,
+        errorMeta: { days: Math.max(1, Math.round(this.config.sessionMaxAgeMs / DAY_MS)) },
+      });
     if (!result) throw new UnauthorizedException();
     return this.credentials(result.session, tokens[result.tokenIndex], result.refresh.expiresAt);
   }
@@ -66,7 +83,12 @@ export class AuthSessionService {
     refreshToken: string,
     expiresAt: Date,
   ): NativeCredentials {
-    const accessToken = this.jwt.sign({ sub: session.userId, ver: session.tokenVersion, amr: session.authenticationMethod, sid: session.id });
+    const claims = { sub: session.userId, ver: session.tokenVersion, amr: session.authenticationMethod, sid: session.id };
+    const untilRefreshEnds = expiresAt.getTime() - Date.now();
+    const accessToken =
+      untilRefreshEnds < ms(this.config.jwtExpiresIn as StringValue)
+        ? this.jwt.sign(claims, { expiresIn: Math.max(1, Math.floor(untilRefreshEnds / 1000)) })
+        : this.jwt.sign(claims);
     const { exp } = this.jwt.decode<{ exp: number }>(accessToken);
     return {
       accessToken,

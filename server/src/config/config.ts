@@ -2,6 +2,9 @@ import { registerAs } from '@nestjs/config';
 import { join, resolve } from 'path';
 
 import { DEV_CLIENT_ORIGIN } from './dev-client-origin';
+import { parsePositiveDuration } from './duration';
+
+const DEFAULT_SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const appConfig = registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   host: process.env.HOST?.trim() || '0.0.0.0',
@@ -33,6 +36,7 @@ export const authConfig = registerAs('auth', () => ({
   setupBootstrapToken: process.env.SETUP_BOOTSTRAP_TOKEN ?? '',
   refreshRotationGraceMs: parsePositiveInteger(process.env.AUTH_REFRESH_ROTATION_GRACE_MS, 30_000),
   passwordLoginEnabled: !parseBooleanFlag(process.env.DISABLE_LOCAL_AUTH, false),
+  sessionMaxAgeMs: parsePositiveDuration(process.env.AUTH_SESSION_MAX_AGE) ?? DEFAULT_SESSION_MAX_AGE_MS,
 }));
 
 export const storageConfig = registerAs('storage', () => {

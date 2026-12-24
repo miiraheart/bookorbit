@@ -373,10 +373,11 @@ export class AuthService {
       const credentials = await this.sessions.refresh(rawToken, row.userId, user.tokenVersion, row.sessionId);
       return this.deliverCredentials(credentials, reply, native);
     } catch (error) {
-      if (!native && error instanceof UnauthorizedException) {
-        this.clearRefreshCookie(reply);
-        this.clearAccessCookie(reply);
-      }
+      if (!(error instanceof UnauthorizedException)) throw error;
+      // Native apps decode the plain refusal they have always had; only the sign-in page reads the reason.
+      if (native) throw new UnauthorizedException();
+      this.clearRefreshCookie(reply);
+      this.clearAccessCookie(reply);
       throw error;
     }
   }
@@ -411,7 +412,9 @@ export class AuthService {
   private deliverCredentials(credentials: NativeCredentials, reply: FastifyReply, native: boolean) {
     reply.header('Cache-Control', 'no-store');
     if (native) return credentials;
-    this.setRefreshCookie(reply, credentials.refreshToken, new Date(credentials.refreshTokenExpiresAt));
+    // The cookie keeps the sliding window even when the session's lifetime caps the token sooner, so
+    // a browser that comes back after the cap still presents it and is told why it was signed out.
+    this.setRefreshCookie(reply, credentials.refreshToken, this.sessions.expiry());
     this.setAccessCookie(reply, credentials.accessToken);
     const { accessToken, accessTokenExpiresAt, sessionId } = credentials;
     return { accessToken, accessTokenExpiresAt, sessionId };
@@ -419,7 +422,8 @@ export class AuthService {
 
   async validateSessionUser(userId: number, tokenVersion: number, authenticationMethod: AuthenticationMethodValue, sessionId?: number) {
     if (!Number.isSafeInteger(sessionId) || !sessionId || sessionId < 1) throw new UnauthorizedException();
-    if (!(await this.sessionRepo.isActive(sessionId, userId, tokenVersion, authenticationMethod))) throw new UnauthorizedException();
+    if (!(await this.sessionRepo.isActive(sessionId, userId, tokenVersion, authenticationMethod, this.sessions.oldestAllowedStart())))
+      throw new UnauthorizedException();
     const user = await this.validateUser(userId, tokenVersion, authenticationMethod);
     return { ...user, sessionId, credential: { kind: 'session' as const, sessionId } };
   }
@@ -472,7 +476,7 @@ export class AuthService {
   }
 
   getSessions(userId: number) {
-    return this.sessionRepo.list(userId);
+    return this.sessionRepo.list(userId, this.sessions.oldestAllowedStart());
   }
 
   async revokeSession(userId: number, sessionId: number) {
