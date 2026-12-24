@@ -43,6 +43,10 @@ let prefetchGeneration = 0
 let synthesisAbort = new AbortController()
 // The block playback is waiting for, until its audio is scheduled.
 let awaitedBlockIdx: number | null = null
+// Where Play starts after a move made while paused; its audio is only asked for then.
+let cuedBlockIdx: number | null = null
+// The paused move still looking for its place, if any.
+let pausedMove: symbol | null = null
 let settingsResyncTimer: ReturnType<typeof setTimeout> | null = null
 
 const positionComposable = useTtsPosition()
@@ -67,7 +71,7 @@ function ensureAudioContext(): AudioContext {
 // A paused player stays silent: audio that arrives during the pause waits for the listener to resume.
 function getOrCreateAudioContext(): AudioContext {
   const ctx = ensureAudioContext()
-  if (ctx.state === 'suspended' && playbackState.value !== 'paused') void ctx.resume()
+  if (ctx.state === 'suspended' && playbackState.value !== 'paused' && !pausedMove) void ctx.resume()
   return ctx
 }
 
@@ -136,6 +140,8 @@ function stopAllSources(): void {
   nextScheduleTime = 0
   lastScheduledBlockIdx = -1
   awaitedBlockIdx = null
+  cuedBlockIdx = null
+  pausedMove = null
   invalidateSynthesis()
 }
 
@@ -283,7 +289,7 @@ export function useTtsPlayer() {
       if (prefetchGeneration !== gen) return
       scheduleIfNext(blockIdx, buffer)
       currentBlockIndex.value = blockIdx
-      if (playbackState.value !== 'paused') {
+      if (playbackState.value !== 'paused' && !pausedMove) {
         playbackState.value = 'playing'
         mediaSession.setPlaybackState('playing')
       }
@@ -382,7 +388,17 @@ export function useTtsPlayer() {
   function resumePlayback() {
     if (playbackState.value !== 'paused') return
     requestAudioFocus('tts')
+    if (pausedMove) {
+      playbackState.value = 'loading'
+      return
+    }
     if (audioCtx) void audioCtx.resume()
+    if (cuedBlockIdx !== null) {
+      const blockIdx = cuedBlockIdx
+      cuedBlockIdx = null
+      void fetchAndPlay(blockIdx)
+      return
+    }
     playbackState.value = 'playing'
     mediaSession.setPlaybackState('playing')
   }
@@ -447,7 +463,9 @@ export function useTtsPlayer() {
     settingsResyncTimer = null
     if (awaitedBlockIdx !== null) {
       const blockIdx = awaitedBlockIdx
+      const move = pausedMove
       stopAndResetFor(blockIdx)
+      pausedMove = move
       void fetchAndPlay(blockIdx, { keepPaused: true })
       return
     }
@@ -482,7 +500,54 @@ export function useTtsPlayer() {
     await fetchAndPlay(blockIndex)
   }
 
+  async function firstSpokenFrom(chapterIndex: number, blockIdx: number) {
+    const total = currentBook.value?.totalChapters ?? 0
+    for (let chapter = chapterIndex; chapter < total && getTextBlocks; chapter++) {
+      const blocks = await getTextBlocks(chapter)
+      if (blocks.length > 0) return { chapter, blocks, blockIdx: chapter === chapterIndex ? Math.min(blockIdx, blocks.length - 1) : 0 }
+    }
+    return null
+  }
+
+  /**
+   * Moves a paused session to a chapter, silent, so Play starts there; `block` may wait for the page
+   * and is null when it did not get there. A chapter without text gives way to the next one with some.
+   * Play pressed meanwhile plays the new place once found; any other command drops the move. Resolves
+   * to false when the voice stays where it was, and to null when that is because no text follows.
+   */
+  async function moveWhilePaused(chapterIndex: number, block: Promise<number | null>): Promise<boolean | null> {
+    if (playbackState.value !== 'paused' && !pausedMove) return false
+    const move = Symbol('move')
+    pausedMove = move
+    let place: Awaited<ReturnType<typeof firstSpokenFrom>> = null
+    let outcome: boolean | null = false
+    try {
+      const blockIdx = await block
+      if (blockIdx !== null && pausedMove === move) {
+        place = await firstSpokenFrom(chapterIndex, blockIdx)
+        outcome = place ? true : null
+      }
+    } catch {
+      outcome = false
+    }
+    if (pausedMove !== move) return false
+    pausedMove = null
+    const playPressed = playbackState.value !== 'paused'
+    playbackState.value = 'paused'
+    if (place) {
+      stopAndResetFor(place.blockIdx)
+      chapterBlocks = place.blocks
+      currentChapterIndex.value = place.chapter
+      currentBlockIndex.value = place.blockIdx
+      cuedBlockIdx = place.blockIdx
+      flushCurrentPositionSave()
+    }
+    if (playPressed) resumePlayback()
+    return outcome
+  }
+
   return {
+    moveWhilePaused,
     playbackState,
     currentBook,
     currentBlockIndex,

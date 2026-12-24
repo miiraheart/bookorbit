@@ -959,7 +959,8 @@ class MediaOverlay extends EventTarget {
   // one before it: the next narrated section follows. In a session already open this moves narration,
   // which stays playing or paused as it is; the `highlight` it sends then has `still`, so the place is
   // marked and kept without the page going to it. The filter may be a promise (it needs the page to be
-  // there first), so the move counts from the reader's tap; null means the place is not to be had.
+  // there first), so the move counts from the reader's tap; null means the place is not to be had. With
+  // `onward`, the result is null rather than false when nothing at all is narrated from there on.
   async cue(sectionIndex, filter = () => true, onward = false) {
     const playbackId = ++this.#playbackId
     const open = this.#reported !== null
@@ -986,7 +987,7 @@ class MediaOverlay extends EventTarget {
             if (accept === wanted && !onward) break
           }
         }
-        return false
+        return onward ? null : false
       } catch {
         return false
       }
@@ -999,7 +1000,7 @@ class MediaOverlay extends EventTarget {
     if (playbackId !== this.#playbackId) return false
     if (!found) {
       if (open && this.#state !== 'stopped') this.#keepPlace()
-      return false
+      return found
     }
     this.#retry = null
     this.#aimed = null

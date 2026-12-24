@@ -157,7 +157,7 @@ describe('foliate MediaOverlay engine: cueing a place without playing', () => {
     audio().playTo(1.1)
     overlay.pause()
 
-    expect(await overlay.cue(2, () => false, true)).toBe(false)
+    expect(await overlay.cue(2, () => false, true)).toBeNull()
     overlay.resume()
 
     expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w2')
@@ -193,7 +193,7 @@ describe('foliate MediaOverlay engine: cueing a place without playing', () => {
     await flush()
     expect(events.state.at(-1)).toBe('ended')
 
-    expect(await overlay.cue(1, undefined, true)).toBe(false)
+    expect(await overlay.cue(1, undefined, true)).toBeNull()
 
     expect(events.state.at(-1)).toBe('ended')
   })

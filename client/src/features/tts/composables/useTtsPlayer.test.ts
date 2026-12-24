@@ -799,6 +799,130 @@ describe('useTtsPlayer (AudioContext)', () => {
     })
   })
 
+  describe('moveWhilePaused', () => {
+    async function pausedInFirst(chapters = [['a0', 'a1'], ['b0', 'b1', 'b2'], [], ['d0']]) {
+      const player = useTtsPlayer()
+      await player.startPlayback(makeBook(chapters.length), 'provider', 'voice', 1, makeTextSource(chapters))
+      await settle()
+      player.pausePlayback()
+      vi.mocked(ttsApi.synthesize).mockClear()
+      return player
+    }
+    const spoken = () => vi.mocked(ttsApi.synthesize).mock.calls.map(([request]) => (request as TtsSynthesisRequest).text)
+    const place = (player: ReturnType<typeof useTtsPlayer>) => [player.currentChapterIndex.value, player.currentBlockIndex.value]
+
+    it('moves in silence, asks for no audio, and Play starts there', async () => {
+      const player = await pausedInFirst()
+      expect(await player.moveWhilePaused(1, Promise.resolve(1))).toBe(true)
+      expect(place(player)).toEqual([1, 1])
+      expect(player.playbackState.value).toBe('paused')
+      expect(spoken()).toEqual([])
+
+      player.resumePlayback()
+      await settle()
+      expect(spoken()[0]).toBe('b1')
+      expect(player.playbackState.value).toBe('playing')
+    })
+
+    it('goes on to the next chapter with text', async () => {
+      const player = await pausedInFirst()
+      expect(await player.moveWhilePaused(2, Promise.resolve(0))).toBe(true)
+      expect(place(player)).toEqual([3, 0])
+    })
+
+    it('stays, and Play goes on mid-sentence, when no text follows or the page did not get there', async () => {
+      const player = await pausedInFirst([['a0', 'a1'], []])
+      expect(await player.moveWhilePaused(1, Promise.resolve(0))).toBeNull()
+      expect(await player.moveWhilePaused(1, Promise.resolve(null))).toBe(false)
+      expect(place(player)).toEqual([0, 0])
+      player.resumePlayback()
+      await settle()
+      expect(player.playbackState.value).toBe('playing')
+      expect(spoken()).toEqual([])
+    })
+
+    it('plays the new place when Play is pressed before it is found', async () => {
+      const player = await pausedInFirst()
+      let arrive = (_block: number) => {}
+      const moving = player.moveWhilePaused(1, new Promise((resolve) => (arrive = resolve)))
+      player.resumePlayback()
+      expect(player.playbackState.value).toBe('loading')
+      arrive(2)
+      expect(await moving).toBe(true)
+      await settle()
+      expect(spoken()[0]).toBe('b2')
+      expect(player.playbackState.value).toBe('playing')
+    })
+
+    it('gives way to a sentence button, a second chapter and a stop', async () => {
+      for (const later of ['next', 'chapter', 'stop'] as const) {
+        const player = await pausedInFirst()
+        let arrive = (_block: number) => {}
+        const moving = player.moveWhilePaused(1, new Promise((resolve) => (arrive = resolve)))
+        if (later === 'next') await player.nextBlock()
+        else if (later === 'chapter') await player.moveWhilePaused(3, Promise.resolve(0))
+        else player.stopPlayback()
+        const settled = place(player)
+        arrive(2)
+        expect(await moving).toBe(false)
+        expect(place(player)).toEqual(settled)
+        player.stopPlayback()
+      }
+    })
+
+    async function movingWithLateAudio(chapters = [['a0', 'a1'], ['b0', 'b1', 'b2'], [], ['d0']]) {
+      const player = useTtsPlayer()
+      const pending = deferSynthesis()
+      void player.startPlayback(makeBook(chapters.length), 'provider', 'voice', 1, makeTextSource(chapters))
+      await settle()
+      player.pausePlayback()
+      let arrive = (_block: number) => {}
+      const moving = player.moveWhilePaused(1, new Promise((resolve) => (arrive = resolve)))
+      return { player, pending, moving, arrive: (block: number) => arrive(block) }
+    }
+
+    it('keeps the old chapter silent when its audio arrives after Play, before the place is found', async () => {
+      const { player, pending, moving, arrive } = await movingWithLateAudio()
+      player.resumePlayback()
+      mockCtxInstance.resume.mockClear()
+      pending[0]!.resolve()
+      await settle()
+      expect(mockCtxInstance.resume).not.toHaveBeenCalled()
+      expect(player.playbackState.value).toBe('loading')
+      arrive(0)
+      expect(await moving).toBe(true)
+      expect(place(player)).toEqual([1, 0])
+    })
+
+    it('survives a speed change made before the place is found', async () => {
+      const { player, moving, arrive } = await movingWithLateAudio()
+      player.setSpeed(1.5)
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      arrive(1)
+      expect(await moving).toBe(true)
+      expect(place(player)).toEqual([1, 1])
+      expect(player.playbackState.value).toBe('paused')
+    })
+
+    it('follows a second chapter chosen while Play waits for the first', async () => {
+      const player = await pausedInFirst()
+      const first = player.moveWhilePaused(1, new Promise(() => {}))
+      player.resumePlayback()
+      expect(await player.moveWhilePaused(3, Promise.resolve(0))).toBe(true)
+      await settle()
+      expect(spoken()[0]).toBe('d0')
+      expect(player.playbackState.value).toBe('playing')
+      void first
+    })
+
+    it('does nothing while playing', async () => {
+      const player = await pausedInFirst()
+      player.resumePlayback()
+      expect(await player.moveWhilePaused(1, Promise.resolve(0))).toBe(false)
+      expect(place(player)).toEqual([0, 0])
+    })
+  })
+
   describe('startFromPosition', () => {
     it('jumps to specified block in same chapter', async () => {
       const player = await startWithBlocks(['B0.', 'B1.', 'B2.'])

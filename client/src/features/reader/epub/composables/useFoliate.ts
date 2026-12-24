@@ -119,9 +119,14 @@ export interface FoliateMediaOverlay extends EventTarget {
    * Puts narration at a place, paused, loading nothing; false when nothing is narrated from there on.
    * A session already open moves there and stays playing or paused as it is. What the filter does not
    * find falls back to the start of the section, or with `onward` to the next narrated section. The
-   * filter may still be on its way; null leaves narration where it is.
+   * filter may still be on its way; null leaves narration where it is. With `onward`, resolves to null
+   * instead of false when nothing is narrated from there on.
    */
-  cue: (sectionIndex: number, filter?: FoliateMediaOverlayFilter | Promise<FoliateMediaOverlayFilter | null>, onward?: boolean) => Promise<boolean>
+  cue: (
+    sectionIndex: number,
+    filter?: FoliateMediaOverlayFilter | Promise<FoliateMediaOverlayFilter | null>,
+    onward?: boolean,
+  ) => Promise<boolean | null>
   /** Moves narration by seconds of its audio, across chapters, after any move still under way. */
   seekBy: (seconds: number) => Promise<void>
   /** Whether `filter` accepts a narrated item of the section, without moving narration. */

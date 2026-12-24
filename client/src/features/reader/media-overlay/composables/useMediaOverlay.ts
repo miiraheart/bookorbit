@@ -216,8 +216,8 @@ export function useMediaOverlay() {
     return continueAt(moveFn)
   }
 
-  /** Takes the session open on `mo` to a place, leaving it playing or paused as it is; false when it stays where it was. */
-  async function carryTo(mo: FoliateMediaOverlay | null, cueFn: () => Promise<boolean>): Promise<boolean> {
+  /** Takes the session open on `mo` to a place, leaving it playing or paused as it is; false or null when it stays where it was. */
+  async function carryTo(mo: FoliateMediaOverlay | null, cueFn: () => Promise<boolean | null>): Promise<boolean | null> {
     if (!mo || instance !== mo || !isActive.value) return false
     transportCount++
     return continueAt(cueFn, isPlaying.value)
@@ -250,7 +250,7 @@ export function useMediaOverlay() {
    * player, so the player shows as soon as a book with narration opens. False when a session is
    * already open or opened meanwhile, or nothing is narrated from there.
    */
-  async function cue(mo: FoliateMediaOverlay, cueFn: () => Promise<boolean>, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}) {
+  async function cue(mo: FoliateMediaOverlay, cueFn: () => Promise<boolean | null>, book: TtsCurrentBook, options: MediaOverlaySessionOptions = {}) {
     if (isActive.value) return false
     // The player shows only once the place is known, and never over a session opened meanwhile.
     const mark = transportCount

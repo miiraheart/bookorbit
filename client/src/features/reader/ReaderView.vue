@@ -33,7 +33,7 @@ import { useTtsPosition } from '@/features/tts/composables/useTtsPosition'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
-import { useChapterNarration } from './media-overlay/composables/useChapterNarration'
+import { useGoToChapter } from './media-overlay/composables/useGoToChapter'
 import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
 import {
@@ -445,6 +445,9 @@ watch([currentChapterIndex, currentBlockIndex], async ([chapterIdx]) => {
   // for the new chapter is applied by the foliateReady/sectionIndex watcher
   // once navigation settles and the new document's block ranges are ready.
   if (sectionIndex.value !== chapterIdx) {
+    // Paused, the reader chose a chapter without text: the page stays there until Play.
+    pageAwaitsSpeech = playbackState.value === 'paused'
+    if (pageAwaitsSpeech) return
     if (pendingTtsChapterNavigation.value !== chapterIdx) {
       pendingTtsChapterNavigation.value = chapterIdx
       await goToSection(chapterIdx)
@@ -453,6 +456,13 @@ watch([currentChapterIndex, currentBlockIndex], async ([chapterIdx]) => {
   }
   pendingTtsChapterNavigation.value = null
   syncFoliateHighlightToCurrentBlock()
+})
+
+let pageAwaitsSpeech = false
+watch(playbackState, (state) => {
+  if (!pageAwaitsSpeech || state === 'paused') return
+  pageAwaitsSpeech = false
+  if (isTtsActive.value && sectionIndex.value !== currentChapterIndex.value) void goToSection(currentChapterIndex.value)
 })
 
 /**
@@ -1086,7 +1096,16 @@ function jumpToLyricsLine(fragment: string) {
   void beginNarration(section, (item) => fragmentId(item.text) === id)
 }
 
-const chapterNarration = useChapterNarration({ getMediaOverlay, getRenderer, resolveTarget })
+const { goToChapter } = useGoToChapter({
+  navigate: navigateToTarget,
+  getMediaOverlay,
+  getRenderer,
+  resolveTarget,
+  speechActive: () => isTtsActive.value,
+  blockIndexForRange: getBlockIndexForRange,
+  onMoved: readerComfort.releaseFollow,
+  onNothingFollows: () => toast.info(t('reader.narration.nothingToNarrate')),
+})
 
 const readAlongTap = useReadAlongTap({
   getMediaOverlay,
@@ -1436,18 +1455,6 @@ function navigateAnnotationChapterFromSidebar(chapterIndex: number) {
       closeSidebarAfterNavigation()
     })
     .catch(() => undefined)
-}
-
-// A chosen chapter takes the page and an open narration session there together; any other page move
-// leaves narration at its sentence. `navigateToTarget` alone decides whether it may while narration plays.
-function goToChapter(href: string): Promise<unknown> | undefined {
-  const goToPromise = navigateToTarget(href)
-  if (!goToPromise) return undefined
-  const pageMove = Promise.resolve(goToPromise)
-  void chapterNarration.follow(href, pageMove).then((moved) => {
-    if (moved) readerComfort.releaseFollow()
-  })
-  return pageMove
 }
 
 function navigateChapterFromSidebar(href: string) {
