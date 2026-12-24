@@ -150,8 +150,44 @@ for cmd in bookorbit-build bookorbit-deploy; do
   check "$cmd asks gate-passed.sh" "$(grep -cE '^[^#]*gate_passed "\$SHA"' "$HOST/$cmd")" 1
 done
 
-# Linux only (the server): a command already in a slot, which holds its lock, runs in place and takes no second slot.
+: > "$FH/called"
+BASE_SPECS_FROM=abc BOOKORBIT_FORK_HOME="$FH" bash "$HOST/bookorbit-e2e" abc t.e2e-spec.ts > "$SCRATCH/nobase" 2>&1
+check "a red run without BASE_FILES is refused before it waits for anything" "$(grep -c 'needs BASE_FILES' "$SCRATCH/nobase")$([ -s "$FH/called" ] && echo ' and took a slot')" 1
+
+# Linux only (the server): a command already in a slot, which holds its lock, runs in place and takes no second slot;
+# and bookorbit-e2e, run for real against a scratch repository and a stand-in docker, never tests stale files.
 if [ -d /proc/self/fd ]; then
+  E2E="$SCRATCH/e2e"
+  mkdir -p "$E2E/gate-logs"
+  cp "$HOST/heavy.sh" "$E2E/"
+  git init -q "$E2E/bookorbit"
+  echo base > "$E2E/bookorbit/src"
+  echo lock > "$E2E/bookorbit/pnpm-lock.yaml"
+  E_BASE=$(git -C "$E2E/bookorbit" add -A && git -C "$E2E/bookorbit" -c user.name=t -c user.email=t@t commit -q -m base && git -C "$E2E/bookorbit" rev-parse HEAD)
+  echo change > "$E2E/bookorbit/src"
+  echo new > "$E2E/bookorbit/added"
+  E_HEAD=$(git -C "$E2E/bookorbit" add -A && git -C "$E2E/bookorbit" -c user.name=t -c user.email=t@t commit -q -m head && git -C "$E2E/bookorbit" rev-parse HEAD)
+  mkdir -p "$E2E/wt-pr29/node_modules"
+  git -C "$E2E/bookorbit" worktree add -q --detach "$E2E/wt-pr29" "$E_HEAD"
+  sha256sum "$E2E/bookorbit/pnpm-lock.yaml" | cut -d' ' -f1 > "$E2E/wt-pr29/node_modules/.lockfile-hash"
+  # The test container's view of the worktree: what src holds and whether the file the base lacks is there.
+  cat > "$SCRATCH/bin/docker" << SHIM
+#!/usr/bin/env bash
+case "\$*" in
+  *"--name scratch-"*"-e2e "*) { cat "$E2E/wt-pr29/src"; [ -e "$E2E/wt-pr29/added" ] && echo added; } > "$E2E/seen"; exit "\${E2E_TEST_EXIT:-0}" ;;
+esac
+exit 0
+SHIM
+  echo base > "$E2E/wt-pr29/src"
+  git -C "$E2E/wt-pr29" add src
+  HEAVY_MIN_FREE_GB=0 BOOKORBIT_FORK_HOME="$E2E" bash "$HOST/bookorbit-e2e" "$E_HEAD" t.e2e-spec.ts > /dev/null 2>&1
+  check "e2e tests the commit, not base copies left staged by a run cut short" "$(cat "$E2E/seen")" $'change\nadded'
+  HEAVY_MIN_FREE_GB=0 BASE_SPECS_FROM="$E_BASE" BASE_FILES="src added" BOOKORBIT_FORK_HOME="$E2E" bash "$HOST/bookorbit-e2e" "$E_HEAD" t.e2e-spec.ts > /dev/null 2>&1
+  check "a red run takes the base copies and takes away a file the base lacks" "$(cat "$E2E/seen")" base
+  check "after a red run the worktree is the commit again" "$(git -C "$E2E/wt-pr29" status --porcelain --untracked-files=no | wc -l | tr -d ' ')$(cat "$E2E/wt-pr29/src")" 0change
+  HEAVY_MIN_FREE_GB=0 E2E_TEST_EXIT=1 BASE_SPECS_FROM="$E_BASE" BASE_FILES=src BOOKORBIT_FORK_HOME="$E2E" bash "$HOST/bookorbit-e2e" "$E_HEAD" t.e2e-spec.ts > /dev/null 2>&1
+  check "a red run that fails still gives the worktree back" "$(git -C "$E2E/wt-pr29" status --porcelain --untracked-files=no | wc -l | tr -d ' ')" 0
+
   "$HEAVY" bash -c 'sleep 3' &
   busy=$!
   sleep 0.5

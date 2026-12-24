@@ -3,9 +3,11 @@
 # the commit's own e2e:db:prepare. For trying a change before a gate round; it is not a verdict: only bookorbit-gate
 # judges a commit.
 # Usage: bookorbit-e2e <commit> <spec...>      e.g. bookorbit-e2e 1a2b3c4 test/book-complete.e2e-spec.ts
-# The commit must be in the server's repository (push it there first). One run at a time, in the shared e2e worktree;
-# a caller that already holds its lock sets BOOKORBIT_E2E_LOCKED=1. For a red run, BASE_SPECS_FROM names a commit whose
-# copies of the files in BASE_FILES replace the commit's own for this run only. TAG names the run's log folder. The app
+# The commit must be in the server's repository (push it there first). One run at a time, in the shared e2e worktree
+# (created when missing, checked out with force, its dependencies installed from the commit's lockfile whenever that
+# changes); a caller that already holds its lock sets BOOKORBIT_E2E_LOCKED=1. For a red run, BASE_SPECS_FROM names a
+# commit whose copies of the files in BASE_FILES replace the commit's own for this run only (a file the base commit lacks
+# is taken away). TAG names the run's log folder. The app
 # gets a data folder of its own, so no case is skipped for want of one. A spec file that passes no test (every test skipped, or none run) fails the run: a skip
 # never reads as a pass.
 set -u
@@ -13,6 +15,7 @@ ARG="${1:?commit}"
 shift
 [ $# -ge 1 ] || { echo "usage: bookorbit-e2e <commit> <spec...>"; exit 2; }
 SPECS="$*"
+[ -z "${BASE_SPECS_FROM:-}" ] || [ -n "${BASE_FILES:-}" ] || { echo "BASE_SPECS_FROM needs BASE_FILES: without paths the whole worktree would move to the base commit"; exit 2; }
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 # The e2e worktree first, then a heavy slot: a run waiting for the worktree never sits on a slot, and every caller takes
 # the two in the same order (one that already holds the worktree sets BOOKORBIT_E2E_LOCKED=1).
@@ -31,8 +34,14 @@ in_heavy_slot() {
 in_heavy_slot || exec "$FORK_HOME/heavy.sh" "$(readlink -f "${BASH_SOURCE[0]}")" "$ARG" "$@"
 REPO="$FORK_HOME/bookorbit"
 WT="$FORK_HOME/wt-pr29"
+STORE="$FORK_HOME/pnpm-store"
+U="$(id -u):$(id -g)"
 SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
 TAG="${TAG:-${SHA:0:9}}"
+[[ "$TAG" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "TAG may hold letters, digits, dot, dash and underscore only"; exit 2; }
+if [ -n "${BASE_SPECS_FROM:-}" ]; then
+  git -C "$REPO" rev-parse --verify --quiet "$BASE_SPECS_FROM^{commit}" > /dev/null || { echo "no such commit: $BASE_SPECS_FROM"; exit 2; }
+fi
 OUT="$FORK_HOME/gate-logs/$TAG-e2e"
 RUN="e2e-$TAG${BASE_SPECS_FROM:+-red}"
 LOG="$OUT/$RUN.log"
@@ -40,19 +49,41 @@ DB="scratch-e2e-${TAG}-db"
 mkdir -p "$OUT"
 
 cd /tmp || exit 2
-git -C "$WT" checkout --quiet --detach "$SHA" || exit 1
+if [ ! -e "$WT/.git" ]; then
+  git -C "$REPO" worktree add --quiet --detach "$WT" "$SHA" || { echo "cannot create $WT"; exit 2; }
+fi
+# With force: a red run that was cut short leaves its base copies staged, and a plain checkout would keep them.
+git -C "$WT" checkout --quiet --force --detach "$SHA" || { echo "cannot check out $SHA"; exit 2; }
+restore() { git -C "$WT" checkout --quiet --force --detach "$SHA" > /dev/null 2>&1; }
+trap 'restore; docker stop "$DB" > /dev/null 2>&1' EXIT
+hash=$(sha256sum "$WT/pnpm-lock.yaml" | cut -d' ' -f1)
+if [ ! -f "$WT/node_modules/.lockfile-hash" ] || [ "$(cat "$WT/node_modules/.lockfile-hash")" != "$hash" ]; then
+  docker run --rm $FORK_DOCKER_CAPS --name "scratch-$TAG-e2e-install" -u "$U" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    -v "$FORK_HOME:$FORK_HOME" -w "$WT" node:24 \
+    corepack pnpm install --frozen-lockfile --store-dir "$STORE" --package-import-method hardlink > "$OUT/$RUN.install.log" 2>&1 \
+    || { tail -30 "$OUT/$RUN.install.log"; echo "[FAIL] install from the lockfile"; exit 1; }
+  echo "$hash" > "$WT/node_modules/.lockfile-hash"
+fi
 if [ -n "${BASE_SPECS_FROM:-}" ]; then
-  git -C "$WT" checkout --quiet "$BASE_SPECS_FROM" -- ${BASE_FILES:-} || exit 1
-  echo "RED: ${BASE_FILES:-} from $BASE_SPECS_FROM"
+  for f in $BASE_FILES; do
+    if git -C "$REPO" cat-file -e "$BASE_SPECS_FROM:$f" 2> /dev/null; then
+      git -C "$WT" checkout --quiet "$BASE_SPECS_FROM" -- "$f" || exit 1
+    else
+      { git -C "$WT" rm --quiet --cached -- "$f" && unlink "$WT/$f"; } || exit 1
+    fi
+  done
+  echo "RED: $BASE_FILES from $BASE_SPECS_FROM"
 fi
 echo "commit $(git -C "$WT" rev-parse --short HEAD), specs: $SPECS"
+# A database left by a run that was killed holds the name: stop it (it removes itself).
+docker stop "$DB" > /dev/null 2>&1
 docker run -d --rm --label "$FORK_HEAVY_LABEL" --cpus=1 --memory=2g --memory-swap=2g --name "$DB" -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD=bookorbit -e POSTGRES_DB=bookorbit pgvector/pgvector:pg18 > /dev/null || exit 1
-trap 'docker stop "$DB" > /dev/null 2>&1' EXIT
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U bookorbit -q 2> /dev/null && break; sleep 2; done
 sleep 3
 docker exec "$DB" pg_isready -U bookorbit || exit 1
 
-docker run --rm $FORK_DOCKER_CAPS --name "scratch-$TAG-e2e" -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e NODE_ENV=test -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+unlink "$OUT/$RUN.json" 2> /dev/null
+docker run --rm $FORK_DOCKER_CAPS --name "scratch-$TAG-e2e" -u "$U" -e HOME=/tmp -e CI=true -e NODE_ENV=test -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -e E2E_DATABASE_URL=postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e \
   -e JWT_SECRET=scanner-e2e-secret-1234 -e JWT_EXPIRES_IN=15m -e JWT_REFRESH_EXPIRES_IN=7d -e BOOKS_PATH=../local/data -e APP_URL=http://localhost:6263 \
   -e APP_DATA_PATH=/tmp/bookorbit-e2e-data -e SPECS="$SPECS" -e REPORT="$OUT/$RUN.json" \
@@ -73,7 +104,7 @@ verdict=$(node -e '
   const [report, ...specs] = process.argv.slice(1);
   if (!fs.existsSync(report)) { console.log("no test report"); process.exit(0); }
   const results = JSON.parse(fs.readFileSync(report, "utf8")).testResults;
-  for (const spec of specs) {
+  for (const spec of specs.map((s) => s.replace(/^\.\//, ""))) {
     const file = results.find((r) => r.name.endsWith("/server/" + spec) || r.name.endsWith("/" + spec));
     const passed = file ? file.assertionResults.filter((a) => a.status === "passed").length : 0;
     if (passed === 0) console.log(`${spec} passed no test (${file ? file.assertionResults.length + " skipped or failed" : "not run"})`);
@@ -84,6 +115,6 @@ if [ -n "$verdict" ]; then
   [ "$rc" != 0 ] || rc=1
 fi
 echo "exit $rc, log $LOG"
-if [ -n "${BASE_SPECS_FROM:-}" ]; then git -C "$WT" checkout --quiet HEAD -- ${BASE_FILES:-}; fi
+restore
 git -C "$WT" status --short | head -5
 exit $rc
