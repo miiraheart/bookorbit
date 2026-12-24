@@ -16,7 +16,7 @@
     "**/testing/**",
     "**/test-fixtures/**",
     "**/locales/**",
-    "**/i18n/**",
+    "**/i18n/[a-z][a-z].ts",
     "server/src/db/migrations/**",
     "server/vendor/**",
     "client/public/**"
