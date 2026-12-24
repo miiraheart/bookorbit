@@ -64,7 +64,7 @@ function handleUpdate(book: BookCard) {
 <template>
   <section class="rounded-lg border border-border/70 bg-card/60 p-3">
     <div v-if="hidden > 0" class="mb-3 flex justify-end">
-      <Button type="button" variant="ghost" size="sm" :aria-pressed="all" data-testid="series-show-all" @click="handleShowAll">
+      <Button type="button" variant="ghost" size="sm" data-testid="series-show-all" @click="handleShowAll">
         {{ all ? t('seriesCatalog.list.showFewer') : t('seriesCatalog.list.showAll', { count: hidden }) }}
       </Button>
     </div>

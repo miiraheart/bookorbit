@@ -76,12 +76,13 @@ export class SeriesOwnershipService {
     const missing = entries.filter((entry) => !first.copies.has(entry.id) && !first.doubts.has(entry.id));
     const patterns = [...new Set(missing.flatMap((entry) => titleProbePattern(entry.title) ?? []))];
     const titled = await this.repo.titledBookIds(patterns, visibility.libraryIds, visibility.contentFilters ?? undefined);
-    const unseen = titled.filter((bookId) => !books.has(bookId));
-    if (unseen.length === 0) return { ownership: first, books };
+    const claimed = new Set([...first.copies.values()].flat().map((copy) => copy.bookId));
+    const free = titled.filter((bookId) => !claimed.has(bookId) && !memberById.has(bookId));
+    if (free.length === 0) return { ownership: first, books };
 
-    await describe(unseen);
+    await describe(free);
     // Offered to every missing entry: which titles and authors agree is the resolver's to say.
-    const offered = unseen.map((bookId): OwnershipHit => ({ bookId, matchedOn: 'title', viaBookId: null }));
+    const offered = free.map((bookId): OwnershipHit => ({ bookId, matchedOn: 'title', viaBookId: null }));
     for (const entry of missing) hits.set(entry.id, [...(hits.get(entry.id) ?? []), ...offered]);
     return { ownership: settle(), books };
   }

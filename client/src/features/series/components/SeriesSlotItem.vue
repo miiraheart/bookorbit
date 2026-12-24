@@ -70,7 +70,6 @@ function handleUpdate(updated: BookCard) {
       <Badge v-if="owned?.match === 'unconfirmed'" variant="outline" :title="t('seriesCatalog.list.unconfirmedHint')">
         {{ t('seriesCatalog.list.unconfirmed') }}
       </Badge>
-      <Badge v-if="slotItem.kind === 'check'" variant="secondary">{{ t('seriesCatalog.list.check') }}</Badge>
       <Badge v-if="release" variant="outline">{{ release }}</Badge>
     </div>
 

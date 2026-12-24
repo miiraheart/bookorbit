@@ -56,4 +56,36 @@ describe('useSeriesCatalog', () => {
     expect(fetchSeriesCatalog).toHaveBeenLastCalledWith(7, { page: 0, all: true })
     expect(catalog.slots.value).toHaveLength(2)
   })
+
+  it('reads every shown page again before it swaps the list, and never lists a book twice', async () => {
+    fetchSeriesCatalog.mockResolvedValueOnce(page([slot(1), slot(2)], 3)).mockResolvedValueOnce(page([slot(2), slot(3)], 3))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    await catalog.loadMore()
+    expect(catalog.slots.value).toEqual([slot(1), slot(2), slot(3)])
+
+    fetchSeriesCatalog.mockResolvedValueOnce(page([slot(1), slot(4)], 3)).mockResolvedValueOnce(page([slot(5)], 3))
+    const again = catalog.reload()
+    expect(catalog.slots.value).toHaveLength(3)
+    await again
+    expect(catalog.slots.value).toEqual([slot(1), slot(4), slot(5)])
+  })
+
+  it('keeps the short list and its switch when the longer one cannot be read', async () => {
+    fetchSeriesCatalog.mockResolvedValueOnce(page([slot(1)], 1)).mockRejectedValueOnce(new Error('500'))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    await catalog.showAll(true)
+    expect([catalog.all.value, catalog.failed.value]).toEqual([false, true])
+  })
+
+  it('takes Read off when the shown copy is marked unread, unless another copy is read', async () => {
+    const owned = (id: number, otherCopyRead: boolean) =>
+      ({ kind: 'owned', entry: { id }, book: { id }, otherCopies: 1, read: true, otherCopyRead, match: 'exact' }) as SeriesSlot
+    fetchSeriesCatalog.mockResolvedValueOnce(page([owned(1, false), owned(2, true)], 2))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    for (const id of [1, 2]) catalog.updateBook({ id, readStatus: { status: 'unread' } } as never)
+    expect(catalog.slots.value).toMatchObject([{ read: false }, { read: true }])
+  })
 })

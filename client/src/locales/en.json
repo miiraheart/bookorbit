@@ -20158,7 +20158,7 @@
       "toCheck": "{count, plural, one {# to check.} other {# to check.}}",
       "upcoming": "{count, plural, one {# not out yet.} other {# not out yet.}}",
       "checked": "Checked {when} from Hardcover",
-      "reading": "The full series is being read from Hardcover.",
+      "reading": "The full series is being fetched from Hardcover.",
       "unchecked": "The full series has not been checked yet.",
       "ambiguous": "Several series on Hardcover have this name.",
       "pick": "Pick the right one",
@@ -20173,12 +20173,12 @@
       "read": "Read",
       "copies": "{count, plural, one {# copy} other {# copies}}",
       "check": "To check",
-      "checkHint": "A book you own may be this one:",
+      "checkHint": "Possibly your copy:",
       "upcoming": "Not out yet",
       "noDate": "Date not announced",
       "extras": "Also in your library",
       "extrasHint": "Filed in this series, but not on Hardcover's list.",
-      "showAll": "{count, plural, one {Show # box set or other record} other {Show # box sets and other records}}",
+      "showAll": "{count, plural, one {Show # more: box sets and other records} other {Show # more: box sets and other records}}",
       "showFewer": "Hide box sets and other records",
       "empty": "No books listed"
     }

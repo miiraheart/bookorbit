@@ -5,7 +5,7 @@ import { hiddenLibrariesCacheKey, withoutHiddenLibraries } from '../../common/li
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryService } from '../library/library.service';
 import { SeriesService } from '../series/series.service';
-import { workVisibilityFor, type WorkBook } from '../work-match/work-match.service';
+import { WorkMatchService, workVisibilityFor, type WorkBook } from '../work-match/work-match.service';
 import { SeriesCatalogPageQueryDto } from './dto/series-catalog-page.dto';
 import { SeriesCatalogReadRepository, type SeriesMember } from './series-catalog-read.repository';
 import type { SeriesOwnership } from './series-ownership';
@@ -39,6 +39,7 @@ export class SeriesCatalogPageService {
     private readonly repo: SeriesCatalogReadRepository,
     private readonly libraries: LibraryService,
     private readonly copies: SeriesOwnershipService,
+    private readonly works: WorkMatchService,
     private readonly series: SeriesService,
   ) {}
 
@@ -48,13 +49,15 @@ export class SeriesCatalogPageService {
     const libraryIds = await this.libraries.findAccessibleLibraryIds(user);
     const contentFilters = user.isSuperuser ? undefined : user.contentFilters;
     const key = JSON.stringify([user.id, seriesId, query.all === true, libraryIds, hiddenLibrariesCacheKey(user, 'series'), contentFilters]);
+    const onPage = (slots: TimelineSlot[]) => slots.slice(page * size, (page + 1) * size);
     const kept = page > 0 ? this.kept.get(key) : undefined;
-    const list = kept && kept.expiresAt > Date.now() ? kept : await this.workOut(user, seriesId, libraryIds, query.all === true);
+    const reusable = kept && kept.expiresAt > Date.now() && (await this.stillVisible(onPage(kept.slots), user, libraryIds));
+    const list = reusable ? kept : await this.workOut(user, seriesId, libraryIds, query.all === true);
     this.keep(key, list);
 
     return {
       summary: list.summary,
-      items: await this.withBooks(list.slots.slice(page * size, (page + 1) * size), user, seriesId, list),
+      items: await this.withBooks(onPage(list.slots), user, seriesId, list),
       total: list.slots.length,
       page,
       size,
@@ -87,6 +90,12 @@ export class SeriesCatalogPageService {
     };
   }
 
+  /** A book may have moved, or gained a tag this reader does not see, since the list was worked out. */
+  private async stillVisible(slots: TimelineSlot[], user: RequestUser, libraryIds: number[]): Promise<boolean> {
+    const bookIds = [...new Set(slots.flatMap(bookIdsOf))];
+    return (await this.works.describeBooks(bookIds, workVisibilityFor(user, libraryIds))).length === bookIds.length;
+  }
+
   /** Only the most recent lists stay, the oldest leaving first. */
   private keep(key: string, list: WorkedOutSeries): void {
     this.kept.delete(key);
@@ -116,7 +125,9 @@ export class SeriesCatalogPageService {
         return book ? [{ kind: 'extra', book }] : [];
       }
       if (slot.kind === 'check') {
-        const candidates = slot.bookIds.slice(0, CANDIDATES_SHOWN).map((bookId) => ({ bookId, title: books.get(bookId)?.title ?? '' }));
+        const candidates = slot.bookIds
+          .slice(0, CANDIDATES_SHOWN)
+          .map((bookId) => ({ bookId, title: books.get(bookId)?.title?.trim() || `#${bookId}` }));
         return [{ kind: 'check', entry: slot.entry, candidates }];
       }
       if (slot.kind !== 'owned') return [slot];
@@ -130,11 +141,18 @@ export class SeriesCatalogPageService {
           book,
           otherCopies: slot.copies.length - 1,
           read: slot.copies.some((owned) => read.has(owned.bookId)),
+          otherCopyRead: slot.copies.some((owned) => owned.bookId !== copy.bookId && read.has(owned.bookId)),
           match: slot.copies.some((owned) => owned.match === 'exact') ? 'exact' : 'unconfirmed',
         },
       ];
     });
   }
+}
+
+function bookIdsOf(slot: TimelineSlot): number[] {
+  if (slot.kind === 'extra') return [slot.bookId];
+  if (slot.kind === 'owned') return slot.copies.map((copy) => copy.bookId);
+  return slot.kind === 'check' ? slot.bookIds : [];
 }
 
 /** The copy whose card stands for the book: one filed in the series first, then the surest, then the oldest. */

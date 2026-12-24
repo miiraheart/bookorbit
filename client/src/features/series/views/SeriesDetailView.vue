@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft } from '@lucide/vue'
@@ -112,7 +112,7 @@ function handleNumberingOpenChange(open: boolean) {
 function handleNumberingSaved() {
   void loadBooks({ reset: true, keepPreviousData: true })
   void loadLeadBookPreview(true)
-  void catalog.load()
+  void catalog.reload()
 }
 const addToCollectionOpen = ref(false)
 const addToCollectionBookId = ref<number | null>(null)
@@ -128,7 +128,7 @@ const {
   confirmDelete,
 } = useDeleteBook((id) => {
   books.value = books.value.filter((b) => b.id !== id)
-  void catalog.load()
+  void catalog.reload()
 })
 
 function handleBookAction(book: BookCard, action: SeriesBookAction) {
@@ -236,6 +236,11 @@ onMounted(async () => {
   if (sentinel.value) observer.observe(sentinel.value)
 })
 
+// Kept alive behind the book page: a copy filed or read there shows on the way back.
+onActivated(() => {
+  if (catalog.settled) void catalog.reload()
+})
+
 onUnmounted(() => {
   observer?.disconnect()
 })
@@ -327,7 +332,7 @@ defineOptions({ name: 'SeriesDetailView' })
 
         <!-- Books section -->
         <div v-if="seriesInfo && catalog.settled" class="mb-3 flex flex-col gap-2 px-1 md:flex-row md:items-center md:justify-between">
-          <SeriesCatalogSummaryLine :summary="catalog.summary" :failed="catalog.failed" :can-pick="canEditMetadata" @retry="catalog.load" />
+          <SeriesCatalogSummaryLine :summary="catalog.summary" :failed="catalog.failed" :can-pick="canEditMetadata" @retry="catalog.reload" />
           <SeriesViewTabs v-if="catalog.available" :tab="tab" @select="handleTabSelect" />
         </div>
         <Skeleton v-if="awaitingCatalog" class="h-64 w-full" data-testid="series-catalog-loading" />

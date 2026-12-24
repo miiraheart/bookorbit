@@ -75,7 +75,7 @@ const reader = { id: 42, isSuperuser: false, contentFilters: { excludeTagIds: [5
 function setup(
   options: { shelf?: Copy[]; read?: number[]; authors?: string[]; linkState?: string | null; accessible?: number[]; surnameLimit?: number } = {},
 ) {
-  const shelf = options.shelf ?? SHELF;
+  const shelf = structuredClone(options.shelf ?? SHELF);
   const accessible = options.accessible ?? [EBOOKS, AUDIOBOOKS];
   const visible = (visibility: WorkVisibility) => shelf.map(row).filter((book) => visibility?.libraryIds?.includes(book.libraryId));
   const matchRepo = {
@@ -121,9 +121,10 @@ function setup(
   };
   const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(accessible) };
   const series = { cardsInSeries: vi.fn((_seriesId: number, ids: number[]) => Promise.resolve(ids.map((id) => ({ id })))) };
-  const copies = new SeriesOwnershipService(repo as never, new WorkMatchService(matchRepo as never));
-  const service = new SeriesCatalogPageService(repo as never, libraries as never, copies, series as never);
-  return { service, repo, matchRepo, series };
+  const works = new WorkMatchService(matchRepo as never);
+  const copies = new SeriesOwnershipService(repo as never, works);
+  const service = new SeriesCatalogPageService(repo as never, libraries as never, copies, works, series as never);
+  return { service, repo, matchRepo, series, shelf };
 }
 
 const at = (items: SeriesSlot[], position: string) => items.find((slot) => slot.kind !== 'extra' && slot.entry.position === position);
@@ -198,6 +199,15 @@ describe('SeriesCatalogPageService', () => {
     await service.page({ ...reader, id: 43 }, SERIES_ID, { size: 5, page: 1 });
     await service.page(reader, SERIES_ID, { size: 5 });
     expect(matchRepo.findCandidates).toHaveBeenCalledTimes(3);
+  });
+
+  it('works the list out again when a book on a later page is no longer the reader’s to see', async () => {
+    const { service, shelf } = setup();
+    const first = await service.page(reader, SERIES_ID, { size: 100 });
+    const place = first.items.findIndex((item) => 'entry' in item && item.entry.position === '7');
+    await service.page(reader, SERIES_ID, { size: 1 });
+    shelf.find((copy) => copy.book.bookId === 107)!.book.libraryId = 99;
+    expect((await service.page(reader, SERIES_ID, { size: 1, page: place })).items).toMatchObject([{ kind: 'missing', entry: { position: '7' } }]);
   });
 
   it('looks in every library the reader can open, a hidden one included, under their content filters', async () => {

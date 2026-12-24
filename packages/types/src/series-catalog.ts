@@ -63,8 +63,16 @@ export type SeriesOwnedMatch = "exact" | "unconfirmed";
 
 /** One place in the full series list. */
 export type SeriesSlot =
-  /** `read` when any owned copy is read, so an audiobook counts for the ebook shown. */
-  | { kind: "owned"; entry: SeriesCatalogEntryView; book: BookCard; otherCopies: number; read: boolean; match: SeriesOwnedMatch }
+  /** `read` when any owned copy is read, so an audiobook counts for the ebook shown; `otherCopyRead` leaves the shown one out. */
+  | {
+      kind: "owned";
+      entry: SeriesCatalogEntryView;
+      book: BookCard;
+      otherCopies: number;
+      read: boolean;
+      otherCopyRead: boolean;
+      match: SeriesOwnedMatch;
+    }
   /** A copy in the library may be this book and may not: it is neither owned nor missing until someone looks. */
   | { kind: "check"; entry: SeriesCatalogEntryView; candidates: { bookId: number; title: string }[] }
   | { kind: "missing"; entry: SeriesCatalogEntryView }

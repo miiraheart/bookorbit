@@ -100,7 +100,7 @@ class EntryIndex {
       const keys = workKeys({ title: entry.title, authors: entry.authors });
       this.byId.set(entry.id, { entry, keys });
       for (const title of new Set([keys.title?.full, keys.title?.head])) if (title) push(this.byTitle, title, entry.id);
-      if (entry.position !== null && !NOT_THE_BOOK_ITSELF.includes(entry.kind)) this.byPosition.set(entry.position, entry.id);
+      if (entry.position !== null && !NOT_THE_BOOK_ITSELF.includes(entry.kind)) this.byPosition.set(placeOf(entry.position), entry.id);
     }
   }
 
@@ -110,7 +110,7 @@ class EntryIndex {
   }
 
   at(position: SeriesIndex | null): number[] {
-    const id = position === null ? undefined : this.byPosition.get(position);
+    const id = position === null ? undefined : this.byPosition.get(placeOf(position));
     return id === undefined ? [] : [id];
   }
 
@@ -182,7 +182,7 @@ function titleFit(
     if (!authorKnown) return 'doubt';
     return [...keys.surnames].some((surname) => entryKeys.surnames.has(surname)) ? 'clear' : 'none';
   }
-  if (book.position !== null && book.position !== entry.position) return 'none';
+  if (book.position !== null && (entry.position === null || placeOf(book.position) !== placeOf(entry.position))) return 'none';
   if (!authorKnown) return 'doubt';
   if (!sharesAuthorName(entry.authors, book.authors)) return 'none';
   return !headIsSeries && (book.inSeries || namesSeries(book, seriesName)) ? 'clear' : 'doubt';
@@ -199,6 +199,13 @@ function numberedEntries(book: OwnershipBook, index: EntryIndex, seriesName: str
   if (book.position !== null) return index.at(book.position);
   const { suggestions } = suggestSeriesIndexes({ title: book.title, folderName: book.folderName, seriesName });
   return suggestions.flatMap((suggestion) => index.at(suggestion.value));
+}
+
+/** One spelling per place: a book may be filed at "01" or "1.0" where the provider says "1". */
+function placeOf(position: SeriesIndex): string {
+  const [whole = '', fraction = ''] = position.split('.');
+  const place = whole.replace(/^0+(?=\d)/, '');
+  return /^0*$/.test(fraction) ? place : `${place}.${fraction}`;
 }
 
 function namesSeries(book: OwnershipBook, seriesName: string): boolean {

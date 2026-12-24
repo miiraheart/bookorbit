@@ -176,6 +176,10 @@ describe('resolveSeriesOwnership', () => {
     }
   });
 
+  it.each(['01', '1.0'])('reads the number %s as the first book', (position) => {
+    expect(resolve([EYE], [book(10, 'Wheel One', { position })]).copies).toEqual({ 1: [{ bookId: 10, match: 'unconfirmed' }] });
+  });
+
   it('never lets a chapter or an issue stand for the volume of its number', () => {
     expect(resolve([entry(12, '12', 'Volume 12')], [book(10, 'The Wheel of Time #12', { chapter: true })])).toEqual({ copies: {}, doubts: {} });
   });
