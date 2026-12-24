@@ -3,6 +3,7 @@ import {
   ArrowUpToLine,
   AudioLines,
   BookSearch,
+  Compass,
   Copy,
   Download,
   EyeOff,
@@ -53,6 +54,7 @@ const TYPE_ICONS: Partial<Record<JobType, Component>> = {
   'bulk-run': Layers,
   'story-guide-import': Import,
   'storygraph-sync': RefreshCw,
+  'discover-refresh': Compass,
 }
 
 /** A type this page does not know yet still gets an icon. */
