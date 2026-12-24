@@ -8,7 +8,7 @@ import type {
   BookRequestStatus,
   BookRequestSubscriber,
 } from '@bookorbit/types';
-import { DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE, seriesIndexAsNumber } from '@bookorbit/types';
+import { DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE, wholeSeriesIndex } from '@bookorbit/types';
 
 import type { BookRequestJoinedRow } from './book-request.repository';
 import type { BookRequestDownloadJoinedRow } from './fulfillment/book-request-download.repository';
@@ -36,7 +36,8 @@ export function mapBookRequestRow(
     subtitle: r.subtitle,
     authors: r.authors ?? [],
     seriesName: r.seriesName,
-    seriesIndex: seriesIndexAsNumber(r.seriesIndex),
+    seriesIndex: wholeSeriesIndex(r.seriesIndex),
+    seriesPosition: r.seriesIndex,
     isbn10: r.isbn10,
     isbn13: r.isbn13,
     publishedYear: r.publishedYear,

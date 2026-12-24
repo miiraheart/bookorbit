@@ -26,11 +26,13 @@ function joined(seriesIndex: string | null): BookRequestJoinedRow {
 
 describe('mapBookRequestRow', () => {
   it.each([
-    ['3.5', 3.5],
+    ['3', 3],
     ['02', 2],
-    ['3.10', 3.1],
+    ['3.0', 3],
+    ['3.5', null],
+    ['3.10', null],
     [null, null],
-  ])('hands the stored position %j back to clients as the number %j', (stored, sent) => {
-    expect(mapBookRequestRow(joined(stored), [], null, false).seriesIndex).toBe(sent);
+  ])('hands the stored position %j back as written, and as the number %j where it is a whole volume', (stored, whole) => {
+    expect(mapBookRequestRow(joined(stored), [], null, false)).toMatchObject({ seriesPosition: stored, seriesIndex: whole });
   });
 });

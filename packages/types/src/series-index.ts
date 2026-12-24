@@ -13,10 +13,10 @@ export function parseSeriesIndex(value: unknown): SeriesIndex | null {
   return isValidSeriesIndex(candidate) ? candidate : null;
 }
 
-/** A position as the API carries it, a JSON number: "02" is 2 and "3.5" is 3.5. Null where it names no single position. */
-export function seriesIndexAsNumber(value: unknown): number | null {
+/** The whole volume a position names, "02" as 2. Null for "3.5" and "3.10", which a number would misstate or merge with 3.1. */
+export function wholeSeriesIndex(value: unknown): number | null {
   const parsed = parseSeriesIndex(value);
-  return parsed === null ? null : Number(parsed);
+  return parsed !== null && /^\d+(?:\.0+)?$/.test(parsed) ? Number(parsed) : null;
 }
 
 export function isPositiveSeriesIndex(value: SeriesIndex): boolean {

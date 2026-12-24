@@ -434,7 +434,10 @@ export interface BookRequestWorkSnapshot {
   subtitle: string | null;
   authors: string[];
   seriesName: string | null;
+  /** The whole volume, for clients that read a number. Null for a position like "3.5"; `seriesPosition` always has it. */
   seriesIndex: number | null;
+  /** The position as it was asked for: "3", "3.5", "3.10". */
+  seriesPosition: SeriesIndex | null;
   isbn10: string | null;
   isbn13: string | null;
   publishedYear: number | null;
@@ -535,9 +538,11 @@ export interface BookRequestRequesterOption {
 
 /**
  * The work as a request form sends it. The series position may be the label the book carries
- * ("3.10", "02"), which is stored exactly as written; responses give it back as a number.
+ * ("3.10", "02"), which is stored exactly as written; responses give it back as `seriesPosition`.
  */
-export type BookRequestWorkInput = Omit<Partial<BookRequestWorkSnapshot>, "seriesIndex"> & { seriesIndex?: number | SeriesIndex | null };
+export type BookRequestWorkInput = Omit<Partial<BookRequestWorkSnapshot>, "seriesIndex" | "seriesPosition"> & {
+  seriesIndex?: number | SeriesIndex | null;
+};
 
 export interface CreateBookRequestPayload extends BookRequestWorkInput {
   title: string;
