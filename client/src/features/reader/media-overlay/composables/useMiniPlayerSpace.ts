@@ -30,19 +30,21 @@ export function useMiniPlayerClearance(area: Ref<HTMLElement | null>) {
     areaBottom.value = area.value ? area.value.getBoundingClientRect().bottom : null
   }
 
-  let observer: ResizeObserver | null = null
-  onMounted(() => {
-    measure()
-    window.addEventListener('resize', measure)
-    if (typeof ResizeObserver !== 'undefined' && area.value) {
-      observer = new ResizeObserver(measure)
-      observer.observe(area.value)
-    }
-  })
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+  onMounted(() => window.addEventListener('resize', measure))
   onUnmounted(() => {
     window.removeEventListener('resize', measure)
     observer?.disconnect()
   })
+  watch(
+    area,
+    (el, previous) => {
+      if (previous) observer?.unobserve(previous)
+      if (el) observer?.observe(el)
+      measure()
+    },
+    { flush: 'post', immediate: true },
+  )
   watch(space, measure)
 
   return computed(() =>

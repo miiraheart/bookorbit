@@ -38,4 +38,33 @@ describe('room the read-along mini player takes', () => {
     expect(clearance.value).toBe(0)
     wrapper.unmount()
   })
+
+  it('follows the book area when it appears after mounting', async () => {
+    let clearance!: ReturnType<typeof useMiniPlayerClearance>
+    const area = ref<HTMLElement | null>(null)
+    const shown = ref(false)
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          clearance = useMiniPlayerClearance(area)
+          return () => (shown.value ? h('div', { ref: area }) : null)
+        },
+      }),
+      { attachTo: document.body },
+    )
+    useMiniPlayerSpace().setSpace(100)
+    await nextTick()
+    expect(clearance.value).toBe(0)
+    const original = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = () => rectAt(0, window.innerHeight)
+    try {
+      shown.value = true
+      await nextTick()
+      await nextTick()
+      expect(clearance.value).toBe(100)
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original
+      wrapper.unmount()
+    }
+  })
 })
