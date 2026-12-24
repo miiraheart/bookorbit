@@ -29,7 +29,8 @@ import {
   type ReaderStateIsolationE2EContext,
 } from './e2e/reader-state-isolation/reader-state-isolation-harness';
 
-/** Sentences after the last one read aloud, in the second book. */
+/** Sentences nobody reads aloud in the second book, before the first spoken one and after the last. */
+const FOREWORD = 5;
 const NOTES = 10;
 
 // The incident: the web reached 63.46%, then an iPhone session threw the book back to 30% on every
@@ -56,7 +57,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     const epubPath = join(library.folderPath, 'read-along.epub');
     await writeReadAlongEpub(epubPath);
     const notesPath = join(library.folderPath, 'with-notes.epub');
-    await writeReadAlongEpub(notesPath, NOTES);
+    await writeReadAlongEpub(notesPath, { before: FOREWORD, after: NOTES });
     const pdfPath = await createPdfFixture(library.folderPath, 'pages.pdf', 'Pages');
     await triggerAndWaitForLibraryScan(ctx, library.libraryId);
     epub = await locateBookByAbsolutePath(ctx, epubPath);
@@ -446,10 +447,23 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     });
   });
 
-  describe('a book whose audio ends before its text', () => {
+  it('keeps a text place without a location when narration goes on behind it', async () => {
+    await ctx.db
+      .update(schema.readingProgress)
+      .set({ percentage: 80, cfi: null, textWrittenBy: null })
+      .where(eq(schema.readingProgress.userId, userId));
+
+    expect(await putNarration(web, 40)).toBe('saved');
+
+    const { text } = await stored();
+    expect(text.percentage).toBe(80);
+    expect(Math.abs(text.narrationPercentage! - 40)).toBeLessThan(0.6);
+  });
+
+  describe('a book whose audio starts after its text and ends before it', () => {
     const LAST = SENTENCES - 1;
-    const spokenShare = (LAST / (SENTENCES + NOTES)) * 100;
-    const cfiOf = (sentence: number) => `epubcfi(/6/2!/4/2/${2 * (sentence + 1)}/1:0)`;
+    const shareOf = (sentence: number) => ((FOREWORD + sentence) / (FOREWORD + SENTENCES + NOTES)) * 100;
+    const cfiOf = (sentence: number, character = 0) => `epubcfi(/6/2!/4/2/${2 * (FOREWORD + sentence + 1)}/1:${character})`;
 
     const listenTo = async (token: string, positionMs: number) => {
       const response = await ctx.app.inject({
@@ -471,15 +485,15 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       putProgress(token, {
         fileId: withNotes.bookFileId,
         kind: 'narration',
-        percentage: (sentence / (SENTENCES + NOTES)) * 100,
+        percentage: shareOf(sentence),
         narration: { fragment: `OPS/ch1.xhtml#s${sentence}`, sectionIndex: 0 },
       });
-    const read = (token: string, sentence: number) =>
+    const read = (token: string, sentence: number, character = 0) =>
       putProgress(token, {
         fileId: withNotes.bookFileId,
         kind: 'text',
-        percentage: (sentence / (SENTENCES + NOTES)) * 100,
-        text: { cfi: cfiOf(sentence) },
+        percentage: shareOf(sentence + character / 25),
+        text: { cfi: cfiOf(sentence, character) },
       });
 
     it('takes the last sentence from another sign-in once the audio is as good as over', async () => {
@@ -488,15 +502,16 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
 
       expect(await narrate(web, 30)).toBe('superseded');
       expect(await narrate(web, LAST)).toBe('saved');
-      expect((await stored(withNotes)).text.narrationPercentage).toBeCloseTo(spokenShare, 0);
+      expect((await stored(withNotes)).text.narrationPercentage).toBeCloseTo(shareOf(LAST), 0);
     });
 
     it('takes the last page from another sign-in, and the notes after it', async () => {
       await listenTo(iphone, 999_000);
 
-      expect(await read(web, LAST)).toBe('saved');
+      expect(await read(web, 50)).toBe('superseded');
+      expect(await read(web, LAST - 1, 20)).toBe('saved');
       expect(await read(web, SENTENCES + 5)).toBe('saved');
-      expect((await stored(withNotes)).text.percentage).toBeCloseTo(((SENTENCES + 5) / (SENTENCES + NOTES)) * 100, 1);
+      expect((await stored(withNotes)).text.percentage).toBeCloseTo(shareOf(SENTENCES + 5), 1);
     });
 
     it('stays finished at the exact end when another sign-in sends an old place', async () => {
@@ -513,10 +528,20 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       await listenTo(iphone, end);
 
       expect(await narrate(web, 0)).toBe('saved');
-      expect(await read(web, 0)).toBe('saved');
-      const { text } = await stored(withNotes);
-      expect(text.percentage).toBeLessThan(1);
-      expect(text.narrationPercentage).toBeLessThan(1);
+      expect((await stored(withNotes)).text.narrationPercentage).toBeCloseTo(shareOf(0), 0);
+      expect(await read(web, -FOREWORD)).toBe('saved');
+      expect((await stored(withNotes)).text.percentage).toBeLessThan(1);
+    });
+
+    it('takes the text along when another sign-in listens to a finished book from the start', async () => {
+      await listenTo(iphone, 1_000_000);
+
+      await listenTo(web, 0);
+
+      const { text, audio } = await stored(withNotes);
+      expect(audio.percentage).toBe(0);
+      expect(text.percentage).toBeCloseTo(shareOf(0), 0);
+      expect(text.narrationPercentage).toBe(text.percentage);
     });
   });
 });

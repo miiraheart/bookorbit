@@ -56,6 +56,8 @@ export interface IncomingPosition {
   percentage: number;
   cfi?: string | null;
   tolerance: number;
+  /** How far the audio is, when it was heard: a book starts over there, even behind a foreword. */
+  heardPercentage?: number;
 }
 
 /**
@@ -101,7 +103,7 @@ export interface GuardContext {
  * stale spot sits at the very start of a book someone else finished.
  */
 async function startsFinishedBookOver(stored: StoredPosition, incoming: IncomingPosition, context: GuardContext): Promise<boolean> {
-  if (incoming.percentage > START_OVER_PERCENT) return false;
+  if ((incoming.heardPercentage ?? incoming.percentage) > START_OVER_PERCENT) return false;
   if ((stored.percentage ?? 0) >= 100) return true;
   return (await context.isMarkedRead?.()) ?? false;
 }

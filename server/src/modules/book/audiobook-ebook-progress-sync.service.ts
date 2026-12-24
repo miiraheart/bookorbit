@@ -58,6 +58,8 @@ type EpubProgressResolution = {
   cfi: string;
   koreaderProgress: string | null;
   percentage: number;
+  /** Set when the position comes from listening. */
+  heardPercentage?: number;
   positionSeconds: number | null;
   mediaOverlayFragment: string | null;
   mediaOverlaySectionIndex: number | null;
@@ -454,10 +456,11 @@ export class AudiobookEbookProgressSyncService {
     // A write that moved the row between the check and the copy is judged again, once.
     for (let attempt = 0; attempt < 2; attempt++) {
       if (stored) {
-        const incoming = { percentage: target.percentage, cfi: target.cfi, tolerance };
+        const { percentage, heardPercentage } = target;
+        const incoming = { percentage, cfi: target.cfi, tolerance, heardPercentage };
         const storedText = await this.judgedPosition(bookId, stored, 'text', incoming, writer);
         if (await refusesStaleBackMove(this.logger, storedText, incoming, writer, { ...context, half: 'text' })) return false;
-        const narration = { percentage: target.percentage, tolerance };
+        const narration = { percentage, tolerance, heardPercentage };
         const movesNarration = target.positionSeconds != null;
         if (movesNarration) {
           const storedNarration = await this.judgedPosition(bookId, stored, 'narration', narration, writer);
@@ -554,7 +557,10 @@ export class AudiobookEbookProgressSyncService {
       const resolved = await this.resolveFragmentPositions(candidate, item, overlaySourceFile.id);
       if (!resolved) continue;
       const share = percentage >= NARRATION_END_PERCENT ? null : await this.textPercentageAt(candidate.id, resolved.cfi);
-      targets.push(this.toEpubTarget(resolved, item, overlaySourceFile, overlaySeconds, share ?? percentage));
+      targets.push({
+        ...this.toEpubTarget(resolved, item, overlaySourceFile, overlaySeconds, share ?? percentage),
+        heardPercentage: percentage,
+      });
     }
     if (targets.length === 0) return null;
 

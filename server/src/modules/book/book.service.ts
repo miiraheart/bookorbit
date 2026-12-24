@@ -2781,7 +2781,8 @@ export class BookService {
     if (sentence && order !== null) {
       // A measured sentence past the stored place says how far the text is, even below a stored
       // number: that one was a share of the audio, and it would go on to every copy and e-reader.
-      const reached = measured ? dto.percentage : Math.max(stored, dto.percentage);
+      // A stored number without a place, as a Kobo can leave, may well be ahead of the sentence.
+      const reached = measured && previous?.cfi ? dto.percentage : Math.max(stored, dto.percentage);
       return order > 0
         ? { percentage: reached, cfi: sentence, pageNumber: previous?.pageNumber ?? null, moved: true }
         : { percentage: stored, cfi: previous?.cfi ?? null, pageNumber: previous?.pageNumber ?? null, moved: false };
@@ -2815,13 +2816,13 @@ export class BookService {
   private async withNarrationPercentage(
     file: { id: number; bookId: number; mediaOverlayAvailable?: boolean | null; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
-  ): Promise<{ dto: SaveProgressDto; measured: boolean }> {
+  ): Promise<{ dto: SaveProgressDto; measured: boolean; heardPercentage?: number }> {
     if (dto.source !== 'narration' || file.mediaOverlayAvailable !== true) return { dto, measured: false };
     const clock = await this.narrationClock(file, dto);
     if (!clock) return { dto, measured: false };
     const narrated = Math.min(100, Math.max(0, (clock.seconds / clock.totalSeconds) * 100));
     if (narrated < NARRATION_END_PERCENT && clock.textPercentage != null) {
-      return { dto: { ...dto, percentage: clock.textPercentage }, measured: true };
+      return { dto: { ...dto, percentage: clock.textPercentage }, measured: true, heardPercentage: narrated };
     }
     const far = Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE;
     return { dto: far ? { ...dto, percentage: narrated } : dto, measured: false };
@@ -2867,9 +2868,9 @@ export class BookService {
   ): Promise<boolean> {
     const startedAt = Date.now();
     const file = await this.verifyFileAccess(fileId, user);
-    const { dto, measured } = await this.withNarrationPercentage(file, request);
+    const { dto, ...heard } = await this.withNarrationPercentage(file, request);
     const writer = progressWriterOf(user, seenAt);
-    const landed = await this.landProgress(userId, file, dto, measured, writer, editedAt, startedAt);
+    const landed = await this.landProgress(userId, file, dto, heard, writer, editedAt, startedAt);
     if (!landed) return false;
     const { previous, now, text } = landed;
     if (progressStage(previous?.percentage) !== progressStage(text.percentage)) this.bookChanges?.notify({ userId });
@@ -2934,7 +2935,7 @@ export class BookService {
     userId: number,
     file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
-    measured: boolean,
+    heard: { measured: boolean; heardPercentage?: number },
     writer: ProgressWriter,
     editedAt: Date | undefined,
     startedAt: number,
@@ -2942,8 +2943,8 @@ export class BookService {
     let previous = await this.bookRepo.findProgress(userId, file.id);
     for (let attempt = 0; attempt < 2; attempt++) {
       const now = new Date();
-      const text = await this.resolveTextPosition(file.id, dto, previous ?? null, measured);
-      if (previous && (await this.movesBackUnseen(file, dto, text, previous, writer, startedAt))) return null;
+      const text = await this.resolveTextPosition(file.id, dto, previous ?? null, heard.measured);
+      if (previous && (await this.movesBackUnseen(file, dto, text, previous, writer, startedAt, heard.heardPercentage))) return null;
       const saved = await this.bookRepo.upsertProgress(
         userId,
         file.id,
@@ -2983,11 +2984,12 @@ export class BookService {
     previous: NonNullable<Awaited<ReturnType<BookRepository['findProgress']>>>,
     writer: ProgressWriter,
     startedAt: number,
+    heardPercentage?: number,
   ): Promise<boolean> {
     const narration = dto.source === 'narration';
     const half = narration ? 'narration' : 'text';
     const incoming = narration
-      ? { percentage: dto.percentage, tolerance: backMoveTolerance(file.mediaOverlayDurationSeconds) }
+      ? { percentage: dto.percentage, tolerance: backMoveTolerance(file.mediaOverlayDurationSeconds), heardPercentage }
       : { percentage: text.percentage, cfi: text.cfi, tolerance: backMoveTolerance(null) };
     const recorded = storedHalfPosition(previous, half);
     if (!isStaleBackMove(recorded, incoming, writer)) return false;

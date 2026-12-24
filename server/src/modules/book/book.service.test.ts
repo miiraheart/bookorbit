@@ -4072,6 +4072,24 @@ describe('BookService', () => {
           expect(bookRepo.upsertProgress).not.toHaveBeenCalled();
         });
 
+        it('keeps a text place without a location when narration goes on behind it', async () => {
+          const { save, bookRepo } = slowSetup(40, { ...onAudioScale, percentage: 80, narrationPercentage: 30 });
+
+          await expect(save(40)).resolves.toBe(true);
+          expect((bookRepo.upsertProgress.mock.calls[0] as unknown[])[4]).toBe(80);
+        });
+
+        it('starts a finished book over by the start of its narration, however long its foreword is', async () => {
+          const { save, bookRepo, audiobookEbookProgressSync } = slowSetup(4.3, { ...onAudioScale, percentage: 100, narrationPercentage: 100 });
+          audiobookEbookProgressSync.storedOnTextScale.mockResolvedValue({ percentage: 100, writtenBy: 'session:4', stamp });
+          audiobookEbookProgressSync.narrationClockPosition.mockResolvedValue({ seconds: 0, totalSeconds: 36000, textPercentage: 4.3 });
+          await expect(save(4.3)).resolves.toBe(true);
+
+          audiobookEbookProgressSync.narrationClockPosition.mockResolvedValue({ seconds: 1500, totalSeconds: 36000, textPercentage: 4.3 });
+          await expect(save(4.3)).resolves.toBe(false);
+          expect(bookRepo.upsertProgress).toHaveBeenCalledOnce();
+        });
+
         it('keeps the end of the narration as the end of the book', async () => {
           const { save, bookRepo, audiobookEbookProgressSync } = slowSetup(96, null);
           audiobookEbookProgressSync.narrationClockPosition.mockResolvedValue({ seconds: 35990, totalSeconds: 36000, textPercentage: 96 });

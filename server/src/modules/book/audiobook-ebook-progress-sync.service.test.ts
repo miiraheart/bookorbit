@@ -1114,6 +1114,30 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
       expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(expect.objectContaining({ fileId: READ_ALONG, percentage: 48.2 }));
     });
 
+    it('starts a finished book over by the start of its audio, wherever its first sentence stands', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service, bookRepo } = makeChosenFixture(1000);
+      const stamp = new Date('2026-12-23T21:00:00.000Z');
+      bookRepo.findProgress.mockResolvedValue({
+        ...marker,
+        bookFileId: READ_ALONG,
+        percentage: 100,
+        cfi: null,
+        narrationPercentage: 100,
+        textWrittenBy: 'session:4',
+        narrationWrittenBy: 'session:4',
+        updatedAt: stamp,
+        textUpdatedAt: stamp,
+        narrationUpdatedAt: stamp,
+      });
+
+      await service.syncFromAudioProgress({ ...listen, positionSeconds: 0, percentage: 0 } as never);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledTimes(2);
+
+      await expect(service.syncFromAudioProgress(listen as never)).resolves.toBe(false);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledTimes(2);
+    });
+
     // The last sentence is stored as the end of the audio, 99.6, with pages of notes still behind it.
     it('measures a narration that reached its end, but leaves a finished one finished', async () => {
       mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
