@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(['book_request_access']),
   fetchOverview: vi.fn<() => Promise<unknown>>(),
   fetchTab: vi.fn<(tab: string, lang: string) => Promise<unknown>>(),
-  fetchBook: vi.fn<(id: string) => Promise<unknown>>(),
+  fetchBook: vi.fn<(id: string, lang: string) => Promise<unknown>>(),
   fetchBookDetails: vi.fn<(id: string, lang: string) => Promise<unknown>>(),
   savePreferences: vi.fn<(preferences: unknown) => Promise<unknown>>(),
   fetchPreferences: vi.fn<() => Promise<unknown>>(),
@@ -60,6 +60,7 @@ describe('DiscoverView', () => {
     mocks.fetchOverview.mockResolvedValue(overview())
     mocks.fetchTab.mockResolvedValue(tabPage())
     mocks.fetchBook.mockResolvedValue(bookDetail())
+    mocks.fetchBookDetails.mockResolvedValue({ candidate: null, detailStatus: 'unavailable' })
     mocks.request.mockResolvedValue({ request: { id: 5, status: 'pending' }, subscribed: false })
   })
 
@@ -265,6 +266,45 @@ describe('DiscoverView', () => {
     await flushPromises()
     expect(sheet().find('[data-testid="goodreads-detail-facts"]').text()).toContain('600')
     expect(sheet().html()).toContain('From Google')
+    expect(sheet().find('[data-testid="discover-sheet-source"]').text()).toBe('Details from Google Books')
+  })
+
+  it('keeps details already found when the sheet reloads after a request, without a second lookup', async () => {
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending' }))
+    mocks.fetchBookDetails.mockResolvedValue({
+      candidate: { provider: 'google', providerId: 'g1', title: 'Iron Flame', description: '<p>From Google</p>', pageCount: 600 },
+      detailStatus: 'fallback',
+    })
+    const { wrapper } = await render('/discover?book=1001')
+    await wrapper.find('[data-testid="goodreads-detail-request-audiobook"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetchBook).toHaveBeenCalledTimes(2)
+    expect(mocks.fetchBookDetails).toHaveBeenCalledTimes(1)
+    const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet.html()).toContain('From Google')
+    expect(sheet.find('[data-testid="discover-sheet-source"]').exists()).toBe(true)
+  })
+
+  it('keeps the stored blurb when the details found have none', async () => {
+    mocks.fetchBook.mockResolvedValue(
+      bookDetail({ candidate: null, detailStatus: 'pending', item: discoverItem('1001', { title: 'Iron Flame', description: 'The feed blurb' }) }),
+    )
+    mocks.fetchBookDetails.mockResolvedValue({
+      candidate: { provider: 'openLibrary', providerId: 'o1', title: 'Iron Flame', pageCount: 600 },
+      detailStatus: 'fallback',
+    })
+    const { wrapper } = await render('/discover?book=1001')
+    const sheet = wrapper.find('[data-testid="discover-book-sheet"]')
+    expect(sheet.html()).toContain('The feed blurb')
+    expect(sheet.find('[data-testid="goodreads-detail-facts"]').text()).toContain('600')
+  })
+
+  it('reads the book again in the new language when the language changes with the sheet open', async () => {
+    const { router } = await render('/discover?book=1001')
+    await router.push('/discover?book=1001&lang=fr')
+    await flushPromises()
+    expect(mocks.fetchBook).toHaveBeenLastCalledWith('1001', 'fr')
   })
 
   it('stops saying it is searching when another book opens while the first lookup still runs', async () => {
@@ -281,14 +321,23 @@ describe('DiscoverView', () => {
     expect(wrapper.find('[data-testid="discover-book-sheet"]').text()).not.toContain(i18n.global.t('goodreads.detail.searching'))
   })
 
-  it('says plainly when Goodreads gave no details, and tries again on asking', async () => {
-    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'unavailable' }))
+  it('says plainly when no source gave details, and looks them up again on asking', async () => {
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending' }))
+    mocks.fetchBookDetails.mockResolvedValue({ candidate: null, detailStatus: 'unavailable' })
     const { wrapper } = await render('/discover?book=1001')
-    expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('could not be read from Goodreads')
+    expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('No source had pages, publisher or language')
     expect(wrapper.find('[data-testid="goodreads-detail-facts"]').text()).not.toContain('Publisher')
     await wrapper.find('[data-testid="discover-sheet-retry"]').trigger('click')
     await flushPromises()
     expect(mocks.fetchBook).toHaveBeenCalledTimes(2)
+    expect(mocks.fetchBookDetails).toHaveBeenCalledTimes(2)
+  })
+
+  it('says the details are unavailable when the details call itself fails', async () => {
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending' }))
+    mocks.fetchBookDetails.mockRejectedValue(new Error('offline'))
+    const { wrapper } = await render('/discover?book=1001')
+    expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('No source had pages, publisher or language')
   })
 
   it('titles a genre fallback row by its genre, not as a link to the book', async () => {
@@ -322,7 +371,8 @@ describe('DiscoverView', () => {
   })
 
   it('says in the sheet when details wait on the allowance', async () => {
-    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'rate-limited', item: discoverItem('1009') }))
+    mocks.fetchBook.mockResolvedValue(bookDetail({ candidate: null, detailStatus: 'pending', item: discoverItem('1009') }))
+    mocks.fetchBookDetails.mockResolvedValue({ candidate: null, detailStatus: 'rate-limited' })
     const { wrapper } = await render('/discover?book=1009')
     expect(wrapper.find('[data-testid="discover-sheet-notice"]').text()).toContain('too many books opened')
   })
