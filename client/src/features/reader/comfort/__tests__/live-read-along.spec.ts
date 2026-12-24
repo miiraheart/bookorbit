@@ -39,7 +39,7 @@ function defaultPatches(): Record<string, unknown>[] {
     .map(([, init]) => (JSON.parse(String((init as RequestInit).body)) as { set: Record<string, unknown> }).set)
 }
 
-function mountComfort(contents: { index: number; doc: Document }[] = []) {
+function mountComfort(contents: { index: number; doc: Document }[] = [], foliateView = ref<unknown>(null)) {
   let api!: ReturnType<typeof useReaderComfort>
   const wrapper = mount(
     defineComponent({
@@ -51,7 +51,7 @@ function mountComfort(contents: { index: number; doc: Document }[] = []) {
           shouldApplyStyles: ref(true),
           isFixedLayout: ref(false),
           containerRef: ref(null),
-          foliateView: ref(null),
+          foliateView,
           getRenderer: () => Object.assign(new EventTarget(), { getContents: () => contents }) as never,
           mediaActiveClass: ref(null),
           redrawAnnotations: () => {},
@@ -65,6 +65,25 @@ function mountComfort(contents: { index: number; doc: Document }[] = []) {
   )
   return { wrapper, comfort: () => api }
 }
+
+describe('the printed-sentence lookup the view asks while narrating', () => {
+  it('sits on the shown view only, and leaves it when the view changes or the reader closes', async () => {
+    type SentenceView = { mediaOverlaySentenceOf?: unknown }
+    const first: SentenceView = new EventTarget()
+    const second: SentenceView = new EventTarget()
+    const view = ref<unknown>(first)
+    const { wrapper } = mountComfort([], view)
+    expect(first.mediaOverlaySentenceOf).toBeTypeOf('function')
+
+    view.value = second
+    await nextTick()
+    expect(first.mediaOverlaySentenceOf).toBeNull()
+    expect(second.mediaOverlaySentenceOf).toBeTypeOf('function')
+
+    wrapper.unmount()
+    expect(second.mediaOverlaySentenceOf).toBeNull()
+  })
+})
 
 describe('read-along settings while narration plays', () => {
   const overlay = useMediaOverlay()

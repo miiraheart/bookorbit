@@ -175,11 +175,13 @@ export function useReaderComfort(options: ReaderComfortOptions) {
   })
 
   const sentenceOf = sentenceGroupHook(() => options.narratedChapter?.() ?? null)
+  type SentenceGroupView = { mediaOverlaySentenceOf?: typeof sentenceOf | null }
   watch(
     options.foliateView,
-    (view) => {
+    (view, previous) => {
       follow.install((view as FollowView | null) ?? null)
-      if (view) (view as { mediaOverlaySentenceOf?: typeof sentenceOf }).mediaOverlaySentenceOf = sentenceOf
+      if (previous && previous !== view) (previous as SentenceGroupView).mediaOverlaySentenceOf = null
+      if (view) (view as SentenceGroupView).mediaOverlaySentenceOf = sentenceOf
     },
     { immediate: true },
   )
@@ -299,6 +301,8 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     unregister?.()
     cancelAnimationFrame(measureFrame)
     follow.install(null)
+    const view = options.foliateView.value as SentenceGroupView | null
+    if (view) view.mediaOverlaySentenceOf = null
   })
 
   return {

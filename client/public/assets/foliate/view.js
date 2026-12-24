@@ -46,7 +46,7 @@ export class MediaOverlayMarks {
       this.#clearSentence()
       for (const sentence of sentences) {
         sentence.classList.add(MediaOverlayMarks.sentenceClass)
-        if (sentences.length > 1) sentence.setAttribute(MediaOverlayMarks.groupAttribute, sentences[0].id || 'group')
+        if (sentences.length > 1) sentence.setAttribute(MediaOverlayMarks.groupAttribute, sentences[0].id || `group-${this.#generation}`)
       }
       this.#sentences = sentences
     }
