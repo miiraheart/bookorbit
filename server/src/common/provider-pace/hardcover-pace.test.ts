@@ -33,6 +33,19 @@ describe('HardcoverPace', () => {
     expect(sent[2].at - sent[1].at).toBe(1_000);
   });
 
+  it('counts the next slot from when a request starts, so busy work after its turn cannot shorten the gap', async () => {
+    const { pace, sent, call, advance, now } = pacedWithClock();
+    const turn = (pace as unknown as { turn: () => Promise<() => void> }).turn.bind(pace);
+
+    const start = await turn();
+    advance(1_500);
+    start();
+    const startedAt = now();
+    await call('next');
+
+    expect(sent[0].at - startedAt).toBe(1_000);
+  });
+
   it('serves a person waiting before background work queued earlier', async () => {
     const { sent, call } = pacedWithClock();
 
