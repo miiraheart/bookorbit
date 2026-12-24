@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { markProviderDegraded, markProviderFailed } from '../../../../common/provider-cache/provider-call-context';
+import { HardcoverPace } from '../../../../common/provider-pace/hardcover-pace';
 import { toBearerAuthorization } from '../../../../common/utils/bearer-token.utils';
 import { fetchWithThrottle } from '../../fetch-with-throttle';
 import { ProviderThrottleError } from '../../provider-throttle.error';
-import { PROVIDER_DELAYS_MS, PROVIDER_LIMITS, PROVIDER_TIMEOUT_MS } from '../provider-constants';
-import { buildRequestSignal, sanitizeLogError, sleep } from '../provider-utils';
+import { PROVIDER_LIMITS, PROVIDER_TIMEOUT_MS } from '../provider-constants';
+import { buildRequestSignal, sanitizeLogError } from '../provider-utils';
 import { HardcoverBookWithEditions, HardcoverBooksResponse, HardcoverSearchDocument, HardcoverSearchResponse } from './hardcover.types';
 
 const GRAPHQL_ENDPOINT = 'https://api.hardcover.app/v1/graphql';
@@ -107,20 +108,6 @@ const LOOKUP_BY_SLUG_QUERY = `
   }
 `;
 
-class RateLimiter {
-  private nextAllowedTime = 0;
-
-  async throttle(signal?: AbortSignal): Promise<void> {
-    const now = Date.now();
-    const scheduled = Math.max(now, this.nextAllowedTime);
-    this.nextAllowedTime = scheduled + PROVIDER_DELAYS_MS.HARDCOVER_RATE_LIMIT;
-    const wait = scheduled - now;
-    if (wait > 0) {
-      await sleep(wait, signal);
-    }
-  }
-}
-
 // Deliberately not part of the provider cache key, which would expire every answer at midnight. A
 // cached answer from before a release can only undercount, and stored series totals only rise.
 function releasedBy(): string {
@@ -138,7 +125,8 @@ function reportGraphqlBodyQuality(body: unknown, op: string): void {
 @Injectable()
 export class HardcoverClient {
   private readonly logger = new Logger(HardcoverClient.name);
-  private readonly rateLimiter = new RateLimiter();
+
+  constructor(private readonly pace: HardcoverPace) {}
 
   async searchByIsbn(isbn: string, apiKey: string, signal?: AbortSignal): Promise<HardcoverBookWithEditions[]> {
     const body = await this.post<HardcoverBooksResponse>('search-by-isbn', SEARCH_BY_ISBN_QUERY, { isbn, releasedBy: releasedBy() }, apiKey, signal);
@@ -194,20 +182,24 @@ export class HardcoverClient {
     apiKey: string,
     signal?: AbortSignal,
   ): Promise<T | null> {
-    await this.rateLimiter.throttle(signal);
     const startedAt = Date.now();
     this.logger.log(`[hardcover] [start] op=${op} method=POST`);
 
     try {
-      const res = await fetchWithThrottle(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: toBearerAuthorization(apiKey),
-        },
-        body: JSON.stringify({ query, variables }),
-        signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT, signal),
-      });
+      const res = await this.pace.run(
+        () =>
+          fetchWithThrottle(GRAPHQL_ENDPOINT, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: toBearerAuthorization(apiKey),
+            },
+            body: JSON.stringify({ query, variables }),
+            signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT, signal),
+          }),
+        signal,
+      );
+      this.pace.observe(res.headers);
 
       if (!res.ok) {
         this.logger.warn(
