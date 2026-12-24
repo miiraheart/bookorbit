@@ -35,9 +35,15 @@ import { getProviders, getVoices } from '@/features/tts/api/tts.api'
 import { useMediaOverlay } from './media-overlay/composables/useMediaOverlay'
 import { useReadAlongTap } from './media-overlay/composables/useReadAlongTap'
 import { mediaOverlayFragmentSeconds, resolveMediaOverlayResume, type MediaOverlayResumePosition } from './media-overlay/lib/media-overlay-resume'
-import { injectMediaOverlayHighlightCss, MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS } from './media-overlay/lib/media-overlay-highlight'
+import {
+  injectMediaOverlayHighlightCss,
+  MEDIA_OVERLAY_DEFAULT_ACTIVE_CLASS,
+  releaseResumeMark,
+  type ResumeMark,
+} from './media-overlay/lib/media-overlay-highlight'
 import { nothingToNarrate, startMediaOverlayWithFallback } from './media-overlay/lib/media-overlay-start'
 import { mediaOverlayEntriesOverlapping } from './media-overlay/lib/media-overlay-range'
+import { showsNarrationPlayerOnOpen } from './media-overlay/lib/narration-on-open'
 import TtsResumePrompt from '@/features/tts/components/TtsResumePrompt.vue'
 import ReaderHeader from './epub/components/ReaderHeader.vue'
 import ReaderFooter from './epub/components/ReaderFooter.vue'
@@ -133,6 +139,7 @@ const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
   trackingEnabled,
   narrationSeconds: narrationSecondsAt,
   onNarrationMovedBack: handleNarrationMovedBack,
+  onSuperseded: handleSaveSuperseded,
 })
 const { cfi, chapterTitle, sectionIndex, totalSections, fraction, locationTotal, footerMode, cycleFooterMode, updateHeadsFeet } = progress
 
@@ -364,7 +371,7 @@ let currentChapterSection: number | null = null
 
 // The sentence statically highlighted to show where narration will resume from.
 // Tracked so it can be cleared once foliate takes over highlighting on play.
-let resumeNarrationHighlight: { el: Element; cls: string } | null = null
+let resumeNarrationHighlight: ResumeMark | null = null
 
 function clearResumeNarrationHighlight() {
   if (resumeNarrationHighlight) {
@@ -374,11 +381,11 @@ function clearResumeNarrationHighlight() {
 }
 
 // On (re)load, mark the saved resume sentence in the freshly loaded chapter so the
-// user can see where playback will pick up. No-op while narration is active -
+// user can see where playback will pick up. No-op once narration lights an item:
 // foliate owns the highlight then.
 function showResumeNarrationHighlight(doc: Document, section: number | null) {
   clearResumeNarrationHighlight()
-  if (mediaOverlay.isActive.value) return
+  if (mediaOverlay.currentFragment.value) return
   const position = getCurrentNarrationPos()
   const el = narratedElementIn(doc, position?.fragment, { docSection: section, section: position?.section })
   if (!el) return
@@ -608,6 +615,8 @@ async function resolveSavedNarrationPos(): Promise<MediaOverlayResumePosition | 
 // Persist the exact narrated sentence so playback can resume there after reload.
 watch([mediaOverlay.currentFragment, mediaOverlay.currentSectionIndex], ([fragment, narratedSection]) => {
   if (!mediaOverlay.isActive.value || !fragment || narratedSection === null) return
+  releaseResumeMark(resumeNarrationHighlight, fragmentId(fragment))
+  resumeNarrationHighlight = null
   relocationSource = 'narration'
   saveNarrationPos(narratedSection, fragment)
   progress.setMediaOverlayProgress(fragment, narratedSection)
@@ -646,10 +655,7 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
     mo,
     () => startMediaOverlayWithFallback(mo, sectionIdx, matches, () => startId === mediaOverlayStartId && mediaOverlay.isActive.value),
     book,
-    {
-      durationSeconds: bookMeta.value?.files.find((file) => file.id === fileId)?.mediaOverlay?.durationSeconds ?? null,
-      chapterTitle: async (fragment) => (await getLocationContext(fragment)).chapterTitle,
-    },
+    narrationSessionOptions(),
   )
   const outcome = {
     started,
@@ -661,6 +667,34 @@ async function beginNarration(sectionIdx: number, matches: ((item: { text: strin
   if (!nothingToNarrate(outcome)) return
   mediaOverlay.stop()
   toast.info(t('reader.narration.nothingToNarrate'))
+}
+
+function narrationSessionOptions() {
+  return {
+    durationSeconds: bookMeta.value?.files.find((file) => file.id === fileId)?.mediaOverlay?.durationSeconds ?? null,
+    chapterTitle: async (fragment: string) => (await getLocationContext(fragment)).chapterTitle,
+  }
+}
+
+// The narration player shows as soon as a book with narration opens, paused at the saved narration
+// place (or the first narrated sentence on the page), so Play, the skips and the text taps are there
+// without the toolbar. Nothing loads or plays until one of them is used.
+async function showNarrationPlayerOnOpen(saved: MediaOverlayResumePosition | null) {
+  const mo = getMediaOverlay()
+  const shows = showsNarrationPlayerOnOpen({
+    narrationAvailable: isMediaOverlayAvailable.value,
+    openFailed: error.value !== null,
+    sessionOpen: mediaOverlay.isActive.value,
+    speechActive: isActive.value,
+  })
+  if (!mo || !shows) return
+  const book = await buildTtsBook()
+  if (!book || mediaOverlay.isActive.value) return
+  const visible = saved ? null : getVisibleRange()
+  const section = saved?.section ?? sectionIndex.value
+  const filter = saved ? (item: { text: string }) => item.text === saved.fragment : visible ? mediaOverlayEntriesOverlapping(visible) : undefined
+  readerComfort.beforeNarration()
+  await mediaOverlay.cue(mo, () => mo.cue(section, filter), book, narrationSessionOptions())
 }
 
 async function handleStartMediaOverlay() {
@@ -855,6 +889,43 @@ function handleNarrationMovedBack(newer: NewerPosition) {
   }
   newerPositionLocalPercentage.value = progress.percentage.value
   newerPosition.value = newer
+}
+
+/** The server kept another device's newer position instead of this save: pause and ask. */
+function handleSaveSuperseded(newer: NewerPosition, source: 'text' | 'narration') {
+  if (newerPosition.value) return
+  askedOverNarration = source === 'narration'
+  if (mediaOverlay.isPlaying.value) {
+    mediaOverlay.pause()
+    resumeNarrationAfterStay = true
+  }
+  newerPositionLocalPercentage.value = progress.percentage.value
+  newerPosition.value = newer
+}
+
+// Read-along resumed after a long pause may be on a device another one has since read past.
+// Ask the server as it starts again, before the next save could carry the old sentence over.
+const NARRATION_RESUME_CHECK_AFTER_MS = 30_000
+let narrationPausedAt: number | null = null
+
+watch(
+  () => mediaOverlay.isPlaying.value,
+  (playing) => {
+    if (!playing) {
+      narrationPausedAt = Date.now()
+      return
+    }
+    const pausedFor = narrationPausedAt === null ? 0 : Date.now() - narrationPausedAt
+    narrationPausedAt = null
+    if (pausedFor >= NARRATION_RESUME_CHECK_AFTER_MS) void offerNewerPositionOnResume()
+  },
+)
+
+async function offerNewerPositionOnResume() {
+  if (newerPosition.value) return
+  const newer = await progress.checkForNewerPosition().catch(() => null)
+  if (!newer || newerPosition.value) return
+  handleSaveSuperseded(newer, 'narration')
 }
 
 function handleFollowNewerPosition() {
@@ -1139,6 +1210,7 @@ onMounted(async () => {
   }
 
   initialNavigationPending.value = error.value !== null
+  void showNarrationPlayerOnOpen(savedNarration)
 
   const resumedPercentage = resumeTarget.checkpointPercentage ?? (hadProgress ? progress.percentage.value : null)
   if (resumedPercentage !== null) {

@@ -62,6 +62,9 @@ export interface TtsPosition {
   updatedAt?: string;
 }
 
+/** What a client sends to save a position: the server stamps `updatedAt` itself and refuses it in the body. */
+export type SaveTtsPositionRequest = Pick<TtsPosition, "cfi" | "chapterIndex">;
+
 // Synthesis
 
 export interface TtsSynthesisRequest {

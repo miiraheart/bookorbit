@@ -67,6 +67,12 @@ export interface ReadingProgressWrite {
    * write comes back `superseded` with that position instead. Without it the write always lands.
    */
   editedAt?: string;
+  /**
+   * The newest server stamp of this file's position the client had loaded, adopted or written when
+   * it made this move. A move back lands only from the device that saved the newer position or one
+   * that says here it saw it; otherwise the write comes back `superseded`.
+   */
+  seenAt?: string;
   text?: { cfi?: string | null; page?: number | null };
   narration?: { seconds?: number | null; fragment?: string | null; sectionIndex?: number | null };
   kobo?: { source?: string | null; type?: string | null; value?: string | null; contentPercent?: number | null };

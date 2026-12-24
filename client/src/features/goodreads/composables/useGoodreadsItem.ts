@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 import { BOOK_REQUEST_MEDIA_KINDS, type BookCard, type BookRequestMediaKind, type GoodreadsItemDetail } from '@bookorbit/types'
-import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { ApiError, errorMessage } from '@/lib/api-json'
 import { fetchGoodreadsItem, requestGoodreadsBook } from '../api/goodreads.api'
@@ -17,7 +17,7 @@ import { shownCopy } from '../lib/related'
 export function useGoodreadsItem(source: () => string, key: () => string) {
   const { t } = useI18n()
   const router = useRouter()
-  const { hasPermission } = usePermissions()
+  const canRequest = useCanRequestBooks()
   const language = useRequestLanguageDefault()
   const detail = shallowRef<GoodreadsItemDetail | null>(null)
   const loading = ref(false)
@@ -36,7 +36,7 @@ export function useGoodreadsItem(source: () => string, key: () => string) {
   /** A kind can be requested while no copy of that format is owned and no request for it is alive. */
   const requestableKinds = computed<BookRequestMediaKind[]>(() => {
     const current = row.value
-    if (!current || !hasPermission('book_request_access')) return []
+    if (!current || !canRequest.value) return []
     return BOOK_REQUEST_MEDIA_KINDS.filter(
       (kind) => !isLiveRequest(current.requests[kind]) && !(kind === 'ebook' ? owned.value.ebook : owned.value.audio),
     )

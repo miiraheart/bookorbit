@@ -4,10 +4,8 @@ import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { BookCard, BookFileRef, GoodreadsOverview, GoodreadsShelfRow } from '@bookorbit/types'
 
-vi.mock('@/features/book-requests/composables/useBookRequestVisibility', async () => {
-  const { computed } = await import('vue')
-  return { useBookRequestVisibility: () => ({ showBookRequests: computed(() => true) }) }
-})
+const showBookRequests = ref(true)
+vi.mock('@/features/book-requests/composables/useBookRequestVisibility', () => ({ useBookRequestVisibility: () => ({ showBookRequests }) }))
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => Promise<Response>>(async () => new Response('{}', { status: 200 })) }))
 vi.mock('@/features/scanner/composables/useScanProgress', () => ({ getSocket: () => ({ on: vi.fn<() => void>(), off: vi.fn<() => void>() }) }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({
@@ -127,6 +125,7 @@ async function mountView() {
 
 describe('GoodreadsView', () => {
   beforeEach(() => {
+    showBookRequests.value = true
     localStorage.clear()
     sessionStorage.clear()
     vi.mocked(fetchGoodreadsOverview).mockResolvedValue(overview)
@@ -210,6 +209,23 @@ describe('GoodreadsView', () => {
 
     expect(requestGoodreadsBook).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('[data-testid="goodreads-held-row"]')).toHaveLength(1)
+  })
+
+  it('offers no bulk request to someone who hid book requests', async () => {
+    showBookRequests.value = false
+    const wrapper = await mountView()
+    const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
+    await remote.find('[data-testid="goodreads-row-select"]').trigger('change')
+    expect(wrapper.find('[data-testid="goodreads-bulk-request"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps the shelf and its books when the source already shown is clicked again', async () => {
+    const wrapper = await mountView()
+    await wrapper.find('[data-testid="goodreads-source-me"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="goodreads-tab-read"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
   })
 
   it('opens the Goodreads page of a book that is not in the library', async () => {
