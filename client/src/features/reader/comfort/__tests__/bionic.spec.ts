@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { applyBionic, bionicLength, BIONIC_CLASS, removeBionic } from '../lib/bionic'
 
 type Cfi = {
@@ -9,6 +9,8 @@ type Cfi = {
 
 let CFI: Cfi
 let uncollapse: (range: Range) => Range | Element
+
+afterEach(() => (document.body.innerHTML = ''))
 
 beforeAll(async () => {
   Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
@@ -32,6 +34,13 @@ const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
 
 function chapter(): Document {
   return new DOMParser().parseFromString(CHAPTER, 'text/html')
+}
+
+/** A chapter in its own frame, as the reader shows it: only such a document has computed styles. */
+function shownPage(body: string): Document {
+  const frame = document.body.appendChild(document.createElement('iframe'))
+  frame.contentDocument!.body.innerHTML = body
+  return frame.contentDocument!
 }
 
 function textRange(doc: Document, id: string, start: number, end: number): Range {
@@ -189,14 +198,14 @@ describe('bionic emphasis', () => {
 
   it('scrolls to the letter a place touches, before a word end and after a word start, never to the paragraph itself', () => {
     const text = 'Hello world, it is a test.'
-    const page = () => new DOMParser().parseFromString(`<body><p id="p">Before.</p><p id="q">${text}</p><p>After.</p></body>`, 'text/html')
+    const page = () => shownPage(`<p id="p">Before.</p><p id="q">${text}</p><p>After.</p>`)
     const plain = page()
     const bionic = page()
     applyBionic(bionic)
     for (let offset = 0; offset <= text.length; offset++) {
       const cfi = CFI.fromRange(textRange(plain, 'q', offset, offset))
       const shown = uncollapse(CFI.toRange(bionic, CFI.parse(cfi)))
-      expect(shown, `offset ${offset}`).toBeInstanceOf(Range)
+      expect('startContainer' in shown, `offset ${offset}`).toBe(true)
       const range = shown as Range
       expect(bionic.getElementById('q')!.contains(range.startContainer), `offset ${offset}`).toBe(true)
       const before = bionic.createRange()
@@ -208,6 +217,22 @@ describe('bionic emphasis', () => {
       else expect(Math.abs(at - offset), `offset ${offset}`).toBeLessThanOrEqual(1)
       expect(range.toString().trim(), `offset ${offset}`).not.toBe('')
     }
+  })
+
+  it.each([
+    ['a line break', 'line one<br>\nline two'],
+    ['a picture', 'line one<img alt="">\nline two'],
+    ['a block inside the paragraph', '<span style="display: block">line one</span>\nline two'],
+  ])('shows a place at the start of the text after %s on that text, not on the word before it', (_label, html) => {
+    const doc = shownPage(`<div id="q">${html}</div>`)
+    const q = doc.getElementById('q')!
+    applyBionic(doc)
+    const lineFeed = [...q.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue === '\n')!
+    const place = doc.createRange()
+    place.setStart(lineFeed, 0)
+    const shown = uncollapse(place) as Range
+    expect(shown.toString()).toBe('l')
+    expect(lineFeed.compareDocumentPosition(shown.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('keeps the place and the text of a range that starts inside a word the emphasis splits', () => {

@@ -47,8 +47,12 @@ const LETTER = /[^\s\u00AD\u200B-\u200D\u2060\uFEFF]/
 const nearestLetter = (textNode, offset) => {
   const doc = textNode.ownerDocument
   const isInline = (el) => /^(inline|ruby|contents)/.test(doc.defaultView?.getComputedStyle(el).display ?? '')
-  let block = textNode.parentElement
-  while (block?.parentElement && isInline(block)) block = block.parentElement
+  const blockOf = (node) => {
+    let el = node.parentElement
+    while (el?.parentElement && isInline(el)) el = el.parentElement
+    return el
+  }
+  const block = blockOf(textNode)
   if (!block) return null
   const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION)
   const letterIn = (node, start, end, last) => {
@@ -73,9 +77,19 @@ const nearestLetter = (textNode, offset) => {
     for (let node = textNode, end = offset; node && !letter; node = walker.previousNode(), end = node?.length) letter = letterIn(node, 0, end, true)
     return letter
   }
-  // Right after a word the next letter can be on the next line, or the next page.
-  walker.currentNode = textNode
-  const previous = offset > 0 ? textNode.data[offset - 1] : walker.previousNode()?.data.at(-1)
+  const characterBefore = () => {
+    if (offset > 0) return textNode.data[offset - 1]
+    walker.currentNode = textNode
+    const node = walker.previousNode()
+    if (!node || blockOf(node) !== block) return null
+    const between = doc.createRange()
+    between.setStartAfter(node)
+    between.setEndBefore(textNode)
+    return between.cloneContents().querySelector('br, hr, img, svg, video, object, iframe') ? null : node.data.at(-1)
+  }
+  // Right after a word the next letter can be on the next line, or the next page. A word on the other
+  // side of a line break or a picture is not the one the place touches.
+  const previous = characterBefore()
   const endsWord = LETTER.test(previous ?? '') && !LETTER.test(textNode.data[offset] ?? '')
   return endsWord ? (before() ?? after()) : (after() ?? before())
 }
