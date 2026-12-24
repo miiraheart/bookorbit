@@ -6,10 +6,12 @@ import { sleep } from '../../modules/metadata-fetch/providers/provider-utils';
 import { isBackgroundWork } from './pace-lane';
 
 const DEFAULT_PAUSE_SECONDS = 60;
-/** Hardcover's limit is per minute: a longer reset is read as a misreading, held to this. */
+/** This limit is per minute: a longer reset is read as a misreading, held to this. */
 export const MAX_RATE_LIMIT_WAIT_MS = 5 * 60_000;
 /** A reset this large (September 2001 onwards) is a moment in seconds since 1970, never a count of seconds. */
 const EPOCH_SECONDS_FLOOR = 1_000_000_000;
+const DAY_SECONDS = 86_400;
+const DAILY_POLICY = /^\s*"daily"/i;
 
 interface Waiter {
   background: boolean;
@@ -19,22 +21,54 @@ interface Waiter {
   detach: () => void;
 }
 
+/** One `RateLimit` header carries several policies: `"Free (JWT)";r=4;t=0, "daily";r=4999;t=23777`. */
+function rateLimitPolicies(headers: Headers): string[] {
+  return (headers.get('RateLimit') ?? '').split(/,(?=\s*")/);
+}
+
+/** Requests left and the reset of one policy, in either draft form and in any order. */
+function requestsLeft(policy: string): { remaining: string | null; reset: string | null } {
+  return {
+    remaining: /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(policy)?.[1] ?? null,
+    reset: /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(policy)?.[1] ?? null,
+  };
+}
+
+function resetWaitMs(reset: string, nowMs: number): number {
+  const seconds = Number(reset);
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  return Math.max(0, seconds >= EPOCH_SECONDS_FLOOR ? seconds * 1000 - nowMs : seconds * 1000);
+}
+
+/**
+ * How long the daily policy holds every call once its requests are used, or zero. A reset more than
+ * a day away cannot be right, so it only counts as the default pause and the next answer corrects it.
+ */
+export function readDailyPauseSeconds(headers: Headers, nowMs: number = Date.now()): number {
+  const daily = rateLimitPolicies(headers).find((policy) => DAILY_POLICY.test(policy)) ?? '';
+  const { remaining, reset } = requestsLeft(daily);
+  if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
+  const seconds = Math.ceil(resetWaitMs(reset, nowMs) / 1000);
+  return seconds > DAY_SECONDS ? DEFAULT_PAUSE_SECONDS : seconds;
+}
+
 /**
  * How long the server says to wait before the next request: the reset of a `RateLimit` header that
  * has no requests left, in either draft form ("remaining=0, reset=20" or `"default";r=0;t=20`).
- * Zero when requests are left or the header cannot be read, which leaves the plain spacing in charge.
+ * The daily policy is read apart, by readDailyPauseSeconds. Zero when requests are left or the
+ * header cannot be read, which leaves the plain spacing in charge.
  * A reset larger than the seconds since 1970 is a moment, not a wait; any wait is held to
  * MAX_RATE_LIMIT_WAIT_MS, so a misread header cannot hold every call for days.
  */
 export function readRateLimitWait(headers: Headers, nowMs: number = Date.now()): number {
-  const value = headers.get('RateLimit') ?? '';
-  const remaining = /(?:^|[\s,;])(?:remaining|r)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Remaining');
-  const reset = /(?:^|[\s,;])(?:reset|t)=(\d+)/i.exec(value)?.[1] ?? headers.get('RateLimit-Reset');
+  const perMinute = rateLimitPolicies(headers)
+    .filter((policy) => !DAILY_POLICY.test(policy))
+    .join(',');
+  const left = requestsLeft(perMinute);
+  const remaining = left.remaining ?? headers.get('RateLimit-Remaining');
+  const reset = left.reset ?? headers.get('RateLimit-Reset');
   if (remaining === null || reset === null || Number(remaining) !== 0) return 0;
-  const seconds = Number(reset);
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-  const wait = seconds >= EPOCH_SECONDS_FLOOR ? seconds * 1000 - nowMs : seconds * 1000;
-  return Math.max(0, Math.min(wait, MAX_RATE_LIMIT_WAIT_MS));
+  return Math.min(resetWaitMs(reset, nowMs), MAX_RATE_LIMIT_WAIT_MS);
 }
 
 function abortError(signal: AbortSignal | undefined): Error {
@@ -68,10 +102,12 @@ export class HardcoverPace {
     }
   }
 
-  /** Reads the server's own count of requests left, so the next call waits for its reset when none are. */
+  /** Reads the server's own count of requests left: the next call waits for the minute's reset, or is refused until the day's. */
   observe(headers: Headers): void {
     const wait = readRateLimitWait(headers, this.now());
     if (wait > 0) this.nextSlotAt = Math.max(this.nextSlotAt, this.now() + wait);
+    const dailyPause = readDailyPauseSeconds(headers, this.now());
+    if (dailyPause > 0) this.pause(dailyPause);
   }
 
   private pause(seconds: number): void {
