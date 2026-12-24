@@ -296,6 +296,7 @@ describe('nextCompletionStep', () => {
     const refused = { status: 'failed', errorCode: 'requester_not_permitted' };
     expect(readAlongProgress('attention', refused)).toBe('none');
     expect(readAlongProgress('pairing', refused)).toBe('none');
+    expect(readAlongProgress('building', { ...refused, status: 'queued' })).toBe('queued');
     expect(readAlongProgress('failed', { status: 'failed', errorCode: 'source_missing' })).toBe('failed');
   });
 });

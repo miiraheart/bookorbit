@@ -56,6 +56,10 @@ export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 /** The job code the read-along worker leaves when it refused a job for that same reason. */
 const REQUESTER_NOT_PERMITTED: ReadAloudErrorCode = 'requester_not_permitted';
 
+function refusedForRequester(job: { status: string; errorCode: string | null }): boolean {
+  return job.status === 'failed' && job.errorCode === REQUESTER_NOT_PERMITTED;
+}
+
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {
   if (bookId !== null) return bookId;
   return request?.status === 'available' ? request.matchedBookId : null;
@@ -127,7 +131,7 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
     case 'failed':
       // The worker refuses a queued job whose requester lost the right: that is a pause, not the end,
       // and the read-along is queued again once the right comes back. Any other failure ends it.
-      if (job.errorCode === REQUESTER_NOT_PERMITTED) {
+      if (refusedForRequester(job)) {
         if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: job.id };
         return { kind: 'build', ebookBookId, audiobookBookId, note };
       }
@@ -140,7 +144,7 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
 /** The read-along column of the progress line. */
 export function readAlongProgress(state: BookCompletionState, job: { status: string; errorCode: string | null } | null): ReadAlongProgress {
   // A job the worker refused because the requester lost the right is a pause: a new one is built later.
-  if (job === null || job.errorCode === REQUESTER_NOT_PERMITTED) return state === 'ready' ? 'ready' : 'none';
+  if (job === null || refusedForRequester(job)) return state === 'ready' ? 'ready' : 'none';
   const jobStatus = job.status;
   if (jobStatus === 'queued') return 'queued';
   if (jobStatus === 'processing') return 'building';
