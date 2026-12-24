@@ -89,11 +89,7 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
         if (destroyed || index !== currentIndex.value || howls.get(file.assetId) !== howl) return
         recoveryPending = false
         duration.value = howl.duration()
-        if (pendingSeek !== null) {
-          seekLoaded(howl, pendingSeek)
-          currentPosition.value = pendingSeek
-          pendingSeek = null
-        }
+        applyPendingSeek(howl)
         if (playRequested.value) startHowl(howl)
       },
       onloaderror(_id: number, err: unknown) {
@@ -165,6 +161,13 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
     if (wasPlaying) howl.pause()
     howl.seek(seconds)
     if (wasPlaying) startHowl(howl)
+  }
+
+  function applyPendingSeek(howl: Howl) {
+    if (pendingSeek === null) return
+    seekLoaded(howl, pendingSeek)
+    currentPosition.value = pendingSeek
+    pendingSeek = null
   }
 
   function getOrCreate(index: number): Howl {
@@ -239,8 +242,11 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
     if (!h) return
     playRequested.value = true
     if (recoveryPending) return
-    if (h.state() === 'loaded') startHowl(h)
-    else if (h.state() === 'unloaded') h.load()
+    if (h.state() === 'loaded') {
+      // Howler reports a load a moment after the file counts as loaded.
+      applyPendingSeek(h)
+      startHowl(h)
+    } else if (h.state() === 'unloaded') h.load()
   }
 
   function pause() {
@@ -256,8 +262,10 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
     const fileDur = fileDurationMs === null || fileDurationMs === undefined ? null : fileDurationMs / 1000
     const upper = duration.value || (fileDur != null ? fileDur : Infinity)
     const s = Math.max(0, Math.min(seconds, upper))
-    if (h.state() === 'loaded' || starting.has(h)) seekLoaded(h, s)
-    else pendingSeek = s
+    if (h.state() === 'loaded' || starting.has(h)) {
+      pendingSeek = null
+      seekLoaded(h, s)
+    } else pendingSeek = s
     currentPosition.value = s
   }
 

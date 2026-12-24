@@ -391,10 +391,23 @@ describe('useAudioQueue media error recovery', () => {
     howl.slowStart = true
     howl.stateValue = 'loaded'
     queue.play()
+    expect(howl).toMatchObject({ plays: 1, startedAt: 120 })
     howl.emitLoad()
     howl.emitStarted()
 
-    expect(howl).toMatchObject({ position: 120, lost: [] })
+    expect(howl).toMatchObject({ plays: 1, position: 120, lost: [] })
+  })
+
+  it('keeps a seek made between the end of the load and its event', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 120)
+    const howl = mocks.howls[0]!
+    howl.stateValue = 'loaded'
+    queue.seek(300)
+    howl.emitLoad()
+
+    expect(howl.position).toBe(300)
+    expect(queue.position()).toBe(300)
   })
 
   it('loads a file once when the listener leaves it and comes back while it loads', () => {
