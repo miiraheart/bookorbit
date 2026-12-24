@@ -3,7 +3,7 @@
 // baselines are never edited to make a change pass). A guard change is:
 //   - any change to the gate and its machinery: scripts/fork/** (gate.sh, host commands, checkers, ratchets),
 //     the Fork gate workflow and the setup action it runs, the checkers' configuration (knip.json,
-//     .dependency-cruiser.cjs, .jscpd.json), the client scripts the gate runs or imports for wording and styles,
+//     .dependency-cruiser.cjs, .jscpd.json), the client scripts the gate runs or imports for wording and styles (and their specs),
 //     ui-registry.spec.ts, and background-work.test.ts outside its two lists and its ceiling;
 //   - an entry added to scripts/fork/known-*-failures.txt (the `# upstream:` line counts as one), to a ratchet
 //     baseline (scripts/fork/baselines/*, client/scripts/*-baseline.json) or to the lists of background-work.test.ts
@@ -37,7 +37,7 @@ const GATE_MACHINERY = [
   /^\.github\/workflows\/fork-gate\.yml$/,
   /^\.github\/actions\/setup-node-pnpm\//,
   /^(knip\.json|\.dependency-cruiser\.cjs|\.jscpd\.json)$/,
-  /^client\/scripts\/(validate-styles|validate-locales|palette-colours|raw-styles|raw-style-baseline)\.mjs$/,
+  /^client\/scripts\/(validate-styles|validate-locales|palette-colours|raw-styles|raw-style-baseline)(\.spec)?\.mjs$/,
   /^client\/src\/__tests__\/ui-registry\.spec\.ts$/,
 ];
 const KNOWN_FAILURES = /^scripts\/fork\/known-[^/]+-failures\.txt$/;

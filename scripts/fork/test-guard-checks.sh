@@ -139,6 +139,18 @@ echo 'console.log(2)' > "$REPO/client/scripts/validate-locales.mjs"
 commit_change
 check "guard: the wording check script is machinery (9)" "$(guard_run)" "$REFUSED"
 
+new_repo
+echo 'export const rawStyles = []' > "$REPO/client/scripts/raw-styles.mjs"
+echo 'test.skip()' > "$REPO/client/scripts/raw-styles.spec.mjs"
+commit_change $'feat: count raw colours\n\nGuard: the style check did not see raw colours'
+check "guard: a checker travels with its own spec" "$(guard_run)" "0 Guard changes: 2 files, on their own with their reason"
+
+new_repo
+echo 'test.skip()' > "$REPO/client/scripts/palette-colours.spec.mjs"
+app_change
+commit_change
+check "guard: a checker's spec changed beside other work is refused" "$(guard_run)" "$REFUSED"
+
 # ---- ratchet additions: a new baseline entry under a Ratchet line travels with the code that causes it ----
 KNIP=scripts/fork/baselines/knip.txt
 PALETTE=client/scripts/palette-colour-baseline.json
