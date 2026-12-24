@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { installedPaletteNames, palettePattern, paletteUtilities } from './palette-colours.mjs'
-import { rawStyleValues } from './raw-styles.mjs'
+import { rawStyleMatches } from './raw-styles.mjs'
 
 const clientRoot = fileURLToPath(new URL('..', import.meta.url))
 const sourceDirectory = path.join(clientRoot, 'src')
@@ -140,15 +140,16 @@ for (const file of await sourceFiles(sourceDirectory)) {
     }
   }
 
-  const rawFound = rawStyleValues(source, relativePath)
+  const rawLines = {}
+  for (const { key, index } of rawStyleMatches(source, relativePath)) (rawLines[key] ??= []).push(source.slice(0, index).split('\n').length)
   const rawAllowed = rawBaseline[relativePath] ?? {}
   unseenRawFiles.delete(relativePath)
-  for (const value of new Set([...Object.keys(rawFound), ...Object.keys(rawAllowed)])) {
-    const found = rawFound[value] ?? 0
+  for (const value of new Set([...Object.keys(rawLines), ...Object.keys(rawAllowed)])) {
+    const found = rawLines[value]?.length ?? 0
     const allowed = rawAllowed[value] ?? 0
     if (found > allowed) {
       errors.push(
-        `${relativePath}: ${value} - use a theme token for colour, the spacing scale (gap-1, p-3 ...) or a radius token (rounded-md ...), not a raw value.`,
+        `${relativePath}:${rawLines[value].join(',')}: ${value} appears ${found} times, ${allowed} in raw-style-baseline.json - use a theme token for colour, the spacing scale (gap-1, p-3 ...) or a radius token (rounded-md ...), not a raw value.`,
       )
     } else if (found < allowed) {
       errors.push(
