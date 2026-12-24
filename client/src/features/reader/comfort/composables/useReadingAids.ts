@@ -85,11 +85,25 @@ function boxAround(rects: DOMRect[]): Box | null {
 }
 
 /**
+ * The parts in the same column as the first one. On a two page spread a sentence over the fold has a part
+ * on each page shown, and one box around both would cover the text between them.
+ */
+function inFirstColumn(rects: DOMRect[], block: Element | null, vertical: boolean): DOMRect[] {
+  const first = rects[0]
+  if (!first || !block) return rects
+  const x = first.left + first.width / 2
+  const y = first.top + first.height / 2
+  const column = Array.from(block.getClientRects()).find((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
+  if (!column) return rects
+  return rects.filter((r) => (vertical ? r.top < column.bottom && r.bottom > column.top : r.left < column.right && r.right > column.left))
+}
+
+/**
  * Whether a box is on the page along the axis pages turn on (across in horizontal text, down in vertical text).
  * Only that axis: a reflow inside the page (a font, bold word starts) moves text within its column, not off it.
  */
-const onPage = (r: DOMRect, page: Box, vertical: boolean) =>
-  vertical ? r.bottom > page.top && r.top < page.top + page.height : r.right > page.left && r.left < page.left + page.width
+const onPage = (r: DOMRect, page: Box, turnsDown: boolean) =>
+  turnsDown ? r.bottom > page.top && r.top < page.top + page.height : r.right > page.left && r.left < page.left + page.width
 
 /**
  * The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on
@@ -100,10 +114,18 @@ const onPage = (r: DOMRect, page: Box, vertical: boolean) =>
  */
 function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: Box } | null): Box | null {
   const doc = el.ownerDocument
-  const rects = Array.from(el.getClientRects?.() ?? [])
+  const rects = Array.from(el.getClientRects?.() ?? []).filter((r) => r.width > 0 && r.height > 0)
+  const block = focusBlockOf(el)
+  const vertical = isVertical(doc)
   if (page && page.doc === doc) {
-    const vertical = isVertical(doc)
-    return boxAround(rects.filter((r) => onPage(r, page.box, vertical)))
+    const turnsDown = pagesTurnDown(doc)
+    return boxAround(
+      inFirstColumn(
+        rects.filter((r) => onPage(r, page.box, turnsDown)),
+        block,
+        vertical,
+      ),
+    )
   }
   const whole = el.getBoundingClientRect()
   const offset = frameOffset(doc, host)
@@ -115,11 +137,20 @@ function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: B
       (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
       (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
   )
-  return boxAround(inHost) ?? whole
+  return boxAround(inFirstColumn(inHost, block, vertical)) ?? whole
+}
+
+function writingModeOf(doc: Document): string {
+  return doc.body ? (doc.defaultView?.getComputedStyle(doc.body).writingMode ?? '') : ''
 }
 
 function isVertical(doc: Document): boolean {
-  return Boolean(doc.body && /^(vertical|sideways)/.test(doc.defaultView?.getComputedStyle(doc.body).writingMode ?? ''))
+  return /^(vertical|sideways)/.test(writingModeOf(doc))
+}
+
+/** The paginator stacks pages only for vertical-rl and vertical-lr: sideways text has them side by side. */
+function pagesTurnDown(doc: Document): boolean {
+  return writingModeOf(doc).startsWith('vertical')
 }
 
 /** How many text nodes the first-line search looks through before giving up. */
@@ -377,7 +408,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const host = options.host()
     const offset = host && options.scrolled() ? frameOffset(doc, host) : null
     if (!host || !offset) return firstBlockIn(range)
-    const writingMode = doc.body ? (doc.defaultView?.getComputedStyle(doc.body).writingMode ?? '') : ''
+    const writingMode = writingModeOf(doc)
     const x = (writingMode === 'vertical-rl' ? host.clientWidth * (1 - READING_LINE) : host.clientWidth * READING_LINE) - offset.x
     return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
   }
