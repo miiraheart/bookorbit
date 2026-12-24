@@ -12,9 +12,10 @@ import type { BookRequestMediaKind, ReleaseCandidateItem, ReleaseScoreReason, Re
 import { normalizeIsbn, normalizeMetadataIsbn } from '../../../common/text-match/isbn-normalize';
 import {
   inferSeriesPositionFromTitle,
-  parseSeriesPosition,
+  isWholeSeriesPosition,
   sameSeriesName,
   sameSeriesPosition,
+  seriesPositionLabel,
 } from '../../../common/text-match/series-position-match';
 import { normalizeTitleText, significantTokens, symmetricTitleSimilarity, tokenizeTitleText } from '../../../common/text-match/title-match';
 import type { ReleaseCandidate } from './indexer-adapter';
@@ -130,7 +131,8 @@ export interface ScoringRequest {
   title: string;
   authors: string[];
   seriesName: string | null;
-  seriesIndex: number | null;
+  /** The requested position as written, "3.10" kept apart from "3.1". */
+  seriesIndex: string | null;
   isbn13: string | null;
   isbn10: string | null;
   isbns: string[];
@@ -307,37 +309,35 @@ function statedSeriesMismatch(candidate: ReleaseCandidate, request: ScoringReque
   const position = candidate.series?.find((series) => sameSeriesName(series.name, request.seriesName))?.position?.trim();
   if (!position) return null;
 
-  const single = parseSeriesPosition(position);
-  if (single !== null) return !holdsRequested(single, single, request.seriesIndex);
+  if (seriesPositionLabel(position) !== null) return !sameSeriesPosition(position, request.seriesIndex);
 
   const covered = positionCovers(position, request.seriesIndex);
   return covered === null ? null : !covered;
 }
 
 /** "1-16, 13.5" read as ranges and single books. Null where any part is not one of those. */
-function positionCovers(position: string, index: number): boolean | null {
+function positionCovers(position: string, requested: string): boolean | null {
   let covers = false;
   for (const part of position.split(',').map((value) => value.trim())) {
     const range = /^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/.exec(part);
     if (range) {
-      if (holdsRequested(Number(range[1]), Number(range[2]), index)) covers = true;
+      if (rangeHolds(range[1], range[2], requested)) covers = true;
       continue;
     }
-    const single = parseSeriesPosition(part);
-    if (single === null) return null;
-    if (holdsRequested(single, single, index)) covers = true;
+    if (seriesPositionLabel(part) === null) return null;
+    if (sameSeriesPosition(part, requested)) covers = true;
   }
   return covers;
 }
 
 /**
- * Whether positions `from` to `to` hold the requested book. Decision aay5 (2026-12-23): a position
- * only ever matches itself, so a novella numbered 3.5 is never book 3, and book 3 never 3.5. A pack
- * lists the novellas it carries ("1-16, 13.5"), so a half number counts only where it is named.
+ * Whether a pack numbered `from` to `to` holds the requested book. Decision aay5 (2026-12-23): a
+ * position only ever matches itself. A pack lists the novellas it carries ("1-16, 13.5"), so a half
+ * number counts only where it is named, at an end of the range or on its own.
  */
-function holdsRequested(from: number, to: number, requested: number): boolean {
-  if (Number.isInteger(requested)) return requested >= from && requested <= to;
-  return requested === from || requested === to;
+function rangeHolds(from: string, to: string, requested: string): boolean {
+  if (isWholeSeriesPosition(requested)) return Number(requested) >= Number(from) && Number(requested) <= Number(to);
+  return sameSeriesPosition(from, requested) || sameSeriesPosition(to, requested);
 }
 
 /**

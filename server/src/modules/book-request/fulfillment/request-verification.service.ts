@@ -31,9 +31,9 @@ import type {
 import { normalizeMetadataIsbn } from '../../../common/text-match/isbn-normalize';
 import {
   inferSeriesPositionFromTitle,
-  parseSeriesPosition,
   sameSeriesName,
   sameSeriesPosition,
+  seriesPositionLabel,
 } from '../../../common/text-match/series-position-match';
 import { mainTitlePart, symmetricTitleSimilarity } from '../../../common/text-match/title-match';
 import type { RequestUser } from '../../../common/types/request-user';
@@ -894,24 +894,24 @@ function resolveImportedSeriesIndex(
   importedTitle: string,
   fetched: BookDockMetadata | null,
   embedded: BookDockMetadata | null,
-): number | null {
+): string | null {
   for (const metadata of [fetched, embedded]) {
     if (!metadata) continue;
 
     if (requestedSeriesName) {
       const membership = metadata.seriesMemberships?.find((item) => sameSeriesName(item.seriesName, requestedSeriesName));
-      const membershipIndex = parseSeriesPosition(membership?.seriesIndex);
+      const membershipIndex = seriesPositionLabel(membership?.seriesIndex);
       if (membershipIndex !== null) return membershipIndex;
 
       if (sameSeriesName(metadata.seriesName, requestedSeriesName)) {
-        const primaryIndex = parseSeriesPosition(metadata.seriesIndex);
+        const primaryIndex = seriesPositionLabel(metadata.seriesIndex);
         if (primaryIndex !== null) return primaryIndex;
       }
 
       if (metadata.seriesName || metadata.seriesMemberships?.length) continue;
     }
 
-    const unnamedIndex = parseSeriesPosition(metadata.seriesIndex);
+    const unnamedIndex = seriesPositionLabel(metadata.seriesIndex);
     if (unnamedIndex !== null) return unnamedIndex;
   }
 

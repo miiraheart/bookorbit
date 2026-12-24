@@ -17,7 +17,7 @@ import type {
   ReleaseTier,
 } from '@bookorbit/types';
 
-import { parseSeriesPosition } from '../../../common/text-match/series-position-match';
+import { seriesPositionLabel } from '../../../common/text-match/series-position-match';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import { withDeadline } from '../../../common/utils/with-deadline.utils';
 import type { BookRequestRow } from '../../../db/schema';
@@ -512,7 +512,7 @@ function prepareScoringRequest(
       title: overrides?.title ?? request.title,
       authors: overrides?.authors ?? request.authors ?? [],
       seriesName: usesRequestTitle ? request.seriesName : null,
-      seriesIndex: usesRequestTitle ? parseSeriesPosition(request.seriesIndex) : null,
+      seriesIndex: usesRequestTitle ? seriesPositionLabel(request.seriesIndex) : null,
       isbn13: activeIsbn,
       isbn10: null,
       isbns: activeIsbn ? [activeIsbn] : [],
