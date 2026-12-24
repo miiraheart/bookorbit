@@ -526,7 +526,11 @@ export class KoboReadingStateService {
         ('deliveryId' in row && row.deliveryId !== delivery.id) ||
         this.extractPercent(this.asJsonObj(row.currentBookmark)) === 0),
     );
-    const ownBookmark = Boolean(delivery && 'deliveryId' in row && row.deliveryId === delivery.id);
+    // The copy its bookmark came from: a prepared replacement is not on the Kobo yet, and a copy nobody
+    // saw arrive is the only one it has.
+    const heldCopy = delivery?.state === 'prepared' ? delivery.previousId : (delivery?.id ?? null);
+    const onlyCopy = !delivery?.previousId && delivery?.options.replacement !== true;
+    const ownBookmark = 'deliveryId' in row && (row.deliveryId == null ? onlyCopy : row.deliveryId === heldCopy);
     const refreshed = await this.refreshBookmarkFromHub(userId, bookId, row, deviceId, retainSavedProgress, delivery, ownBookmark).catch(
       (error: unknown) => {
         const err = error instanceof Error ? error : new Error(String(error));
@@ -619,8 +623,9 @@ export class KoboReadingStateService {
     const narrationElsewhere =
       !progress.cfi &&
       narration !== null &&
-      progress.narrationPercentage != null &&
-      Math.abs(progress.narrationPercentage - progress.percentage) >= PROGRESS_EPSILON;
+      (progress.narrationPercentage != null
+        ? Math.abs(progress.narrationPercentage - progress.percentage) >= PROGRESS_EPSILON
+        : (progress.textUpdatedAt?.getTime() ?? 0) > (progress.narrationUpdatedAt?.getTime() ?? 0));
     const samePercent = typeof bookmark?.ProgressPercent === 'number' && Math.abs(bookmark.ProgressPercent - progress.percentage) < PROGRESS_EPSILON;
     // Its own bookmark stands unless another reader moved the text there after it: the Kobo may have
     // been sent somewhere else in between, which its row does not show.
@@ -725,6 +730,8 @@ export class KoboReadingStateService {
     if (!sentAt && !pushedAt) return false;
     const fileId = await this.progressFileFor(bookId, delivery);
     const progress = fileId ? await this.progressRepository.findForFile(userId, fileId) : null;
+    // A place sent for a bare percentage is near, not exact: pushed back unmoved, it is no reading.
+    if (sentAt && progress && !progress.cfi) return true;
     const movedAt = progress ? this.positionMovedAt(progress) : null;
     if (!movedAt) return false;
     return [sentAt, pushedAt].some((heldAt) => heldAt !== null && movedAt.getTime() > heldAt.getTime());

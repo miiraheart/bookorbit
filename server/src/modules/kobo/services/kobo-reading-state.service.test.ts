@@ -642,6 +642,17 @@ describe('KoboReadingStateService', () => {
       expect(userBookStatusService.autoUpdate).not.toHaveBeenCalled();
     });
 
+    it('does not take a near place, sent for a bare percentage, as one that was read', async () => {
+      knownPositions.find.mockResolvedValue(sent);
+      const db = makeDbWithHub({ ...hubSetAt('2026-10-17T19:40:00.000Z'), cfi: null }, 2);
+
+      await makeService(db).upsertState(1, 44, pushAt('kobo.1.1'), 1, 98, true, 77);
+
+      expect(db.insert).toHaveBeenCalledTimes(1);
+      expect(db.insert).toHaveBeenCalledWith(schema.koboDeviceReadingStates);
+      expect(bookService.syncAudioProgressForExternalEbookProgress).not.toHaveBeenCalled();
+    });
+
     it('takes the place when nothing moved the book since it was sent', async () => {
       knownPositions.find.mockResolvedValue(sent);
       const db = makeDbWithHub(hubSetAt('2026-10-17T19:40:00.000Z'), 2);
@@ -843,7 +854,7 @@ describe('KoboReadingStateService', () => {
       const delivery = { id: 'copy-1', state: 'transfer_observed', previousId: null, options: {}, sourceFileId: 55 };
       const deliveries = { current: vi.fn().mockResolvedValue(delivery) };
 
-      function makeUnplaced(devicePercentage: number, narrationPercentage: number, textUpdatedAt = '2026-08-17T11:00:00.000Z') {
+      function makeUnplaced(devicePercentage: number, narrationPercentage: number | null, textUpdatedAt = '2026-08-17T11:00:00.000Z') {
         const db = makeDb();
         db.query.books.findFirst.mockResolvedValue({ id: 44 });
         db.query.koboDeviceReadingStates.findFirst.mockResolvedValue({
@@ -879,6 +890,28 @@ describe('KoboReadingStateService', () => {
 
         expect(state.CurrentBookmark).toEqual(pushed);
         expect(progressBridge.percentageToKoboBookmark).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['has no delivery on record', null, null],
+        ['was offered a copy nobody saw arrive', { ...delivery, state: 'offered' }, null],
+        ['still holds the copy before a prepared one', { ...delivery, id: 'copy-2', state: 'prepared', previousId: 'copy-1' }, 'copy-1'],
+      ])('leaves a Kobo on its own bookmark when it %s', async (_which, current, deliveryId) => {
+        const db = makeUnplaced(80, 63, pushedAt);
+        const row = await db.query.koboDeviceReadingStates.findFirst();
+        db.query.koboDeviceReadingStates.findFirst.mockResolvedValue({ ...row, deliveryId });
+
+        const state = (await makeService(db, { current: vi.fn().mockResolvedValue(current) }).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(state.CurrentBookmark).toEqual(pushed);
+      });
+
+      it('goes by the stamps when the narration was stored without a percentage', async () => {
+        const db = makeUnplaced(20, null, '2026-08-17T13:00:00.000Z');
+
+        const state = (await makeService(db, deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(state.CurrentBookmark).toMatchObject({ Location: { Value: 'kobo.80.1' } });
       });
 
       it.each(['never reported one', 'reported it from an earlier copy'])('sends the place to a Kobo that %s', async (who) => {

@@ -637,9 +637,10 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       }, 5000);
     }
 
-    async function push(device: Kobo, percentage: number): Promise<Bookmark> {
-      const readAt = new Date().toISOString();
-      const bookmark = { LastModified: readAt, ProgressPercent: percentage };
+    const push = (device: Kobo, percentage: number) => pushBookmark(device, { LastModified: new Date().toISOString(), ProgressPercent: percentage });
+
+    async function pushBookmark(device: Kobo, bookmark: Bookmark): Promise<Bookmark> {
+      const readAt = bookmark.LastModified;
       await fromKobo(device, 'PUT', `library/${entitlementId}/state`, {
         ReadingStates: [
           { EntitlementId: entitlementId, LastModified: readAt, CurrentBookmark: bookmark, StatusInfo: { LastModified: readAt, Status: 'Reading' } },
@@ -701,6 +702,13 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       const sent = await pull(otherKobo);
       expect(sent.ProgressPercent).toBe(percentage);
       expect(Math.abs((await shareAt(otherKobo, sent)) - percentage)).toBeLessThan(1.1);
+
+      // Opened and closed there without reading: the near place comes back restamped, and is no reading.
+      await pushBookmark(otherKobo, { ...sent, LastModified: new Date().toISOString() });
+      const after = await stored();
+      expect(after.text).toMatchObject({ percentage, cfi: null, mediaOverlayFragment: 'OPS/ch1.xhtml#s63' });
+      expect(after.audio.percentage).toBeCloseTo(67.05, 0);
+      expect(await pull(kobo)).toEqual(pushed);
     });
 
     it('keeps a place ahead while the read-along goes on behind it', async () => {
@@ -732,8 +740,9 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       expect((await stored()).text.percentage).toBeCloseTo(63, 0);
       expect((await pull(unsureKobo)).ProgressPercent).toBeCloseTo(63, 0);
 
-      await push(unsureKobo, 80);
+      const pushed = await push(unsureKobo, 80);
       expect((await stored()).text).toMatchObject({ percentage: 80, cfi: null });
+      expect(await pull(unsureKobo)).toEqual(pushed);
     });
   });
 });
