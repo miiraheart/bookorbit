@@ -286,23 +286,74 @@ describe('CbzReaderView', () => {
     wrapper.unmount()
   })
 
-  it('renews at most once in a short while, so a page that keeps failing shows the error', async () => {
-    mocks.savedMode = 'paginated'
-    mocks.savedPageNumber = 1
-    mocks.pageCount = 2
-    mocks.refreshAccessToken.mockResolvedValue('fresh')
-    const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
-    await flushPromises()
+  it('renews once for a page, so a page that fails again later, however slowly, keeps the error and Retry', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      mocks.savedMode = 'paginated'
+      mocks.savedPageNumber = 1
+      mocks.pageCount = 2
+      mocks.refreshAccessToken.mockResolvedValue('fresh')
+      const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
+      await flushPromises()
 
-    await wrapper.get('img').trigger('error')
-    await flushPromises()
-    await wrapper.get('img').trigger('error')
-    await flushPromises()
+      await wrapper.get('img').trigger('error')
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('reader.pageImages.pageFailed')
+      vi.advanceTimersByTime(6_000)
+      await wrapper.get('img').trigger('error')
+      await flushPromises()
+      vi.advanceTimersByTime(6_000)
+      await wrapper.get('img').trigger('error')
+      await flushPromises()
 
-    expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).toContain('reader.pageImages.pageFailed')
-    mocks.refreshAccessToken.mockReset().mockRejectedValue(new Error('Session expired'))
-    wrapper.unmount()
+      expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).toContain('reader.pageImages.pageFailed')
+      const retry = wrapper.findAll('button').find((button) => button.text() === 'common.retry')
+      expect(retry).toBeDefined()
+
+      await retry!.trigger('click')
+      await flushPromises()
+      await wrapper.get('img').trigger('error')
+      await flushPromises()
+      expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    } finally {
+      mocks.refreshAccessToken.mockReset().mockRejectedValue(new Error('Session expired'))
+      vi.useRealTimers()
+    }
+  })
+
+  it('counts the quiet time from the end of a slow renewal, not from the failure that started it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      mocks.savedMode = 'paginated'
+      mocks.savedViewMode = 'two-page'
+      mocks.pageCount = 6
+      mocks.savedPageNumber = 2
+      window.innerWidth = 1_200
+      let finish!: (token: string) => void
+      mocks.refreshAccessToken.mockImplementationOnce(() => new Promise<string>((resolve) => (finish = resolve)))
+      const wrapper = shallowMount(CbzReaderView, { props: { bookId: 11, fileId: 22 } })
+      await flushPromises()
+      await nextTick()
+      const pages = () => wrapper.findAll('img[data-page]')
+      expect(pages().length).toBe(2)
+
+      await pages()[0]!.trigger('error')
+      vi.advanceTimersByTime(6_000)
+      await pages()[1]!.trigger('error')
+      finish('fresh')
+      await flushPromises()
+      await pages()[1]!.trigger('error')
+      await flushPromises()
+
+      expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).toContain('reader.pageImages.pageFailed')
+      wrapper.unmount()
+    } finally {
+      mocks.refreshAccessToken.mockReset().mockRejectedValue(new Error('Session expired'))
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the session cookie fresh while the comic is open, as the narration player does', async () => {
