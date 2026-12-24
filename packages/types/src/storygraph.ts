@@ -12,6 +12,13 @@ export interface StorygraphSettings {
   /** Books in these libraries never sync unless included one by one. */
   excludedLibraryIds: number[];
   lastSyncedAt: string | null;
+  /** Set while StoryGraph's bot check blocks the server: every sync waits until `retryAt`. */
+  serverBlock: StorygraphServerBlock | null;
+}
+
+export interface StorygraphServerBlock {
+  detectedAt: string;
+  retryAt: string;
 }
 
 export interface UpsertStorygraphSettingsPayload {
@@ -28,7 +35,7 @@ export interface StorygraphCookieValidationResult {
   valid: boolean;
 }
 
-export type StorygraphSyncRunStatus = "running" | "completed" | "failed" | "cancelled";
+export type StorygraphSyncRunStatus = "running" | "completed" | "failed" | "cancelled" | "paused";
 
 export interface StorygraphSyncPendingSummary {
   totalBooks: number;
@@ -55,7 +62,7 @@ export interface UpdateStorygraphBookSyncPayload {
 }
 
 export interface StorygraphBookSyncNowResult {
-  result: "synced" | "skipped" | "failed";
+  result: "synced" | "skipped" | "failed" | "paused";
   state: StorygraphBookSyncState;
 }
 
