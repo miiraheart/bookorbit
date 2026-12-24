@@ -87,7 +87,7 @@ describe('EbookSettings', () => {
 
     const select = wrapper.get('select[id^="ebook-font-"]:not([id^="ebook-font-style-"])')
     expect(wrapper.get(`label[for="${select.attributes('id')}"]`).text()).toBe('Font')
-    expect(document.getElementById(select.attributes('aria-describedby')!)?.textContent?.trim()).toBeTruthy()
+    expect(document.getElementById(select.attributes('aria-describedby')!)?.textContent?.trim()).toBe('Typeface used for body text')
     wrapper.unmount()
   })
 
