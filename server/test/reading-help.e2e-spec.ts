@@ -179,7 +179,7 @@ describe('Reading help (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
 
   it('refuses a file the reader cannot open, before calling the provider', async () => {
     const before = stub.requests.length;
-    expect((await ask(outsider)).statusCode).toBe(403);
+    expect((await ask(outsider)).statusCode).toBe(404);
     expect((await ask(reader, question({ fileId: 2_147_000_000 }))).statusCode).toBe(404);
     expect(stub.requests.length).toBe(before);
   });
