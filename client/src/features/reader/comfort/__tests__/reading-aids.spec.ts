@@ -407,6 +407,22 @@ describe('reading aids', () => {
         expect(reading.band.value!.left + reading.band.value!.width / 2).toBe(20 + 910)
       })
 
+      it('keeps a sentence moved down its column by a reflow after the page was shown, in horizontal text', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 400, 20))
+        sentence.getClientRects = () => [rect(40, 300, 200, 20)] as unknown as DOMRectList
+        narrated = sentence
+        const page = document.createRange()
+        page.setStart(document.getElementById('a')!.firstChild!, 0)
+        page.setEnd(document.getElementById('a')!.firstChild!, 3)
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(page)
+        expect(reading.band.value).not.toBeNull()
+      })
+
       it('counts everything in the book area as on screen in scrolled flow, margins included', () => {
         narrating = true
         const sentence = document.getElementById('w')!

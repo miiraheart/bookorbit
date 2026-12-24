@@ -84,7 +84,12 @@ function boxAround(rects: DOMRect[]): Box | null {
   return { left, top, width: Math.max(...shown.map((r) => r.right)) - left, height: Math.max(...shown.map((r) => r.bottom)) - top }
 }
 
-const overlaps = (r: DOMRect, box: Box) => r.right > box.left && r.left < box.left + box.width && r.bottom > box.top && r.top < box.top + box.height
+/**
+ * Whether a box is on the page along the axis pages turn on (across in horizontal text, down in vertical text).
+ * Only that axis: a reflow inside the page (a font, bold word starts) moves text within its column, not off it.
+ */
+const onPage = (r: DOMRect, page: Box, vertical: boolean) =>
+  vertical ? r.bottom > page.top && r.top < page.top + page.height : r.right > page.left && r.left < page.left + page.width
 
 /**
  * The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on
@@ -96,7 +101,10 @@ const overlaps = (r: DOMRect, box: Box) => r.right > box.left && r.left < box.le
 function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: Box } | null): Box | null {
   const doc = el.ownerDocument
   const rects = Array.from(el.getClientRects?.() ?? [])
-  if (page && page.doc === doc) return boxAround(rects.filter((r) => overlaps(r, page.box)))
+  if (page && page.doc === doc) {
+    const vertical = isVertical(doc)
+    return boxAround(rects.filter((r) => onPage(r, page.box, vertical)))
+  }
   const whole = el.getBoundingClientRect()
   const offset = frameOffset(doc, host)
   if (!offset) return whole
