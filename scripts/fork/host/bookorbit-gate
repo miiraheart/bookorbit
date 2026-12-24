@@ -48,8 +48,9 @@ git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "
 rm -rf -- "${BASELINES:?}"
 mkdir -p "$BASELINES"
 # No baselines on the live branch yet is the only case that starts empty: a failed read stops the gate.
-if [ -n "$(git -C "$REPO" ls-tree -r --name-only "$TRUSTED_SHA" scripts/fork/baselines)" ]; then
-  git -C "$REPO" archive "$TRUSTED_SHA" scripts/fork/baselines | tar -x -C "$BASELINES" --strip-components=3 \
+trusted_baselines=$(git -C "$REPO" ls-tree -r --name-only "$TRUSTED_SHA" scripts/fork/baselines) || { echo "cannot list the baselines of $LIVE_BRANCH"; exit 2; }
+if [ -n "$trusted_baselines" ]; then
+  (set -o pipefail; git -C "$REPO" archive "$TRUSTED_SHA" scripts/fork/baselines | tar -x -C "$BASELINES" --strip-components=3) \
     || { echo "cannot read the baselines of $LIVE_BRANCH"; exit 2; }
 fi
 # The comparison itself comes from the live branch too, so a change cannot loosen the ratchet that judges it.
