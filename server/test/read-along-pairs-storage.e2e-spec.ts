@@ -112,6 +112,10 @@ describe('Read-along pair tables (e2e)', { timeout: 120_000 }, () => {
     expect(again).toMatchObject({ status: 'failed', errorCode: 'import-write' });
     expect(again!.id).toBeGreaterThan(failure!.id);
     expect([await runs.needsYou(failure!.id), await runs.needsYou(again!.id)]).toEqual([false, true]);
+    const waiting = await runs.pageForJobs({ view: 'needs-you', cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 10 });
+    expect(waiting.map((row) => [row.id, row.needsYou])).toEqual([[again!.id, true]]);
+    expect(await runs.countForJobs(new Date(0))).toMatchObject({ needsYou: 1 });
+    await expect(runs.pageForJobs({ view: 'queue', cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 10 })).resolves.toBeInstanceOf(Array);
   });
 
   it('imports the changed row through the job, every row read back, dismissals in order, the row itself untouched', async () => {

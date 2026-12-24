@@ -8,7 +8,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** The pair tables as an in-memory store behind the storage, with its lock: one update at a time, like the advisory lock. */
 function makeDb(initial: ReadAlongPairsStore | null = null) {
-  const state = { store: initial ?? emptyReadAlongPairsStore(), writes: 0 };
+  const state = { store: initial ?? emptyReadAlongPairsStore(), writes: 0, imported: true };
   const selectResults: ReadAlongPairFileRow[][] = [];
   const executeResults: Array<Array<Record<string, unknown>>> = [];
   let lockChain: Promise<void> = Promise.resolve();
@@ -19,6 +19,7 @@ function makeDb(initial: ReadAlongPairsStore | null = null) {
   };
   const tx = { execute: vi.fn(() => Promise.resolve({ rows: executeResults.shift() ?? [] })) };
   const storage = {
+    isImported: vi.fn(() => Promise.resolve(state.imported)),
     read: vi.fn(async () => {
       await tick();
       return structuredClone(state.store);
@@ -212,5 +213,19 @@ describe('ReadAloudPairsRepository.pruneGoneAudiobooks', () => {
     executeResults.push([fate(20, true)]);
     await expect(repo.pruneGoneAudiobooks()).resolves.toEqual({ removed: [], moved: [] });
     expect(state.writes).toBe(0);
+  });
+
+  it('leaves every pair alone while the pairs still wait to move to their tables', async () => {
+    const store = emptyReadAlongPairsStore();
+    setReadAlongPair(store, 20, entry);
+    const { db, repo, state, executeResults } = makeDb(store);
+    state.imported = false;
+    executeResults.push([fate(20, false)], [fate(20, false)]);
+
+    await expect(repo.pruneGoneAudiobooks()).resolves.toEqual({ removed: [], moved: [] });
+
+    expect(state.writes).toBe(0);
+    expect(state.store.pairs['20']).toMatchObject({ ebookBookId: 2614 });
+    expect(db.execute).not.toHaveBeenCalled();
   });
 });

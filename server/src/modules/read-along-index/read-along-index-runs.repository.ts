@@ -37,10 +37,8 @@ const NEEDS_YOU = sql<boolean>`(
   )})
   AND ${readAlongIndexRuns.dismissedAt} IS NULL
   AND NOT EXISTS (SELECT 1 FROM read_along_index_runs c WHERE c.status = 'completed' AND c.report ? 'import')
-  AND NOT EXISTS (
-    SELECT 1 FROM read_along_index_runs n
-    WHERE n.status <> 'cancelled'
-      AND (n.created_at > ${readAlongIndexRuns.createdAt} OR (n.created_at = ${readAlongIndexRuns.createdAt} AND n.id > ${readAlongIndexRuns.id}))
+  AND ${readAlongIndexRuns.id} = (
+    SELECT n.id FROM read_along_index_runs n WHERE n.status <> 'cancelled' ORDER BY n.created_at DESC, n.id DESC LIMIT 1
   )
 )`;
 
@@ -176,7 +174,7 @@ export class ReadAlongIndexRunsRepository {
     const columns: KeysetColumns = {
       prefix: [
         { kind: 'number', expr: group },
-        { kind: 'number', expr: sql`0` },
+        { kind: 'number', expr: sql`0::int` },
       ],
       suffix: [{ kind: 'time', expr: at }],
       id: { kind: 'number', expr: sql`${readAlongIndexRuns.id}` },
