@@ -25,6 +25,7 @@ const SETTINGS: StorygraphSettings = {
   autoSyncOnProgressUpdate: true,
   excludedLibraryIds: [],
   lastSyncedAt: null,
+  serverBlock: null,
 }
 
 async function loadComposable() {
@@ -99,6 +100,15 @@ describe('useStorygraphSettings', () => {
     const c = await loadComposable()
     const r = await c.validateCookies('sess', 'remember')
     expect(r.valid).toBe(true)
+  })
+
+  it('validateCookies says the bot check stopped the test instead of calling the cookies invalid', async () => {
+    // The modules are reset per test, so the error class comes from the same load as the composable.
+    const c = await loadComposable()
+    const { StorygraphBlockedApiError } = await import('../../api/storygraph-blocked')
+    mockValidate.mockRejectedValue(new StorygraphBlockedApiError('2026-12-17T12:30:00.000Z'))
+    const r = await c.validateCookies('sess', 'remember')
+    expect(r).toEqual({ valid: false, blocked: true })
   })
 
   it('validateCookies returns valid false on error', async () => {

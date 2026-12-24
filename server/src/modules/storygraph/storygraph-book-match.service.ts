@@ -4,6 +4,7 @@ import * as cheerio from 'cheerio';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { STORYGRAPH_BASE_URL } from './storygraph.constants';
+import { StorygraphBlockedError } from './storygraph-blocked.error';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import type { BookSyncData } from './storygraph.repository';
 import { StorygraphRepository } from './storygraph.repository';
@@ -95,6 +96,7 @@ export class StorygraphBookMatchService {
 
       return { storygraphBookId: bookId, matchMethod };
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
@@ -138,7 +140,8 @@ export class StorygraphBookMatchService {
 
         const score = this.scoreCandidateQuality(this.parseCandidateQuality(response.html), wantAudio);
         if (!best || score > best.score) best = { id, score };
-      } catch {
+      } catch (err) {
+        if (err instanceof StorygraphBlockedError) throw err;
         continue;
       }
     }
@@ -184,6 +187,7 @@ export class StorygraphBookMatchService {
 
       return { storygraphBookId: bookId, title: this.parseBookTitle(response.html) };
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
@@ -224,6 +228,7 @@ export class StorygraphBookMatchService {
 
       return this.parseEditions(response.html);
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
@@ -303,6 +308,7 @@ export class StorygraphBookMatchService {
 
       return (response.status >= 200 && response.status < 300) || response.status === 302 || response.status === 303;
     } catch (err) {
+      if (err instanceof StorygraphBlockedError) throw err;
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(

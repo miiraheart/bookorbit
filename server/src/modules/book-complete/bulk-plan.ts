@@ -43,10 +43,16 @@ export function skipFromAvailability(
   if (!availability) return null;
   if (availability.ownedBookId) return half(mediaKind, { reason: 'owned', bookId: availability.ownedBookId });
   if (availability.existingRequestId) {
-    return half(mediaKind, { reason: 'requested', requestId: availability.existingRequestId, requestVisible: availability.alreadySubscribed });
+    const visible = availability.alreadySubscribed;
+    return half(mediaKind, { reason: 'requested', requestId: visible ? availability.existingRequestId : null, requestVisible: visible });
   }
   if (availability.possiblyOwnedBookId) return half(mediaKind, { reason: 'possiblyOwned', bookId: availability.possiblyOwnedBookId });
   return null;
+}
+
+/** A half as its owner may see it: another person's request is never named, also in rows stored before that rule. */
+export function presentHalf(result: BulkRequestHalfResult): BulkRequestHalfResult {
+  return result.requestVisible ? result : { ...result, requestId: null };
 }
 
 /**
