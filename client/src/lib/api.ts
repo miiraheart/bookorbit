@@ -77,7 +77,9 @@ async function ensureFreshToken(): Promise<void> {
   if (Date.now() < _refreshCooldownUntil) return
   try {
     await refreshAccessToken()
-  } catch {
+  } catch (reason) {
+    // The session was ended because it now belongs to another account: nothing may be sent with what is left.
+    if (reason instanceof AccountChangedError) throw reason
     _refreshCooldownUntil = Date.now() + REFRESH_COOLDOWN_MS
   }
 }
@@ -188,17 +190,30 @@ async function rawFetch(input: RequestInfo | URL, init?: RequestInit): Promise<R
   }
 }
 
+/**
+ * Tabs share the refresh cookie: after another tab signs in as someone else, a refresh here renews
+ * that account. The tab signs out rather than act as the other one, and work waiting on the refresh
+ * is not sent: without a token in memory the server would take the shared cookie, the other account's.
+ */
+export class AccountChangedError extends Error {
+  constructor() {
+    super('The session now belongs to another account')
+    this.name = 'AccountChangedError'
+  }
+}
+
 async function attemptRefresh(): Promise<string> {
+  const tokenBefore = _accessToken
   const res = await rawFetch('/api/v1/auth/refresh', { method: 'POST' })
   if (!res.ok) throw isServerUnavailableStatus(res.status) ? new NetworkError(`refresh answered ${res.status}`) : new Error('refresh failed')
   const data: RefreshResponse = await res.json()
-  // Tabs share the refresh cookie: after another tab signs in as someone else, it renews that account.
-  // This tab still shows the account it signed in as, so it signs out rather than act as the other one.
-  const signedInAs = readSubject(_accessToken)
+  // A sign-in in this tab while the refresh was on its way is newer than its answer.
+  if (_accessToken !== tokenBefore && _accessToken !== null) return _accessToken
+  const signedInAs = readSubject(tokenBefore)
   const renewedFor = readSubject(data.accessToken)
   if (signedInAs !== null && renewedFor !== null && signedInAs !== renewedFor) {
     _onAuthFailure?.()
-    throw new Error('The session now belongs to another account')
+    throw new AccountChangedError()
   }
   const recovered = _sawAuthFailure
   setAccessToken(data.accessToken)
@@ -236,6 +251,8 @@ export async function api(input: RequestInfo | URL, init?: RequestInit & { _isRe
   } catch (reason) {
     // The refresh never got an answer, so the session may well be intact. Keep it.
     if (reason instanceof NetworkError) throw reason
+    // Already signed out by the refresh itself.
+    if (reason instanceof AccountChangedError) throw reason
     _onAuthFailure?.()
     throw new Error('Session expired')
   }

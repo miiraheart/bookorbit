@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  AccountChangedError,
   api,
   fetchWithAuthProxyRecovery,
   getAccessToken,
@@ -129,6 +130,43 @@ describe('api wrapper', () => {
 
       await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toThrow('Session expired')
       expect(calls.filter((call) => call.includes(theirs))).toEqual([])
+    })
+
+    it('sends nothing after a refresh made before the request found the other account', async () => {
+      setAccessToken(signedToken(5, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      const calls = refreshAnswers(signedToken(900, 4))
+
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
+      expect(calls.filter((call) => !call.includes('/api/v1/auth/refresh'))).toEqual([])
+      expect(onFail).toHaveBeenCalledTimes(1)
+    })
+
+    it('signs the tab out once, even when a request was waiting on the refresh', async () => {
+      setAccessToken(signedToken(600, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      refreshAnswers(signedToken(900, 4))
+
+      await expect(api('/api/v1/reader/preferences/5', { method: 'PATCH', body: '{}' })).rejects.toBeInstanceOf(AccountChangedError)
+      expect(onFail).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a sign-in made in this tab while the refresh was on its way', async () => {
+      setAccessToken(signedToken(600, 3))
+      const onFail = vi.fn<() => void>()
+      setOnAuthFailure(onFail)
+      let answer!: (res: Response) => void
+      globalThis.fetch = vi.fn<typeof fetch>(() => new Promise((resolve) => (answer = resolve))) as typeof fetch
+      const refreshing = refreshAccessToken()
+      const signedIn = signedToken(600, 5)
+      setAccessToken(signedIn)
+      answer(new Response(JSON.stringify({ accessToken: signedToken(900, 4) }), { status: 200 }))
+
+      await expect(refreshing).resolves.toBe(signedIn)
+      expect(getAccessToken()).toBe(signedIn)
+      expect(onFail).not.toHaveBeenCalled()
     })
 
     it('still takes a refreshed session of the same account', async () => {
