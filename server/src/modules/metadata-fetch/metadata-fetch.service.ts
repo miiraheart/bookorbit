@@ -9,7 +9,7 @@ import {
   MetadataProviderSearchOutcome,
   MetadataProviderSearchStatus,
 } from '@bookorbit/types';
-import { filter, from, map, merge, Observable, switchMap } from 'rxjs';
+import { filter, from, lastValueFrom, map, merge, Observable, switchMap, toArray } from 'rxjs';
 
 import { canonicalId } from '../../common/provider-cache/canonicalize';
 import { DEFAULT_CACHE_DIRECTIVE, type CacheDirective } from '../../common/provider-cache/provider-cache-spec';
@@ -115,6 +115,20 @@ export class MetadataFetchService {
       filter((event): event is Extract<MetadataSearchEvent, { kind: 'candidate' }> => event.kind === 'candidate'),
       map((event) => event.candidate),
     );
+  }
+
+  /**
+   * The one best candidate across the given providers, ranked together rather than by whichever
+   * provider answers first: an ISBN match comes first, then the closest title and author. Null when
+   * no provider has a relevant one.
+   */
+  async bestCandidate(
+    params: MetadataSearchParams,
+    keys?: MetadataProviderKey[],
+    options?: MetadataSearchOptions,
+  ): Promise<MetadataCandidate | null> {
+    const found = await lastValueFrom(this.searchCandidates(params, keys, options).pipe(toArray()));
+    return filterAndRank(found, canonicalizeSearchParams(params), 1)[0] ?? null;
   }
 
   async lookupById(key: MetadataProviderKey, providerId: string, options?: { directive?: CacheDirective }): Promise<MetadataLookupResult | null> {

@@ -1,5 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { from } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import type { MetadataCandidate } from '@bookorbit/types';
 
@@ -9,7 +8,7 @@ import type { MetadataFetchService } from '../metadata-fetch/metadata-fetch.serv
 import { discoverItem } from './discover.fixtures';
 import { DiscoverBookService } from './discover-book.service';
 import type { DiscoverItemsService } from './discover-items.service';
-import { DiscoverPace } from './discover-pace';
+import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 import type { DiscoverUserRepository, StoredBookDetail } from './discover-user.repository';
 import type { DiscoverRepository, StoredDiscoverItem } from './discover.repository';
 
@@ -25,7 +24,7 @@ function setup(
     shelf?: Record<string, unknown>[];
     cached?: StoredBookDetail | null;
     lookup?: () => Promise<{ candidate: MetadataCandidate } | null>;
-    fallback?: MetadataCandidate[];
+    fallback?: MetadataCandidate | null;
     pace?: DiscoverPace;
   } = {},
 ) {
@@ -48,7 +47,7 @@ function setup(
     ),
   };
   const metadata = {
-    searchCandidates: vi.fn(() => from(options.fallback ?? [])),
+    bestCandidate: vi.fn(() => Promise.resolve(options.fallback ?? null)),
     lookupById: vi.fn(() => {
       lookedUpAt.push(clock);
       return options.lookup ? options.lookup() : Promise.resolve({ candidate });
@@ -97,24 +96,91 @@ describe('DiscoverBookService', () => {
   it('falls back to Google Books and Open Library, by ISBN when known, when Goodreads has nothing, and keeps that only for a while', async () => {
     const found = { provider: 'google', providerId: 'g1', title: 'Book 1', description: 'From Google' } as MetadataCandidate;
     const stored = [discoverItem({ id: 1, authors: ['Ann Author'], frIsbn13: '9782070000001' })];
-    const { service, metadata, saved } = setup({ stored, lookup: unavailable, fallback: [found] });
+    const { service, metadata, saved } = setup({ stored, lookup: unavailable, fallback: found });
     expect(await service.details(user(), '1001', true)).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Google' } });
-    expect(metadata.searchCandidates).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: '9782070000001' }, [
+    expect(metadata.bestCandidate).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: '9782070000001' }, [
       'google',
       'openLibrary',
     ]);
     // The French edition's ISBN only on a French sheet: elsewhere the book is searched by title and author.
     await service.details(user(2), '1001');
-    expect(metadata.searchCandidates).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: undefined }, ['google', 'openLibrary']);
+    expect(metadata.bestCandidate).toHaveBeenLastCalledWith({ title: 'Book 1', author: 'Ann Author', isbn: undefined }, ['google', 'openLibrary']);
     expect(saved).toEqual([]);
   });
 
-  it('falls back too when the Goodreads allowance is spent', async () => {
+  it('falls back too when the Goodreads allowance is spent, without asking Goodreads', async () => {
     const found = { provider: 'openLibrary', providerId: 'o1', title: 'Book 1', description: 'From Open Library' } as MetadataCandidate;
     const stored = Array.from({ length: 22 }, (_, n) => discoverItem({ id: n + 1 }));
-    const { service } = setup({ stored, lookup: unavailable, fallback: [found] });
-    for (let n = 1; n <= 20; n += 1) await service.details(user(1), String(1000 + n));
+    const { service, metadata } = setup({ stored, fallback: found });
+    for (let n = 1; n <= 20; n += 1) expect((await service.details(user(1), String(1000 + n))).detailStatus).toBe('fetched');
+    expect(metadata.lookupById).toHaveBeenCalledTimes(20);
     expect(await service.details(user(1), '1021')).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Open Library' } });
+    expect(metadata.lookupById).toHaveBeenCalledTimes(20);
+  });
+
+  it('keeps the stored blurb when the fallback has none', async () => {
+    const found = { provider: 'openLibrary', providerId: 'o1', title: 'Book 1', pageCount: 210 } as MetadataCandidate;
+    const stored = [discoverItem({ id: 1, description: 'The feed blurb' })];
+    const { service } = setup({ stored, lookup: unavailable, fallback: found });
+    expect(await service.details(user(), '1001')).toMatchObject({
+      detailStatus: 'fallback',
+      candidate: { pageCount: 210, description: 'The feed blurb' },
+    });
+  });
+
+  it('remembers what the fallback found, so opening the book again asks no outside source', async () => {
+    const found = { provider: 'google', providerId: 'g1', title: 'Book 1', description: 'From Google' } as MetadataCandidate;
+    const { service, metadata, advance } = setup({ lookup: unavailable, fallback: found });
+    await service.details(user(), '1001');
+    expect(await service.details(user(2), '1001')).toMatchObject({ detailStatus: 'fallback', candidate: { description: 'From Google' } });
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(1);
+    advance(6 * HOUR + 1);
+    await service.details(user(), '1001');
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(2);
+  });
+
+  it('limits fallback searches per user like Goodreads lookups', async () => {
+    const stored = Array.from({ length: 22 }, (_, n) => discoverItem({ id: n + 1 }));
+    const { service, metadata } = setup({ stored, lookup: unavailable });
+    for (let n = 1; n <= 20; n += 1) await service.details(user(1), String(1000 + n));
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(20);
+    expect(await service.details(user(1), '1021')).toMatchObject({ detailStatus: 'rate-limited', candidate: null });
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(20);
+  });
+
+  it('shares a Goodreads lookup still on its way with a second caller, who is not charged for it', async () => {
+    let answer!: (found: { candidate: MetadataCandidate }) => void;
+    let hold = false;
+    const stored = Array.from({ length: 21 }, (_, n) => discoverItem({ id: n + 1 }));
+    const { service, metadata } = setup({
+      stored,
+      lookup: () => (hold ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({ candidate })),
+    });
+    for (let n = 1; n <= 20; n += 1) await service.details(user(2), String(1000 + n));
+    hold = true;
+    const first = service.details(user(1), '1021');
+    await vi.waitFor(() => expect(metadata.lookupById).toHaveBeenCalledTimes(21));
+    const second = service.details(user(2), '1021');
+    answer({ candidate });
+    expect(await first).toMatchObject({ detailStatus: 'fetched', candidate: { pageCount: 320 } });
+    expect(await second).toMatchObject({ detailStatus: 'fetched', candidate: { pageCount: 320 } });
+    expect(metadata.lookupById).toHaveBeenCalledTimes(21);
+  });
+
+  it('asks the fallback again after a miss, since a provider may only have timed out', async () => {
+    const { service, metadata } = setup({ lookup: unavailable, fallback: null });
+    expect(await service.details(user(), '1001')).toMatchObject({ detailStatus: 'unavailable', candidate: null });
+    await service.details(user(), '1001');
+    expect(metadata.bestCandidate).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not count a pause that starts while a lookup waits as a failure of the book', async () => {
+    const pace = new DiscoverPace();
+    vi.spyOn(pace, 'spaced').mockRejectedValueOnce(new DiscoverPausedError(NOW + HOUR));
+    const { service, metadata } = setup({ pace });
+    expect((await service.details(user(), '1001')).detailStatus).toBe('unavailable');
+    expect(await service.details(user(), '1001')).toMatchObject({ detailStatus: 'fetched' });
+    expect(metadata.lookupById).toHaveBeenCalledTimes(1);
   });
 
   it('answers from what it kept for 30 days, then looks again', async () => {

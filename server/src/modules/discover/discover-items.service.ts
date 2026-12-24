@@ -6,7 +6,7 @@ import { BookService } from '../book/book.service';
 import { BookRequestService } from '../book-request/book-request.service';
 import { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { DiscoverListsRepository } from './discover-lists.repository';
-import { holdingsOf } from './discover-holdings';
+import { DISCOVER_OWNERSHIP, holdingsOf } from './discover-holdings';
 import { DiscoverHoldingsRepository } from './discover-holdings.repository';
 import { availabilityQueries, foldOwnership, readSnapshot } from './discover-ownership';
 import { otherAppearances, toDiscoverItem } from './discover-rows';
@@ -56,7 +56,10 @@ export class DiscoverItemsService {
       this.repo.entriesOfItems(all.map((item) => item.id)),
       this.lists.all(),
       this.holdings.sameWork(shown.map((item) => item.goodreadsId)),
-      this.holdings.checking(shown.map((item) => item.goodreadsId)),
+      this.holdings.checking(
+        shown.map((item) => item.goodreadsId),
+        new Date(Date.now() - DISCOVER_OWNERSHIP.retryMissAfterMs),
+      ),
     ]);
     for (const { item, isbn } of byIsbn) {
       const requests = isbnRequests.get(isbn);
@@ -67,17 +70,26 @@ export class DiscoverItemsService {
       const owned = ownership.get(goodreadsId);
       if (owned) owned.bookIds = [...new Set([...owned.bookIds, ...bookIds])];
     }
-    const linked = await this.holdings.withLinked([...new Set([...ownership.values()].flatMap((owned) => owned.bookIds))]);
-    for (const owned of ownership.values()) owned.bookIds = [...new Set(owned.bookIds.flatMap((id) => linked.get(id) ?? [id]))];
+    const andLinked = (ids: readonly number[]) => [...new Set(ids.flatMap((id) => linked.get(id) ?? [id]))];
+    const linked = await this.holdings.withLinked([
+      ...new Set([...[...ownership.values()].flatMap((owned) => owned.bookIds), ...[...checking.values()].flat()]),
+    ]);
+    for (const owned of ownership.values()) owned.bookIds = andLinked(owned.bookIds);
+    // A copy linked to a pending one counts as checking: ownership will count it once the match settles.
+    for (const [goodreadsId, copies] of checking) checking.set(goodreadsId, andLinked(copies));
     const heldIds = [...new Set([...ownership.values()].flatMap((owned) => owned.bookIds))];
-    const cards = heldIds.length ? await this.books.findCardsByIds(user, heldIds) : [];
+    const pendingIds = [...new Set([...checking.values()].flat())];
+    const [cards, seenPending] = await Promise.all([
+      heldIds.length ? this.books.findCardsByIds(user, heldIds) : [],
+      pendingIds.length ? this.books.visibleBookTitles(pendingIds, user) : new Map<number, string | null>(),
+    ]);
     const visible = new Set(cards.map((card) => card.id));
     const formats = await this.holdings.formats([...visible]);
     for (const owned of ownership.values()) {
       owned.bookIds = owned.bookIds.filter((id) => visible.has(id));
       owned.holdings = holdingsOf([...new Set(owned.bookIds.flatMap((id) => formats.get(id) ?? []))]);
     }
-    for (const [goodreadsId, owned] of ownership) owned.checking = checking.has(goodreadsId);
+    for (const [goodreadsId, owned] of ownership) owned.checking = (checking.get(goodreadsId) ?? []).some((id) => seenPending.has(id));
     const listTitles = new Map(lists.map((list) => [list.id, list.title]));
     const weekly = new Map<number, number>();
     for (const entry of appearances) {

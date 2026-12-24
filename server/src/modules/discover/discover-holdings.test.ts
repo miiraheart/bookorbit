@@ -10,7 +10,7 @@ import type { BookRequestService } from '../book-request/book-request.service';
 import type { GoodreadsRepository } from '../goodreads/goodreads.repository';
 import { discoverEntry } from './discover.fixtures';
 import { DiscoverChallengeError, type DiscoverFetcher } from './discover-fetcher';
-import { holdingsOf } from './discover-holdings';
+import { DISCOVER_OWNERSHIP, holdingsOf } from './discover-holdings';
 import type { DiscoverHoldingsRepository, OwnershipPair } from './discover-holdings.repository';
 import { DiscoverItemsService } from './discover-items.service';
 import type { DiscoverListsRepository } from './discover-lists.repository';
@@ -44,13 +44,20 @@ describe('Settling ownership by Goodreads work', () => {
     known: Record<string, StoredMatch> = {},
     answer: (path: string) => string | null = () => null,
     prizeEditions: string[] = [],
+    /** Requests a path costs beyond the first: the fetcher's retries after a 429 or a 5xx. */
+    retries: Record<string, number> = {},
   ) {
     const paths: string[] = [];
+    let retried = 0;
     const saved: unknown[][] = [];
     const fetcher = {
       page: (path: string) => {
         paths.push(path);
+        retried += retries[path] ?? 0;
         return Promise.resolve(answer(path));
+      },
+      get requests() {
+        return paths.length + retried;
       },
     } as unknown as DiscoverFetcher;
     const languages: [string, string][] = [];
@@ -70,7 +77,7 @@ describe('Settling ownership by Goodreads work', () => {
         return Promise.resolve();
       },
     };
-    return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings };
+    return { run: (budget = 30) => settleOwnership(fetcher, holdings, store, NOW, budget), paths, saved, holdings, store };
   }
 
   it('reads both sides of a pair: a book page for a Goodreads id, an ISBN lookup for an ISBN, and keeps each work', async () => {
@@ -114,11 +121,37 @@ describe('Settling ownership by Goodreads work', () => {
     expect(fewEditions.paths.filter(edition)).toHaveLength(3);
   });
 
+  it('counts the requests a check sends, retries included, against the night’s allowance', async () => {
+    const editions = ['301', '302', '303'];
+    const { run, paths } = setup(
+      [{ itemKey: 'gr:5', libraryKey: 'isbn:9780000000005' }],
+      { 'gr:5': { goodreadsId: '5', checkedAt: new Date(NOW - 1000), workId: '50' } },
+      () => null,
+      editions,
+      {
+        '/book/auto_complete?format=json&q=9780000000005': 1,
+      },
+    );
+    // The lookup took two requests (one retry), so an allowance of 4 leaves room for two edition pages, not three.
+    expect(await run(4)).toBe(4);
+    expect(paths).toEqual(['/book/auto_complete?format=json&q=9780000000005', '/book/show/301', '/book/show/302']);
+  });
+
   it('keeps the edition language of a book a French prize lists', async () => {
     const { run, saved, holdings } = setup([], {}, (path) => (path === '/book/show/111' ? fixture('book-work-2767052.html') : null), ['111']);
     expect(await run(40)).toBe(1);
     expect((holdings as unknown as { languages: [string, string][] }).languages).toEqual([['111', 'english']]);
     expect(saved[0]).toEqual(['gr:111', '111', 'now', '2792775']);
+  });
+
+  it('passes a failed write of a check on to the caller instead of skipping it as an unreadable book', async () => {
+    const page = (path: string) => (path.startsWith('/book/show/') ? fixture('book-work-2767052.html') : null);
+    const ownership = setup([{ itemKey: 'gr:1', libraryKey: 'gr:2' }], {}, page);
+    ownership.store.saveMatch = () => Promise.reject(new Error('db gone'));
+    await expect(ownership.run()).rejects.toThrow('db gone');
+    const editions = setup([], {}, page, ['111']);
+    editions.holdings.saveEditionLanguage = () => Promise.reject(new Error('db gone'));
+    await expect(editions.run()).rejects.toThrow('db gone');
   });
 
   it('asks nothing for a recent miss, and stops the pass on a challenge', async () => {
@@ -144,10 +177,12 @@ describe('Ownership on the page', () => {
       alreadySubscribed: false,
     }) as BookRequestAvailability;
 
-  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: string[] = []) {
+  let holdingsOfLastSetup: { checking: ReturnType<typeof vi.fn> } | null = null;
+
+  function setup(answers: BookRequestAvailability[], sameWork: Map<string, number[]>, visible: number[], pending: Record<string, number[]> = {}) {
     const holdings = {
       sameWork: vi.fn(() => Promise.resolve(sameWork)),
-      checking: vi.fn(() => Promise.resolve(new Set(pending))),
+      checking: vi.fn(() => Promise.resolve(new Map(Object.entries(pending)))),
       withLinked: vi.fn((ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, id === 6121 ? [6121, 4255] : [id]])))),
       formats: vi.fn(() =>
         Promise.resolve(
@@ -172,9 +207,11 @@ describe('Ownership on the page', () => {
       { checkAvailability: availability } as unknown as BookRequestService,
       {
         findCardsByIds: (_: unknown, ids: number[]) => Promise.resolve(ids.filter((id) => visible.includes(id)).map((id) => ({ id }))),
+        visibleBookTitles: (ids: number[]) => Promise.resolve(new Map(ids.filter((id) => visible.includes(id)).map((id) => [id, null]))),
       } as unknown as BookService,
       holdings as unknown as DiscoverHoldingsRepository,
     );
+    holdingsOfLastSetup = holdings;
     return Object.assign(service, { availability });
   }
 
@@ -189,12 +226,46 @@ describe('Ownership on the page', () => {
   });
 
   it('never counts a title alike as ownership: while a copy of its title is matched it is checking, then not in library', async () => {
-    const pending = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255], ['2767052']);
+    const pending = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255], { '2767052': [4255] });
     const page = await pending.prepare(user, [hungerGames.item], 'all');
     expect(page.toItem(pick)).toMatchObject({ bookIds: [], holdings: null, checking: true });
     expect(page.cards).toEqual([]);
     const settled = setup([certain(null, 4255), certain(null, 4255)], new Map(), [6121, 4255]);
     expect((await settled.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ bookIds: [], checking: false });
+  });
+
+  it('asks for books still checking with misses settled for as long as the pass waits before asking again', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-24T12:00:00.000Z'));
+    try {
+      await setup([certain(null)], new Map(), []).prepare(user, [hungerGames.item], 'all');
+      expect(holdingsOfLastSetup!.checking).toHaveBeenCalledWith(
+        ['2767052'],
+        new Date(Date.parse('2026-12-24T12:00:00.000Z') - DISCOVER_OWNERSHIP.retryMissAfterMs),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says checking only for a copy this user can see: a copy in a library hidden from them is not shown as being matched', async () => {
+    const hidden = setup([certain(null), certain(null)], new Map(), [6121], { '2767052': [4255] });
+    expect((await hidden.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: false });
+    const mixed = setup([certain(null), certain(null)], new Map(), [6121], { '2767052': [4255, 6121] });
+    expect((await mixed.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
+  });
+
+  it('says checking when only a copy linked to the pending one is visible, as ownership will count it once settled', async () => {
+    const linked = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [6121] });
+    expect((await linked.prepare(user, [hungerGames.item], 'all')).toItem(pick)).toMatchObject({ checking: true });
+  });
+
+  it('asks which pending copies the requesting user may see', async () => {
+    const service = setup([certain(null), certain(null)], new Map(), [4255], { '2767052': [4255] });
+    const books = (service as unknown as { books: { visibleBookTitles: (ids: number[], who: unknown) => unknown } }).books;
+    const seen = vi.spyOn(books, 'visibleBookTitles');
+    await service.prepare(user, [hungerGames.item], 'all');
+    expect(seen).toHaveBeenCalledWith([4255], user);
   });
 
   it('keeps a copy the request module is certain of, and leaves out the copies this user cannot see', async () => {
