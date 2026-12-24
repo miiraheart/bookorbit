@@ -39,7 +39,7 @@ describe('Discover request budget', () => {
   });
 
   /** 46 award pages here: two Choice indexes and their 26 categories, then one page per prize (Goodreads needs a second for some). */
-  it('keeps every kind of night under 200 requests (20 minutes) with its book checks, and every pass under the cap', async () => {
+  it('keeps every kind of night under 200 Goodreads requests, book checks included, and every pass under the cap', async () => {
     const plain = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - DAY)]);
     const twiceWeekly = await requestsFor([...awardPass(NOW - DAY), ...periodicPass(NOW - 3 * DAY)]);
     const awards = await requestsFor([...awardPass(NOW - 7 * DAY), ...periodicPass(NOW - 3 * DAY)]);

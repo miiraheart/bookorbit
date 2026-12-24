@@ -19,6 +19,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    // Work cut short because the person closed the page: nobody is left to answer, and it is not a fault.
+    if (exc?.name === 'AbortError' && (request.raw.destroyed || reply.raw.destroyed)) {
+      return;
+    }
+
     const status =
       exception instanceof HttpException
         ? exception.getStatus()

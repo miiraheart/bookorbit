@@ -35,12 +35,14 @@ function puts() {
 function setup() {
   const manifestRevision = ref(REVISION_A)
   const onManifestStale = vi.fn<() => void>()
+  const onSuperseded = vi.fn<(state: unknown) => void>()
   const progress = useAudioProgress(1, {
     manifestRevision,
     assets: [{ assetId: ASSET_ID, durationMs: 20_000 }],
     onManifestStale,
+    onSuperseded,
   })
-  return { progress, manifestRevision, onManifestStale }
+  return { progress, manifestRevision, onManifestStale, onSuperseded }
 }
 
 describe('useAudioProgress', () => {
@@ -155,5 +157,68 @@ describe('useAudioProgress', () => {
     expect(puts()).toHaveLength(2)
     expect(retry).toMatchObject({ baseRevision: 4, operationId: first!.operationId })
     expect(progress.revision.value).toBe(5)
+  })
+
+  describe('a newer position from another device', () => {
+    it('says which state it started from, and not one it only re-read after a conflict', async () => {
+      const { progress } = setup()
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 4 })))
+      await progress.load()
+
+      apiMock
+        .mockResolvedValueOnce(response(409, { errorCode: 'CONFLICT' }))
+        .mockResolvedValueOnce(response(200, serverState({ revision: 6, capturedAt: '2026-09-01T09:00:00.000Z' })))
+        .mockResolvedValueOnce(response(200, serverState({ revision: 7 })))
+      progress.update(ASSET_ID, 12)
+      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(5_000)
+
+      expect(puts().map((put) => [put.baseRevision, put.seenRevision])).toEqual([
+        [4, 4],
+        [6, 4],
+      ])
+    })
+
+    it('drops a save the server kept a newer position over, and offers that position', async () => {
+      const { progress, onSuperseded } = setup()
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 4 })))
+      await progress.load()
+      const newer = serverState({ revision: 9, positionMs: 15_000, percentage: 63 })
+      apiMock.mockResolvedValueOnce(response(409, { errorCode: 'PROGRESS_SUPERSEDED' })).mockResolvedValueOnce(response(200, newer))
+
+      progress.update(ASSET_ID, 6)
+      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      expect(puts()).toHaveLength(1)
+      expect(onSuperseded).toHaveBeenCalledWith(newer)
+    })
+
+    it('reports a state another device saved somewhere else, and adopts one at the same place', async () => {
+      const { progress } = setup()
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 4 })))
+      await progress.load()
+
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 5, positionMs: 15_000 })))
+      expect(await progress.checkForNewerState({ assetId: ASSET_ID, positionMs: 1_000 })).toMatchObject({ revision: 5 })
+
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 6, positionMs: 1_500 })))
+      expect(await progress.checkForNewerState({ assetId: ASSET_ID, positionMs: 1_000 })).toBeNull()
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 6, positionMs: 15_000 })))
+      expect(await progress.checkForNewerState({ assetId: ASSET_ID, positionMs: 1_000 })).toBeNull()
+    })
+
+    it('says it saw the newer state once the listener keeps their own place over it', async () => {
+      const { progress } = setup()
+      apiMock.mockResolvedValueOnce(response(200, serverState({ revision: 4 })))
+      await progress.load()
+      progress.keepOwnPosition(serverState({ revision: 9 }) as never)
+
+      apiMock.mockResolvedValue(response(200, serverState({ revision: 10 })))
+      progress.update(ASSET_ID, 3)
+      await vi.advanceTimersByTimeAsync(5_000)
+
+      expect(puts()[0]).toMatchObject({ baseRevision: 9, seenRevision: 9 })
+    })
   })
 })
