@@ -332,6 +332,8 @@ exports server/src/modules/discover/discover-night-plan.ts awardPlan
 exports server/src/modules/discover/discover-night-plan.ts nightsBetween
 exports server/src/modules/discover/discover-night-plan.ts periodicDue
 exports server/src/modules/discover/discover-page.service.ts isDiscoverTab
+exports server/src/modules/discover/discover-refresh-job-source.ts DISCOVER_REFRESH_FAILED_VISIBLE_MS
+exports server/src/modules/discover/discover-refresh-runs.service.ts DISCOVER_REFRESH_JOB_TYPE
 exports server/src/modules/discover/discover-refresh.test-helpers.ts datedPaths
 exports server/src/modules/discover/discover-refresh.test-helpers.ts pageFor
 exports server/src/modules/discover/discover-refresh.test-helpers.ts trendingPaths
