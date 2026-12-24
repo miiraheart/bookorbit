@@ -843,7 +843,7 @@ describe('KoboReadingStateService', () => {
       const delivery = { id: 'copy-1', state: 'transfer_observed', previousId: null, options: {}, sourceFileId: 55 };
       const deliveries = { current: vi.fn().mockResolvedValue(delivery) };
 
-      function makeUnplaced(devicePercentage: number, narrationPercentage: number) {
+      function makeUnplaced(devicePercentage: number, narrationPercentage: number, textUpdatedAt = '2026-08-17T11:00:00.000Z') {
         const db = makeDb();
         db.query.books.findFirst.mockResolvedValue({ id: 44 });
         db.query.koboDeviceReadingStates.findFirst.mockResolvedValue({
@@ -862,7 +862,7 @@ describe('KoboReadingStateService', () => {
               koboLocationValue: null,
               mediaOverlayFragment: 'OEBPS/ch6.xhtml#s63',
               mediaOverlaySectionIndex: 0,
-              textUpdatedAt: new Date('2026-08-17T11:00:00.000Z'),
+              textUpdatedAt: new Date(textUpdatedAt),
               narrationUpdatedAt: new Date('2026-08-17T12:00:00.000Z'),
               updatedAt: new Date('2026-08-17T12:00:00.000Z'),
             },
@@ -875,7 +875,7 @@ describe('KoboReadingStateService', () => {
       }
 
       it('leaves the Kobo that reached it on its own bookmark', async () => {
-        const state = (await makeService(makeUnplaced(80, 63), deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+        const state = (await makeService(makeUnplaced(80, 63, pushedAt), deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
 
         expect(state.CurrentBookmark).toEqual(pushed);
         expect(progressBridge.percentageToKoboBookmark).not.toHaveBeenCalled();
@@ -894,6 +894,15 @@ describe('KoboReadingStateService', () => {
         const state = (await makeService(db, deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
 
         expect(state.CurrentBookmark).toMatchObject({ ProgressPercent: 80, Location: { Value: 'kobo.80.1' } });
+      });
+
+      // Sent on to 90 in between, it would stay there: its own row still says 80.
+      it('sends the place to the Kobo that reached it once when another reader moved the text back there', async () => {
+        const service = makeService(makeUnplaced(80, 63), deliveries);
+
+        const state = (await service.getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(state.CurrentBookmark).toMatchObject({ LastModified: '2026-08-17T11:00:00.000Z', Location: { Value: 'kobo.80.1' } });
       });
 
       it('sends another Kobo to the place of the percentage, not to the narrated sentence', async () => {

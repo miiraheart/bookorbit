@@ -622,7 +622,12 @@ export class KoboReadingStateService {
       progress.narrationPercentage != null &&
       Math.abs(progress.narrationPercentage - progress.percentage) >= PROGRESS_EPSILON;
     const samePercent = typeof bookmark?.ProgressPercent === 'number' && Math.abs(bookmark.ProgressPercent - progress.percentage) < PROGRESS_EPSILON;
-    if (narrationElsewhere && samePercent && ownBookmark) return null;
+    // Its own bookmark stands unless another reader moved the text there after it: the Kobo may have
+    // been sent somewhere else in between, which its row does not show.
+    if (narrationElsewhere && samePercent && ownBookmark) {
+      const reportedAt = this.parseKoboTimestamp(typeof bookmark?.LastModified === 'string' ? bookmark.LastModified : undefined);
+      if (!progress.textUpdatedAt || (reportedAt && progress.textUpdatedAt.getTime() <= reportedAt.getTime())) return null;
+    }
     const point = !settings.twoWayProgressSync
       ? null
       : progress.cfi
