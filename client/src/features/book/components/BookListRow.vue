@@ -389,7 +389,8 @@ function handleRowAuxClick(event: MouseEvent) {
   </div>
   <div
     v-else
-    class="flex items-center gap-3 py-3 px-2 rounded-md transition-colors cursor-pointer"
+    data-testid="book-list-row"
+    class="flex flex-wrap items-center gap-3 py-3 px-2 rounded-md transition-colors cursor-pointer sm:flex-nowrap"
     :class="[
       selectionMode ? 'cursor-pointer select-none' : '',
       selected ? 'bg-primary/8 ring-1 ring-primary/30' : '',
@@ -469,7 +470,13 @@ function handleRowAuxClick(event: MouseEvent) {
     </div>
 
     <!-- Right badges + actions -->
-    <div v-if="!selectionMode" class="flex items-center gap-1.5 shrink-0" @click.stop @auxclick.stop>
+    <div
+      v-if="!selectionMode"
+      data-testid="book-list-row-trailing"
+      class="flex items-center gap-1.5 shrink-0 max-sm:basis-full max-sm:pl-[4.75rem]"
+      @click.stop
+      @auxclick.stop
+    >
       <!-- Star rating -->
       <div class="hidden sm:flex items-center">
         <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />
