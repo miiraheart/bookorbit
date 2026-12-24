@@ -2,8 +2,9 @@ import { DISCOVER_GENRE_TABS, DISCOVER_SHELF_KEYS, type DiscoverGenreTab, type D
 
 import { FRENCH_PRIZE_FEED_KEYS } from './discover-french.config';
 import { awardKeyOf } from './discover-feeds';
-import { franceShelf, topShelf } from './discover-chart-shelves';
-import { CORE_SHELVES, withFallback } from './discover-fallbacks';
+import { franceShelf, pendingRanking, topShelf } from './discover-chart-shelves';
+import { localCover } from './discover-covers';
+import { CORE_SHELVES, withFallback, withoutRepeats } from './discover-fallbacks';
 import { topListsOf, type StoredDiscoverList } from './discover-lists.repository';
 import {
   bySource,
@@ -22,14 +23,15 @@ import { DISCOVER_QUALITY, DISCOVER_SHELF_LIMITS } from './discover-sources.conf
 import { chartFeedKey, datedFeedKey, listFeedKey } from './discover-source-feeds';
 import { becauseYouRead, forYou, nextInSeries } from './discover-taste';
 import type { StoredDiscoverEntry, StoredDiscoverItem } from './discover.repository';
-import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+import { LIVRADDICT_BOOKCLUB_FEED_KEY, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 
 const READER_ROW_MIN = 4;
 
 /** A "Because you read" row needs this many books really linked to the book; otherwise it is labelled by genre. */
 const MIN_LINKED = 4;
 
-const FRENCH_PRIZE_FEEDS = FRENCH_PRIZE_FEED_KEYS;
+/** French prize feeds: the fixed ones, and every Prix Livraddict year. */
+const isFrenchPrize = (feedKey: string) => FRENCH_PRIZE_FEED_KEYS.has(feedKey) || feedKey.startsWith('la:prix:');
 
 /** The All tab mixes her three most read genres; with no reading yet, the first three. */
 function mixTabs(input: Pick<ShelfInput, 'topTabs'>): DiscoverGenreTab[] {
@@ -40,18 +42,21 @@ function inTab(input: ShelfInput, entry: StoredDiscoverEntry): boolean {
   return input.tab === 'all' || entry.tab === input.tab;
 }
 
-function newReleases(input: ShelfInput): ShelfDraft {
+/** New releases, or books announced and not out yet, in each feed's order: one genre, or her top genres mixed on the All tab. */
+function releases(input: ShelfInput, shelf: 'new' | 'soon'): ShelfDraft {
+  const key = shelf === 'new' ? 'new-releases' : 'coming-soon';
+  const basis = shelf === 'new' ? 'newReleases' : 'comingSoon';
   const of = (tab: string) =>
     uniquePicks(
       bySource(
         input,
-        input.entries.filter((entry) => entry.shelf === 'new' && entry.tab === tab),
+        input.entries.filter((entry) => entry.shelf === shelf && entry.tab === tab),
       ),
       input.lang,
     );
-  if (isGenreTab(input.tab)) return draft('new-releases', 'row', { key: 'newReleases', params: {} }, of(input.tab));
+  if (isGenreTab(input.tab)) return draft(key, 'row', { key: basis, params: {} }, of(input.tab));
   const tabs = mixTabs(input);
-  return draft('new-releases', 'row', { key: 'newReleasesMix', params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
+  return draft(key, 'row', { key: `${basis}Mix`, params: { genres: tabs.join(',') } }, interleave(tabs.map(of)));
 }
 
 /** French prize winners get their own shelf on the All tab in every language; in French, and on a genre tab, they are the award winners. */
@@ -62,9 +67,7 @@ function frenchPrizesShown(input: ShelfInput): boolean {
 function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
   const skipFrench = role === 'winner' && frenchPrizesShown(input);
   const entries = input.entries
-    .filter(
-      (entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && FRENCH_PRIZE_FEEDS.has(entry.feedKey)),
-    )
+    .filter((entry) => entry.shelf === 'award' && entry.awardRole === role && inTab(input, entry) && !(skipFrench && isFrenchPrize(entry.feedKey)))
     .sort(
       (a, b) =>
         (b.awardYear ?? 0) - (a.awardYear ?? 0) ||
@@ -84,7 +87,7 @@ function awards(input: ShelfInput, role: 'winner' | 'nominee'): ShelfDraft {
 function frenchPrizes(input: ShelfInput): ShelfDraft | null {
   if (!frenchPrizesShown(input)) return null;
   const entries = input.entries
-    .filter((entry) => FRENCH_PRIZE_FEEDS.has(entry.feedKey) && entry.awardRole === 'winner' && inTab(input, entry))
+    .filter((entry) => isFrenchPrize(entry.feedKey) && entry.awardRole === 'winner' && inTab(input, entry))
     .sort((a, b) => (b.awardYear ?? 0) - (a.awardYear ?? 0) || a.feedKey.localeCompare(b.feedKey));
   const picks = uniquePicks(entries, 'all');
   const prizes = [
@@ -137,7 +140,7 @@ export function listCard(list: StoredDiscoverList): DiscoverListCard {
     title: list.title,
     bookCount: list.bookCount,
     voters: list.voters,
-    covers: list.covers.slice(0, 4),
+    covers: list.covers.slice(0, 4).flatMap((cover) => localCover(cover) ?? []),
     tabs: DISCOVER_GENRE_TABS.filter((tab) => typeof list.tagRanks[tab] === 'number'),
   };
 }
@@ -174,6 +177,17 @@ function parisReads(input: ShelfInput): ShelfDraft | null {
     true,
   );
   return draft('paris-reads', 'row', { key: 'parisReserved', params: {} }, picks);
+}
+
+/** The Livraddict book club's coming and latest reads, on the All tab in French and in every language. */
+function bookClub(input: ShelfInput): ShelfDraft | null {
+  if (input.tab !== 'all' || input.lang === 'en') return null;
+  const picks = uniquePicks(
+    input.entries.filter((entry) => entry.feedKey === LIVRADDICT_BOOKCLUB_FEED_KEY),
+    input.lang,
+    true,
+  );
+  return draft('book-club', 'row', { key: 'livraddictBookclub', params: {} }, picks);
 }
 
 /** Rated 4.2 or more by a middling crowd, from the genre's lists and popular shelf, and on no current chart. */
@@ -243,6 +257,23 @@ function personal(input: ShelfInput, pool: StoredDiscoverItem[]): Map<DiscoverSh
   ]);
 }
 
+/** A month or year top 10 holding the same books as the week's, in the same order, says it has not started instead. */
+function notTheWeekAgain(built: Map<DiscoverShelfKey, ShelfDraft[]>): void {
+  const ids = (key: DiscoverShelfKey) =>
+    (built.get(key)?.[0]?.picks ?? [])
+      .slice(0, DISCOVER_SHELF_LIMITS.ranking)
+      .map((p) => p.item.id)
+      .join(',');
+  const week = ids('top-week');
+  if (!week) return;
+  for (const [key, period] of [
+    ['top-month', 'month'],
+    ['top-year', 'year'],
+  ] as const) {
+    if (ids(key) === week) built.set(key, [pendingRanking(key, period, null)]);
+  }
+}
+
 /** Every shelf of a tab in the default order, full length; the page cuts them to size and drops short ones. */
 export function buildShelves(input: ShelfInput): ShelfDraft[] {
   const built = new Map<DiscoverShelfKey, ShelfDraft[]>();
@@ -250,7 +281,8 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(topShelf(input, 'week'));
   put(topShelf(input, 'month'));
   put(topShelf(input, 'year'));
-  put(newReleases(input));
+  put(releases(input, 'new'));
+  put(releases(input, 'soon'));
   put(awards(input, 'winner'));
   put(awards(input, 'nominee'));
   put(worthTheHype(input));
@@ -259,6 +291,7 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
   put(franceShelf(input));
   put(frenchPrizes(input));
   put(parisReads(input));
+  put(bookClub(input));
   put(popularAllTime(input));
   put(published(input, 'month'));
   put(published(input, 'year'));
@@ -268,5 +301,6 @@ export function buildShelves(input: ShelfInput): ShelfDraft[] {
     const shelf = built.get(key)?.[0];
     if (shelf) built.set(key, [withFallback(input, shelf)]);
   }
-  return DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []);
+  notTheWeekAgain(built);
+  return withoutRepeats(DISCOVER_SHELF_KEYS.flatMap((key) => built.get(key) ?? []));
 }

@@ -9,7 +9,6 @@ import type {
   DiscoverTabKey,
 } from '@bookorbit/types'
 import { formatDate, formatNumber } from '@/i18n/formatters'
-import { otherAward } from './discoverItem'
 
 type Translate = (key: string, params?: Record<string, unknown>) => string
 
@@ -22,17 +21,6 @@ export function itemBadge(dt: Translate, item: DiscoverItem): string | null {
   if (item.award) return dt('awardChip', awardParams(dt, item.award))
   if (item.trendingRank !== null) return dt('trendingRank', { rank: item.trendingRank })
   return null
-}
-
-/** The short badge of an award card ("2025 winner"), its prize named on its own line under it. */
-export function awardYearRole(dt: Translate, award: DiscoverAward): string {
-  return dt('awardYearRole', awardParams(dt, award))
-}
-
-/** "also: Booker Prize 2025 winner" when the book shows up under another prize too. */
-export function alsoNote(dt: Translate, item: DiscoverItem): string | null {
-  const award = otherAward(item)
-  return award ? dt('also', awardParams(dt, award)) : null
 }
 
 function shortDate(iso: string): string {
@@ -91,7 +79,12 @@ export function holdingsLabel(dt: Translate, holdings: DiscoverHoldings | null):
 export function noticeText(dt: Translate, notice: DiscoverBasis | null): string | null {
   if (!notice) return null
   const genre = notice.params.genre && notice.params.genre !== 'all' ? dt(`tabs.${notice.params.genre}`).toLowerCase() : ''
-  if (notice.key === 'noGenreChart' || notice.key === 'noChart') return dt(`notice.${notice.key}.${notice.params.lang === 'fr' ? 'fr' : 'any'}`, { genre })
+  if (notice.key === 'rankingStarts') {
+    const nights = Number(notice.params.nights)
+    return nights > 0 ? dt(`notice.rankingStarts.${notice.params.period}`, { count: nights }) : dt(`notice.rankingSoon.${notice.params.period}`)
+  }
+  if (notice.key === 'noGenreChart' || notice.key === 'noChart')
+    return dt(`notice.${notice.key}.${notice.params.lang === 'fr' ? 'fr' : 'any'}`, { genre })
   return dt(`notice.${notice.key}.${genre ? 'genre' : 'all'}`, { genre })
 }
 

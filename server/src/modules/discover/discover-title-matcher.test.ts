@@ -72,9 +72,11 @@ describe('TitleMatcher', () => {
     expect(saved).toHaveLength(1);
   });
 
-  it('stops the pass when the answer is a challenge page', async () => {
+  it('keeps the books unmatched and says Goodreads refused when the answer is a challenge page', async () => {
     const { matcher } = setup({}, '<html><div id="challenge-container"></div></html>');
-    await expect(matcher.resolve([festin])).rejects.toBeInstanceOf(DiscoverChallengeError);
+    const [book] = await matcher.resolve([festin]);
+    expect(book.source).toBe('title');
+    expect(matcher.stoppedBy).toBeInstanceOf(DiscoverChallengeError);
   });
 
   it('wants the title and an author name to agree', () => {

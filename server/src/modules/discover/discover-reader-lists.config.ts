@@ -1,4 +1,4 @@
-import type { DiscoverTabKey } from '@bookorbit/types';
+import type { DiscoverGenreTab, DiscoverTabKey } from '@bookorbit/types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -27,3 +27,28 @@ export const PARIS_PATH =
  * the Paris list, which the city updates weekly, after 6 days. Rows kept per list.
  */
 export const READER_LISTS = { livraddictMaxAgeMs: 25 * DAY, livraddictPerNight: 2, parisMaxAgeMs: 6 * DAY, rows: 20 } as const;
+
+/** Prix Livraddict, read by year: the current year's nominees (votes come later) and last year's results. */
+export const livraddictPrizeFeedKey = (year: number) => `la:prix:${year}`;
+export const livraddictPrizePath = (year: number) => `/prix-livraddict/${year}/`;
+export const LIVRADDICT_BOOKCLUB_FEED_KEY = 'la:bookclub';
+export const LIVRADDICT_BOOKCLUB_PATH = '/bookclub/';
+
+/** A prize page is read again after a week while it changes, a book club page weekly; the club shelf keeps its last sessions. */
+export const LIVRADDICT_EVENTS = { prizeMaxAgeMs: 7 * DAY, pastPrizeMaxAgeMs: 60 * DAY, bookclubMaxAgeMs: 7 * DAY, bookclubRows: 20 } as const;
+
+/** Prix Livraddict categories to Discover tabs; a category with none (comics, picture books) shows on the All tab only. */
+export const LIVRADDICT_PRIZE_TABS: Readonly<Record<string, readonly DiscoverGenreTab[]>> = {
+  'Young Adult': ['young-adult'],
+  Adolescence: ['young-adult'],
+  Contemporain: ['literary-fiction'],
+  Romantasy: ['fantasy', 'romance'],
+  Romance: ['romance'],
+  Thriller: ['mystery-thriller'],
+  Policier: ['mystery-thriller'],
+  Historique: ['historical-fiction'],
+  'Histoire vraie': ['nonfiction'],
+  Fantasy: ['fantasy'],
+  'Fantastique / Horreur': ['horror'],
+  'Science-fiction': ['science-fiction'],
+};

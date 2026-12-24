@@ -69,8 +69,11 @@ describe('Discover pass outcomes', () => {
     expect(runs[0]!.ended).toMatchObject({ status: 'completed', failure: null });
   });
 
-  it('records no slow run while nooSFere and Livraddict are both off', async () => {
-    const { service, runs, paths } = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)] });
+  it('records no slow run while nooSFere, Livraddict and the BnF are all off', async () => {
+    const { service, runs, paths } = setup({
+      feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)],
+      sources: { disabled: ['noosfere', 'livraddict', 'bnf-nouveautes'] },
+    });
     await service.slowPass();
     expect(paths).toEqual([]);
     expect(runs).toEqual([]);
@@ -118,7 +121,7 @@ describe('Discover pass outcomes', () => {
   });
 
   it('answers a launch only once its run exists, and no when nothing started', async () => {
-    const off = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)] });
+    const off = setup({ feeds: [...quietNight, ...readerPass(NOW - 30 * DAY)], sources: { disabled: ['noosfere', 'livraddict', 'bnf-nouveautes'] } });
     expect(await off.service.launch('slow', 7)).toBe(false);
     expect(off.runs).toEqual([]);
 

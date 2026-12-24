@@ -10,8 +10,10 @@ import type {
   DiscoverShelfPreferences,
   DiscoverTabKey,
   DiscoverTabPage,
+  DiscoverSourceKey,
   DiscoverSourceSave,
   DiscoverSourceStatus,
+  DiscoverSourceTest,
 } from '@bookorbit/types'
 import { apiJson, jsonBody } from '@/lib/api-json'
 
@@ -100,4 +102,14 @@ export function startDiscoverRefresh(): Promise<DiscoverRefreshStatus> {
 
 export function fetchDiscoverRefreshStatus(): Promise<DiscoverRefreshStatus> {
   return apiJson<DiscoverRefreshStatus>(ADMIN_REFRESH, undefined, 'discover.loadFailed')
+}
+
+/** One request to a source's own page through its configured path (admins only). */
+export function testDiscoverSource(key: DiscoverSourceKey): Promise<DiscoverSourceTest> {
+  return apiJson<DiscoverSourceTest>(`${ADMIN_SOURCES}/${key}/test`, { method: 'POST' }, 'discover.sources.test.failed')
+}
+
+/** Reads one source's feeds now, without a whole pass (admins only); the answer is the run's status at once. */
+export function refreshDiscoverSource(key: DiscoverSourceKey): Promise<DiscoverRefreshStatus> {
+  return apiJson<DiscoverRefreshStatus>(`${ADMIN_SOURCES}/${key}/refresh`, { method: 'POST' }, 'discover.refreshFailed')
 }

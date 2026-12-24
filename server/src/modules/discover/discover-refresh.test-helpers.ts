@@ -9,6 +9,7 @@ import { LIVRADDICT_TOPS, livraddictFeedKey, PARIS_FEED_KEY } from './discover-r
 import { APPLE_CHARTS, appleChartPath } from './discover-apple.config';
 import { ALL_PRIZES, DISCOVER_MATCHING } from './discover-french.config';
 import { isFrenchIsbn, parseAppleChart } from './parsers/apple-chart.parser';
+import { APPLE_TOP_FIRST } from './discover-apple-feeds';
 import type { FeedResult } from './discover-feeds';
 import type { DiscoverHistoryRepository } from './discover-history.repository';
 import type { DiscoverListsRepository, StoredDiscoverList } from './discover-lists.repository';
@@ -22,6 +23,7 @@ import type { DiscoverRefreshRunsService } from './discover-refresh-runs.service
 import { normalizeSources } from './discover-sources';
 import type { DiscoverSourcesRepository } from './discover-sources.repository';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import type { DiscoverCoverService } from './discover-cover.service';
 import { CHART_FEEDS, GENRE_SOURCES } from './discover-sources.config';
 import type { ParsedListCard } from './parsers/goodreads-list-tag.parser';
 import type { DiscoverRepository, ReplaceFeedOptions, StoredDiscoverFeed } from './discover.repository';
@@ -69,6 +71,8 @@ export function pageFor(path: string): { status: number; body: string; bytes?: B
     const file = WIKI_PAGES[path.slice('https://fr.wikipedia.org'.length)];
     return file ? { status: 200, body: fixture(file) } : { status: 404, body: '' };
   }
+  if (path.startsWith(`${LIVRADDICT_ORIGIN.base}/prix-livraddict/`)) return { status: 200, body: fixture('livraddict-prix-2025.html') };
+  if (path.startsWith(`${LIVRADDICT_ORIGIN.base}/bookclub/`)) return { status: 200, body: fixture('livraddict-bookclub.html') };
   if (path.startsWith(LIVRADDICT_ORIGIN.base)) return { status: 200, body: fixture('livraddict-fantasy.html') };
   if (path.startsWith(PARIS_ORIGIN.base)) return { status: 200, body: fixture('paris-reserved.json') };
   if (path.startsWith('https://www.googleapis.com/')) return { status: 200, body: fixture('google-books-fantasy-fr.json') };
@@ -125,7 +129,7 @@ export function setup(
   const failed: [string, string][] = [];
   const feeds = (options.feeds ?? []).map((feed) => ({ lastAttemptAt: null, lastSuccessAt: null, lastError: null, itemCount: 0, ...feed }));
   const lists = new Map((options.lists ?? []).map((list) => [list.id, { ...list, tagRanks: { ...list.tagRanks } }]));
-  const calls = { replaceFeed: 0, deleteOrphanItems: 0, prune: 0, deleteFeeds: [] as string[][] };
+  const calls = { replaceFeed: 0, deleteOrphanItems: 0, prune: 0, coverPrunes: [] as string[][], deleteFeeds: [] as string[][] };
   const repo = {
     replaceFeed: (feed: FeedResult, _now?: Date, opts?: ReplaceFeedOptions) => {
       calls.replaceFeed += 1;
@@ -147,6 +151,7 @@ export function setup(
       calls.deleteOrphanItems += 1;
       return Promise.resolve(0);
     },
+    coverUrls: () => Promise.resolve(['https://i.gr-assets.com/item.jpg']),
   };
   const listsRepo = {
     all: () => Promise.resolve([...lists.values()]),
@@ -161,6 +166,7 @@ export function setup(
       return Promise.resolve();
     },
     markFetched: () => Promise.resolve(),
+    coverUrls: () => Promise.resolve(['https://i.gr-assets.com/list.jpg']),
   };
   const matches = new Map<string, { goodreadsId: string | null; checkedAt: Date }>();
   const sources = new Map<string, unknown>();
@@ -186,6 +192,12 @@ export function setup(
   };
   const pace = options.pace ?? new DiscoverPace();
   const cache = new DiscoverPageCache();
+  const covers = {
+    prune: (inUse: Iterable<string>) => {
+      calls.coverPrunes.push([...inUse]);
+      return Promise.resolve({ kept: 0, removed: 0 });
+    },
+  };
   /** The run rows the passes write, as the Jobs page would read them. */
   const runs: { kind: string; requestedBy: number | null; reports: number; ended: null | { status: string; counts: unknown; failure: unknown } }[] =
     [];
@@ -223,6 +235,7 @@ export function setup(
       googleBooksKey: () => Promise.resolve(options.googleBooksKey ?? null),
     } as unknown as DiscoverSourcesRepository,
     new DiscoverPassTracker(runsService as unknown as DiscoverRefreshRunsService),
+    covers as unknown as DiscoverCoverService,
   );
   service.fetchDeps = {
     now: () => clock,
@@ -284,18 +297,20 @@ export const chartPaths = CHART_FEEDS.map(
 export const trendingPaths = TRENDING_GENRES.map((genre) => `/genres/most_read/${genre.slug}`);
 export const datedPaths = ['/book/popular_by_date/2026/12', '/book/popular_by_date/2026'];
 /** Apple's French charts in order, each followed by the ISBN lookups of its French books not asked yet, within the run's budget. */
-function appleNight(): { paths: string[]; lookups: number } {
+export function appleNight(budget: number = DISCOVER_MATCHING.lookupsPerNight): { paths: string[]; lookups: number } {
   const asked = new Set<string>();
-  const paths: string[] = [];
-  for (const chart of APPLE_CHARTS) {
+  const charts = APPLE_CHARTS.map((chart) => {
     const path = `${APPLE_ORIGIN.base}${appleChartPath(chart.genreId)}`;
-    paths.push(path);
-    for (const book of parseAppleChart(pageFor(path).body)) {
-      if (!isFrenchIsbn(book.isbn13) || asked.has(book.isbn13!) || asked.size >= DISCOVER_MATCHING.lookupsPerRun) continue;
-      asked.add(book.isbn13!);
-      paths.push(`/book/auto_complete?format=json&q=${book.isbn13}`);
-    }
-  }
+    return { path, isbns: parseAppleChart(pageFor(path).body).flatMap((book) => (isFrenchIsbn(book.isbn13) ? [book.isbn13!] : [])) };
+  });
+  const paths = charts.map((chart) => chart.path);
+  const ask = (isbn: string) => {
+    if (asked.has(isbn) || asked.size >= budget) return;
+    asked.add(isbn);
+    paths.push(`/book/auto_complete?format=json&q=${isbn}`);
+  };
+  for (const chart of charts) chart.isbns.slice(0, APPLE_TOP_FIRST).forEach(ask);
+  for (const chart of charts) chart.isbns.forEach(ask);
   return { paths, lookups: asked.size };
 }
 

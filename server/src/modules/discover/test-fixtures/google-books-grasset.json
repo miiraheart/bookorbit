@@ -1,0 +1,1782 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 401,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "6PCi0gEACAAJ",
+      "etag": "tziMrMR9vqg",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/6PCi0gEACAAJ",
+      "volumeInfo": {
+        "title": "Contes de Champagne",
+        "authors": [
+          "Eric Poindron"
+        ],
+        "publishedDate": "2026-10-21",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246844142"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246844143"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=6PCi0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=1&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=6PCi0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Contes_de_Champagne.html?hl=&id=6PCi0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=6PCi0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "dV0NEgAAQBAJ",
+      "etag": "42UyrxYX3KQ",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/dV0NEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Mes mains, pleines de sang",
+        "authors": [
+          "Claude Askolovitch"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2026-09-30",
+        "description": "« A quel moment Israël est-il devenu ce pays qui fait la guerre en même temps à l’Iran, au Liban, à des rebelles yéménites, à des Palestiniens nus, à sa propre démocratie, et entasse son peuple dans les abris ? A quel moment ce pays de livres, de diamantaires et de geeks, des agrumes Jaffa et du houmous-pita au soleil et des prières au désert, est-il devenu cette puissance qui ne connaît plus ni frontières ni limites, et dont les soldats joufflus d’autrefois, les pionniers tolstoïens qui défendaient leurs fermes socialistes avec de pauvres fusils, ont cédé la place aux intelligences artificielles, à la mort que répandent des algorithmes, des automates, des programmes sans chair que manipulent les êtres les plus vils que le peuple juif ait compté ? Et que foutent ma sœur, ma famille dans ce merdier ? Oui mais sans Israël, qui suis-je, que serais-je ? Un français amputé ? Je suis ce nom, juif, qui fut celui des prophètes et des martyrs, et qui est désormais le malheur de la Palestine. Le fascisme me regarde. Viens-tu, petit juif, te réfugier chez moi? Désormais nous sommes responsables de nos actes, responsables comme jamais, quand le monde entier nous juge et notre nom est devenu celui d’un crime. Comment répondons-nous? Nous serons un peuple libre quand nous aurons regardé et nommé, quand nous aurons chassé le fascisme de nous-mêmes. »C. A.Trois ans après le 7 octobre, Claude Askolovitch nous offre un récit audacieux – une méditation sur Israël et sur le destin juif, mêlant choses vues, histoires familiales, rencontres, étude des textes et portraits. Unique.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246839019"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246839017"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 253,
+        "printType": "BOOK",
+        "categories": [
+          "Literary Criticism"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=dV0NEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=dV0NEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=dV0NEgAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=2&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=dV0NEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=dV0NEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=dV0NEgAAQBAJ&rdid=book-dV0NEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Mes_mains_pleines_de_sang-sample-epub.acsm?id=dV0NEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Mes_mains_pleines_de_sang-sample-pdf.acsm?id=dV0NEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=dV0NEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "A.Trois ans après le 7 octobre, Claude Askolovitch nous offre un récit audacieux – une méditation sur Israël et sur le destin juif, mêlant choses vues, histoires familiales, rencontres, étude des textes et portraits. Unique."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "M771EQAAQBAJ",
+      "etag": "yRZwiIM9k4c",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/M771EQAAQBAJ",
+      "volumeInfo": {
+        "title": "A toi qui n'as pas renoncé à penser",
+        "authors": [
+          "François Jullien"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2026-09-23",
+        "description": "« Qu’est-ce qui, ces dernières années, s’est transformé silencieusement autour de nous, et même en nous, et nous ferait renoncer à penser ? Ne serons-nous plus que des sujets connectés, communicants et consommateurs ? Sous le règne du sociétal et du comportemental, de l’ « influenceur », de l’ « événementiel », sous l’empire de la coïncidence médiatique et du marché des idées, faisons-nous encore l’effort de penser ? Et d’abord en avons-nous le désir ? On s’insurge aujourd’hui – avec raison – du tarissement des ressources naturelles. Mais s’inquiète-t-on d’un tarissement similaire des ressources intellectuelles et même pense-t-on à y penser ? On appelle au débat, mais ce « débat » sait-il dé-coïncider de l’idéologie du jour ? Car une « philosophie » médiatique a rejeté dans l’ombre une philosophie plus exigeante, qui sache s’écarter du régime de l’opinion et soit d’élaboration. Un discours de raison – logos – trouve-t-il encore sa place dans la Cité ? Or, c’est le sort même de la démocratie qui est en cause face à la démagogie. Ne faut-il pas s’en alarmer ? C’est pourquoi je m’adresse à chacun, à Toi, parce que nous ne pouvons pas laisser s’affaisser le pouvoir de la pensée sans résister. »",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246844778"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246844770"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 120,
+        "printType": "BOOK",
+        "categories": [
+          "Social Science"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=M771EQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=M771EQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=M771EQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=3&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=M771EQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=M771EQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=M771EQAAQBAJ&rdid=book-M771EQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/A_toi_qui_n_as_pas_renonc%C3%A9_%C3%A0_penser-sample-epub.acsm?id=M771EQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/A_toi_qui_n_as_pas_renonc%C3%A9_%C3%A0_penser-sample-pdf.acsm?id=M771EQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=M771EQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "« Qu’est-ce qui, ces dernières années, s’est transformé silencieusement autour de nous, et même en nous, et nous ferait renoncer à penser ?"
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "OS4LEgAAQBAJ",
+      "etag": "PTAMEeYx1h4",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/OS4LEgAAQBAJ",
+      "volumeInfo": {
+        "title": "Le voyage",
+        "authors": [
+          "Heng Swee Lim"
+        ],
+        "publisher": "Grasset Jeunesse",
+        "publishedDate": "2026-09-10",
+        "description": "Dans Le Voyage, Heng Swee Lim, connu dans le monde entier pour son travail graphique sur le «feel good» et les chats, s’approprie avec grâce et puissance le genre de l’album sans texte. Au fil de superbes doubles pages portées par des couleurs douces et acidulées, nous suivons le voyage d’un homme après la disparition de son chat. Où que le mènent ses pas, de Paris à Londres en passant par la mer et la montagne, son esprit projette dans chaque décor l’image de son compagnon tant aimé. Jusqu’à ce que son travail de deuil le conduise à trouver la bonne place pour son ami, dans son coeur, et qu’il porte en lui et en paix son souvenir, sa chaleur, son amour.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246839675"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "224683967X"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 39,
+        "printType": "BOOK",
+        "categories": [
+          "Juvenile Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=OS4LEgAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=OS4LEgAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=OS4LEgAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=4&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=OS4LEgAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=OS4LEgAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 12.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 12.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=OS4LEgAAQBAJ&rdid=book-OS4LEgAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 12990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 12990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_voyage-sample-epub.acsm?id=OS4LEgAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_voyage-sample-pdf.acsm?id=OS4LEgAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=OS4LEgAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Dans Le Voyage, Heng Swee Lim, connu dans le monde entier pour son travail graphique sur le «feel good» et les chats, s’approprie avec grâce et puissance le genre de l’album sans texte."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "d4vkEQAAQBAJ",
+      "etag": "D0kYInVapTw",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/d4vkEQAAQBAJ",
+      "volumeInfo": {
+        "title": "La Rédemption",
+        "authors": [
+          "Jean-Noël Orengo"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2026-09-02",
+        "description": "C'est d'abord une histoire d'amour. A la veille de la Grande guerre, la jeune Colette Jéramec rencontre le meilleur ami de son frère André, un certain Pierre Drieu la Rochelle. Les deux garçons étudient à Science Po, elle se destine à la médecine. Les Jéramec sont issus d'une grande famille juive, les Drieu appartiennent à la petite bourgeoisie déclassée. Pierre et Colette s'aiment, découvrent la littérature et les idées politiques de leur temps, se marient dans la tourmente en 1917, divorcent en 1921, tout en conservant des liens forts de tendresse et d'amitié. Elle va devenir pédiatre, travaillant à l'institut Pasteur ; lui sera écrivain, dont plusieurs de ses livres sont désormais réunis en Pléiade. Avec la seconde guerre mondiale survient l'Occupation. Pierre y défend un socialisme fasciste, commettant des textes antisémites et collaborationnistes. En 1943, Colette et ses deux enfants sont internés à Drancy, promis à la déportation. Il va les sauver, dans des circonstances jamais élucidées, comme il a sorti des oflags et des stalags nombre d'écrivains, amis ou ennemis. Dans les biographies de Drieu, ce sauvetage ne dure que quelques lignes. C'est ici le cœur du roman, où se mêlent la reconstitution historique, l'enquête, et les interrogations permanentes sur un XXe siècle qui ne cesse de déborder dans le nôtre. Céline, Aragon, Breton, Tzara, Rigaut, Cocteau... Malraux, Halévy, Berl, Morand, Sartre, Paulhan, Abetz, Blum, Doriot... tous croisent l'aventure de Pierre et de Colette au milieu des obsessions idéologiques communes à hier et aujourd'hui : haine des élites et du « système », anticapitalisme, mystique des identités culturelles, et un socialisme international ou national façonné par une même passion révolutionnaire. Le passé n'est jamais mort, affirmait William Faulkner. La rédemption raconte ces liens troubles entre les époques à travers un couple où l'homme a souvent agi contre ses propres mots et la femme n'a cessé de protéger celui qui aurait dû être son ennemi.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246843085"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246843081"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 395,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=d4vkEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=d4vkEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=d4vkEQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=5&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=d4vkEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=d4vkEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 16.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 16.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=d4vkEQAAQBAJ&rdid=book-d4vkEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 16990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 16990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_R%C3%A9demption-sample-epub.acsm?id=d4vkEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_R%C3%A9demption-sample-pdf.acsm?id=d4vkEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=d4vkEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "La rédemption raconte ces liens troubles entre les époques à travers un couple où l&#39;homme a souvent agi contre ses propres mots et la femme n&#39;a cessé de protéger celui qui aurait dû être son ennemi."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "SwTsEQAAQBAJ",
+      "etag": "XIA41aTJvGE",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/SwTsEQAAQBAJ",
+      "volumeInfo": {
+        "title": "Adieu, Panic Beach",
+        "subtitle": "Roman étranger",
+        "authors": [
+          "Sara Stridsberg"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2026-08-26",
+        "description": "« Il y a longtemps, un marin m’a dit que si je me retrouvais dans une impasse, je n’avais qu’à revenir au point de départ. C’est ce que faisaient les marins autrefois lorsqu’ils ne trouvaient plus la force de poursuivre leur voyage sans se jeter par-dessus-bord. Tout ce qu’il leur restait à faire, c’était de revenir dans leur port d’origine. » Le cœur brisé, Nina Stjärne est assise sur un banc du parc Berzelii, à Stockholm. En l’absence de sa demi-sœur, elle se remémore la plage éternelle de leurs étés. Un lieu rempli de squelettes d’animaux et de joies sépia, d’angoisses juvéniles et de jeux solitaires, une plage nommée Panic Beach où les deux filles passaient leurs vacances dans l’ombre de leur père. Le parc Berzelii est également le lieu où commence l’histoire de la famille Stjärne, cent ans plus tôt. De génération en génération, une marée sombre faite de trahisons, d’alcool et de violence a tout emporté sur son passage, depuis la capitale suédoise jusqu’à La Nouvelle-Orléans. Les rêves s’éteignent en même temps que les parents meurent, mais un sentiment douloureux se transmet malgré tout. Est-ce de la mélancolie ? Ou bien la peur d’en savoir trop ? Nina et sa petite sœur n’ont pas la même mère, mais elles portent le même secret. L’une n’y survivra pas, l’autre devra essayer de pardonner. Adieu, Panic Beach est une grande saga familiale sur la culpabilité, la vérité et l’espoir. Un roman bouleversant sur l’art de faire ses adieux aux morts, ainsi qu’aux vivants. Traduit du suédois par Marianne Ségol",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246844570"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246844576"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 401,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=SwTsEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=SwTsEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=SwTsEQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=6&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=SwTsEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=SwTsEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 16.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 16.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=SwTsEQAAQBAJ&rdid=book-SwTsEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 16990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 16990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Adieu_Panic_Beach-sample-epub.acsm?id=SwTsEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Adieu_Panic_Beach-sample-pdf.acsm?id=SwTsEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=SwTsEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "L’une n’y survivra pas, l’autre devra essayer de pardonner. Adieu, Panic Beach est une grande saga familiale sur la culpabilité, la vérité et l’espoir."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "8OLAEQAAQBAJ",
+      "etag": "IkApLvX9/VA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/8OLAEQAAQBAJ",
+      "volumeInfo": {
+        "title": "La vraie vie de Sawsan",
+        "authors": [
+          "Salma El Moumni"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2026-03-11",
+        "description": "Mais qui est réellement Sawsan ? Professeure de danse, amante discrète et amie évanescente, elle a surgi un soir dans la vie de la narratrice alors que celle-ci travaillait derrière le comptoir d’un bar parisien. La jeune femme est immédiatement fascinée par l’aura de la danseuse, une obsession qui ne va cesser de se nourrir de la curiosité et du désir qui croît en elle. Elles se revoient après cette soirée, se rapprochent, mais derrière l’énergie hypnotique de Sawsan semble se dissimuler un soleil noir difficile à déchiffrer. La barmaid a du mal à trouver sa place dans cette relation, et cela la renvoie à ses propres angoisses sociales : on lui reproche de trop s’effacer, de ne pas imposer ses choix, de plier face à la violence masculine qui régit son groupe d’amis. Mais alors que l’arrivée de Sawsan bouscule entièrement sa vie, elle ne réalise pas encore que certaines histoires d’amour sont bien différentes de celles auxquelles on aimerait croire... Après le succès d’Adieu Tanger, Salma El Moumni continue d’explorer la complexité des relations humaines en nous plongeant dans une enquête intime jusqu’à sa déflagration finale. Car pour comprendre la vraie vie de Sawsan, elle transforme ses lecteurs en voyeurs. Mais aussi en complices.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246843788"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246843782"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 115,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.1.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=8OLAEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=8OLAEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=8OLAEQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=7&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=8OLAEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=8OLAEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 12.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 12.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=8OLAEQAAQBAJ&rdid=book-8OLAEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 12990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 12990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_vraie_vie_de_Sawsan-sample-epub.acsm?id=8OLAEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/La_vraie_vie_de_Sawsan-sample-pdf.acsm?id=8OLAEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=8OLAEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Car pour comprendre la vraie vie de Sawsan, elle transforme ses lecteurs en voyeurs. Mais aussi en complices."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "R_9lEQAAQBAJ",
+      "etag": "+9zjyHY1hnU",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/R_9lEQAAQBAJ",
+      "volumeInfo": {
+        "title": "In violentia veritas",
+        "authors": [
+          "Catherine Girard"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2025-08-20",
+        "description": "Lorsqu’elle apprend, alors âgée de quatorze ans, qu’on la surnomme « la fille de l’assassin », Catherine Girard s’empresse d’aller interroger son père Henri Girard, mieux connu sous le nom de Georges Arnaud, auteur du roman Le Salaire de la peur. La confidence se fait dans une ambiance où la peur le dispute à la tendresse. L’horreur de ce que le vieil homme lui apprend plonge l’adolescente dans un déni dont elle ne sortira qu’un demi-siècle plus tard, et qui la pousse aujourd’hui à prendre la plume pour confronter ce passé abyssal. Le matin du 24 octobre 1941, au château d’Escoire, le père d’Henri Girard, sa tante et leur servante ont été retrouvés morts, atrocement massacrés. Henri fut le seul à y échapper. Inculpé, emprisonné, promis à la guillotine pendant dix-neuf mois dans l’un des cachots les plus insalubres de France, il fut finalement acquitté. L’affaire ne fut jamais élucidée. Loin du genre « true-crime », In Violentia Veritas est un magnifique récit littéraire d’investigation familiale qui révèle pour la première fois au grand jour une vérité aussi incontestable qu’épouvantable. Avec honnêteté et rigueur, l’autrice remonte de branche en branche sa généalogie marquée par une violence atavique.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246843146"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246843146"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 355,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.4.4.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=R_9lEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=R_9lEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=R_9lEQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=8&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=R_9lEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=R_9lEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=R_9lEQAAQBAJ&rdid=book-R_9lEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/In_violentia_veritas-sample-epub.acsm?id=R_9lEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/In_violentia_veritas-sample-pdf.acsm?id=R_9lEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=R_9lEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Lorsqu’elle apprend, alors âgée de quatorze ans, qu’on la surnomme « la fille de l’assassin », Catherine Girard s’empresse d’aller interroger son père Henri Girard, mieux connu sous le nom de Georges Arnaud, auteur du roman ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "Ax9OEQAAQBAJ",
+      "etag": "mxyFAMQ2hfk",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/Ax9OEQAAQBAJ",
+      "volumeInfo": {
+        "title": "D'excellents Français",
+        "subtitle": "Comment faire de l'immigration une chance",
+        "authors": [
+          "Nicolas SAMSOEN"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2025-04-09",
+        "description": "« Les gaulois sont inquiets. Et si l’immigration nous emportait, nous transformait, nous écrasait, nous remplaçait ? L’extrême-droite fait commerce de cette peur, qui semble gagner une partie de la société. Les enfants de la diversité s’interrogent. Et si la France ne nous aimait pas ? Et si notre avenir était ailleurs ? Certains alimentent cette angoisse, et personne ne sait au fond qui est gaulois... Qui pense encore aujourd’hui, comme Bernard Stasi il y a quarante ans, que l’immigration, est « une chance pour la France » ? Moi ! Assumant cette filiation politique, j’essaie de poursuivre cette réflexion humaniste, pondérée et surtout lucide. Maire d’une ville populaire, j’aborde les sujets concrets auxquels sont confrontés celles et ceux qui veulent réussir l’intégration : l’école, le logement, la laïcité, la sécurité, la culture... Avec l’espoir d’esquisser un chemin pour réconcilier tous les Français. » N.S",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246841258"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246841259"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 261,
+        "printType": "BOOK",
+        "categories": [
+          "Literary Criticism"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.2.2.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=Ax9OEQAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=Ax9OEQAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=Ax9OEQAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=9&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=Ax9OEQAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=Ax9OEQAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=Ax9OEQAAQBAJ&rdid=book-Ax9OEQAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/D_excellents_Fran%C3%A7ais-sample-epub.acsm?id=Ax9OEQAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/D_excellents_Fran%C3%A7ais-sample-pdf.acsm?id=Ax9OEQAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=Ax9OEQAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "« Les gaulois sont inquiets."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "wRjyEAAAQBAJ",
+      "etag": "OBaTcgHU4BM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/wRjyEAAAQBAJ",
+      "volumeInfo": {
+        "title": "Le volume du temps - Tome 2",
+        "subtitle": "Roman",
+        "authors": [
+          "Solvej Balle"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2024-03-06",
+        "description": "Solvej Balle a passé une vingtaine d’années à travailler sur le chef-d’œuvre de sa vie, Le volume du temps. Ce grand projet de littérature fantastique est rapidement devenu un phénomène au Danemark, puis dans le monde entier. Récompensé par le plus grand prix littéraire des pays nordiques en 2022, le Nordic Council Literature Prize, et traduit dans plus de vingt langues, cette extraordinaire série en sept volumes raconte l’histoire de Tara Selter – pour qui le temps s’est arrêté un 18 novembre. Dans ce deuxième tome, Tara Selter décide de quitter sa maison. Plus que jamais seule, elle se met en tête de passer une soirée de Noël en famille. Elle se rend chez ses parents, elle leur explique la situation et tout le monde joue le jeu de cette fête improvisée des semaines avant la date prévue. Tara réalise combien l’écoulement des mois et des saisons lui avait manqué. La météo du 18 novembre n’a plus de secret pour elle, elle prend donc la décision de voyager à travers l’Europe afin de ressentir le temps s’écouler à nouveau : en Suède pour voir la neige, en Angleterre pour ses pluies printanières, puis à Montpellier où le soleil brille et les soirées sont douces comme des nuits d’été. Enfin, pour ressentir la fraîcheur de l’automne, Tara se rend à Cologne et Düsseldorf. Elle compile ses impressions dans un carnet de voyage et reprend goût à la vie. Elle s’installe en Allemagne, se passionne pour des cours de civilisation romaine à l’université. Mais un jour, elle fait une étrange rencontre. Un homme, sans doute déjà croisé quelque part. Un homme avec qui elle découvre qu’elle partage bien plus qu’elle ne pouvait l’imaginer... Solvej Balle continue son exploration du temps en s’intéressant aux sensations liées au calendrier. Différentes lumières, différentes saisons, différents moments dont on réalise la nécessité lorsqu’ils disparaissent. Un nouvel aspect de la vie de Tara Selter, et la suite d’une enquête qui va de surprise en surprise. Traduit du danois par Terje Sinding",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246834489"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246834481"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 218,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=wRjyEAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=wRjyEAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=wRjyEAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=10&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=wRjyEAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=wRjyEAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 8.49,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 8.49,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=wRjyEAAAQBAJ&rdid=book-wRjyEAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 8490000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 8490000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_volume_du_temps_Tome_2-sample-epub.acsm?id=wRjyEAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Le_volume_du_temps_Tome_2-sample-pdf.acsm?id=wRjyEAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=wRjyEAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Solvej Balle a passé une vingtaine d’années à travailler sur le chef-d’œuvre de sa vie, Le volume du temps."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "sP7rEAAAQBAJ",
+      "etag": "SJVLWGDMMrw",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/sP7rEAAAQBAJ",
+      "volumeInfo": {
+        "title": "Métaverse",
+        "subtitle": "Comprendre le monde qui vient",
+        "authors": [
+          "Morgane Soulier",
+          "Michel Levy Provençal"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2024-02-14",
+        "description": "Depuis le changement de nom de Facebook en Meta en octobre 2021, et l'ambition de Mark Zuckerberg de faire de sa structure une « entreprise du metaverse », il ne se passe pas un jour sans qu'un média ne s'empare du sujet. Cependant, malgré cette couverture médiatique, le concept du metaverse demeure nébuleux, souvent à cause de son usage excessif et imprécis. Ce livre propose une exploration approfondie de cet univers en dévoilant les éléments clés de la révolution imminente. Bien que les avancées des IA génératives dominent actuellement les débats, elles n'éclipsent que temporairement l'ascension imminente du metaverse. Ces deux technologies, loin d'être mutuellement exclusives, se complètent en réalité, et les experts anticipent une industrie du metaverse estimée à 5 000 milliards de dollars d'ici 2030. Décrit comme le futur de l’internet, le metaverse serait un ensemble de mondes virtuels dans lesquels nous pourrons nous façonner des avatars, nous déplacer, nous habiller, danser, participer à un concert avec plusieurs millions de personnes, interagir socialement et professionnellement, et qui nous permettrait de vivre des expériences riches en émotions et en sensations. Le concept du metaverse n'est pas récent. Des jeux de rôle en ligne multi-joueurs tels que \"Les Sims\" ou \"Second Life\", où les participants interagissent via des avatars, incarnent en réalité des précurseurs du metaverse et existent depuis presque deux décennies. Des jeux plus contemporains comme \"Minecraft\", \"World of Warcraft\" et \"Fortnite\" rassemblent aujourd'hui des centaines de millions d'utilisateurs. Qu'on le réalise ou non, beaucoup d'entre nous ont peut-être déjà mis un pied dans le metaverse. Fruit d’un long travail d’analyses, d’interviews et de recherches, cet ouvrage retrace l’histoire et la généalogie du métaverse et détaille, en termes concrets, ses applications actuelles et guide les entreprises dans leur adaptation aux transformations imminentes. Il va plus loin en offrant des perspectives et des projections jusqu’à 2050, nous éclairant sur l'impact potentiel de cette technologie dans nos vies. Face à l’essor impressionnant du métaverse, des questions émergent : Comment ce phénomène se confronte-t-il à la sobriété énergétique ou aux défenseurs d'une réalité sans filtre ? Risquons-nous de modeler notre univers virtuel au point de tomber dans un isolement préoccupant, dénué de surprises et d'incertitudes ? Quelle que soit notre vision, optimiste ou pessimiste, de cette révolution, il est impératif de s'y préparer, tant que nous possédons encore une longueur d'avance.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246834441"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246834449"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 179,
+        "printType": "BOOK",
+        "categories": [
+          "Literary Criticism"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=sP7rEAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=sP7rEAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=sP7rEAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=11&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=sP7rEAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=sP7rEAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 14.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 14.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=sP7rEAAAQBAJ&rdid=book-sP7rEAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 14990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 14990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/M%C3%A9taverse-sample-epub.acsm?id=sP7rEAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/M%C3%A9taverse-sample-pdf.acsm?id=sP7rEAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=sP7rEAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Fruit d’un long travail d’analyses, d’interviews et de recherches, cet ouvrage retrace l’histoire et la généalogie du métaverse et détaille, en termes concrets, ses applications actuelles et guide les entreprises dans leur ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "LSWgzwEACAAJ",
+      "etag": "KvFClDkoLLc",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/LSWgzwEACAAJ",
+      "volumeInfo": {
+        "title": "Le monde d'avant",
+        "authors": [
+          "Marc Lambron"
+        ],
+        "publishedDate": "2023",
+        "description": "\"'Je paie ma dette. Le petit garçon qui regardait est devenu l'homme qui se souvient. J'ai désormais atteint l'âge de moi; grand-père lorsque je le côtoyais dans mon enfance. On croit parfois conquérir avant de comprendre que l'on retrouve. J'écris ici comme un être de la mémoire secondaire qui a vécu quelques étés d'avant dans un monde finissant. Sans ces fantômes, la main qui paraphe ne grifferait qu'une page blanche. Ces pauvres m'ont fait riche. J'ai le souci de ne pas décevoir leur digne passé.' À partir de la figure de son grand-p̀ère, Marc Lambron revisite une France perdue dans un texte bref qui a la densité d'un tombeau et la beauté d'une élégie.\"--",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246833140"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246833147"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "categories": [
+          "Authors, French"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=LSWgzwEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=LSWgzwEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=LSWgzwEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=12&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=LSWgzwEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Le_monde_d_avant.html?hl=&id=LSWgzwEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=LSWgzwEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "J&#39;ai le souci de ne pas décevoir leur digne passé.&quot; À partir de la figure de son grand-père, Marc Lambron revisite une France perdue dans un texte bref qui a la densité d&#39;un tombeau et la beauté d&#39;une élégie."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "WfOU0gEACAAJ",
+      "etag": "Z7wRrp7rXc8",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/WfOU0gEACAAJ",
+      "volumeInfo": {
+        "title": "La Rédemption",
+        "authors": [
+          "Jean-Noël Orengo"
+        ],
+        "publishedDate": "2026-09-02",
+        "description": "Colette Jéramec, issue d'une famille juive, et Pierre Drieu La Rochelle, bourgeois déclassé, se marient en 1917, puis divorcent en 1921, restant proches. Elle devient pédiatre à l'Institut Pasteur, lui un écrivain reconnu. Sous l'Occupation, collaborationniste et antisémite, il les sauve pourtant, elle et ses enfants, de Drancy en 1943, dans des circonstances obscures.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246843073"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246843078"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=WfOU0gEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=WfOU0gEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=WfOU0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=13&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=WfOU0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/La_R%C3%A9demption.html?hl=&id=WfOU0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=WfOU0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Colette Jéramec, issue d&#39;une famille juive, et Pierre Drieu La Rochelle, bourgeois déclassé, se marient en 1917, puis divorcent en 1921, restant proches."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "7IKe0gEACAAJ",
+      "etag": "evgn0oIeTlE",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/7IKe0gEACAAJ",
+      "volumeInfo": {
+        "title": "Surexposé",
+        "authors": [
+          "Jonathan Zaccai"
+        ],
+        "publishedDate": "2026-10-14",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246847141"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246847144"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=7IKe0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=14&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=7IKe0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Surexpos%C3%A9.html?hl=&id=7IKe0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=7IKe0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "mHdTEAAAQBAJ",
+      "etag": "QLjMI5+vFaI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/mHdTEAAAQBAJ",
+      "volumeInfo": {
+        "title": "Un coup de hache dans la tête",
+        "subtitle": "Folie et créativité",
+        "authors": [
+          "Raphaël Gaillard"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2022-01-05",
+        "description": "Qu’est-ce qui fait de nous des êtres capables de créer ? Lorsque Diderot écrit que « les grands artistes ont un petit coup de hache dans la tête », il consacre une idée qui traverse les époques et les cultures, celle d’un lien entre folie et créativité. Qu’il s’agisse de la mélancolie selon Aristote, de la tempête des passions selon les Romantiques ou du manifeste surréaliste, tous célèbrent ce lien, au point de considérer la folie comme l’ordinaire des grands hommes. Pourtant l’idée ne résiste guère à l’expérience quotidienne du psychiatre. Raphaël Gaillard montre ici, en racontant les troubles de plusieurs patients, comment affleure la créativité des hommes, mais aussi combien la maladie les entrave et les livre à la souffrance. Faut-il conclure que ce lien n’est qu’une idée reçue, battue en brèche par les faits ? C’est à partir de récentes études scientifiques qu’il devient possible de résoudre cette apparente contradiction et de renouveler notre compréhension des conditions de la créativité. L’épidémiologie et la génétique montrent ainsi que c’est du côté des parents, enfants, frères et sœurs des patients que pourrait bien se situer la propension à la créativité. Le lien entre folie et créativité devient un lien de parenté : notre ADN nous rend vulnérables aux troubles psychiques en même temps qu’il nous permet de créer. Ces troubles sont d’autant plus fréquents qu’ils s’avèrent être la contrepartie de ce qui fait de nous des êtres humains, le prix à payer pour notre créativité. Comprendre ce lien nécessite de rencontrer l’œuvre d’art, d’y repérer le symptôme de notre condition humaine. Pour créer une œuvre, il faut se représenter le monde en pensée. Or l’acte élémentaire de penser est en soi un acte de création, et un pouvoir qui n’est pas sans risque : en façonnant nos représentations du monde, nous devenons capables de les enrichir à l’infini. Pour faire œuvre ou pour se perdre.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246829584"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246829585"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 222,
+        "printType": "BOOK",
+        "categories": [
+          "Literary Criticism"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "1.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=mHdTEAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=mHdTEAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=mHdTEAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=15&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=mHdTEAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=mHdTEAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 13.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=mHdTEAAAQBAJ&rdid=book-mHdTEAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 13990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Un_coup_de_hache_dans_la_t%C3%AAte-sample-epub.acsm?id=mHdTEAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Un_coup_de_hache_dans_la_t%C3%AAte-sample-pdf.acsm?id=mHdTEAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=mHdTEAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Raphaël Gaillard montre ici, en racontant les troubles de plusieurs patients, comment affleure la créativité des hommes, mais aussi combien la maladie les entrave et les livre à la souffrance."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "_s1CEAAAQBAJ",
+      "etag": "3F9kyepk+B0",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/_s1CEAAAQBAJ",
+      "volumeInfo": {
+        "title": "Photogrammes",
+        "authors": [
+          "Renato Berta",
+          "Jean-Marie Charuau"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2021-10-13",
+        "description": "Quel est le point commun entre Godard, Rivette, Louis Malle, Rohmer, Chabrol, Resnais Téchiné, Amos Gitaï et Manoel de Oliveira ? Leur directeur de la photographie. Méconnu du public mais légendaire dans tout le 7ème art, Renato Berta a tourné près de 120 films avec les réalisateurs les plus mythiques de sa génération. On lui doit les images célèbres de Sauve qui peut (la vie) , d’ Au revoir les enfants et des Nuits de la pleine lune. Aujourd’hui, il nous livre ses mémoires, qui vibrent d’un amour sans cesse renouvelé pour le cinéma... Tout débute en Suisse au début des années 1960 : le jeune Renato, lassé d’un père qu’hypnotise la télévision, fonde un ciné-club dans son lycée et y projette des films de la Nouvelle Vague française et du Néo-Réalisme italien. Cet appétit pour le cinéma le conduit à l’Ecole de Rome et à Cinecittà où il fait ses premières armes. Là, il croise Rossellini, Visconti, Antonioni, et Pasolini surtout, qui le fascine. Il commence à travailler avec des réalisateurs suisses avant de tourner aux quatre coins du monde.L’Algérie en 1969, Bangkok en 1971 d’où il voit les B52 américains s’envoler pour bombarder le Vietnam, les Etats-Unis, et, bien sûr, la France où il accomplira la majeure partie de spn parcours. Des saillies de Godard aux conversations avec Sartre et Simone de Beauvoir, en passant par les Black Panthers, Robert Doisneau, Ingrid Caven, Susan Sontag, Isabelle Huppert, Marcello Mastroianni, Renato Berta a connu les plus grands, en ami et en génial accompagnateur. Ses mémoires sont truffés d’anecdotes, de portraits, de coulisses. Mais ils offrent aussi une méditation sur les « questions de cinéma » : rapport au réel, travail technique, lien entre l’éthique et l’esthétique... Renato Berta nous transmet avec passion et humilité sa vision lumineuse et sensible du cinéma, où les certitudes n’ont pas leur place. Inventif, novateur et libre, ce livre est à l’image de cet immense « opérateur ».",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246813750"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246813751"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 299,
+        "printType": "BOOK",
+        "categories": [
+          "Social Science"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "1.3.3.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=_s1CEAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=_s1CEAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=_s1CEAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=16&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=_s1CEAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=_s1CEAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=_s1CEAAAQBAJ&rdid=book-_s1CEAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Photogrammes-sample-epub.acsm?id=_s1CEAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/Photogrammes-sample-pdf.acsm?id=_s1CEAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=_s1CEAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Leur directeur de la photographie. Méconnu du public mais légendaire dans tout le 7ème art, Renato Berta a tourné près de 120 films avec les réalisateurs les plus mythiques de sa génération."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "KvI8EAAAQBAJ",
+      "etag": "0obmQ/9F1RI",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/KvI8EAAAQBAJ",
+      "volumeInfo": {
+        "title": "L'enfant réparé",
+        "authors": [
+          "Grégoire Delacourt"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2021-09-29",
+        "description": "« J’ai compris depuis ce qui motiverait mon chemin d’écrivain. Présenter à l’adulte que je suis devenu l’enfant que je fus. » Dans Mon père, publié en 2019, Grégoire Delacourt peignait un père venu demander des comptes à un prêtre coupable d’abus envers son jeune fils. Catalyseur d’émotions enfouies, le livre allait faire ressurgir des souffrances muettes et conduire son auteur a une enquête introspective profonde. Remontant enfin à la source de son enfance saccagée, Grégoire Delacourt la fait revivre dans Son fils, poignant récit autobiographique où il se livre pour la première fois. Son fils raconte un corps abîmé et les livres qui l’ont réparé, ce corps qui très jeune a subi l’étourdissement dans le Valium ou autres médicaments et se perçoit comme un déchet. L’écriture lui permet d’abord de subsister, de fuir sa famille et ses souvenirs, avant de devenir une démarche créatrice jalonnée des traces cachées de ses douleurs enfantines. Pourquoi le petit garçon qu’il était rêvait-il au soulagement de sauter par la fenêtre ? Qui était ce père, absent et bourreau ? Cette mère adorée fuyait-elle son propre enfant, ou bien faisait-elle tout pour le protéger ? Son fils est l’histoire d’une enfance abusée, d’une famille où l’on porte le déni comme une armure, et un éclairage unique sur le parcours d’un écrivain. « Le jour où j’ai appris que j’étais une victime, je me suis senti vivant. » Dans un style acéré, précis, un regard sur soi d’une rare lucidité. Bouleversant.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246828853"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246828856"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 157,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "1.5.5.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=KvI8EAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=KvI8EAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=KvI8EAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=17&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=KvI8EAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=KvI8EAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 7.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 7.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=KvI8EAAAQBAJ&rdid=book-KvI8EAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 7990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 7990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/L_enfant_r%C3%A9par%C3%A9-sample-epub.acsm?id=KvI8EAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/L_enfant_r%C3%A9par%C3%A9-sample-pdf.acsm?id=KvI8EAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=KvI8EAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Présenter à l’adulte que je suis devenu l’enfant que je fus. » Dans Mon père, publié en 2019, Grégoire Delacourt peignait un père venu demander des comptes à un prêtre coupable d’abus envers son jeune fils."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "0zfc0QEACAAJ",
+      "etag": "Db7IhN8BgLM",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/0zfc0QEACAAJ",
+      "volumeInfo": {
+        "title": "L'extinction des vaches de mer",
+        "authors": [
+          "Adèle Rosenfeld"
+        ],
+        "publishedDate": "2026-01-14",
+        "description": "C'est lors d'une expédition dans les eaux glacées du Pacifique Nord que Georg Wilhelm Steller, naturaliste allemand, découvre les vaches de mer. Nous sommes en 1741 et ces gigantesques animaux marins ne savent pas encore que leurs jours sont comptés - ils s'éteindront définitivement vingt-sept ans après leur premier contact avec les hommes. À la fois roman d'aventures, épopée scientifique et traversée intime, L'extinction des vaches de mer raconte la brève existence d'une espèce terrassée par la modernité ainsi que la quête qui conduira Steller jusqu'à ces créatures aux formes mythologiques. Mais si les vaches ont envahi l'imaginaire d'Adèle Rosenfeld, de quoi cette obsession est-elle le nom ? Par sa plume poétique et charnelle, l'autrice interroge la possibilité de préserver ce qui menace de s'effacer : un animal, un grand-père, une histoire familiale. À travers la figure d'un explorateur hanté par la fragilité du vivant, elle propose une réflexion bouleversante sur la disparition, les douleurs silencieuses et le besoin de transmettre.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246839025"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246839026"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=0zfc0QEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=0zfc0QEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=0zfc0QEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=18&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=0zfc0QEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/L_extinction_des_vaches_de_mer.html?hl=&id=0zfc0QEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=0zfc0QEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "Nous sommes en 1741 et ces gigantesques animaux marins ne savent pas encore que leurs jours sont comptés - ils s&#39;éteindront définitivement vingt-sept ans après leur premier contact avec les hommes. À la fois roman d&#39;aventures, épopée ..."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "HaECEAAAQBAJ",
+      "etag": "mGMMt/wEmkk",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/HaECEAAAQBAJ",
+      "volumeInfo": {
+        "title": "1984",
+        "subtitle": "roman graphique",
+        "authors": [
+          "George Orwell",
+          "Fido Nesti"
+        ],
+        "publisher": "Grasset",
+        "publishedDate": "2020-11-04",
+        "description": "1984, le chef-d’œuvre de George Orwell, fait partie des plus grands textes du xxème siècle. Les lecteurs de tous âges connaissent Big Brother et Winston Smith, car plus qu’un roman politique et dystopique, 1984 a nourri notre imaginaire sans jamais perdre de son actualité. L’atmosphère envoûtante et le dessin aux teintes fantastiques de l’illustrateur brésilien Fido Nesti, alliés à la modernité de la traduction de Josée Kamoun, nous offrent aujourd’hui une somptueuse édition de 1984, la première version graphique du texte mythique d’Orwell. Il s'agit d’un des événements éditoriaux les plus attendus de l’année à travers le monde. Traduit l'anglais par Josée Kamoun",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246825777"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "2246825776"
+          }
+        ],
+        "readingModes": {
+          "text": true,
+          "image": true
+        },
+        "pageCount": 226,
+        "printType": "BOOK",
+        "categories": [
+          "Fiction"
+        ],
+        "averageRating": 4,
+        "ratingsCount": 1,
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": true,
+        "contentVersion": "1.3.1.0.preview.3",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=HaECEAAAQBAJ&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=HaECEAAAQBAJ&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.de/books?id=HaECEAAAQBAJ&printsec=frontcover&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=19&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=HaECEAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=HaECEAAAQBAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "FOR_SALE",
+        "isEbook": true,
+        "listPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "retailPrice": {
+          "amount": 15.99,
+          "currencyCode": "EUR"
+        },
+        "buyLink": "https://play.google.com/store/books/details?id=HaECEAAAQBAJ&rdid=book-HaECEAAAQBAJ&rdot=1&source=gbs_api",
+        "offers": [
+          {
+            "finskyOfferType": 1,
+            "listPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "retailPrice": {
+              "amountInMicros": 15990000,
+              "currencyCode": "EUR"
+            },
+            "giftable": true
+          }
+        ]
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "PARTIAL",
+        "embeddable": true,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/1984-sample-epub.acsm?id=HaECEAAAQBAJ&format=epub&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "pdf": {
+          "isAvailable": true,
+          "acsTokenLink": "http://books.google.de/books/download/1984-sample-pdf.acsm?id=HaECEAAAQBAJ&format=pdf&output=acs4_fulfillment_token&dl_type=sample&source=gbs_api"
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=HaECEAAAQBAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "SAMPLE",
+        "quoteSharingAllowed": false
+      },
+      "searchInfo": {
+        "textSnippet": "1984, le chef-d’œuvre de George Orwell, fait partie des plus grands textes du xxème siècle."
+      }
+    },
+    {
+      "kind": "books#volume",
+      "id": "a6id0gEACAAJ",
+      "etag": "v/lqu0Pi1bo",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/a6id0gEACAAJ",
+      "volumeInfo": {
+        "title": "Contes des Alpes",
+        "authors": [
+          "Lionel Daudet"
+        ],
+        "publishedDate": "2026-10-07",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_10",
+            "identifier": "2246842166"
+          },
+          {
+            "type": "ISBN_13",
+            "identifier": "9782246842163"
+          }
+        ],
+        "readingModes": {
+          "text": false,
+          "image": false
+        },
+        "pageCount": 0,
+        "printType": "BOOK",
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "panelizationSummary": {
+          "containsEpubBubbles": false,
+          "containsImageBubbles": false
+        },
+        "language": "en",
+        "previewLink": "http://books.google.de/books?id=a6id0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&cd=20&source=gbs_api",
+        "infoLink": "http://books.google.de/books?id=a6id0gEACAAJ&dq=inpublisher:Grasset&hl=&as_pt=BOOKS&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Contes_des_Alpes.html?hl=&id=a6id0gEACAAJ"
+      },
+      "saleInfo": {
+        "country": "DE",
+        "saleability": "NOT_FOR_SALE",
+        "isEbook": false
+      },
+      "accessInfo": {
+        "country": "DE",
+        "viewability": "NO_PAGES",
+        "embeddable": false,
+        "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED",
+        "epub": {
+          "isAvailable": false
+        },
+        "pdf": {
+          "isAvailable": false
+        },
+        "webReaderLink": "http://play.google.com/books/reader?id=a6id0gEACAAJ&hl=&as_pt=BOOKS&source=gbs_api",
+        "accessViewStatus": "NONE",
+        "quoteSharingAllowed": false
+      }
+    }
+  ]
+}

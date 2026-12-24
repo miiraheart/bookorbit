@@ -18223,7 +18223,8 @@
         "kinds": {
           "nightly": "Lecture des listes de la nuit",
           "full": "Lecture de toutes les listes",
-          "slow": "Lecture des sites français lents"
+          "slow": "Lecture des sites français lents",
+          "source": "Lecture d’une seule source de Découvrir"
         },
         "completed": "Actualisé.",
         "completedFailed": "{count, plural, one {Actualisé, # liste en échec.} other {Actualisé, # listes en échec.}}",

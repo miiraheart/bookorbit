@@ -23,6 +23,8 @@ const props = defineProps<{
   hideReading?: boolean
   /** Makes the author name a link, such as to the library author's works. */
   authorTo?: RouteLocationRaw | null
+  /** The title a source listed the book under when the page shows another edition's, such as the English one. */
+  originalTitle?: string | null
 }>()
 
 const { t } = useI18n()
@@ -50,12 +52,19 @@ function toggleDescription() {
     <div>
       <h1 class="text-xl font-bold leading-tight @min-[46rem]/book-detail:text-2xl" data-testid="goodreads-detail-title">{{ title }}</h1>
       <p v-if="candidate?.subtitle" class="mt-1 text-base leading-snug text-muted-foreground">{{ candidate.subtitle }}</p>
+      <p v-if="originalTitle" class="mt-1 text-sm text-muted-foreground" data-testid="goodreads-detail-original-title">
+        {{ gt('detail.originalTitle', { title: originalTitle }) }}
+      </p>
       <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <p v-if="authors" class="text-sm">
           <span class="text-muted-foreground">{{ gt('detail.by') }}</span>
-          <RouterLink v-if="authorTo" :to="authorTo" class="ml-1 font-medium text-primary hover:underline" data-testid="goodreads-detail-author-link">{{
-            authors
-          }}</RouterLink>
+          <RouterLink
+            v-if="authorTo"
+            :to="authorTo"
+            class="ml-1 font-medium text-primary hover:underline"
+            data-testid="goodreads-detail-author-link"
+            >{{ authors }}</RouterLink
+          >
           <span v-else class="ml-1 font-medium text-foreground">{{ authors }}</span>
         </p>
         <template v-if="seriesLabel">
@@ -65,7 +74,12 @@ function toggleDescription() {
       </div>
       <div class="mt-2.5 flex flex-wrap items-center gap-2">
         <span v-if="row.rating" class="flex items-center gap-0.5" :aria-label="gt('rating', { rating: row.rating })">
-          <Star v-for="n in 5" :key="n" class="size-3.5" :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'" />
+          <Star
+            v-for="n in 5"
+            :key="n"
+            class="size-3.5"
+            :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'"
+          />
         </span>
         <span v-for="shelf in row.shelves" :key="shelf" class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium">{{
           goodreadsShelfLabel(shelf, t)

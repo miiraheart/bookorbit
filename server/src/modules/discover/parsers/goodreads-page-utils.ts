@@ -10,6 +10,11 @@ export interface ParsedBook {
   publishedYear: number | null;
   /** `title` for a prize winner known by title and author only; its `goodreadsId` is then the match key. Goodreads otherwise. */
   source?: 'goodreads' | 'title';
+  /** The French edition's ISBN a store listed it by, kept so a book without a Goodreads match can still be requested. */
+  isbn13?: string | null;
+  /** The announced day or month (`YYYY-MM-DD` or `YYYY-MM`), from a publisher source. */
+  releaseDate?: string | null;
+  publisher?: string | null;
 }
 
 const BOOK_ID_RE = /\/book\/show\/(\d+)/;
@@ -30,7 +35,7 @@ export function bookIdFromHref(href: string | undefined): string | null {
 
 /** Covers are only taken from the image hosts of Discover's sources (Goodreads, Apple, Open Library, Google Books), over https; anything else is no cover. */
 const COVER_HOST_RE =
-  /(^|\.)(gr-assets|mzstatic)\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com|covers\.openlibrary\.org|books\.google\.com)$/;
+  /(^|\.)(gr-assets|mzstatic)\.com$|^(m\.media-amazon\.com|images-na\.ssl-images-amazon\.com|images\.gr-assets\.com|covers\.openlibrary\.org|books\.google\.com|img\.livraddict\.com|nouveautes-editeurs\.bnf\.fr)$/;
 
 export function safeCover(src: string | undefined | null): string | null {
   if (!src) return null;

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatRelativeTimeFromNow } from '@/i18n/formatters'
 import type { DiscoverRefreshState } from '../composables/useDiscoverRefresh'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
+import DiscoverRefreshProgress from './DiscoverRefreshProgress.vue'
 
 /** When the lists last changed; for an admin, how many failed and "Refresh now". */
 const props = defineProps<{ refreshedAt: string | null; refresh: DiscoverRefreshState }>()
@@ -15,7 +16,9 @@ function dt(key: string, params: Record<string, unknown> = {}): string {
   return t(`${DISCOVER_MESSAGE_ROOT}.${key}`, params)
 }
 
-const updatedText = computed(() => (props.refreshedAt ? dt('refreshedAt', { time: formatRelativeTimeFromNow(props.refreshedAt) }) : dt('neverRefreshed')))
+const updatedText = computed(() =>
+  props.refreshedAt ? dt('refreshedAt', { time: formatRelativeTimeFromNow(props.refreshedAt) }) : dt('neverRefreshed'),
+)
 
 function handleRefresh() {
   void props.refresh.start()
@@ -37,6 +40,7 @@ function handleRefresh() {
         <RefreshCw class="size-3.5" :class="refresh.running ? 'animate-spin' : ''" aria-hidden="true" />
         {{ refresh.running ? dt('refreshing') : dt('refreshNow') }}
       </Button>
+      <DiscoverRefreshProgress class="basis-full" :status="refresh.status" />
     </template>
   </div>
 </template>

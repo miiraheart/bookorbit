@@ -14,6 +14,8 @@ const props = defineProps<{
   hideAdded?: boolean
   /** Leaves out facts nobody knows yet instead of a row of dashes. */
   hideEmpty?: boolean
+  /** What a publisher announced for a book not out yet (date already formatted), shown when the metadata has none. */
+  announcement?: { date: string | null; publisher: string | null } | null
 }>()
 
 const { t } = useI18n()
@@ -24,14 +26,19 @@ function gt(key: string, params: Record<string, unknown> = {}): string {
 const facts = computed(() => {
   const candidate = props.candidate
   const published = candidate?.publishedDate ?? (candidate?.publishedYear ? String(candidate.publishedYear) : null)
+  const announced = published ? null : (props.announcement?.date ?? null)
   const all = [
-    { key: 'publisher', label: gt('detail.publisher'), value: candidate?.publisher ?? null },
-    { key: 'published', label: gt('detail.published'), value: published },
+    { key: 'publisher', label: gt('detail.publisher'), value: candidate?.publisher ?? props.announcement?.publisher ?? null },
+    announced
+      ? { key: 'published', label: gt('detail.releaseDate'), value: announced }
+      : { key: 'published', label: gt('detail.published'), value: published },
     { key: 'language', label: gt('detail.language'), value: candidate?.language ? formatLanguageName(candidate.language) : null },
     { key: 'pages', label: gt('detail.pages'), value: candidate?.pageCount ? String(candidate.pageCount) : null },
     { key: 'isbn', label: 'ISBN', value: candidate?.isbn13 ?? props.row.isbn13 },
     { key: 'goodreads', label: gt('detail.goodreadsId'), value: props.row.goodreadsId },
-    ...(props.hideAdded ? [] : [{ key: 'added', label: gt('detail.added'), value: formatDate(new Date(props.row.firstSeenAt), { dateStyle: 'medium' }) }]),
+    ...(props.hideAdded
+      ? []
+      : [{ key: 'added', label: gt('detail.added'), value: formatDate(new Date(props.row.firstSeenAt), { dateStyle: 'medium' }) }]),
   ]
   return props.hideEmpty ? all.filter((fact) => fact.value !== null) : all
 })

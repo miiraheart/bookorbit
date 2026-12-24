@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, jsonb, pgTable, real, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf } from '@bookorbit/types';
+import type { DiscoverAwardRole, DiscoverGenreTab, DiscoverLanguage, DiscoverShelf, DiscoverSourceKey } from '@bookorbit/types';
 
 import { users } from './auth';
 
@@ -29,6 +29,11 @@ export const discoverItems = pgTable(
     frCheckedAt: timestamp('fr_checked_at', { withTimezone: true }),
     /** The language of the edition Goodreads lists, from its book page (lower case, e.g. `french`); empty when the page names none. */
     editionLanguage: varchar('edition_language', { length: 32 }),
+    /** The source whose title and cover the book shows: the highest-priority one that listed it. */
+    titleSource: varchar('title_source', { length: 32 }),
+    /** The day (`YYYY-MM-DD`) or month (`YYYY-MM`) a publisher announced the book for, as precise as the source gave it. */
+    releaseDate: varchar('release_date', { length: 10 }),
+    publisher: varchar('publisher', { length: 200 }),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -128,7 +133,7 @@ export const discoverSourceCache = pgTable('discover_source_cache', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type DiscoverRefreshRunKind = 'nightly' | 'full' | 'slow';
+export type DiscoverRefreshRunKind = 'nightly' | 'full' | 'slow' | 'source';
 export type DiscoverRefreshRunStatus = 'running' | 'completed' | 'failed';
 
 /**
@@ -141,6 +146,8 @@ export const discoverRefreshRuns = pgTable(
   {
     id: serial('id').primaryKey(),
     kind: varchar('kind', { length: 10 }).$type<DiscoverRefreshRunKind>().notNull(),
+    /** The one source a `source` run reads ("Refresh this source"); null for every other kind. */
+    source: varchar('source', { length: 32 }).$type<DiscoverSourceKey>(),
     /** The admin who started it; null for the nightly and slow schedules, and once that admin is deleted. */
     requestedBy: integer('requested_by').references(() => users.id, { onDelete: 'set null' }),
     /** Started by a schedule, not an admin. Kept apart from `requestedBy`, which a deleted admin also leaves null. */
@@ -161,7 +168,7 @@ export const discoverRefreshRuns = pgTable(
     index('discover_refresh_runs_status_started_idx').on(t.status, t.startedAt),
     index('discover_refresh_runs_finished_idx').on(sql`${t.finishedAt} desc`, sql`${t.id} desc`),
     index('discover_refresh_runs_requested_by_idx').on(t.requestedBy),
-    check('discover_refresh_runs_kind_chk', sql`${t.kind} in ('nightly', 'full', 'slow')`),
+    check('discover_refresh_runs_kind_chk', sql`${t.kind} in ('nightly', 'full', 'slow', 'source')`),
     check('discover_refresh_runs_status_chk', sql`${t.status} in ('running', 'completed', 'failed')`),
   ],
 );

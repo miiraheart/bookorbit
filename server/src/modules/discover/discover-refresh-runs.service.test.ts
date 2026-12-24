@@ -33,7 +33,7 @@ describe('DiscoverRefreshRunsService', () => {
     await record.report(counts);
     await record.end('failed', counts, { code: 'challenge', error: 'bot challenge on /charts' });
 
-    expect(repo.start).toHaveBeenCalledWith('nightly', null);
+    expect(repo.start).toHaveBeenCalledWith('nightly', null, null);
     expect(repo.progress).toHaveBeenCalledTimes(1);
     expect(repo.finish).toHaveBeenCalledWith(9, 'failed', counts, { code: 'challenge', error: 'bot challenge on /charts' });
     expect(changes.notify.mock.calls.map(([change]) => change)).toEqual([

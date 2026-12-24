@@ -7,11 +7,13 @@ import {
 } from '@bookorbit/types';
 
 import { APPLE_CHARTS } from './discover-apple.config';
-import { GOOGLE_BOOKS_QUERIES } from './discover-google-books.config';
+import { BNF_REQUESTS_PER_RUN } from './discover-bnf.config';
+import { GOOGLE_BOOKS_LIMITS } from './discover-google-books.config';
 import { DISCOVER_MATCHING } from './discover-french.config';
 import { DISCOVER_OWNERSHIP } from './discover-holdings';
 import { NOOSFERE_LIMITS } from './discover-noosfere.config';
 import { READER_LISTS } from './discover-reader-lists.config';
+import { canProxy } from './discover-source-proxy';
 
 /** Which feeds each source fills, by feed key prefix. Hardcover fills none yet. */
 const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
@@ -26,6 +28,7 @@ const PREFIXES: Record<DiscoverSourceKey, readonly string[]> = {
   livraddict: ['la:'],
   paris: ['pa:'],
   hardcover: [],
+  'bnf-nouveautes': ['bn:'],
 };
 
 /** At most this many requests a night per source (lookups and book checks are counted with Goodreads). */
@@ -36,18 +39,19 @@ export const SOURCE_REQUESTS: Record<DiscoverSourceKey, number> = {
   'goodreads-prizes': 57,
   'wikipedia-prizes': 4,
   'apple-fr': APPLE_CHARTS.length,
-  'google-books': GOOGLE_BOOKS_QUERIES.length,
+  'google-books': GOOGLE_BOOKS_LIMITS.queriesPerNight,
   noosfere: NOOSFERE_LIMITS.months + NOOSFERE_LIMITS.bookPagesPerRun,
   livraddict: READER_LISTS.livraddictPerNight,
   paris: 1,
   hardcover: 0,
+  'bnf-nouveautes': BNF_REQUESTS_PER_RUN,
 };
 
 /** Goodreads lookups and book checks a night, shared by every source that matches books to Goodreads. */
 export const MATCHING_REQUESTS = DISCOVER_MATCHING.lookupsPerRun + DISCOVER_OWNERSHIP.checksPerNight;
 
 /** Read in the slow afternoon slot instead of the nightly pass. */
-export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict']);
+export const SLOW_SOURCE_KEYS: ReadonlySet<DiscoverSourceKey> = new Set(['noosfere', 'livraddict', 'bnf-nouveautes']);
 
 export const AVAILABLE_SOURCES: ReadonlySet<DiscoverSourceKey> = new Set(DISCOVER_SOURCE_KEYS.filter((key) => key !== 'hardcover'));
 
@@ -68,7 +72,12 @@ export function normalizeSources(data: unknown): DiscoverSourceSettings {
     Array.isArray(value) ? [...new Set(value.filter((key): key is DiscoverSourceKey => typeof key === 'string' && KNOWN.has(key)))] : [];
   const order = known(stored.order);
   for (const key of DISCOVER_SOURCE_KEYS) if (!order.includes(key)) order.push(key);
-  return { order, disabled: known(stored.disabled) };
+  const proxies = Object.fromEntries(
+    Object.entries((stored.proxies ?? {}) as Record<string, unknown>).filter(
+      ([key, url]) => KNOWN.has(key) && canProxy(key as DiscoverSourceKey) && typeof url === 'string' && url.length > 0,
+    ),
+  ) as Partial<Record<DiscoverSourceKey, string>>;
+  return { order, disabled: known(stored.disabled), ...(Object.keys(proxies).length > 0 ? { proxies } : {}) };
 }
 
 /** What the settings say about one feed: whether it may be read and shown, and its source's rank (0 first). */
@@ -76,12 +85,14 @@ export interface SourceRules {
   enabled: (feedKey: string) => boolean;
   rank: (feedKey: string) => number;
   disabled: DiscoverSourceKey[];
+  order: DiscoverSourceKey[];
 }
 
 export function sourceRules(settings: DiscoverSourceSettings): SourceRules {
   const off = new Set(settings.disabled);
   return {
     disabled: settings.disabled,
+    order: settings.order,
     enabled: (feedKey) => {
       const source = sourceOf(feedKey);
       return source === null || !off.has(source);
@@ -95,12 +106,18 @@ export function sourceRules(settings: DiscoverSourceSettings): SourceRules {
 
 export const ALL_SOURCES_ON = sourceRules(normalizeSources(null));
 
+/** The rules of a one-source run: only that source's feeds are read; everything else is left as stored. */
+export function onlySource(rules: SourceRules, only: DiscoverSourceKey): SourceRules {
+  return { ...rules, enabled: (feedKey) => sourceOf(feedKey) === only };
+}
+
 /** The sources each shelf is built from; personal shelves read every source and are not listed. */
 const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey[]>> = {
   'top-week': ['goodreads-charts', 'apple-fr'],
   'top-month': ['goodreads-charts', 'apple-fr'],
   'top-year': ['goodreads-charts', 'apple-fr'],
-  'new-releases': ['goodreads-genres', 'google-books', 'noosfere'],
+  'new-releases': ['goodreads-genres', 'google-books', 'noosfere', 'bnf-nouveautes'],
+  'coming-soon': ['bnf-nouveautes', 'google-books'],
   'award-winners': ['goodreads-prizes', 'wikipedia-prizes'],
   'award-nominees': ['goodreads-prizes'],
   'worth-the-hype': ['goodreads-charts', 'goodreads-genres'],
@@ -109,6 +126,7 @@ const SHELF_SOURCES: Partial<Record<DiscoverShelfKey, readonly DiscoverSourceKey
   france: ['goodreads-charts'],
   'france-prizes': ['goodreads-prizes', 'wikipedia-prizes'],
   'paris-reads': ['paris'],
+  'book-club': ['livraddict'],
   'popular-all-time': ['goodreads-genres'],
   'published-month': ['goodreads-charts'],
   'published-year': ['goodreads-charts'],

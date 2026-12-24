@@ -2,6 +2,7 @@ import { fetchWithThrottle, parseRetryAfterSeconds } from '../metadata-fetch/fet
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { isWafChallenge } from '../metadata-fetch/providers/goodreads/goodreads.provider';
 import { readBoundedBytes, readBoundedText } from '../../common/utils/bounded-response';
+import { safeFetch } from '../../common/utils/safe-fetch';
 import { DISCOVER_HEADERS, DISCOVER_POLITENESS, GOODREADS_ORIGIN, type DiscoverOrigin } from './discover.config';
 import { DiscoverPace, DiscoverPausedError } from './discover-pace';
 
@@ -43,13 +44,14 @@ export class DiscoverRequestCapError extends Error {
 }
 
 export interface DiscoverFetchDeps {
-  fetch: (url: string, init: RequestInit) => Promise<Response>;
+  /** `proxyUrl`, when a source has one, carries only that request (an agent pooled per proxy, never a global one). */
+  fetch: (url: string, init: RequestInit, proxyUrl?: string) => Promise<Response>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
 }
 
 export const defaultFetchDeps: DiscoverFetchDeps = {
-  fetch: (url, init) => fetchWithThrottle(url, init),
+  fetch: (url, init, proxyUrl) => (proxyUrl ? safeFetch(url, init, { profile: { proxyUrl }, allowPrivate: true }) : fetchWithThrottle(url, init)),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now: () => Date.now(),
 };
@@ -73,7 +75,7 @@ interface Answer {
 
 /** Bot-challenge markers in a body. A real page may mention them, so only a refused answer or a page that parsed to nothing is judged by them. */
 export function hasChallengeMarkers(body: string): boolean {
-  return isWafChallenge(200, body) || /captcha/i.test(body);
+  return isWafChallenge(200, body) || /captcha|cf-chl|challenge-platform|<title>Just a moment/i.test(body);
 }
 
 const GOODREADS_HOST = new URL(GOODREADS_ORIGIN.base).hostname;
@@ -87,7 +89,8 @@ export function isOtherSiteStop(err: unknown): err is DiscoverChallengeError | D
   return (err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host !== GOODREADS_HOST;
 }
 
-function isChallenge(status: number, body: string): boolean {
+/** A refusal a site uses for bots (403, 202), or any other failed answer carrying a challenge. */
+export function isChallenge(status: number, body: string): boolean {
   if (status === 403 || status === 202) return true;
   return (status < 200 || status >= 300) && hasChallengeMarkers(body);
 }
@@ -113,6 +116,14 @@ export class DiscoverFetcher {
     return this.sent;
   }
 
+  /** The proxy each host's requests go through, from the sources settings; a host with none goes direct. */
+  private proxies: ReadonlyMap<string, string> = new Map();
+
+  through(proxies: ReadonlyMap<string, string>): this {
+    this.proxies = proxies;
+    return this;
+  }
+
   /**
    * The page body, or null for a page that does not exist (404). Throws on a challenge, the cap, a
    * throttle that outlasts the retries, or any other failure. A retry waits at least what Retry-After asks.
@@ -131,19 +142,43 @@ export class DiscoverFetcher {
     }
   }
 
+  /**
+   * Goodreads requests take their turn in the app-wide Goodreads pace, and stop while it is paused. Any other
+   * site is only spaced within this session: a Goodreads pause never holds back Apple, Google, Paris or the rest.
+   */
   private send(path: string, origin: DiscoverOrigin): Promise<Answer> {
     if (this.sent >= this.limits.maxRequestsPerRun) return Promise.reject(new DiscoverRequestCapError(this.limits.maxRequestsPerRun));
-    return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
+    if (hostOf(origin) === GOODREADS_HOST) return this.pace.spaced(this.limits.spacingMs, this.deps, () => this.sendNow(path, origin));
+    return this.spacedHere(() => this.sendNow(path, origin));
+  }
+
+  private lastOwnAt: number | null = null;
+
+  private async spacedHere<T>(work: () => Promise<T>): Promise<T> {
+    if (this.lastOwnAt !== null) {
+      const wait = this.lastOwnAt + this.limits.spacingMs - this.deps.now();
+      if (wait > 0) await this.deps.sleep(wait);
+    }
+    this.lastOwnAt = this.deps.now();
+    try {
+      return await work();
+    } finally {
+      this.lastOwnAt = this.deps.now();
+    }
   }
 
   private async sendNow(path: string, origin: DiscoverOrigin): Promise<Answer> {
     this.sent += 1;
     try {
-      const res = await this.deps.fetch(`${origin.base}${path}`, {
-        headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(this.limits.timeoutMs),
-      });
+      const res = await this.deps.fetch(
+        `${origin.base}${path}`,
+        {
+          headers: { ...DISCOVER_HEADERS, ...(origin.acceptLanguage ? { 'accept-language': origin.acceptLanguage } : {}), ...origin.headers },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(this.limits.timeoutMs),
+        },
+        this.proxies.get(hostOf(origin)),
+      );
       const host = new URL(res.url).hostname;
       if (!origin.hosts.includes(host)) {
         void res.body?.cancel().catch(() => undefined);
@@ -161,6 +196,14 @@ export class DiscoverFetcher {
       throw err;
     }
   }
+}
+
+/** Goodreads paused, or refused this run: only the Goodreads steps stop, every other source goes on. */
+export function isGoodreadsStop(err: unknown): err is DiscoverChallengeError | DiscoverThrottledError | DiscoverPausedError {
+  return (
+    err instanceof DiscoverPausedError ||
+    ((err instanceof DiscoverChallengeError || err instanceof DiscoverThrottledError) && err.host === GOODREADS_HOST)
+  );
 }
 
 /** Ends the whole pass (the feeds not reached keep yesterday's rows), or only the book checks when met there. */

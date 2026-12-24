@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { Permission } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -40,5 +40,19 @@ export class DiscoverSourcesController {
   @Put()
   save(@Body() body: DiscoverSourcesDto) {
     return this.sources.save(body);
+  }
+
+  /** One request to the source's own page through its configured path (proxy or direct), and what came back. */
+  @Post(':key/test')
+  @HttpCode(HttpStatus.OK)
+  test(@Param('key') key: string) {
+    return this.sources.test(key);
+  }
+
+  /** One source's feeds now, without a whole pass; answers at once with the run's status. */
+  @Post(':key/refresh')
+  @HttpCode(HttpStatus.ACCEPTED)
+  refresh(@Param('key') key: string, @CurrentUser() user: RequestUser) {
+    return this.sources.refreshSource(key, user.id);
   }
 }

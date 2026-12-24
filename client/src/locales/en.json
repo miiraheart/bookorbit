@@ -18744,7 +18744,8 @@
         "kinds": {
           "nightly": "Reading tonight's Discover lists",
           "full": "Reading every Discover list",
-          "slow": "Reading the slow French sites"
+          "slow": "Reading the slow French sites",
+          "source": "Reading one Discover source"
         },
         "completed": "Refreshed.",
         "completedFailed": "{count, plural, one {Refreshed, # list failed.} other {Refreshed, # lists failed.}}",

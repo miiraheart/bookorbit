@@ -138,13 +138,13 @@ describe('DiscoverListsService', () => {
     expect(paths).toHaveLength(41);
   });
 
-  it('a challenge met on demand also stops the nightly pass, through the shared pace', async () => {
+  it("a challenge met on demand also stops the nightly pass's Goodreads part, through the shared pace", async () => {
     const pace = new DiscoverPace();
     const { service } = setup({ ...list, pages: 0 }, () => ({ status: 202, body: '' }), pace);
     await expect(service.page(user(1), '1')).rejects.toBeInstanceOf(ServiceUnavailableException);
     const nightly = refreshSetup({ feeds: quietNight, pace });
     const status = await nightly.service.run(false);
-    expect(nightly.paths).toEqual([]);
+    expect(nightly.paths.filter((path) => path.startsWith('/'))).toEqual([]);
     expect(status.stopReason).toContain('paused');
   });
 

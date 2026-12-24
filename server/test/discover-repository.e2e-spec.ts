@@ -135,6 +135,23 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect(await repo.deleteOrphanItems()).toBeGreaterThanOrEqual(1);
     expect(await itemRow(4)).toBeUndefined();
     expect(await itemRow(5)).toBeDefined();
+    const covers = await repo.coverUrls();
+    expect(covers).toContain('https://img/5.jpg');
+    expect(covers).not.toContain('https://img/4.jpg');
+    expect(await repo.knowsCover('https://img/5.jpg')).toBe(true);
+    expect(await repo.knowsCover('https://img/4.jpg')).toBe(false);
+  });
+
+  it('keeps the ISBN a store lists a title-only book under now, and never clears it for a listing without one', async () => {
+    const titleBook = (isbn13: string | null) => book(60, { goodreadsId: `${run}-t60`, source: 'title', isbn13 });
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000001'), tab: 'romance', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook('9782000000002'), tab: 'romance', rank: 1, award: null }]));
+    await repo.replaceFeed(feed('isbn', [{ book: titleBook(null), tab: 'romance', rank: 1, award: null }]));
+    const [row] = await db
+      .select()
+      .from(schema.discoverItems)
+      .where(eq(schema.discoverItems.sourceId, `${run}-t60`));
+    expect(row?.frIsbn13).toBe('9782000000002');
   });
 
   it('keeps a failed feed rows and its last success, and records the error', async () => {
@@ -230,5 +247,42 @@ describe('Discover queries (e2e)', { timeout: 60_000 }, () => {
     expect(rows.find((row) => row.bookId === bookIds[1])?.genre).toBe(`Thriller ${run}`);
     expect((await users.readGenres(user.id, [])).map((row) => row.bookId).sort((a, b) => a - b)).toEqual([bookIds[0], bookIds[1]]);
     await db.delete(schema.genres).where(inArray(schema.genres.id, [fantasy.id, thriller.id]));
+  });
+
+  it('stores an announced release date and publisher, a later announcement moving the date and a feed without one keeping it', async () => {
+    await repo.replaceFeed(
+      feed(
+        'bn:soon',
+        [{ book: book(31, { releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' }), tab: 'literary-fiction', rank: 1, award: null }],
+        {
+          shelf: 'soon',
+          language: 'fr',
+          minBooks: 0,
+        },
+      ),
+    );
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-07', publisher: 'Éditions Gallimard' });
+    await repo.replaceFeed(
+      feed('gb:soon', [{ book: book(31, { releaseDate: '2027-01-14', publisher: null }), tab: 'literary-fiction', rank: 1, award: null }], {
+        shelf: 'soon',
+        language: 'fr',
+        minBooks: 0,
+      }),
+    );
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-14', publisher: 'Éditions Gallimard' });
+    await repo.replaceFeed(feed('trending-31', [{ book: book(31), tab: 'literary-fiction', rank: 1, award: null }]));
+    expect(await itemRow(31)).toMatchObject({ releaseDate: '2027-01-14', publisher: 'Éditions Gallimard' });
+  });
+
+  it('reads the release date, kept to the month when that is all the source gave, and the publisher back with the entries', async () => {
+    await repo.replaceFeed(
+      feed('bn:month', [{ book: book(32, { releaseDate: '2027-03', publisher: 'Bragelonne' }), tab: 'fantasy', rank: 1, award: null }], {
+        shelf: 'soon',
+        language: 'fr',
+        minBooks: 0,
+      }),
+    );
+    const [entry] = await repo.entries({ feedKeys: [key('bn:month')] });
+    expect(entry).toMatchObject({ shelf: 'soon', tab: 'fantasy', item: { releaseDate: '2027-03', publisher: 'Bragelonne' } });
   });
 });

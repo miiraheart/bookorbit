@@ -1,6 +1,8 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import type { DiscoverSourceKey } from '@bookorbit/types';
+
 import type { DiscoverRefreshRun, DiscoverRefreshRunKind } from '../../db/schema';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { DiscoverRefreshRunsRepository, type DiscoverRunCounts } from './discover-refresh-runs.repository';
@@ -50,8 +52,8 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
   }
 
   /** Opens a run for a pass starting now; the sweep spares it until the pass ends it. */
-  async begin(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<DiscoverPassRecord> {
-    const run = await this.start(kind, requestedBy);
+  async begin(kind: DiscoverRefreshRunKind, requestedBy: number | null, source: DiscoverSourceKey | null = null): Promise<DiscoverPassRecord> {
+    const run = await this.start(kind, requestedBy, source);
     this.live.add(run.id);
     let lastWriteAt = Date.now();
     return {
@@ -71,8 +73,8 @@ export class DiscoverRefreshRunsService implements OnModuleInit, OnModuleDestroy
     };
   }
 
-  async start(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<DiscoverRefreshRun> {
-    const run = await this.runs.start(kind, requestedBy);
+  async start(kind: DiscoverRefreshRunKind, requestedBy: number | null, source: DiscoverSourceKey | null = null): Promise<DiscoverRefreshRun> {
+    const run = await this.runs.start(kind, requestedBy, source);
     this.notify(run, true);
     return run;
   }

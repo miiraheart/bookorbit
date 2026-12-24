@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gte, inArray, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, notExists, or, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DISCOVER_GENRE_TABS, type DiscoverAwardRole, type DiscoverGenreTab, type DiscoverLanguage, type DiscoverShelf } from '@bookorbit/types';
 
@@ -35,6 +35,9 @@ export interface StoredDiscoverItem {
   frIsbn13: string | null;
   /** The listed edition's language as its Goodreads page names it, once checked (French prize winners). */
   editionLanguage: string | null;
+  /** The announced day (`YYYY-MM-DD`) or month (`YYYY-MM`), from a publisher source. */
+  releaseDate: string | null;
+  publisher: string | null;
   firstSeenAt: Date;
 }
 
@@ -55,6 +58,9 @@ export interface ReplaceFeedOptions {
   snapshotDate?: string;
   /** Replace only the entries from this place on, as when a list's later page is added. */
   fromRank?: number;
+  /** The source of this feed and every source in priority order: a book keeps the title and cover of the highest one that listed it. */
+  titleSource?: string;
+  sourceOrder?: readonly string[];
 }
 
 export interface EntryFilter {
@@ -100,6 +106,8 @@ const entryColumns = {
     frCoverUrl: discoverItems.frCoverUrl,
     frIsbn13: discoverItems.frIsbn13,
     editionLanguage: discoverItems.editionLanguage,
+    releaseDate: discoverItems.releaseDate,
+    publisher: discoverItems.publisher,
   },
 };
 
@@ -122,6 +130,14 @@ export class DiscoverRepository {
       tabs.add(entry.tab as DiscoverGenreTab);
       tabsOf.set(entry.book.goodreadsId, tabs);
     }
+    const order = options.sourceOrder?.length
+      ? sql`ARRAY[${sql.join(
+          options.sourceOrder.map((key) => sql`${key}`),
+          sql`, `,
+        )}]::text[]`
+      : sql`ARRAY[]::text[]`;
+    const rankOf = (column: SQL) => sql`coalesce(array_position(${order}, ${column}::text), 1000)`;
+    const wins = sql`(${discoverItems.titleSource} is null or ${rankOf(sql`excluded.title_source`)} <= ${rankOf(sql`${discoverItems.titleSource}`)})`;
     await this.db.transaction(async (tx) => {
       const ids = new Map<string, number>();
       if (books.length > 0) {
@@ -141,22 +157,30 @@ export class DiscoverRepository {
               language: feed.language,
               languages: filterLanguage ? [filterLanguage] : [],
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
+              titleSource: options.titleSource ?? null,
+              frIsbn13: book.source === 'title' ? (book.isbn13 ?? null) : null,
+              releaseDate: book.releaseDate ?? null,
+              publisher: book.publisher ?? null,
               updatedAt: now,
             })),
           )
           .onConflictDoUpdate({
             target: [discoverItems.source, discoverItems.sourceId],
             set: {
-              title: sql`excluded.title`,
+              title: sql`case when ${wins} then excluded.title else ${discoverItems.title} end`,
+              titleSource: sql`case when ${wins} then excluded.title_source else ${discoverItems.titleSource} end`,
               authors: sql`case when jsonb_array_length(excluded.authors) > 0 then excluded.authors else ${discoverItems.authors} end`,
-              coverUrl: sql`coalesce(excluded.cover_url, ${discoverItems.coverUrl})`,
+              coverUrl: sql`case when ${wins} then coalesce(excluded.cover_url, ${discoverItems.coverUrl}) else coalesce(${discoverItems.coverUrl}, excluded.cover_url) end`,
               description: sql`coalesce(excluded.description, ${discoverItems.description})`,
               avgRating: sql`coalesce(excluded.avg_rating, ${discoverItems.avgRating})`,
               ratingsCount: sql`coalesce(excluded.ratings_count, ${discoverItems.ratingsCount})`,
               publishedYear: sql`coalesce(excluded.published_year, ${discoverItems.publishedYear})`,
+              releaseDate: sql`coalesce(excluded.release_date, ${discoverItems.releaseDate})`,
+              publisher: sql`coalesce(excluded.publisher, ${discoverItems.publisher})`,
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
+              frIsbn13: sql`coalesce(excluded.fr_isbn13, ${discoverItems.frIsbn13})`,
               updatedAt: now,
             },
           })
@@ -260,6 +284,25 @@ export class DiscoverRepository {
     return rows.length;
   }
 
+  /** Whether a stored book shows this cover, its own or its French edition's. */
+  async knowsCover(url: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: discoverItems.id })
+      .from(discoverItems)
+      .where(or(eq(discoverItems.coverUrl, url), eq(discoverItems.frCoverUrl, url)))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /** Every cover a stored book may show, its own and its French edition's. */
+  async coverUrls(): Promise<string[]> {
+    const rows = await this.db.execute<{ url: string }>(
+      sql`select ${discoverItems.coverUrl} as url from ${discoverItems} where ${discoverItems.coverUrl} is not null
+          union select ${discoverItems.frCoverUrl} from ${discoverItems} where ${discoverItems.frCoverUrl} is not null`,
+    );
+    return rows.rows.map((row) => row.url);
+  }
+
   /** Entries matching every given condition, with their books, best place first. */
   async entries(filter: EntryFilter): Promise<StoredDiscoverEntry[]> {
     const conditions: SQL[] = [];
@@ -286,6 +329,16 @@ export class DiscoverRepository {
   }
 
   /** Stored books by Goodreads id, whether or not a feed still lists them. */
+  /** A book Discover keeps by title and author only (no Goodreads match), by its key. */
+  async titleItem(key: string): Promise<StoredDiscoverItem | null> {
+    const [row] = await this.db
+      .select(entryColumns.item)
+      .from(discoverItems)
+      .where(and(eq(discoverItems.source, DISCOVER_SOURCE_TITLE), eq(discoverItems.sourceId, key)))
+      .limit(1);
+    return (row as StoredDiscoverItem | undefined) ?? null;
+  }
+
   async itemsByGoodreadsIds(goodreadsIds: readonly string[]): Promise<StoredDiscoverItem[]> {
     if (goodreadsIds.length === 0) return [];
     const rows = await this.db

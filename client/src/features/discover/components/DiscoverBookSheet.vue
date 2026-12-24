@@ -2,13 +2,14 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { EyeOff, ListPlus, Loader2, Star } from '@lucide/vue'
+import { EyeOff, ListPlus, Loader2, Search, Star } from '@lucide/vue'
 import type { BookRequestMediaKind } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import GoodreadsDetailCover from '@/features/goodreads/components/detail/GoodreadsDetailCover.vue'
 import GoodreadsDetailMain from '@/features/goodreads/components/detail/GoodreadsDetailMain.vue'
 import GoodreadsDetailRail from '@/features/goodreads/components/detail/GoodreadsDetailRail.vue'
+import GoodreadsReadAlongPairButton from '@/features/goodreads/components/readalong/GoodreadsReadAlongPairButton.vue'
 import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
@@ -17,14 +18,17 @@ import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
 import { useDiscoverHidden } from '../composables/useDiscoverHidden'
+import { searchFor, seenItem } from '../composables/useDiscoverSheet'
 import DiscoverHideMenuItems from './DiscoverHideMenuItems.vue'
 import { DISCOVER_MESSAGE_ROOT } from '../i18n'
-import { heldBookId } from '../lib/discoverItem'
+import { formatRelease, heldBookId } from '../lib/discoverItem'
 import { appearanceLine } from '../lib/discoverLabels'
+import { coverOf } from '@/features/goodreads/lib/cover'
 
 /**
- * A book that is not on the shelf, inside BookOrbit: the Goodreads book page's cover, synopsis and
- * details in a sheet, why it is on Discover, and its requests. "View on Goodreads" stays a quiet
+ * A book that is not on the shelf, inside BookOrbit: what the page showed of it at once, then the Goodreads
+ * book page's synopsis and details (Google Books or Open Library by ISBN when Goodreads has none), why it is on
+ * Discover, and its requests, Get complete right under them. "View on Goodreads" stays a quiet
  * link inside it, never the default. Esc or the back button closes it.
  */
 const props = defineProps<{ goodreadsId: string | null }>()
@@ -39,12 +43,13 @@ const route = useRoute()
 const book = useDiscoverBook(
   () => props.goodreadsId,
   () => queryLang(route.query.lang),
+  seenItem,
 )
 const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
 const canGetComplete = useGetCompleteAccess()
 const { payloadFor } = useGoodreadsBulkPayloads()
-const completePayload = computed(() => (item.value && canGetComplete.value ? payloadFor(item.value) : null))
+const completePayload = computed(() => (item.value && canGetComplete.value && requestableKinds.value.length > 0 ? payloadFor(item.value) : null))
 const { version: hiddenVersion } = useDiscoverHidden()
 const why = computed(() => {
   const current = item.value
@@ -53,6 +58,7 @@ const why = computed(() => {
   return [...new Set(lines)]
 })
 const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
+const announcement = computed(() => (item.value ? { date: formatRelease(item.value.releaseDate), publisher: item.value.publisher } : null))
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
   const status = book.detail.value?.detailStatus
@@ -105,13 +111,28 @@ function handleReload() {
         >
           <GoodreadsDetailCover
             :row="item"
-            :cover-src="item.coverUrl"
+            :cover-src="coverOf(item)"
             :requestable-kinds="requestableKinds"
             :requesting="requesting"
             :library-copy="libraryCopy"
             @request="handleRequest"
             @reload="handleReload"
-          />
+          >
+            <template #read-along-pair="{ row: slotRow, reload }">
+              <GoodreadsReadAlongPairButton :row="slotRow" :cards="cards" @changed="reload" />
+            </template>
+            <template #after-requests>
+              <GetCompleteButton v-if="completePayload" :payload="completePayload" />
+              <RouterLink
+                v-if="!item.matched"
+                :to="searchFor(item)"
+                class="inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                data-testid="discover-sheet-search"
+              >
+                <Search class="size-4" aria-hidden="true" />{{ dt('searchInApp') }}
+              </RouterLink>
+            </template>
+          </GoodreadsDetailCover>
           <div class="flex min-w-0 flex-col gap-3 @min-[46rem]/book-detail:col-start-2 @min-[46rem]/book-detail:row-start-1">
             <GoodreadsDetailMain
               :row="item"
@@ -120,6 +141,7 @@ function handleReload() {
               :cards="cards"
               :series-label="series"
               :author-to="authorTo"
+              :original-title="item.originalTitle"
               hide-reading
             />
             <div
@@ -149,9 +171,6 @@ function handleReload() {
                 <li v-for="line in why" :key="line" class="flex gap-2"><span class="text-primary" aria-hidden="true">•</span>{{ line }}</li>
               </ul>
             </section>
-            <div v-if="completePayload" class="flex">
-              <GetCompleteButton :payload="completePayload" />
-            </div>
             <section v-if="cards.length" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="discover-sheet-library">
               <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{{ dt('sheet.inLibrary') }}</p>
               <ul class="mt-2 flex flex-col gap-1 text-sm">
@@ -177,7 +196,7 @@ function handleReload() {
               </DropdownMenu>
             </section>
           </div>
-          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" hide-added hide-empty />
+          <GoodreadsDetailRail :row="item" :candidate="candidate" :owned="owned" :announcement="announcement" hide-added hide-empty />
         </div>
       </div>
     </SheetContent>

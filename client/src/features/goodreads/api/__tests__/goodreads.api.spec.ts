@@ -55,6 +55,21 @@ describe('goodreads api', () => {
     })
   })
 
+  it('files a store book no Goodreads match was found for by its title, author and ISBN, with no provider', async () => {
+    mockApi.mockResolvedValue(jsonResponse({ request: { id: 13, status: 'pending' } }, 201))
+
+    await requestGoodreadsBook({ ...book, key: 't:0123456789abcdef0123456789abcdef', goodreadsId: null }, 'fr', 'audiobook')
+
+    expect(JSON.parse(String(mockApi.mock.calls[0]?.[1]?.body))).toEqual({
+      mediaKind: 'audiobook',
+      title: book.title,
+      authors: book.authors,
+      isbn13: book.isbn13,
+      coverUrl: book.coverUrl,
+      language: 'fr',
+    })
+  })
+
   it('files a series title without its Goodreads series tag, and keeps any other parentheses', async () => {
     mockApi.mockImplementation(() => Promise.resolve(jsonResponse({ request: { id: 7, status: 'pending' } }, 201)))
 

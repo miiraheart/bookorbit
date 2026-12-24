@@ -106,6 +106,11 @@ function genreRanking(input: ShelfInput, tab: DiscoverGenreTab, period: Discover
   return historyStanding(now, earlier, input.today, period, DISCOVER_SHELF_LIMITS.grid) ?? seededStanding(input, tab, period);
 }
 
+/** A month or year ranking with no books of its own yet: one line saying when it starts, never a repeat of the week. */
+export function pendingRanking(key: ShelfDraft['key'], period: DiscoverPeriod, nightsLeft: number | null): ShelfDraft {
+  return draft(key, 'ranking', null, [], { notice: { key: 'rankingStarts', params: { period, nights: nightsLeft ?? 0 } } });
+}
+
 /**
  * Top 10 this week, month or year. In French, Apple Books France's chart for the tab and its kept nights.
  * Otherwise the All tab reads Goodreads' charts, and a genre tab its own weekly chart and history.
@@ -113,6 +118,7 @@ function genreRanking(input: ShelfInput, tab: DiscoverGenreTab, period: Discover
 export function topShelf(input: ShelfInput, period: DiscoverPeriod): ShelfDraft {
   if (input.lang === 'fr') {
     const ranking = appleRanking(input, period);
+    if (ranking.nightsLeft !== undefined) return pendingRanking(SHELF_KEY[period], period, ranking.nightsLeft);
     return draft(SHELF_KEY[period], 'ranking', ranking.basis, toPicks(input, ranking), { comparedWith: ranking.comparedWith });
   }
   const ranking = isGenreTab(input.tab) ? genreRanking(input, input.tab, period) : siteChart(input, 'all', period);

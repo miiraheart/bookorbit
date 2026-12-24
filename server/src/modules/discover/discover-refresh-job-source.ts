@@ -131,8 +131,9 @@ export class DiscoverRefreshJobSource implements JobSource<DiscoverRefreshJobRow
     if (!stateAllows(row, action)) return { id, outcome: 'skipped', status: row.status };
     if (!configures(viewer.user)) return { id, outcome: 'refused', status: row.status };
     try {
-      // A new pass of the same kind. When none starts (one already running, its sources off), the failure stays in Failed.
-      if (action === 'retry' && !(await this.refresh.launch(row.kind, viewer.user.id))) return { id, outcome: 'skipped', status: row.status };
+      // A new pass of the same kind (and source). When none starts (one already running, its sources off), the failure stays in Failed.
+      if (action === 'retry' && !(await this.refresh.launch(row.kind, viewer.user.id, row.source ?? undefined)))
+        return { id, outcome: 'skipped', status: row.status };
       await this.runs.dismiss(row);
       return { id, outcome: 'done', status: row.status };
     } catch (error) {

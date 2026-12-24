@@ -81,6 +81,7 @@ export const EN = {
   copiesAndBookmarks: 'Copies & bookmarks',
   copiesAndBookmarksFor: 'Copies and bookmarks of {title}',
   details: 'Details',
+  requestShort: 'Request',
   detailsFor: 'Full details of {title}',
   openDetails: 'Open full details',
   read: 'Read',
@@ -144,6 +145,8 @@ export const EN = {
   detailFailed: 'Could not load this copy',
   detail: {
     published: 'Published',
+    originalTitle: 'Listed as {title}',
+    releaseDate: 'Out on',
     publisher: 'Publisher',
     language: 'Language',
     pages: 'Pages',

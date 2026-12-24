@@ -6,6 +6,7 @@ import {
   type DiscoverItem,
   type DiscoverLanguageFilter,
   type DiscoverShelfData,
+  type DiscoverShelfKey,
   type DiscoverShelfGrid,
   type DiscoverShelfShape,
   type DiscoverTabKey,
@@ -30,7 +31,7 @@ import { historyNeeds } from './discover-chart-shelves';
 import { DiscoverPageCache, type SharedTabInput } from './discover-page-cache';
 import type { ShelfDraft, ShelfInput, ShelfPick } from './discover-shelf-input';
 import { buildShelves, tabLists } from './discover-shelves';
-import { livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
+import { LIVRADDICT_BOOKCLUB_FEED_KEY, livraddictFeedKey, PARIS_FEED_KEY } from './discover-reader-lists.config';
 import { listFeedKey } from './discover-source-feeds';
 import { DISCOVER_SHELF_LIMITS } from './discover-sources.config';
 import { buildTaste, isRead } from './discover-taste';
@@ -45,8 +46,10 @@ const PAGE_LIMIT: Record<DiscoverShelfShape, number> = {
   compact: DISCOVER_SHELF_LIMITS.ranking,
 };
 const MIN_BOOKS = 4;
+/** Release rows show whatever few books they have: a French new release or announcement is worth a short row. */
+const MIN_BOOKS_OF: Partial<Record<DiscoverShelfKey, number>> = { 'new-releases': 1, 'coming-soon': 1 };
 const PERSONAL = new Set(['for-you', 'because-you-read', 'next-in-series']);
-const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'popular', 'dated'] as const;
+const NON_LIST_SHELVES = ['trending', 'award', 'chart', 'new', 'soon', 'popular', 'dated'] as const;
 
 /** Places a card notes under itself; the sheet reads them all. */
 const CARD_APPEARANCES = 4;
@@ -73,11 +76,12 @@ const GRID_ORDER: Record<DiscoverGridSort, (a: DiscoverItem, b: DiscoverItem) =>
 };
 
 /**
- * The reader lists of a tab: Paris library reservations on All, the Livraddict top of a genre on that genre.
- * They are stored with the public lists (shelf `list`) but are not Goodreads lists, so the list catalogue never names them.
+ * The reader lists of a tab: Paris library reservations and the Livraddict book club on All, the Livraddict top of a
+ * genre on that genre. They are stored with the public lists (shelf `list`) but are not Goodreads lists, so the list
+ * catalogue never names them.
  */
 function readerListKeys(tab: DiscoverTabKey): string[] {
-  return tab === 'all' ? [PARIS_FEED_KEY] : [livraddictFeedKey(tab)];
+  return tab === 'all' ? [PARIS_FEED_KEY, LIVRADDICT_BOOKCLUB_FEED_KEY] : [livraddictFeedKey(tab)];
 }
 
 /** A tab's shelves and its "See all" grids. Reads only what the nightly refresh stored. */
@@ -188,7 +192,8 @@ export class DiscoverPageService {
       .filter(
         (shelf) =>
           shelf.notice !== null ||
-          (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >= MIN_BOOKS,
+          (shelf.shape === 'lists' ? shelf.lists.length : Math.max(shelf.items.length, ...shelf.columns.map((c) => c.items.length))) >=
+            (MIN_BOOKS_OF[shelf.key] ?? MIN_BOOKS),
       );
     const hero = pickHero(shelves, input.today);
     return { tab, lang, hero, shelves: shelves.map(slim), preferences, cards: decorated.cards, disabledSources: choices.rules.disabled };

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { JobView } from '@bookorbit/types';
+import type { DiscoverSourceKey, JobView } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -34,10 +34,10 @@ export interface DiscoverRunPageQuery {
 export class DiscoverRefreshRunsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async start(kind: DiscoverRefreshRunKind, requestedBy: number | null): Promise<DiscoverRefreshRun> {
+  async start(kind: DiscoverRefreshRunKind, requestedBy: number | null, source: DiscoverSourceKey | null = null): Promise<DiscoverRefreshRun> {
     const [row] = await this.db
       .insert(discoverRefreshRuns)
-      .values({ kind, requestedBy, scheduled: requestedBy === null, status: 'running' })
+      .values({ kind, requestedBy, source, scheduled: requestedBy === null, status: 'running' })
       .returning();
     return row!;
   }

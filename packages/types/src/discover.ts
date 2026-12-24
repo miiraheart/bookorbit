@@ -30,10 +30,10 @@ export const DISCOVER_ITEM_SOURCE = "discover";
 
 /**
  * What kind of page a stored entry came from: a genre's weekly most read (`trending`), an award page,
- * the site-wide most read charts (`chart`), new releases, a genre's all-time popular shelf, a public
- * list, or the popular-by-publication-date pages (`dated`).
+ * the site-wide most read charts (`chart`), new releases, books announced and not out yet (`soon`), a
+ * genre's all-time popular shelf, a public list, or the popular-by-publication-date pages (`dated`).
  */
-export type DiscoverShelf = "trending" | "award" | "chart" | "new" | "popular" | "list" | "dated";
+export type DiscoverShelf = "trending" | "award" | "chart" | "new" | "soon" | "popular" | "list" | "dated";
 
 export type DiscoverAwardRole = "winner" | "nominee";
 
@@ -48,6 +48,7 @@ export const DISCOVER_SHELF_KEYS = [
   "top-month",
   "top-year",
   "new-releases",
+  "coming-soon",
   "award-winners",
   "award-nominees",
   "worth-the-hype",
@@ -59,6 +60,7 @@ export const DISCOVER_SHELF_KEYS = [
   "france",
   "france-prizes",
   "paris-reads",
+  "book-club",
   "popular-all-time",
   "published-month",
   "published-year",
@@ -163,6 +165,9 @@ export interface DiscoverItem extends GoodreadsShelfRow {
   originalTitle: string | null;
   /** False for a prize winner known by title and author only: no Goodreads book, so it opens a search instead. */
   matched: boolean;
+  /** The day (`YYYY-MM-DD`) or month (`YYYY-MM`) a French publisher announced it for, when one did. */
+  releaseDate: string | null;
+  publisher: string | null;
 }
 
 /** How a shelf was computed, for the small print under its title. The client owns the wording. */
@@ -322,6 +327,13 @@ export interface DiscoverRefreshStatus {
   feedsOk: number;
   feedsFailed: number;
   stopReason: string | null;
+  /** A run of one source only ("Refresh this source"); null for a whole pass. */
+  source: DiscoverSourceKey | null;
+  /** The feeds this run expects to read, from the feeds read before (a first run does not know yet: 0). */
+  feedsPlanned: number;
+  /** The source being read now, and the ones this run has finished, in order. */
+  currentSource: DiscoverSourceKey | null;
+  doneSources: DiscoverSourceKey[];
 }
 
 /** Where Discover's books come from; an admin turns each on or off and orders them. */
@@ -337,6 +349,7 @@ export const DISCOVER_SOURCE_KEYS = [
   "livraddict",
   "paris",
   "hardcover",
+  "bnf-nouveautes",
 ] as const;
 
 export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
@@ -345,11 +358,23 @@ export type DiscoverSourceKey = (typeof DISCOVER_SOURCE_KEYS)[number];
 export interface DiscoverSourceSettings {
   order: DiscoverSourceKey[];
   disabled: DiscoverSourceKey[];
+  /** A source's own outbound HTTP proxy (a container or private address); only its requests use it. */
+  proxies?: Partial<Record<DiscoverSourceKey, string>>;
 }
 
 /** A save of the sources page: the settings, and optionally the Google Books key ("" removes it). The key is never sent back. */
 export interface DiscoverSourceSave extends DiscoverSourceSettings {
   googleBooksKey?: string;
+}
+
+/** One request a source's "Test" sent through its configured path, and what came back. */
+export interface DiscoverSourceTest {
+  /** The HTTP status, or null when no answer came (refused, timed out). */
+  status: number | null;
+  challenge: boolean;
+  viaProxy: boolean;
+  ms: number;
+  error: string | null;
 }
 
 /** A source as the settings page shows it. */
@@ -373,5 +398,9 @@ export interface DiscoverSourceStatus {
   stopReason: string | null;
   /** A source that reads with an API key nobody has set yet (Google Books). */
   needsKey: boolean;
+  /** The source can have its own proxy (Goodreads sources share one host and cannot). */
+  proxyable: boolean;
+  /** Its proxy as the page may show it, any password left out; null when it goes direct. */
+  proxy: string | null;
 }
 
