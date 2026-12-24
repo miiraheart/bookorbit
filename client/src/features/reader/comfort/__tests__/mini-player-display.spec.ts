@@ -37,11 +37,20 @@ describe('read-along mini player display settings', () => {
   })
 
   it('tells the reader how much room the closed player takes, keeps it while a panel is open, and frees it when narration stops', async () => {
-    const original = HTMLElement.prototype.getBoundingClientRect
-    HTMLElement.prototype.getBoundingClientRect = function () {
-      const top = this.hasAttribute('data-mini-player') ? window.innerHeight - 120 : 0
-      return { top, bottom: window.innerHeight - 16, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect
-    }
+    // Layout offsets as a browser gives them: the card grows with an open panel, the bar moves down by as much.
+    let cardHeight = 104
+    let barTop = 1
+    const offsets = [
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('bg-card') ? cardHeight : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute('data-mini-player-bar') ? barTop : 0
+      }),
+      vi.spyOn(Element.prototype, 'clientTop', 'get').mockImplementation(function (this: Element) {
+        return this.classList.contains('bg-card') ? 1 : 0
+      }),
+    ]
     try {
       unregister = useReaderDisplayBridge().register({
         state: computed(() => ({ ...EPUB_READER_DEFAULTS }) as unknown as ReaderState),
@@ -54,24 +63,35 @@ describe('read-along mini player display settings', () => {
       })
       overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
       const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
+      const root = wrapper.get<HTMLElement>('[data-mini-player]').element
+      root.style.bottom = '16px'
       await nextTick()
       await nextTick()
       const { space } = useMiniPlayerSpace()
       expect(space.value).toBe(120)
-      HTMLElement.prototype.getBoundingClientRect = function () {
-        const top = this.hasAttribute('data-mini-player') ? window.innerHeight - 500 : 0
-        return { top, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect
-      }
+
+      cardHeight = 500
+      barTop = 397
       await wrapper.get('[data-testid="mini-player-display"]').trigger('click')
-      await nextTick()
+      window.dispatchEvent(new Event('resize'))
       expect(space.value).toBe(120)
+
+      root.style.bottom = '56px'
+      wrapper
+        .get('[data-mini-player-bar]')
+        .element.dispatchEvent(Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'width' }))
+      expect(space.value).toBe(120)
+      root.dispatchEvent(Object.assign(new Event('transitionend', { bubbles: true }), { propertyName: 'bottom' }))
+      expect(space.value).toBe(160)
+
       overlay.stop()
       await nextTick()
       await nextTick()
       expect(space.value).toBe(0)
       wrapper.unmount()
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = original
+      for (const spy of offsets) spy.mockRestore()
+      useMiniPlayerSpace().setSpace(0)
     }
   })
 
