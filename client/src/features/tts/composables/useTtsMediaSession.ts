@@ -28,6 +28,8 @@ export function useTtsMediaSession() {
   let artworkUrl: string | null = null
   let metadataRevision = 0
   const owns = () => owner === null || owner === me
+  /** A paused, stopped or failed owner gives way to a player that opens; only a playing one keeps the lock screen. */
+  const ownerIsPlaying = () => owner !== null && owner !== me && players.get(owner)?.lastState() === 'playing'
   let shown: { book: MediaSessionBook; chapterTitle: string | null } | null = null
   let actions: MediaHandlers | null = null
   let lastState: MediaSessionPlaybackState = 'none'
@@ -82,8 +84,8 @@ export function useTtsMediaSession() {
    */
   function offerMetadata(book: MediaSessionBook) {
     if (!('mediaSession' in navigator)) return
-    if (owner === null || owner === me) setMetadata(book)
-    else shown = { book, chapterTitle: null }
+    if (ownerIsPlaying()) shown = { book, chapterTitle: null }
+    else setMetadata(book)
   }
 
   function publishMetadata(book: MediaSessionBook, chapterTitle: string | null) {
@@ -115,8 +117,11 @@ export function useTtsMediaSession() {
   /** A player that starts playing takes the media session back; a paused one only updates its own. */
   function setPlaybackState(state: 'playing' | 'paused' | 'none') {
     if (!('mediaSession' in navigator)) return
+    // Only the switch to playing takes the lock screen: a player that is already playing keeps
+    // reporting it (each read-aloud block does), and must not take it back from one that started later.
+    const starts = state === 'playing' && (lastState !== 'playing' || owner === null)
     lastState = state
-    if (state === 'playing') {
+    if (starts) {
       if (claim()) {
         if (shown) publishMetadata(shown.book, shown.chapterTitle)
         if (actions) applyHandlers(actions)
@@ -148,6 +153,7 @@ export function useTtsMediaSession() {
     if (!('mediaSession' in navigator)) return
     actions = handlers
     if (!players.has(me)) markActive()
+    if (!owns() && !ownerIsPlaying() && claim() && shown) publishMetadata(shown.book, shown.chapterTitle)
     if (owns()) applyHandlers(handlers)
   }
 

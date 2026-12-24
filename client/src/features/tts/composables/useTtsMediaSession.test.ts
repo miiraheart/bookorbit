@@ -116,6 +116,43 @@ describe('useTtsMediaSession: one media session shared by the players', () => {
     expect(media.session.metadata).toMatchObject({ title: 'Another Book' })
   })
 
+  it('keeps the lock screen with the player that started last while an earlier one goes on reporting playing', () => {
+    const tts = open()
+    tts.setMetadata(book)
+    tts.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+    tts.setPlaybackState('playing')
+    const audiobook = open()
+    const audiobookPlay = vi.fn<() => void>()
+    audiobook.offerMetadata({ ...book, title: 'Another Book' })
+    audiobook.registerHandlers({ play: audiobookPlay, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: noop, seekforward: noop })
+    audiobook.setPlaybackState('playing')
+
+    tts.setPlaybackState('playing')
+
+    expect(media.handlers.get('play')).toBe(audiobookPlay)
+    expect(media.session.metadata).toMatchObject({ title: 'Another Book' })
+
+    tts.setPlaybackState('paused')
+    tts.setPlaybackState('playing')
+    expect(media.session.metadata).toMatchObject({ title: 'The Long Orbit' })
+  })
+
+  it.each(['paused', 'none'] as const)('lets a player that opens take the lock screen from one that is %s', (state) => {
+    const tts = open()
+    tts.setMetadata(book)
+    tts.registerHandlers({ play: noop, pause: noop, previoustrack: noop, nexttrack: noop, stop: noop })
+    tts.setPlaybackState('playing')
+    tts.setPlaybackState(state)
+
+    const audiobook = open()
+    const audiobookPlay = vi.fn<() => void>()
+    audiobook.offerMetadata({ ...book, title: 'Another Book' })
+    audiobook.registerHandlers({ play: audiobookPlay, pause: noop, previoustrack: noop, nexttrack: noop, seekbackward: noop, seekforward: noop })
+
+    expect(media.handlers.get('play')).toBe(audiobookPlay)
+    expect(media.session.metadata).toMatchObject({ title: 'Another Book' })
+  })
+
   it('leaves the controls of the playing player alone when another player closes', () => {
     const tts = open()
     const ttsPlay = vi.fn<() => void>()

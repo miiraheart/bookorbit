@@ -366,6 +366,8 @@ describe('AudiobookReaderView', () => {
     await view.find('button.w-16.bg-white').trigger('click')
     expect(session.metadata).toMatchObject({ title: 'The Long Orbit' })
     expect(setActionHandler).toHaveBeenCalledWith('seekbackward', expect.any(Function))
+    tts.setPlaybackState('playing')
+    expect(session.metadata).toMatchObject({ title: 'The Long Orbit' })
 
     wrapper?.unmount()
     wrapper = null
