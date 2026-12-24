@@ -19,16 +19,17 @@ const MODES = ['light', 'dark']
 const LANGUAGES = ['en', 'fr']
 const STEP_KINDS = ['click', 'clickText', 'scrollTo', 'press', 'wait']
 const NAME = /^[a-z0-9][a-z0-9-]{0,60}$/
+const isName = (value) => typeof value === 'string' && NAME.test(value)
 
 function specProblems(spec) {
   const problems = []
   if (!spec || typeof spec !== 'object') return ['the spec is not an object']
-  if (!NAME.test(spec.name ?? '')) problems.push('name: lowercase letters, digits and dashes')
+  if (!isName(spec.name)) problems.push('name: lowercase letters, digits and dashes')
   if (!Array.isArray(spec.pages) || spec.pages.length === 0) return [...problems, 'pages: at least one page']
   const seen = new Set()
   spec.pages.forEach((page, index) => {
     const at = `pages[${index}]`
-    if (!NAME.test(page?.name ?? '')) problems.push(`${at}.name: lowercase letters, digits and dashes`)
+    if (!isName(page?.name)) problems.push(`${at}.name: lowercase letters, digits and dashes`)
     else if (seen.has(page.name)) problems.push(`${at}.name: ${page.name} is used twice`)
     else seen.add(page.name)
     if (typeof page?.path !== 'string' || !page.path.startsWith('/') || page.path.startsWith('//')) problems.push(`${at}.path: a path on the copy, starting with /`)

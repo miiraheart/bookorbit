@@ -25,11 +25,11 @@ WUSER=$(docker exec "$DB" psql -U bookorbit -d bookorbit -Atc "select username f
 OUT="$WORK/$RUN"
 mkdir -p "$OUT" "$WORK/fork-browser/pages"
 chmod 777 "$OUT"
-cp "$HERE"/lib-browser.js "$HERE"/copy-target.js "$HERE"/shot-spec.js "$HERE"/shoot.js "$WORK/fork-browser/"
+cp "$HERE"/lib-browser.js "$HERE"/copy-target.js "$HERE"/shot-spec.js "$HERE"/shoot.js "$HERE"/shot-run.js "$HERE"/navigation.js "$WORK/fork-browser/"
 cp "$HERE/pages/$LIST.json" "$WORK/fork-browser/pages/"
 
 echo "shooting $LIST on $APP into $OUT"
 timeout 3600 docker exec -e WUSER="$WUSER" -e WPW="$PW" -e BASE_URL="http://$APP:3000" -e OUTDIR="/work/$RUN" \
   -e PROFILE="$RUN-$(date +%s)" -e SPEC="/work/fork-browser/pages/$LIST.json" -w /work d3-shots node /work/fork-browser/shoot.js 2>&1 \
-  | sed -e "s/$WUSER/<user>/g" | tee "$OUT/run.log"
+  | hide_text "$WUSER" | tee "$OUT/run.log"
 exit "${PIPESTATUS[0]}"

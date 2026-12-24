@@ -6,6 +6,7 @@
  */
 const fs = require('fs')
 const { assertCopyBase } = require('./copy-target.js')
+const { navigationProblem } = require('./navigation.js')
 
 const E = process['env']
 const BASE = assertCopyBase(E.BASE_URL)
@@ -49,14 +50,28 @@ async function launch(width, height, mobile = false) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function go(page, path) {
-  await page.goto(BASE + path, { waitUntil: 'networkidle2', timeout: 45000 }).catch((e) => (consoleLog[currentTag] ||= []).push('goto: ' + e.message))
+async function open(page, path) {
+  const before = page.url()
+  let error, status
+  try {
+    status = (await page.goto(BASE + path, { waitUntil: 'networkidle2', timeout: 45000 }))?.status()
+  } catch (caught) {
+    error = caught
+  }
   await sleep(1200)
+  return navigationProblem({ error, status, url: page.url(), before, target: BASE + path })
+}
+
+/** Opens a page of the copy, signing in when asked to. Returns why the page did not open, or null when it did. */
+async function go(page, path) {
+  let problem = await open(page, path)
   if (page.url().includes('/login')) {
     await login(page)
-    await page.goto(BASE + path, { waitUntil: 'networkidle2', timeout: 45000 }).catch(() => {})
-    await sleep(1200)
+    problem = await open(page, path)
+    if (!problem && page.url().includes('/login')) problem = 'the test account could not sign in'
   }
+  if (problem) (consoleLog[currentTag] ||= []).push('goto: ' + problem)
+  return problem
 }
 
 async function login(page) {
@@ -100,7 +115,8 @@ async function buttons(page, scope = 'body') {
 
 /** Switches the app language the way a person does (Settings, Appearance, Language); the account keeps it. */
 async function setLanguage(page, locale) {
-  await go(page, '/settings/appearance/language')
+  const problem = await go(page, '/settings/appearance/language')
+  if (problem) return { locale, lang: problem, ok: false }
   const trigger = await page.waitForSelector('[data-testid="settings-language-trigger"]', { timeout: 15000 }).catch(() => null)
   if (!trigger) return { locale, lang: null, ok: false }
   await trigger.click()
@@ -110,8 +126,12 @@ async function setLanguage(page, locale) {
     await option.click()
     await sleep(3500)
   }
-  const lang = await page.evaluate(() => document.documentElement.lang)
+  const lang = await currentLanguage(page)
   return { locale, lang, ok: lang === locale }
+}
+
+async function currentLanguage(page) {
+  return page.evaluate(() => document.documentElement.lang)
 }
 
 const MODE_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' }
@@ -132,13 +152,13 @@ async function colorMode(page) {
  * load and the server sync agree. Says whether the page really is in that mode.
  */
 async function setColorMode(page, mode) {
-  await go(page, '/settings/appearance')
+  if (await go(page, '/settings/appearance')) return { mode, ok: false }
   const button = await page.waitForSelector(`button:has(svg[class*="lucide-${MODE_ICONS[mode]}"])`, { timeout: 15000 }).catch(() => null)
   if (!button) return { mode, ok: false }
   await button.click()
   await sleep(1500)
   const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
-  return { mode, ok: mode === 'system' || dark === (mode === 'dark') }
+  return { mode, ok: (await colorMode(page)) === mode && (mode === 'system' || dark === (mode === 'dark')) }
 }
 
-module.exports = { launch, go, login, shot, shotEl, sleep, tag, saveConsole, buttons, setLanguage, setColorMode, colorMode, consoleLog, BASE, OUT }
+module.exports = { launch, go, login, shot, shotEl, sleep, tag, saveConsole, buttons, setLanguage, currentLanguage, setColorMode, colorMode, consoleLog, BASE, OUT }

@@ -3,6 +3,12 @@
 LIVE_CONTAINERS="bookorbit bookorbit-db"
 LIVE_NETWORKS="bookorbit_internal t2_proxy"
 
+# hide_text <text>: copies stdin to stdout with every exact occurrence of the text replaced, whatever characters it holds.
+hide_text() {
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "${line//"$1"/<user>}"; done
+}
+
 # copy_guard <app container>: prints why it is refused and returns 1, or returns 0.
 copy_guard() {
   local app="$1" nets name

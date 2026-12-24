@@ -50,6 +50,13 @@ test('a broken spec is refused, with every reason named', () => {
   assert.ok(problems.some((p) => p.startsWith('pages[1].steps[1]')))
 })
 
+test('a name that is not text is refused, so two pages never share a file name', () => {
+  const problems = specProblems({ name: 7, pages: [page({ name: 1 }), page({ name: '1' })] })
+  assert.ok(problems.some((p) => p.startsWith('name:')))
+  assert.ok(problems.some((p) => p.startsWith('pages[0].name')))
+  assert.ok(!problems.some((p) => p.startsWith('pages[1].name')))
+})
+
 test('every committed page list is valid', () => {
   const dir = path.join(__dirname, 'pages')
   const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'))

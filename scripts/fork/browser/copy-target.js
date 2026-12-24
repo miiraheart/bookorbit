@@ -18,6 +18,7 @@ function copyTargetProblem(base) {
   if (LIVE_NAMES.has(host)) return `${host} is the live app`
   if (!/^[a-z0-9][a-z0-9-]*-app$/.test(host)) return `${host} is not a copy container (expected <name>-app)`
   if (LIVE_NAMES.has(host.replace(/-app$/, ''))) return `${host} belongs to the live app`
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) return 'BASE_URL must be the address alone, with no path, query, fragment or account'
   return null
 }
 
