@@ -22,6 +22,8 @@ export interface CompletionSnapshot {
   askedAt: Date;
   /** It stopped last time because the pair was changed after the ask: only this ebook paired again carries it on. */
   stoppedOnPairChange: boolean;
+  /** A pair is stored for the audiobook, but its ebook is no longer on the shelf. */
+  storedPairGone: boolean;
   /** The newest read-along job for the audiobook started since this "complete" was asked for, if any. */
   job: { id: string; status: string } | null;
   /** A read-along the audiobook already has, made from the ebook's EPUB. */
@@ -95,7 +97,8 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
 
   // Checked before anything is linked, so two shelf books are never linked only to stop on the pair after.
   // Once stopped, a pair removed since is a choice too: only this ebook paired again carries it on.
-  if (snapshot.stoppedOnPairChange && snapshot.pairedEbookBookId !== ebookBookId) {
+  // A newer pair whose ebook has left the shelf is no choice to keep, so the stop lifts.
+  if (snapshot.stoppedOnPairChange && snapshot.pairedEbookBookId !== ebookBookId && !snapshot.storedPairGone) {
     return { kind: 'settle', state: 'attention', reason: PAIR_CHANGED, jobId: null };
   }
   const replacesEbookBookId = snapshot.pairedEbookBookId !== null && snapshot.pairedEbookBookId !== ebookBookId ? snapshot.pairedEbookBookId : null;

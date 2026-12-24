@@ -488,24 +488,72 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
       now: () => new Date(),
     });
 
-    const id = await service.start({
-      userId: owner,
-      title: 'Circe',
-      ebook: { requestId: null, bookId: ebook.bookId },
-      audiobook: { requestId: null, bookId: audio.bookId },
-    });
-    expect(paired).toEqual([audio.bookId]);
-    expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: ebook.bookId });
-    expect(await completions.findById(id)).toMatchObject({ state: 'pairing' });
+    try {
+      const id = await service.start({
+        userId: owner,
+        title: 'Circe',
+        ebook: { requestId: null, bookId: ebook.bookId },
+        audiobook: { requestId: null, bookId: audio.bookId },
+      });
+      expect(paired).toEqual([audio.bookId]);
+      expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: ebook.bookId });
+      expect(await completions.findById(id)).toMatchObject({ state: 'pairing' });
 
-    await pairWith(other.bookId, new Date(Date.now() + 60_000));
-    await service.advance((await completions.findById(id))!);
-    expect(paired).toEqual([audio.bookId]);
-    expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: other.bookId });
-    expect(await completions.findById(id)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+      await pairWith(other.bookId, new Date(Date.now() + 60_000));
+      await service.advance((await completions.findById(id))!);
+      expect(paired).toEqual([audio.bookId]);
+      expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: other.bookId });
+      expect(await completions.findById(id)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+    } finally {
+      await pairs.update((store) => {
+        delete store.pairs[String(audio.bookId)];
+      });
+    }
+  });
+
+  it('leaves the stored pairs as they were when a pair write is refused inside its lock', async () => {
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const key = String(2_000_000_000 + Math.floor(Math.random() * 100_000_000));
+    const entry = {
+      ebookBookId: 1,
+      ebookFileId: 1,
+      fileHash: 'kept',
+      pairedAt: '2026-12-01T00:00:00.000Z',
+      pairedBy: 1,
+      source: 'manual' as const,
+      language: 'en',
+    };
     await pairs.update((store) => {
-      delete store.pairs[String(audio.bookId)];
+      store.pairs[key] = entry;
     });
+    try {
+      await expect(
+        pairs.update((store) => {
+          store.pairs[key] = { ...entry, ebookBookId: 2, fileHash: 'overwritten' };
+          throw new Error('paired again in the meantime');
+        }),
+      ).rejects.toThrow('paired again in the meantime');
+      expect((await pairs.read()).pairs[key]).toMatchObject({ ebookBookId: 1, fileHash: 'kept' });
+    } finally {
+      await pairs.update((store) => {
+        delete store.pairs[key];
+      });
+    }
+  });
+
+  it('lists the newest ask first, so a later complete pairs before an earlier one in the same pass', async () => {
+    const owner = await user('order');
+    const insert = (createdAt: Date) =>
+      db
+        .insert(schema.bookCompletions)
+        .values({ userId: owner, title: 'Order', state: 'pairing', createdAt })
+        .returning({ id: schema.bookCompletions.id })
+        .then(([row]) => row!.id);
+    const earlier = await insert(new Date(Date.now() - 60_000));
+    const later = await insert(new Date(Date.now() - 30_000));
+    const ids = (await completions.findOpen()).map((row) => row.id);
+    expect(ids.indexOf(later)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(later)).toBeLessThan(ids.indexOf(earlier));
   });
 
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {

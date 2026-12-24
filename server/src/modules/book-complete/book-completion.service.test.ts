@@ -126,7 +126,7 @@ describe('BookCompletionService', () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
-    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: null });
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: null, pairedAt: null } });
     expect(rows.get(1)).toMatchObject({ state: 'pairing', ebookBookId: 10, audiobookBookId: 20 });
   });
 
@@ -214,7 +214,9 @@ describe('BookCompletionService', () => {
     expect(moves.length).toBeGreaterThan(0);
     for (const line of moves) expect(line).toMatch(/completionId=\d+ from=\w+ to=\w+ reason=\S+ durationMs=\d+ /);
     expect(lines.find((line) => line.startsWith('[book_completion.pair] [end]'))).toMatch(/durationMs=\d+ /);
-    for (const line of lines.filter((line) => line.includes('] [fail]'))) expect(line).toMatch(/completionId=\d+ durationMs=\d+ errorClass=/);
+    for (const line of lines.filter((line) => line.includes('] [fail]'))) {
+      expect(line).toMatch(/completionId=\d+ (audiobookBookId=\d+ ebookBookId=\d+ replacesEbookBookId=\S+ )?durationMs=\d+ errorClass=/);
+    }
     expect(lines.some((line) => line.includes('] [fail]'))).toBe(true);
     vi.restoreAllMocks();
   });
@@ -280,7 +282,9 @@ describe('BookCompletionService', () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99 });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
-    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: 99 });
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, {
+      expected: { ebookBookId: 99, pairedAt: BEFORE_ASK },
+    });
     expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: null });
     const lines = log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('[book_completion.pair]'));
     expect(lines[0]).toMatch(/^\[book_completion\.pair\] \[start\] completionId=1 audiobookBookId=20 ebookBookId=10 replacesEbookBookId=99 - /);
@@ -297,7 +301,7 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)!.reason).toBe('PAIR_REFUSED: No edit access');
     expect(log.mock.calls.map(([line]) => String(line))).toContainEqual(
       expect.stringMatching(
-        /^\[book_completion\.pair\] \[fail\] completionId=1 durationMs=\d+ errorClass=ForbiddenException error="No edit access" - /,
+        /^\[book_completion\.pair\] \[fail\] completionId=1 audiobookBookId=20 ebookBookId=10 replacesEbookBookId=99 durationMs=\d+ errorClass=ForbiddenException error="No edit access" - /,
       ),
     );
     log.mockRestore();
@@ -334,7 +338,7 @@ describe('BookCompletionService', () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK, goneBooks: [99] });
     rows.set(1, row({ state: 'linking' }));
     await service.advance(rows.get(1)!);
-    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: 99 });
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: 99, pairedAt: AFTER_ASK } });
     const end = log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('[book_completion.pair] [end]'));
     expect(end).toMatch(/replacesEbookBookId=99 durationMs=\d+ replaced=true - /);
     log.mockRestore();
@@ -345,6 +349,13 @@ describe('BookCompletionService', () => {
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(repository.bookExists).not.toHaveBeenCalled();
+  });
+
+  it('pairs again once stopped when the newer pair ebook has left the shelf', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK, goneBooks: [99] });
+    rows.set(1, row({ state: 'attention', reason: 'PAIR_CHANGED', ebookBookId: 10, audiobookBookId: 20, updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: 99, pairedAt: AFTER_ASK } });
   });
 
   it('carries on at once when the pair it stopped on is changed back', async () => {
@@ -397,7 +408,7 @@ describe('BookCompletionService', () => {
       await service.advance(rows.get(1)!);
       state.user = USER;
       await service.advance(rows.get(1)!);
-      expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expectedEbookBookId: null });
+      expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: null, pairedAt: null } });
     });
 
     it('pairs and builds without linking when the requester may not link, and keeps saying linking was skipped', async () => {

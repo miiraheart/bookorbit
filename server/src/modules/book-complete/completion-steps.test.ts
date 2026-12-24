@@ -28,6 +28,7 @@ function snapshot(overrides: Partial<CompletionSnapshot> = {}): CompletionSnapsh
     pairedAt: null,
     askedAt: ASKED,
     stoppedOnPairChange: false,
+    storedPairGone: false,
     job: null,
     readAlongMade: false,
     bothLandedAt: null,
@@ -233,6 +234,18 @@ describe('nextCompletionStep', () => {
       reason: PAIR_CHANGED,
     });
     expect(nextCompletionStep(snapshot({ ...stopped, pairedEbookBookId: 10 }))).toMatchObject({ kind: 'build' });
+  });
+
+  it('lifts that stop when the newer pair ebook has left the shelf, and pairs this one', () => {
+    expect(
+      nextCompletionStep(snapshot({ ...landed, linked: true, stoppedOnPairChange: true, pairedEbookBookId: null, storedPairGone: true })),
+    ).toEqual({
+      kind: 'pair',
+      ebookBookId: 10,
+      audiobookBookId: 20,
+      replacesEbookBookId: null,
+      note: null,
+    });
   });
 
   it('follows its job when import linked, paired, and an editor unlinked the editions after', () => {

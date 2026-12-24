@@ -212,7 +212,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       this.logger.log(`[book_completion.pair] [start] ${pairIds} - pairing for read-along`);
       try {
         await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user, {
-          expectedEbookBookId: stored,
+          expected: { ebookBookId: stored, pairedAt: snapshot.storedPairedAt },
         });
         await this.save(row, { ...ids, state: 'pairing', reason: step.note });
         this.logger.log(
@@ -220,7 +220,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         );
       } catch (error) {
         this.logger.log(
-          `[book_completion.pair] [fail] completionId=${row.id} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
+          `[book_completion.pair] [fail] ${pairIds} durationMs=${this.advanceMs(row)} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - pairing refused`,
         );
         // The pair changed since it was read: the next pass decides afresh.
         if (error instanceof ConflictException) return;
@@ -254,7 +254,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private async snapshot(
     row: CompletionRow,
     user: RequestUser | null,
-  ): Promise<CompletionSnapshot & { epubFileId: number | null; storedPairEbookBookId: number | null }> {
+  ): Promise<CompletionSnapshot & { epubFileId: number | null; storedPairEbookBookId: number | null; storedPairedAt: string | null }> {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -283,6 +283,8 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       askedAt: row.createdAt,
       stoppedOnPairChange: row.state === 'attention' && row.reason === PAIR_CHANGED,
       storedPairEbookBookId: pair?.ebookBookId ?? null,
+      storedPairedAt: pair?.pairedAt ?? null,
+      storedPairGone: pair !== undefined && pairedEbookBookId === null,
       job,
       readAlongMade,
       epubFileId,

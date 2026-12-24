@@ -41,7 +41,8 @@ export class BookCompletionRepository {
    * Every "complete" not yet ready, from the last month. One that stopped is looked at again too:
    * a request retried, or editions a person linked by hand, carry it on from where it stopped.
    * Older ones not yet finished are still followed while their read-along job runs, waits for
-   * review or ended well, the same rule `expireStale` spares them by.
+   * review or ended well, the same rule `expireStale` spares them by. Newest ask first, so when two
+   * ask for one audiobook in the same pass the later one pairs and the earlier one stops.
    */
   findOpen(): Promise<CompletionRow[]> {
     return this.db
@@ -55,7 +56,8 @@ export class BookCompletionRepository {
             and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), jobFollowed()),
           ),
         ),
-      );
+      )
+      .orderBy(desc(bookCompletions.createdAt), desc(bookCompletions.id));
   }
 
   /**

@@ -102,14 +102,21 @@ describe('ReadAloudPairService.pair', () => {
 
   it('refuses and writes nothing when the pair is no longer the one the caller read', async () => {
     const { service, pairs, builds } = setup({ pairs: { '2238': circeEntry } });
-    await expect(service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expectedEbookBookId: null })).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expected: { ebookBookId: null, pairedAt: null } }),
+    ).rejects.toBeInstanceOf(ConflictException);
     expect(pairs.state.writes).toBe(0);
     expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2712);
     expect(builds.buildIfAutomatic).not.toHaveBeenCalled();
 
-    await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expectedEbookBookId: 2712 });
+    await expect(
+      service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, {
+        expected: { ebookBookId: 2712, pairedAt: '2026-12-01T00:00:00.000Z' },
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2712);
+
+    await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expected: { ebookBookId: 2712, pairedAt: circeEntry.pairedAt } });
     expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2614);
   });
 

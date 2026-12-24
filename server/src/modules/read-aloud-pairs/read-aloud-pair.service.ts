@@ -88,14 +88,15 @@ export class ReadAloudPairService {
   ) {}
 
   /**
-   * `expectedEbookBookId`, for callers that decided from a pair they read earlier: the write is refused
-   * when the audiobook's pair is no longer that one, so a choice made in between is never overwritten.
+   * `expected`, for callers that decided from a pair they read earlier: the write is refused when the
+   * audiobook's pair is no longer that one (same ebook and same pairing time), so a choice made in
+   * between, even the same ebook paired again, is never overwritten.
    */
   async pair(
     bookId: number,
     dto: PairEbookRequest,
     user: RequestUser,
-    options: { expectedEbookBookId?: number | null } = {},
+    options: { expected?: { ebookBookId: number | null; pairedAt: string | null } } = {},
   ): Promise<PairEbookResponse> {
     if (dto.ebookBookId === bookId) throw new BadRequestException('An audiobook cannot be paired with itself');
     const chosen = this.chosenLanguage(dto.language);
@@ -120,7 +121,8 @@ export class ReadAloudPairService {
     let isNew = true;
     await this.pairs.update((store) => {
       const previous = store.pairs[String(bookId)];
-      if (options.expectedEbookBookId !== undefined && (previous?.ebookBookId ?? null) !== options.expectedEbookBookId) {
+      const expected = options.expected;
+      if (expected && ((previous?.ebookBookId ?? null) !== expected.ebookBookId || (previous?.pairedAt ?? null) !== expected.pairedAt)) {
         throw new ConflictException('The audiobook was paired again in the meantime');
       }
       isNew = previous?.ebookBookId !== dto.ebookBookId;
