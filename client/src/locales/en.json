@@ -14204,7 +14204,8 @@
       "ANNOTATION_IMPORT_TOO_MANY_ROWS": "The file holds too many highlights. Split it into smaller files.",
       "STORY_GUIDE_IMPORTS_FULL": "Too many imported story guides are waiting. Decide about some of them first.",
       "STORY_GUIDE_EXPORT_UNREADABLE": "The book's file can't be read now, so its guide can't be exported.",
-      "BOOK_FILE_MISSING": "This book's file is not on disk. It may have been moved or deleted, or its library folder is not mounted."
+      "BOOK_FILE_MISSING": "This book's file is not on disk. It may have been moved or deleted, or its library folder is not mounted.",
+      "read_along_pairs_moving": "Read-along pairs are being moved to their new storage. They can be viewed but not changed until the move has finished (Jobs page, Read-along pairs)."
     }
   },
   "hardcover": {
@@ -18756,6 +18757,23 @@
           "cap": "Stopped at its request cap; the lists not reached keep yesterday's books.",
           "crashed": "Stopped on an error; the lists not reached keep yesterday's books.",
           "interrupted": "Ended without a result: the server restarted during the refresh, or its end could not be saved."
+        }
+      },
+      "read-along-index": {
+        "label": "Read-along index",
+        "title": "Read-along pairs",
+        "running": "Updating the read-along pairs",
+        "phases": {
+          "import": "Moving the saved pairs to their new storage"
+        },
+        "completed": "Read-along pairs up to date.",
+        "failedDefault": "The read-along index stopped on an error. The pairs are unchanged.",
+        "reasons": {
+          "interrupted": "Stopped reporting: the server restarted during the run. Retry runs it again.",
+          "import-unreadable": "The saved pairs could not be read, so none were moved. The old pairs are untouched; Retry tries again.",
+          "error": "The read-along index stopped on an error. The pairs are unchanged.",
+          "import-shortfall": "The moved pairs did not match the saved ones, so nothing was moved. The pairs are still read from the old storage; Retry tries again.",
+          "import-write": "The pairs could not be written to their new storage, so nothing was moved. The pairs are still read from the old storage; Retry tries again."
         }
       }
     },

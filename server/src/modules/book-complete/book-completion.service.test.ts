@@ -85,7 +85,7 @@ function setup(
     books as never,
   );
   service.now = () => NOW;
-  return { service, repository, pairs, builds, links, rows };
+  return { service, repository, pairs, builds, links, rows, pairStore };
 }
 
 const available = {
@@ -313,6 +313,15 @@ describe('BookCompletionService', () => {
       await service.advance(rows.get(1)!);
       expect(builds.build).toHaveBeenCalled();
       expect(rows.get(1)).toMatchObject({ state: 'building', reason: 'LINK_SKIPPED_NO_PERMISSION' });
+    });
+
+    it("reads only the completion's own audiobook pair, never every pair", async () => {
+      const state = { paired: 10 as number | null, user: person([Permission.LibraryGenerateReadAloud]) };
+      const { service, rows, pairStore } = setup(state);
+      rows.set(1, row(onShelf));
+      await service.advance(rows.get(1)!);
+      expect(pairStore.read).toHaveBeenCalled();
+      for (const call of pairStore.read.mock.calls as unknown[][]) expect(call[0]).toEqual([20]);
     });
 
     it('never builds for a demo account, even a superuser one', async () => {

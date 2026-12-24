@@ -135,6 +135,12 @@ describe('RequestImportPairingService', () => {
     expect(store.suggested).toEqual({ '6618': [2588] });
   });
 
+  it('reads and writes only the audiobook it puts an ebook forward for', async () => {
+    const { service, readAlongPairs } = setup([{ ...EBOOK_2588, language: 'fr' }, AUDIOBOOK_6618]);
+    await service.pairImported({ ...HARPMAN_REQUEST, language: 'fr' } as BookRequestRow, 6618);
+    expect(readAlongPairs.update).toHaveBeenCalledWith(expect.any(Function), null, [6618]);
+  });
+
   it.each([
     ['abridged', 'I Who Have Never Known Men (Abridged)'],
     ['only one part', 'I Who Have Never Known Men (Part 1 of 2)'],

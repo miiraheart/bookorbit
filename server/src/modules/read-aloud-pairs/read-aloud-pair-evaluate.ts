@@ -22,7 +22,7 @@ export async function evaluateReadAlong(
   if (audio.length === 0) return [];
   const ids = audio.map((book) => book.bookId);
   const [store, resolved, outputs, activeJobs] = await Promise.all([
-    pairs.read(),
+    pairs.read(ids),
     pairs.resolvePairs(ids),
     files.findReadAlongOutputs(ids),
     files.findActiveJobIds(ids),

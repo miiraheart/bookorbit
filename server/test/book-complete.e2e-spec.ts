@@ -18,6 +18,7 @@ import { BookCompletionService } from '../src/modules/book-complete/book-complet
 import { BookRequestBulkRepository } from '../src/modules/book-complete/book-request-bulk.repository';
 import { BookRequestBulkService } from '../src/modules/book-complete/book-request-bulk.service';
 import { ReadAloudPairsRepository } from '../src/modules/read-aloud-pairs/read-aloud-pairs.repository';
+import { importReadAlongPairs } from './helpers/read-along-import';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -389,12 +390,17 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     return made;
   }
 
+  /** The pairs as the server reads them, once its first index run has moved the old settings row into the tables. */
+  async function pairsRepository(): Promise<ReadAloudPairsRepository> {
+    return new ReadAloudPairsRepository(db as never, await importReadAlongPairs(db));
+  }
+
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {
     const owner = await user('no-link');
     const where = await library();
     const ebook = await book(where, [{ format: 'epub' }]);
     const audio = await book(where, [{ format: 'm4b' }]);
-    const pairs = new ReadAloudPairsRepository(db as never);
+    const pairs = await pairsRepository();
     const paired: number[] = [];
     const linked: number[] = [];
     const service = completionService({
@@ -431,7 +437,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const ebookRequest = await request(owner, 'ebook', 'searching');
     const audioRequest = await request(owner, 'audiobook', 'downloading');
 
-    const pairs = new ReadAloudPairsRepository(db as never);
+    const pairs = await pairsRepository();
     const paired: number[] = [];
     const linked: number[] = [];
     let clock = new Date();
