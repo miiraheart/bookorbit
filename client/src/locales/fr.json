@@ -18228,6 +18228,26 @@
           "not-connected": "Annulée : StoryGraph n’est plus connecté pour ce compte."
         }
       },
+      "discover-refresh": {
+        "label": "Actualisation de Découvrir",
+        "title": "Actualisation de Découvrir",
+        "kinds": {
+          "nightly": "Lecture des listes de la nuit",
+          "full": "Lecture de toutes les listes",
+          "slow": "Lecture des sites français lents"
+        },
+        "completed": "Actualisé.",
+        "completedFailed": "{count, plural, one {Actualisé, # liste en échec.} other {Actualisé, # listes en échec.}}",
+        "failedDefault": "L’actualisation s’est arrêtée sur une erreur.",
+        "reasons": {
+          "challenge": "Arrêtée : Goodreads a répondu par un contrôle anti-robot. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
+          "throttled": "Arrêtée : Goodreads refusait les requêtes. Goodreads est en pause pour six heures ; les listes non atteintes gardent les livres de la veille.",
+          "paused": "Arrêtée : Goodreads était en pause après un contrôle anti-robot ; les listes non atteintes gardent les livres de la veille.",
+          "cap": "Arrêtée à son plafond de requêtes ; les listes non atteintes gardent les livres de la veille.",
+          "crashed": "Arrêtée sur une erreur ; les listes non atteintes gardent les livres de la veille.",
+          "interrupted": "Terminée sans résultat : le serveur a redémarré pendant l’actualisation, ou sa fin n’a pas pu être enregistrée."
+        }
+      },
       "indexer-plugin": {
         "label": "Changement de plugin de recherche",
         "title": "Changement de plugin de recherche",
