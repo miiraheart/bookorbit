@@ -511,6 +511,8 @@ class MediaOverlay extends EventTarget {
   #aimed = null
   #frame = null
   #reported = null
+  // BookOrbit: the narrated items handed out for the current entries, the same array until they change.
+  #narrated = null
   constructor(book, loadXML) {
     super()
     this.book = book
@@ -1046,9 +1048,16 @@ class MediaOverlay extends EventTarget {
     return {
       sectionIndex: this.#sectionIndex,
       href: section.id,
-      items: this.#entries.flatMap((entry) => entry.items.map(({ text, sentence }) => ({ text, sentence }))),
+      items: this.#narratedItems(),
       loadDocument: () => section.createDocument(),
     }
+  }
+  #narratedItems() {
+    if (this.#narrated?.entries !== this.#entries) {
+      const items = this.#entries.flatMap((entry) => entry.items.map(({ text, sentence }) => Object.freeze({ text, sentence })))
+      this.#narrated = { entries: this.#entries, items: Object.freeze(items) }
+    }
+    return this.#narrated.items
   }
   // BookOrbit: where narration is, for time left: the position inside this chapter's own audio
   // span (from its SMIL clips), and the book's `media:duration` figures around it. A seek not applied
