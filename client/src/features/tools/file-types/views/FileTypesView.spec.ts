@@ -55,7 +55,7 @@ function preview(items: BookFileExtensionPreviewItem[]): BookFileExtensionPrevie
 }
 
 const batch: BookFileExtensionBatch = {
-  runId: '0b5c3a52-38f0-4a7e-9d2e-6c1f1b3f8a11',
+  batchId: '0b5c3a52-38f0-4a7e-9d2e-6c1f1b3f8a11',
   createdAt: '2026-12-23T10:00:00.000Z',
   requestedBy: 'mira',
   renamed: 1,
@@ -157,7 +157,7 @@ describe('FileTypesView', () => {
     await undo.trigger('click')
     await flushPromises()
 
-    expect(api.undoFileTypeRenames).toHaveBeenCalledWith(batch.runId)
+    expect(api.undoFileTypeRenames).toHaveBeenCalledWith(batch.batchId)
     expect(view.text()).toContain(i18n.global.t('tools.fileTypes.recordStatus.renamed'))
   })
 

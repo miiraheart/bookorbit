@@ -33,10 +33,10 @@ export class BookFileExtensionController {
     return this.service.startRun(dto.fileIds, user);
   }
 
-  @Post('runs/:runId/undo')
+  @Post('batches/:batchId/undo')
   @RequirePermission(Permission.ManageLibraries)
   @ForbidPermission(Permission.DemoRestricted, 'Demo-restricted account cannot rename files')
-  undo(@Param('runId', ParseUUIDPipe) runId: string, @CurrentUser() user: RequestUser) {
-    return this.service.startUndo(runId, user);
+  undo(@Param('batchId', ParseUUIDPipe) batchId: string, @CurrentUser() user: RequestUser) {
+    return this.service.startUndo(batchId, user);
   }
 }

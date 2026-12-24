@@ -22,7 +22,7 @@ const canUseTool = computed(() => hasPermission('manage_libraries'))
 const canRename = computed(() => canUseTool.value && !isDemoRestrictedAccount.value)
 const nothingToShow = computed(() => fixes.loaded.value && fixes.items.value.length === 0 && fixes.batches.value.length === 0)
 const selectAllState = computed(() => (fixes.allReadySelected.value ? 'all' : fixes.selectionCount.value > 0 ? 'some' : 'none'))
-const busy = computed(() => fixes.starting.value || fixes.undoingRunId.value !== null)
+const busy = computed(() => fixes.starting.value || fixes.undoingBatchId.value !== null)
 
 onMounted(() => {
   if (canUseTool.value) void fixes.load()
@@ -48,8 +48,8 @@ async function handleConfirmRename(): Promise<void> {
   if (await fixes.renameSelected()) confirmOpen.value = false
 }
 
-function handleUndo(runId: string): void {
-  void fixes.undo(runId)
+function handleUndo(batchId: string): void {
+  void fixes.undo(batchId)
 }
 </script>
 
@@ -119,7 +119,7 @@ function handleUndo(runId: string): void {
       <FileTypeBatchList
         v-if="fixes.batches.value.length > 0"
         :batches="fixes.batches.value"
-        :undoing-run-id="fixes.undoingRunId.value"
+        :undoing-batch-id="fixes.undoingBatchId.value"
         :disabled="busy || !canRename"
         @undo="handleUndo"
       />

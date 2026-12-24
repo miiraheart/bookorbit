@@ -19,7 +19,7 @@ export function useFileTypeFixes() {
   const loaded = ref(false)
   const error = ref<string | null>(null)
   const starting = ref(false)
-  const undoingRunId = ref<string | null>(null)
+  const undoingBatchId = ref<string | null>(null)
   const selectedIds = ref<Set<number>>(new Set())
   let refreshTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -86,10 +86,10 @@ export function useFileTypeFixes() {
     }
   }
 
-  async function undo(runId: string): Promise<boolean> {
-    undoingRunId.value = runId
+  async function undo(batchId: string): Promise<boolean> {
+    undoingBatchId.value = batchId
     try {
-      await undoFileTypeRenames(runId)
+      await undoFileTypeRenames(batchId)
       toastWithJobsLink('info', 'tools.fileTypes.toast.undoStarted')
       await load({ quiet: true })
       return true
@@ -97,7 +97,7 @@ export function useFileTypeFixes() {
       error.value = errorMessage(cause, 'tools.fileTypes.errors.undo')
       return false
     } finally {
-      undoingRunId.value = null
+      undoingBatchId.value = null
     }
   }
 
@@ -113,7 +113,7 @@ export function useFileTypeFixes() {
     loaded,
     error,
     starting,
-    undoingRunId,
+    undoingBatchId,
     selectedIds,
     readyItems,
     renamableCount,

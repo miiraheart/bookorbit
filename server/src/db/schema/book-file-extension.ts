@@ -16,6 +16,8 @@ export const bookFileExtensionRenames = pgTable(
   'book_file_extension_renames',
   {
     id: serial('id').primaryKey(),
+    // One confirmed batch; it outlives its runs, which Jobs deletes once they are old.
+    batchId: uuid('batch_id').notNull(),
     runId: uuid('run_id').references(() => bulkRuns.id, { onDelete: 'set null' }),
     undoRunId: uuid('undo_run_id').references(() => bulkRuns.id, { onDelete: 'set null' }),
     bookFileId: integer('book_file_id').references(() => bookFiles.id, { onDelete: 'set null' }),
@@ -46,6 +48,7 @@ export const bookFileExtensionRenames = pgTable(
       .$onUpdateFn(() => new Date()),
   },
   (t) => [
+    index('book_file_extension_renames_batch_id_idx').on(t.batchId),
     index('book_file_extension_renames_run_id_idx').on(t.runId),
     index('book_file_extension_renames_undo_run_id_idx').on(t.undoRunId),
     index('book_file_extension_renames_book_file_id_idx').on(t.bookFileId),

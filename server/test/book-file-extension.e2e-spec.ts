@@ -146,10 +146,10 @@ describe('Rename files to their real extension (e2e)', () => {
       expect(await ctx.db.select().from(collectionBooks).where(eq(collectionBooks.collectionId, collection!.id))).toHaveLength(1);
 
       const history = await get<BookFileExtensionHistory>('/api/v1/book-files/extension-fixes/history');
-      const batch = history.body.batches.find((entry) => entry.runId === started.body.runId);
+      const batch = history.body.batches.find((entry) => entry.batchId === manifest!.batchId);
       expect(batch).toMatchObject({ renamed: 1, undone: 0, canUndo: true });
 
-      const undo = await post<BookFileExtensionRunStarted>(`/api/v1/book-files/extension-fixes/runs/${started.body.runId}/undo`);
+      const undo = await post<BookFileExtensionRunStarted>(`/api/v1/book-files/extension-fixes/batches/${manifest!.batchId}/undo`);
       expect(undo.status).toBe(201);
       await waitFor(async () => expect(await runStatus(undo.body.runId)).toBe('completed'));
       expect(await readdir(library.folderPath)).toEqual(['Drawing Flowers.epub']);
@@ -157,6 +157,53 @@ describe('Rename files to their real extension (e2e)', () => {
       expect(restored).toMatchObject({ bookId: file.bookId, format: 'epub', contentProblem: 'pdf' });
       const [undone] = await ctx.db.select().from(bookFileExtensionRenames).where(eq(bookFileExtensionRenames.id, manifest!.id));
       expect(undone).toMatchObject({ status: 'undone', undoRunId: undo.body.runId });
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    'frees a file whose planned rename belongs to a run that was dismissed after a stop',
+    async () => {
+      const library = await createLibraryWithFolder(ctx, { name: `ext-stale-${randomUUID()}`, mode: 'book_per_folder' });
+      const file = await seedPdfNamedEpub(library, 'Stale Plan');
+      const [run] = await ctx.db
+        .insert(bulkRuns)
+        .values({
+          kind: 'book-file-extension',
+          requestedBy: adminId,
+          credentialKind: 'session',
+          status: 'interrupted',
+          dismissedAt: new Date(),
+          finishedAt: new Date(),
+        })
+        .returning({ id: bulkRuns.id });
+      const [stale] = await ctx.db
+        .insert(bookFileExtensionRenames)
+        .values({
+          batchId: randomUUID(),
+          runId: run!.id,
+          bookFileId: file.id,
+          bookId: file.bookId,
+          libraryId: library.libraryId,
+          oldAbsolutePath: file.absolutePath,
+          newAbsolutePath: file.absolutePath.replace(/\.epub$/, '.pdf'),
+          oldRelPath: 'Stale Plan.epub',
+          newRelPath: 'Stale Plan.pdf',
+          oldFormat: 'epub',
+          newFormat: 'pdf',
+          oldContentProblem: 'pdf',
+        })
+        .returning({ id: bookFileExtensionRenames.id });
+
+      const preview = await get<BookFileExtensionPreview>('/api/v1/book-files/extension-fixes/preview');
+      expect(preview.body.items.find((entry) => entry.fileId === file.id)?.status).toBe('ready');
+
+      const started = await post<BookFileExtensionRunStarted>('/api/v1/book-files/extension-fixes/runs', { fileIds: [file.id] });
+      expect(started.status).toBe(201);
+      await waitFor(async () => expect(await runStatus(started.body.runId)).toBe('completed'));
+      const [released] = await ctx.db.select().from(bookFileExtensionRenames).where(eq(bookFileExtensionRenames.id, stale!.id));
+      expect(released).toMatchObject({ status: 'skipped', code: 'not-renamed' });
+      expect(await readdir(library.folderPath)).toEqual(['Stale Plan.pdf']);
     },
     SCENARIO_TIMEOUT_MS,
   );

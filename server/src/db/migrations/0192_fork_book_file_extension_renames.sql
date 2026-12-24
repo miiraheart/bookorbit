@@ -1,5 +1,6 @@
 CREATE TABLE "book_file_extension_renames" (
 	"id" serial PRIMARY KEY NOT NULL,
+	"batch_id" uuid NOT NULL,
 	"run_id" uuid,
 	"undo_run_id" uuid,
 	"book_file_id" integer,
@@ -34,6 +35,7 @@ ALTER TABLE "book_file_extension_renames" ADD CONSTRAINT "book_file_extension_re
 ALTER TABLE "book_file_extension_renames" ADD CONSTRAINT "book_file_extension_renames_book_id_books_id_fk" FOREIGN KEY ("book_id") REFERENCES "public"."books"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "book_file_extension_renames" ADD CONSTRAINT "book_file_extension_renames_library_id_libraries_id_fk" FOREIGN KEY ("library_id") REFERENCES "public"."libraries"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "book_file_extension_renames" ADD CONSTRAINT "book_file_extension_renames_requested_by_users_id_fk" FOREIGN KEY ("requested_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "book_file_extension_renames_batch_id_idx" ON "book_file_extension_renames" USING btree ("batch_id");--> statement-breakpoint
 CREATE INDEX "book_file_extension_renames_run_id_idx" ON "book_file_extension_renames" USING btree ("run_id");--> statement-breakpoint
 CREATE INDEX "book_file_extension_renames_undo_run_id_idx" ON "book_file_extension_renames" USING btree ("undo_run_id");--> statement-breakpoint
 CREATE INDEX "book_file_extension_renames_book_file_id_idx" ON "book_file_extension_renames" USING btree ("book_file_id");--> statement-breakpoint

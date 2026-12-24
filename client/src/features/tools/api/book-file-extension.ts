@@ -16,6 +16,6 @@ export function startFileTypeRenames(body: StartBookFileExtensionRun): Promise<B
   return apiJson(`${BASE}/runs`, jsonBody('POST', body), 'tools.fileTypes.errors.start')
 }
 
-export function undoFileTypeRenames(runId: string): Promise<BookFileExtensionRunStarted> {
-  return apiJson(`${BASE}/runs/${encodeURIComponent(runId)}/undo`, { method: 'POST' }, 'tools.fileTypes.errors.undo')
+export function undoFileTypeRenames(batchId: string): Promise<BookFileExtensionRunStarted> {
+  return apiJson(`${BASE}/batches/${encodeURIComponent(batchId)}/undo`, { method: 'POST' }, 'tools.fileTypes.errors.undo')
 }

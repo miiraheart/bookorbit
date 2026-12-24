@@ -54,6 +54,7 @@ describe('BookFileExtensionService', () => {
       attachRun: vi.fn().mockResolvedValue(undefined),
       setStatus: vi.fn().mockResolvedValue(undefined),
       undoableRows: vi.fn().mockResolvedValue([]),
+      releaseStalePlanned: vi.fn().mockResolvedValue(undefined),
       findRow: vi.fn(),
       closePlanned: vi.fn().mockResolvedValue(undefined),
       inFlight: vi.fn().mockResolvedValue([]),
@@ -141,7 +142,9 @@ describe('BookFileExtensionService', () => {
       expect(order).toEqual(['manifest', 'run']);
       const [rows] = repo.insertPlanned.mock.calls[0] as unknown as [Array<Record<string, unknown>>];
       expect(rows).toHaveLength(1);
+      expect(repo.releaseStalePlanned).toHaveBeenCalledWith([1, 2]);
       expect(rows[0]).toMatchObject({
+        batchId: expect.stringMatching(/^[0-9a-f-]{36}$/),
         bookFileId: 1,
         oldAbsolutePath: join(directory, 'Ready.epub'),
         newAbsolutePath: join(directory, 'Ready.pdf'),
@@ -182,8 +185,8 @@ describe('BookFileExtensionService', () => {
       repo.undoableRows.mockResolvedValue([{ id: 501, libraryId: 1 }]);
       bulkRuns.create.mockResolvedValue({ id: 'undo-1' });
 
-      expect(await service.startUndo('run-1', user)).toEqual({ runId: 'undo-1', total: 1 });
-      expect(repo.undoableRows).toHaveBeenCalledWith('run-1', [1]);
+      expect(await service.startUndo('batch-1', user)).toEqual({ runId: 'undo-1', total: 1 });
+      expect(repo.undoableRows).toHaveBeenCalledWith('batch-1', [1]);
       expect(bulkRuns.create).toHaveBeenCalledWith(
         expect.objectContaining({ subjectIds: [501], options: { direction: 'undo', libraryIds: [1] } }),
         null,
@@ -192,7 +195,7 @@ describe('BookFileExtensionService', () => {
     });
 
     it('says when nothing can be undone', async () => {
-      await expect(service.startUndo('run-1', user)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.startUndo('batch-1', user)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

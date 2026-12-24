@@ -97,7 +97,8 @@ export interface BookFileExtensionRenameRecord {
 
 /** One confirmed batch of renames, newest first, with what became of each file. */
 export interface BookFileExtensionBatch {
-  runId: string;
+  /** The confirmed batch, kept by the manifest after its run leaves the Jobs history. */
+  batchId: string;
   createdAt: string;
   requestedBy: string | null;
   renamed: number;

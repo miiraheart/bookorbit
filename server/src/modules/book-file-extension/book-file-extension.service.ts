@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { stat } from 'fs/promises';
 import { relative } from 'path';
 
@@ -128,14 +129,17 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
       throw new BadRequestException(`At most ${BOOK_FILE_EXTENSION_PREVIEW_LIMIT} files can be renamed at once`);
     const editable = new Set(await this.libraryScope.editableIds(user));
     const rows = (await this.repo.findProblemFiles(ids)).filter((row) => editable.has(row.libraryId));
+    await this.repo.releaseStalePlanned(rows.map((row) => row.fileId));
     const ready = (await this.plan(rows)).filter((planned) => planned.item.status === 'ready' && planned.newAbsolutePath);
     if (ready.length === 0) throw new ConflictException('None of these files can be renamed now. Reload the list to see why.');
 
+    const batchId = randomUUID();
     const manifest: NewBookFileExtensionRenameRow[] = [];
     for (const { row, item, newAbsolutePath } of ready) {
       const info = await stat(row.absolutePath, { bigint: true });
       const singleFileBook = row.bookFolderPath === row.absolutePath;
       manifest.push({
+        batchId,
         bookFileId: row.fileId,
         bookId: row.bookId,
         libraryId: row.libraryId,
@@ -175,9 +179,9 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
   }
 
   /** Puts every renamed file of a batch back under its old name, as a run of its own. */
-  async startUndo(runId: string, user: RequestUser): Promise<BookFileExtensionRunStarted> {
+  async startUndo(batchId: string, user: RequestUser): Promise<BookFileExtensionRunStarted> {
     const libraryIds = managesBulkRuns(user) ? null : await this.libraryScope.editableIds(user);
-    const rows = await this.repo.undoableRows(runId, libraryIds);
+    const rows = await this.repo.undoableRows(batchId, libraryIds);
     if (rows.length === 0) throw new NotFoundException('Nothing in this batch can be undone');
     const run = await this.queue(
       'undo',
@@ -213,28 +217,22 @@ export class BookFileExtensionService implements OnApplicationBootstrap {
 
   async history(user: RequestUser): Promise<BookFileExtensionHistory> {
     const libraryIds = managesBulkRuns(user) ? null : await this.libraryScope.editableIds(user);
-    const runs = await this.repo.historyRuns(libraryIds, HISTORY_BATCHES);
+    const batchRows = await this.repo.historyBatches(libraryIds, HISTORY_BATCHES);
     const records = await this.repo.historyRecords(
-      runs.map((run) => run.runId),
+      batchRows.map((batch) => batch.batchId),
       libraryIds,
     );
-    const undoRunIds = [...new Set(records.flatMap((record) => (record.undoRunId ? [record.undoRunId] : [])))];
-    const undoStatuses = await this.repo.runStatuses(undoRunIds);
-    const undoOpen = (undoRunId: string | null) => {
-      const status = undoRunId ? undoStatuses.get(undoRunId) : undefined;
-      return status === 'queued' || status === 'running' || status === 'interrupted';
-    };
 
-    const batches: BookFileExtensionBatch[] = runs.map((run) => {
-      const own = records.filter((record) => record.runId === run.runId);
+    const batches: BookFileExtensionBatch[] = batchRows.map((batch) => {
+      const own = records.filter((record) => record.batchId === batch.batchId);
       const renamed = own.filter((record) => record.status === 'renamed');
       return {
-        runId: run.runId,
-        createdAt: run.createdAt.toISOString(),
-        requestedBy: run.requestedBy,
+        batchId: batch.batchId,
+        createdAt: batch.createdAt.toISOString(),
+        requestedBy: batch.requestedBy,
         renamed: renamed.length,
         undone: own.filter((record) => record.status === 'undone').length,
-        canUndo: renamed.some((record) => !undoOpen(record.undoRunId)),
+        canUndo: renamed.some((record) => !record.undoWaiting),
         records: own.map((record) => ({
           id: record.id,
           fileId: record.fileId,

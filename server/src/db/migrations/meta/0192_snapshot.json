@@ -1,5 +1,5 @@
 {
-  "id": "b5253cfb-822a-4f6b-ac4d-c776ec1762b3",
+  "id": "663bbde8-70c2-40d7-8f23-e4d38c7d8e2d",
   "prevId": "a4ef24a6-30e9-4d4b-ab32-10edd17dcae3",
   "version": "7",
   "dialect": "postgresql",
@@ -594,6 +594,12 @@
           "primaryKey": true,
           "notNull": true
         },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "run_id": {
           "name": "run_id",
           "type": "uuid",
@@ -743,6 +749,21 @@
         }
       },
       "indexes": {
+        "book_file_extension_renames_batch_id_idx": {
+          "name": "book_file_extension_renames_batch_id_idx",
+          "columns": [
+            {
+              "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "book_file_extension_renames_run_id_idx": {
           "name": "book_file_extension_renames_run_id_idx",
           "columns": [

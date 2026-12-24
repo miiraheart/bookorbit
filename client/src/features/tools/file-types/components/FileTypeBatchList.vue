@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button'
 import PathDiffLine from '@/features/tools/bulk-rename/components/PathDiffLine.vue'
 import { formatDateTime } from '@/i18n/formatters'
 
-defineProps<{ batches: BookFileExtensionBatch[]; undoingRunId: string | null; disabled: boolean }>()
-const emit = defineEmits<{ undo: [runId: string] }>()
+defineProps<{ batches: BookFileExtensionBatch[]; undoingBatchId: string | null; disabled: boolean }>()
+const emit = defineEmits<{ undo: [batchId: string] }>()
 
 const { t } = useI18n()
 
@@ -20,8 +20,8 @@ function batchTitle(batch: BookFileExtensionBatch): string {
   })
 }
 
-function handleUndo(runId: string): void {
-  emit('undo', runId)
+function handleUndo(batchId: string): void {
+  emit('undo', batchId)
 }
 </script>
 
@@ -31,7 +31,7 @@ function handleUndo(runId: string): void {
       <h2 class="text-sm font-semibold text-foreground">{{ t('tools.fileTypes.history.title') }}</h2>
       <p class="text-xs text-muted-foreground">{{ t('tools.fileTypes.history.hint') }}</p>
     </div>
-    <article v-for="batch in batches" :key="batch.runId" class="rounded-lg border border-border bg-card" :data-run-id="batch.runId">
+    <article v-for="batch in batches" :key="batch.batchId" class="rounded-lg border border-border bg-card" :data-batch-id="batch.batchId">
       <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <div class="min-w-0 space-y-0.5">
           <p class="text-sm font-medium text-foreground">
@@ -39,8 +39,8 @@ function handleUndo(runId: string): void {
           </p>
           <p class="text-xs text-muted-foreground">{{ t('tools.fileTypes.history.counts', { renamed: batch.renamed, undone: batch.undone }) }}</p>
         </div>
-        <Button v-if="batch.canUndo" variant="outline" size="sm" :disabled="disabled || undoingRunId !== null" @click="handleUndo(batch.runId)">
-          <Loader2 v-if="undoingRunId === batch.runId" class="animate-spin" aria-hidden="true" />
+        <Button v-if="batch.canUndo" variant="outline" size="sm" :disabled="disabled || undoingBatchId !== null" @click="handleUndo(batch.batchId)">
+          <Loader2 v-if="undoingBatchId === batch.batchId" class="animate-spin" aria-hidden="true" />
           <Undo2 v-else aria-hidden="true" />
           {{ t('tools.fileTypes.history.undo') }}
         </Button>

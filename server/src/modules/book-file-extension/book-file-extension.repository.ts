@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { BookFileContentProblem, BookFileExtensionItemCode, BookFileExtensionRenameStatus, BulkRunStatus } from '@bookorbit/types';
+import type { BookFileContentProblem, BookFileExtensionItemCode, BookFileExtensionRenameStatus } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -59,8 +59,7 @@ export interface RenameCommit {
 
 export interface HistoryRecordRow {
   id: number;
-  runId: string | null;
-  undoRunId: string | null;
+  batchId: string;
   fileId: number | null;
   bookId: number | null;
   title: string | null;
@@ -70,15 +69,33 @@ export interface HistoryRecordRow {
   code: BookFileExtensionItemCode | null;
   renamedAt: Date | null;
   undoneAt: Date | null;
+  undoWaiting: boolean;
 }
 
-export interface HistoryRunRow {
-  runId: string;
+export interface HistoryBatchRow {
+  batchId: string;
   createdAt: Date;
   requestedBy: string | null;
 }
 
 const OPEN_STATUSES: BookFileExtensionRenameStatus[] = ['planned', 'renaming', 'undoing'];
+
+/** A run that may still start or continue: waiting, running, or stopped by a restart and not dismissed. */
+function runStillOpen(runId: typeof bookFileExtensionRenames.runId | typeof bookFileExtensionRenames.undoRunId) {
+  return sql`exists (select 1 from ${bulkRuns} where ${bulkRuns.id} = ${runId} and (${bulkRuns.status} in ('queued', 'running') or (${bulkRuns.status} = 'interrupted' and ${bulkRuns.dismissedAt} is null)))`;
+}
+
+/** A planned row no run will reach. One without a run yet gets a few minutes, the time its run takes to be created. */
+const stalePlanned = and(
+  eq(bookFileExtensionRenames.status, 'planned'),
+  or(
+    and(isNull(bookFileExtensionRenames.runId), sql`${bookFileExtensionRenames.createdAt} < now() - interval '10 minutes'`),
+    and(isNotNull(bookFileExtensionRenames.runId), not(runStillOpen(bookFileExtensionRenames.runId))),
+  ),
+)!;
+
+/** A renamed row whose undo is waiting or under way. */
+const undoOpen = and(isNotNull(bookFileExtensionRenames.undoRunId), runStillOpen(bookFileExtensionRenames.undoRunId))!;
 
 @Injectable()
 export class BookFileExtensionRepository {
@@ -143,14 +160,26 @@ export class BookFileExtensionRepository {
     return row ?? null;
   }
 
-  /** Files that already have a rename planned or under way. */
+  /** Files with a rename under way, or planned in a run that can still start or continue. */
   async openRenameFileIds(fileIds: number[]): Promise<Set<number>> {
     if (fileIds.length === 0) return new Set();
     const rows = await this.db
       .select({ fileId: bookFileExtensionRenames.bookFileId })
       .from(bookFileExtensionRenames)
-      .where(and(inArray(bookFileExtensionRenames.bookFileId, fileIds), inArray(bookFileExtensionRenames.status, OPEN_STATUSES)));
+      .where(and(inArray(bookFileExtensionRenames.bookFileId, fileIds), inArray(bookFileExtensionRenames.status, OPEN_STATUSES), not(stalePlanned)));
     return new Set(rows.flatMap((row) => (row.fileId == null ? [] : [row.fileId])));
+  }
+
+  /**
+   * Frees the files of planned rows whose run will never reach them: it ended, was dismissed after a
+   * stop, was deleted with the Jobs history, or was never created because the server stopped first.
+   */
+  async releaseStalePlanned(fileIds: number[]): Promise<void> {
+    if (fileIds.length === 0) return;
+    await this.db
+      .update(bookFileExtensionRenames)
+      .set({ status: 'skipped', code: 'not-renamed' })
+      .where(and(inArray(bookFileExtensionRenames.bookFileId, fileIds), stalePlanned));
   }
 
   /** The paths among these that a recorded file or a book (a missing one too) already holds. */
@@ -177,18 +206,9 @@ export class BookFileExtensionRepository {
       .where(inArray(bookFileExtensionRenames.id, ids));
   }
 
-  async findRows(ids: number[]): Promise<BookFileExtensionRenameRow[]> {
-    if (ids.length === 0) return [];
-    return this.db.select().from(bookFileExtensionRenames).where(inArray(bookFileExtensionRenames.id, ids));
-  }
-
   async findRow(id: number): Promise<BookFileExtensionRenameRow | null> {
     const [row] = await this.db.select().from(bookFileExtensionRenames).where(eq(bookFileExtensionRenames.id, id));
     return row ?? null;
-  }
-
-  async findRunRows(runId: string): Promise<BookFileExtensionRenameRow[]> {
-    return this.db.select().from(bookFileExtensionRenames).where(eq(bookFileExtensionRenames.runId, runId)).orderBy(asc(bookFileExtensionRenames.id));
   }
 
   async setStatus(id: number, status: BookFileExtensionRenameStatus, code: BookFileExtensionItemCode | null = null): Promise<void> {
@@ -254,33 +274,28 @@ export class BookFileExtensionRepository {
   }
 
   /** The newest batches the caller may see: every batch for a manager, else those in their libraries. */
-  async historyRuns(libraryIds: number[] | null, limit: number): Promise<HistoryRunRow[]> {
+  async historyBatches(libraryIds: number[] | null, limit: number): Promise<HistoryBatchRow[]> {
     if (libraryIds !== null && libraryIds.length === 0) return [];
-    const where = and(
-      isNotNull(bookFileExtensionRenames.runId),
-      libraryIds === null ? undefined : inArray(bookFileExtensionRenames.libraryId, libraryIds),
-    );
     return this.db
       .select({
-        runId: sql<string>`${bookFileExtensionRenames.runId}`,
+        batchId: bookFileExtensionRenames.batchId,
         createdAt: sql<Date>`min(${bookFileExtensionRenames.createdAt})`.mapWith((value: string | Date) => new Date(value)),
         requestedBy: sql<string | null>`min(${users.username})`,
       })
       .from(bookFileExtensionRenames)
       .leftJoin(users, eq(users.id, bookFileExtensionRenames.requestedBy))
-      .where(where)
-      .groupBy(bookFileExtensionRenames.runId)
-      .orderBy(desc(sql`min(${bookFileExtensionRenames.createdAt})`), desc(bookFileExtensionRenames.runId))
+      .where(libraryIds === null ? undefined : inArray(bookFileExtensionRenames.libraryId, libraryIds))
+      .groupBy(bookFileExtensionRenames.batchId)
+      .orderBy(desc(sql`min(${bookFileExtensionRenames.createdAt})`), desc(bookFileExtensionRenames.batchId))
       .limit(limit);
   }
 
-  async historyRecords(runIds: string[], libraryIds: number[] | null): Promise<HistoryRecordRow[]> {
-    if (runIds.length === 0) return [];
+  async historyRecords(batchIds: string[], libraryIds: number[] | null): Promise<HistoryRecordRow[]> {
+    if (batchIds.length === 0) return [];
     return this.db
       .select({
         id: bookFileExtensionRenames.id,
-        runId: bookFileExtensionRenames.runId,
-        undoRunId: bookFileExtensionRenames.undoRunId,
+        batchId: bookFileExtensionRenames.batchId,
         fileId: bookFileExtensionRenames.bookFileId,
         bookId: bookFileExtensionRenames.bookId,
         title: bookMetadata.title,
@@ -290,39 +305,32 @@ export class BookFileExtensionRepository {
         code: bookFileExtensionRenames.code,
         renamedAt: bookFileExtensionRenames.renamedAt,
         undoneAt: bookFileExtensionRenames.undoneAt,
+        undoWaiting: sql<boolean>`${undoOpen}`,
       })
       .from(bookFileExtensionRenames)
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, bookFileExtensionRenames.bookId))
       .where(
         and(
-          inArray(bookFileExtensionRenames.runId, runIds),
+          inArray(bookFileExtensionRenames.batchId, batchIds),
           libraryIds === null ? undefined : inArray(bookFileExtensionRenames.libraryId, libraryIds),
         ),
       )
       .orderBy(asc(bookFileExtensionRenames.id));
-  }
-
-  async runStatuses(runIds: string[]): Promise<Map<string, BulkRunStatus>> {
-    if (runIds.length === 0) return new Map();
-    const rows = await this.db.select({ id: bulkRuns.id, status: bulkRuns.status }).from(bulkRuns).where(inArray(bulkRuns.id, runIds));
-    return new Map(rows.map((row) => [row.id, row.status]));
   }
 
   /** Renamed rows of a batch in these libraries whose undo is not already waiting or under way. */
-  async undoableRows(runId: string, libraryIds: number[] | null): Promise<BookFileExtensionRenameRow[]> {
-    const rows = await this.db
+  async undoableRows(batchId: string, libraryIds: number[] | null): Promise<BookFileExtensionRenameRow[]> {
+    return this.db
       .select()
       .from(bookFileExtensionRenames)
-      .leftJoin(bulkRuns, eq(bulkRuns.id, bookFileExtensionRenames.undoRunId))
       .where(
         and(
-          eq(bookFileExtensionRenames.runId, runId),
+          eq(bookFileExtensionRenames.batchId, batchId),
           eq(bookFileExtensionRenames.status, 'renamed'),
           libraryIds === null ? undefined : inArray(bookFileExtensionRenames.libraryId, libraryIds),
-          or(sql`${bookFileExtensionRenames.undoRunId} is null`, inArray(bulkRuns.status, ['completed', 'failed', 'cancelled'])),
+          not(undoOpen),
         ),
       )
       .orderBy(asc(bookFileExtensionRenames.id));
-    return rows.map((row) => row.book_file_extension_renames);
   }
 }
