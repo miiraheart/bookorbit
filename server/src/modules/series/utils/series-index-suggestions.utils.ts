@@ -42,7 +42,7 @@ export function suggestSeriesIndexes(input: SeriesIndexSuggestionInput): SeriesI
 
   // A title speaks for a position only when it names the series; then each kind of number in it is read.
   const titleText = withoutSeriesName(withoutNoise(title), seriesName);
-  if (containsWords(title, coreWords(seriesName))) {
+  if (containsWords(title, coreWords(seriesName)) && !namesLongerSeries(title, seriesName)) {
     const titleNumber = firstNumber(titleText, [LABELLED, HASH, BRACKETED]);
     if (titleNumber) found.push({ ...titleNumber, source: 'title' });
   }
@@ -89,7 +89,7 @@ function leadingFolderNumber(folderText: string, title: string): { value: string
   const titleWords = words(title);
   if (titleWords[0] && words(match[1])[0] === titleWords[0]) return null;
   const restWords = words(match[2] ?? '').slice(0, 3);
-  if (restWords.length === 0 || !titleWords.join(' ').includes(restWords.join(' '))) return null;
+  if (restWords.length === 0 || !containsWords(title, restWords)) return null;
   const value = canonical(match[1]);
   return value ? { value, evidence: match[1] } : null;
 }
@@ -119,10 +119,20 @@ function withoutNoise(text: string): string {
 }
 
 function withoutSeriesName(text: string, seriesName: string): string {
-  const parts = words(seriesName);
-  if (parts.length === 0) return text;
-  const pattern = new RegExp(parts.map(escapeRegExp).join(String.raw`[\s\p{P}]+`), 'giu');
-  return fold(text).replace(pattern, ' ');
+  const name = namePattern(seriesName);
+  return name ? fold(text).replace(new RegExp(name, 'giu'), ' ') : text;
+}
+
+/** "Mistborn Era 2, Book 2" is book 2 of another series, whose name only starts with "Mistborn". */
+function namesLongerSeries(title: string, seriesName: string): boolean {
+  const name = namePattern(seriesName);
+  return name !== '' && new RegExp(String.raw`${name}\s+(?!${BOOK_WORD})(?:\p{L}+\s+){1,2}\d{1,3}(?!\d)`, 'iu').test(fold(title));
+}
+
+function namePattern(seriesName: string): string {
+  return words(seriesName)
+    .map(escapeRegExp)
+    .join(String.raw`[\s\p{P}]+`);
 }
 
 function containsWords(text: string, core: string[]): boolean {
