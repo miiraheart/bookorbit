@@ -40,6 +40,11 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('Book 3.5, 4', null)).toBe('3.5');
   });
 
+  it('keeps a comma fraction that a year follows after a marker', () => {
+    expect(inferSeriesPositionFromTitle('Saga.Book.2,5.2019.RETAIL', null)).toBe('2.5');
+    expect(inferSeriesPositionFromTitle('Saga #2,5.2019', null)).toBe('2.5');
+  });
+
   it('reads no position from numbers that are not one', () => {
     expect(inferSeriesPositionFromTitle('Frank Herbert - Dune 50th Anniversary Edition [EPUB]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 2nd Edition', 'Dune')).toBeNull();

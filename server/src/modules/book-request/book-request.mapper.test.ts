@@ -31,6 +31,9 @@ describe('mapBookRequestRow', () => {
     ['3.0', 3],
     ['3.5', null],
     ['3.10', null],
+    ['2147483647', 2147483647],
+    ['2147483648', null],
+    ['99999999999999999999', null],
     [null, null],
   ])('hands the stored position %j back as written, and as the number %j where it is a whole volume', (stored, whole) => {
     expect(mapBookRequestRow(joined(stored), [], null, false)).toMatchObject({ seriesPosition: stored, seriesIndex: whole });
