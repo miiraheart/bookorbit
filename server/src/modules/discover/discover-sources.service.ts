@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { DiscoverRefreshStatus, DiscoverSourceTest } from '@bookorbit/types';
 import { DISCOVER_SOURCE_KEYS, type DiscoverSourceKey, type DiscoverSourceSettings, type DiscoverSourceStatus } from '@bookorbit/types';
 
@@ -38,6 +38,9 @@ export class DiscoverSourcesService {
     const settings = await this.sources.settings();
     if (settings.disabled.includes(key as DiscoverSourceKey)) throw new BadRequestException(`${key} is turned off: turn it on first`);
     if (key === 'google-books' && !(await this.sources.googleBooksKey())) throw new BadRequestException('google-books needs an API key first');
+    // A site that stopped us (a challenge, a throttle) is left alone until its stop ends, even on request: say so instead of running nothing.
+    const stop = await sourceStop(this.stops, key as DiscoverSourceKey, Date.now());
+    if (stop) throw new ConflictException(`${key} is paused until ${stop.until}: ${stop.reason}`);
     return this.refresh.start(true, requestedBy, key as DiscoverSourceKey);
   }
 

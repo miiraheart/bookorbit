@@ -490,4 +490,11 @@ describe('DiscoverRefreshService', () => {
     expect(whole.source).toBeNull();
     expect(whole.doneSources.slice(0, 2)).toEqual(['goodreads-charts', 'apple-fr']);
   });
+
+  it('counts every request of a one-source run of a slow site, read on its own fetcher', async () => {
+    const { service, paths } = setup({ feeds: quietNight, sources: { disabled: [] } });
+    const status = await service.run(true, null, undefined, 'livraddict');
+    expect(paths.length).toBeGreaterThan(0);
+    expect(status.requests).toBe(paths.length);
+  }, 60_000);
 });

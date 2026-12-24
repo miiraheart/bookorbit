@@ -74,6 +74,8 @@ function pausesGoodreads(err: unknown): boolean {
 interface PassWork {
   checks: number;
   orphans: number;
+  /** Requests of the fetchers a pass opens beside its own (the slow sites and the BnF on their own budgets). */
+  others: number;
 }
 
 /** The Discover feeds, refreshed one polite request at a time. One run at a time; the nightly job and the admin button share it. */
@@ -155,7 +157,7 @@ export class DiscoverRefreshService {
     if (![NOOSFERE_FEED_KEY, livraddictFeedKey('fantasy'), BNF_FEED_KEYS.recent].some((key) => rules.enabled(key))) return this.status();
     const proxies = proxiesByHost(settings.proxies ?? {});
     const fetcher = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxies);
-    return await this.pass('slow', requestedBy, fetcher, () => this.slow(fetcher, rules, proxies), opened);
+    return await this.pass('slow', requestedBy, fetcher, (work) => this.slow(fetcher, rules, proxies, work), opened);
   }
 
   /** One pass at a time, recorded as a run for the Jobs page through the tracker. */
@@ -170,7 +172,7 @@ export class DiscoverRefreshService {
     const deps = this.fetchDeps;
     const startedAt = deps.now();
     if (!this.tracker.claim(startedAt, only ?? null)) return this.status();
-    const work: PassWork = { checks: 0, orphans: 0 };
+    const work: PassWork = { checks: 0, orphans: 0, others: 0 };
     try {
       await this.tracker.open(kind, requestedBy);
       opened?.();
@@ -183,7 +185,7 @@ export class DiscoverRefreshService {
       }
       const done = this.tracker.status();
       this.logger.log(
-        `[discover.refresh] [end] runId=${this.tracker.runId} kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests} checks=${work.checks} ok=${done.feedsOk} failed=${done.feedsFailed} stopped=${this.tracker.stopCode} orphans=${work.orphans} - refresh ended`,
+        `[discover.refresh] [end] runId=${this.tracker.runId} kind=${kind} durationMs=${deps.now() - startedAt} requests=${fetcher.requests + work.others} checks=${work.checks} ok=${done.feedsOk} failed=${done.feedsFailed} stopped=${this.tracker.stopCode} orphans=${work.orphans} - refresh ended`,
       );
     } catch (err) {
       this.tracker.crashed(err);
@@ -193,7 +195,7 @@ export class DiscoverRefreshService {
     } finally {
       this.cache.clear();
     }
-    return await this.tracker.close(deps.now(), fetcher.requests + work.checks, kind, startedAt);
+    return await this.tracker.close(deps.now(), fetcher.requests + work.others + work.checks, kind, startedAt);
   }
 
   /** A site stopped the pass. Goodreads is paused at once, before any clean-up, so nothing else reaches it meanwhile. */
@@ -236,7 +238,13 @@ export class DiscoverRefreshService {
         false,
         () =>
           only && SLOW_SOURCE_KEYS.has(only)
-            ? this.readSlow(new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxies), feeds, proxies)
+            ? this.readSlow(
+                new DiscoverFetcher(deps, { ...this.politeness, ...SLOW_SOURCES.politeness }, this.pace).through(proxies),
+                feeds,
+                proxies,
+                work,
+                true,
+              )
             : Promise.resolve(),
       ],
       [
@@ -314,9 +322,9 @@ export class DiscoverRefreshService {
     if (!only) await this.pruneCovers();
   }
 
-  private async slow(fetcher: DiscoverFetcher, rules: SourceRules, proxies: ReadonlyMap<string, string>): Promise<void> {
+  private async slow(fetcher: DiscoverFetcher, rules: SourceRules, proxies: ReadonlyMap<string, string>, work: PassWork): Promise<void> {
     this.rules = rules;
-    await this.readSlow(fetcher, await this.repo.listFeeds(), proxies);
+    await this.readSlow(fetcher, await this.repo.listFeeds(), proxies, work, false);
   }
 
   /** The kept covers of books and lists that left Discover; a failure here leaves the covers for the next pass. */
@@ -342,6 +350,21 @@ export class DiscoverRefreshService {
     fetcher: DiscoverFetcher,
     feeds: readonly { feedKey: string; lastSuccessAt: Date | null }[],
     proxies: ReadonlyMap<string, string>,
+    work: PassWork,
+    ownFetcher: boolean,
+  ): Promise<void> {
+    try {
+      await this.readSlowSites(fetcher, feeds, proxies, work);
+    } finally {
+      if (ownFetcher) work.others += fetcher.requests;
+    }
+  }
+
+  private async readSlowSites(
+    fetcher: DiscoverFetcher,
+    feeds: readonly { feedKey: string; lastSuccessAt: Date | null }[],
+    proxies: ReadonlyMap<string, string>,
+    work: PassWork,
   ): Promise<void> {
     const matcher = new TitleMatcher(fetcher, this.french, () => this.fetchDeps.now(), SLOW_SOURCES.lookups);
     const french = this.frenchPass(fetcher, matcher);
@@ -358,7 +381,11 @@ export class DiscoverRefreshService {
     if (this.rules.enabled(BNF_FEED_KEYS.recent)) {
       const own = new DiscoverFetcher(this.fetchDeps, { ...this.politeness, ...BNF_LIMITS.politeness }, this.pace).through(proxies);
       bnfMatcher = new TitleMatcher(own, this.french, () => this.fetchDeps.now(), SLOW_SOURCES.lookups);
-      await this.frenchPass(own, bnfMatcher).bnf(new Date(now));
+      try {
+        await this.frenchPass(own, bnfMatcher).bnf(new Date(now));
+      } finally {
+        work.others += own.requests;
+      }
     }
     if (failed) throw failed;
     // A title lookup Goodreads refused leaves its books unmatched; the pass still stops on it so Goodreads is paused.
