@@ -16,6 +16,8 @@ interface ReaderAnnotations {
 interface ReaderSelection {
   text: Ref<string>
   cfi: Ref<string | null>
+  /** The selected text's section; on a fixed layout spread it may be the other page's. */
+  sectionIndex?: Ref<number | null>
   overlappingAnnotationId: Ref<number | null>
   showNoteDialog: Ref<boolean>
   noteText: Ref<string>
@@ -27,6 +29,10 @@ interface ReaderAnnotationActionsOptions {
   bookId: number
   fileId: number
   chapterTitle: Ref<string | null | undefined>
+  /** The section on screen, whose title `chapterTitle` is. */
+  currentSection?: Ref<number>
+  /** A location's chapter title, for a selection in another section than the one on screen. */
+  chapterTitleOf?: (cfi: string) => Promise<string | null>
   annotations: ReaderAnnotations
   selection: ReaderSelection
   addAnnotation: (cfi: string, color: string, style: string) => void
@@ -43,6 +49,8 @@ export function useReaderAnnotationActions({
   bookId,
   fileId,
   chapterTitle,
+  currentSection,
+  chapterTitleOf,
   annotations,
   selection,
   addAnnotation,
@@ -69,6 +77,14 @@ export function useReaderAnnotationActions({
     return 'saved'
   }
 
+  async function selectionChapterTitle(cfi: string): Promise<string | null> {
+    const section = selection.sectionIndex?.value ?? null
+    if (chapterTitleOf && currentSection && section !== null && section !== currentSection.value) {
+      return (await chapterTitleOf(cfi)) ?? chapterTitle.value ?? null
+    }
+    return chapterTitle.value || null
+  }
+
   async function saveHighlight(color: string, style: string, note?: string): Promise<SaveOutcome> {
     if (selection.overlappingAnnotationId.value !== null) {
       const patch: AnnotationPatch = { color, style }
@@ -86,7 +102,7 @@ export function useReaderAnnotationActions({
       color,
       style,
       note: note ?? null,
-      chapterTitle: chapterTitle.value || null,
+      chapterTitle: await selectionChapterTitle(annotationCfi),
     })
     if (!created) return 'failed'
     if (created.cfi) {

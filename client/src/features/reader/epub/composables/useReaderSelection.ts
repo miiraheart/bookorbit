@@ -33,6 +33,11 @@ export function useReaderSelection() {
     dismiss()
   }
 
+  /** Where Read from here starts: the selected text's own section, else the one on screen. */
+  function startSection(currentSection: number): number {
+    return selectionRange.value && sectionIndex.value !== null ? sectionIndex.value : currentSection
+  }
+
   return {
     visible,
     getAnchor,
@@ -46,5 +51,6 @@ export function useReaderSelection() {
     show,
     dismiss,
     openNoteDialog,
+    startSection,
   }
 }

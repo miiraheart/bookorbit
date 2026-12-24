@@ -122,6 +122,23 @@ function collectBlockRanges(doc: Document): Range[] {
   return ranges
 }
 
+// A fixed layout spread shows two chapter documents; each keeps its own blocks.
+const blockRangesByDoc = new WeakMap<Document, Range[]>()
+
+function blockRangesOf(doc: Document): Range[] {
+  if (doc === chapterDoc) return chapterBlockRanges
+  let ranges = blockRangesByDoc.get(doc)
+  if (!ranges) {
+    ranges = collectBlockRanges(doc)
+    blockRangesByDoc.set(doc, ranges)
+  }
+  return ranges
+}
+
+function shownDocument(predicate: (content: FoliateContent) => boolean): Document | null {
+  return rendererRef?.getContents?.()?.find((content) => content.doc && predicate(content))?.doc ?? null
+}
+
 function getContentForRange(range: Range): FoliateContent | null {
   const contents = rendererRef?.getContents?.()
   if (!contents?.length) return null
@@ -182,6 +199,7 @@ export function useFoliateTts() {
     rendererRef = foliateView.renderer ?? null
     chapterDoc = doc
     chapterBlockRanges = collectBlockRanges(doc)
+    blockRangesByDoc.set(doc, chapterBlockRanges)
 
     // Toggle ready on a later tick so per-chapter watchers observe a real
     // false -> true transition and re-run the highlight sync after each load.
@@ -208,18 +226,37 @@ export function useFoliateTts() {
 
   // Find the paragraph/block index that contains (or starts at) a range. Uses
   // the same boundary comparison Foliate's TTS.from() uses to locate a block.
+  // On a spread the range may be on the other page, a chapter document of its own.
   function getBlockIndexForRange(range: Range | null): number {
-    if (!range || chapterBlockRanges.length === 0) return -1
+    if (!range) return -1
     const rangeDoc = range.startContainer?.ownerDocument ?? range.commonAncestorContainer?.ownerDocument
-    if (chapterDoc && rangeDoc && rangeDoc !== chapterDoc) return -1
+    const doc = !rangeDoc || rangeDoc === chapterDoc ? chapterDoc : shownDocument((content) => content.doc === rangeDoc)
+    const ranges = doc ? blockRangesOf(doc) : []
+    if (ranges.length === 0) return -1
     try {
-      for (let i = 0; i < chapterBlockRanges.length; i++) {
-        if (range.compareBoundaryPoints(Range.END_TO_START, chapterBlockRanges[i]!) <= 0) return i
+      for (let i = 0; i < ranges.length; i++) {
+        if (range.compareBoundaryPoints(Range.END_TO_START, ranges[i]!) <= 0) return i
       }
     } catch {
       return -1
     }
     return -1
+  }
+
+  /** Whether a section is laid out now: one page, or either page of a fixed layout spread. */
+  function showsSection(sectionIndex: number): boolean {
+    return shownDocument((content) => content.index === sectionIndex) !== null
+  }
+
+  /** Makes a section on screen the one blocks are highlighted in; false when it is not on screen. */
+  function followSection(sectionIndex: number): boolean {
+    const doc = shownDocument((content) => content.index === sectionIndex)
+    if (!doc) return false
+    if (doc !== chapterDoc) {
+      chapterBlockRanges = blockRangesOf(doc)
+      chapterDoc = doc
+    }
+    return true
   }
 
   /** Where a spoken block starts in the laid-out chapter, for the reading aids to follow. */
@@ -273,6 +310,8 @@ export function useFoliateTts() {
     clearFoliateSource,
     getVisibleRange,
     getBlockIndexForRange,
+    showsSection,
+    followSection,
     highlightBlock,
     blockStart,
     showResumeHighlightFromCfi,

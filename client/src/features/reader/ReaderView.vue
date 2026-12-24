@@ -296,6 +296,8 @@ const {
   getServerTextBlocks,
   getVisibleRange,
   getBlockIndexForRange,
+  showsSection,
+  followSection,
   highlightBlock,
   blockStart,
   showResumeHighlightFromCfi,
@@ -406,7 +408,8 @@ function onChapterLoadHandler(doc: Document, viewEl: HTMLElement, section: numbe
 }
 
 function syncFoliateHighlightToCurrentBlock() {
-  if (currentChapterIndex.value !== sectionIndex.value) {
+  // On a fixed layout spread the section read aloud may be either page.
+  if (!followSection(currentChapterIndex.value)) {
     clearHighlight()
     return
   }
@@ -442,7 +445,7 @@ watch([currentChapterIndex, currentBlockIndex], async ([chapterIdx]) => {
   // highlighting; otherwise chapter rollover can jump backwards. The highlight
   // for the new chapter is applied by the foliateReady/sectionIndex watcher
   // once navigation settles and the new document's block ranges are ready.
-  if (sectionIndex.value !== chapterIdx) {
+  if (!showsSection(chapterIdx)) {
     if (pendingTtsChapterNavigation.value !== chapterIdx) {
       pendingTtsChapterNavigation.value = chapterIdx
       await goToSection(chapterIdx)
@@ -722,7 +725,7 @@ async function handleReadFromHere() {
   if (!ensureTtsAvailable()) return
   const range = selection.selectionRange.value
   // The selection's own section: on a fixed layout spread it may be the other page's.
-  const selectedSection = (range && selection.sectionIndex.value) ?? sectionIndex.value
+  const selectedSection = selection.startSection(sectionIndex.value)
 
   // Embedded narration takes precedence: play the pre-recorded audio from the
   // selected sentence rather than synthesizing TTS.
@@ -1014,8 +1017,7 @@ const readerComfort = useReaderComfort({
   speech: {
     active: () => isTtsActive.value,
     playing: () => isTtsActive.value && playbackState.value === 'playing',
-    element: () =>
-      foliateReady.value && currentChapterIndex.value === sectionIndex.value ? spokenBlockOf(blockStart(currentBlockIndex.value)) : null,
+    element: () => (foliateReady.value && followSection(currentChapterIndex.value) ? spokenBlockOf(blockStart(currentBlockIndex.value)) : null),
   },
 })
 
@@ -1077,6 +1079,8 @@ const {
   bookId,
   fileId,
   chapterTitle,
+  currentSection: sectionIndex,
+  chapterTitleOf: async (target) => (await getLocationContext(target)).chapterTitle,
   annotations,
   selection,
   addAnnotation,

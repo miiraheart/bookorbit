@@ -36,9 +36,12 @@ function makeHarness(initialAnnotations: Annotation[] = []) {
   const addAnnotation = vi.fn<(cfi: string, color: string, style: string) => void>()
   const redrawAnnotation = vi.fn<(cfi: string, color: string, style: string) => void>()
 
+  const chapterTitleOf = vi.fn<(cfi: string) => Promise<string | null>>(() => Promise.resolve('Chapter Seven'))
+  const currentSection = ref(6)
   const selection = {
     text: ref('Selected text'),
     cfi: ref<string | null>('epubcfi(/6/4!/4/2,/1:0,/1:10)'),
+    sectionIndex: ref<number | null>(6),
     overlappingAnnotationId: ref<number | null>(null),
     showNoteDialog: ref(false),
     noteText: ref(''),
@@ -54,6 +57,8 @@ function makeHarness(initialAnnotations: Annotation[] = []) {
     bookId: 9,
     fileId: 33,
     chapterTitle: ref('Intro'),
+    currentSection,
+    chapterTitleOf,
     annotations: {
       annotations: annotationItems,
       create,
@@ -66,7 +71,7 @@ function makeHarness(initialAnnotations: Annotation[] = []) {
     deleteAnnotation,
   })
 
-  return { actions, annotationItems, create, update, remove, addAnnotation, redrawAnnotation, deleteAnnotation, selection }
+  return { actions, annotationItems, create, update, remove, addAnnotation, redrawAnnotation, deleteAnnotation, selection, chapterTitleOf }
 }
 
 describe('useReaderAnnotationActions', () => {
@@ -94,6 +99,20 @@ describe('useReaderAnnotationActions', () => {
     expect(addAnnotation).toHaveBeenCalledWith(created.cfi, '#38BDF8', 'underline')
     expect(redrawAnnotation).not.toHaveBeenCalled()
     expect(selection.dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it("saves a highlight on the other page of a spread with that page's chapter title", async () => {
+    const { actions, create, selection, chapterTitleOf } = makeHarness()
+    create.mockResolvedValue(makeAnnotation({ id: 99 }))
+
+    await actions.handleHighlight('#38BDF8', 'underline')
+    expect(chapterTitleOf).not.toHaveBeenCalled()
+    expect(create).toHaveBeenLastCalledWith(9, expect.objectContaining({ chapterTitle: 'Intro' }))
+
+    selection.sectionIndex.value = 7
+    await actions.handleHighlight('#38BDF8', 'underline')
+    expect(chapterTitleOf).toHaveBeenCalledWith('epubcfi(/6/4!/4/2,/1:0,/1:10)')
+    expect(create).toHaveBeenLastCalledWith(9, expect.objectContaining({ chapterTitle: 'Chapter Seven' }))
   })
 
   it('updates and redraws an existing annotation instead of creating a duplicate', async () => {

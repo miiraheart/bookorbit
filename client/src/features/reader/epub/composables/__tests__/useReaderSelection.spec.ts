@@ -21,6 +21,25 @@ describe('useReaderSelection', () => {
     expect(selection.overlappingAnnotationId.value).toBeNull()
   })
 
+  it("starts reading in the selection's own section, section 0 included, and in the current one without a range", () => {
+    const selection = useReaderSelection()
+    const range = {} as Range
+    const getAnchor = () => ({ x: 0, top: 0, bottom: 0 })
+
+    selection.show({ text: 'Right page', cfi: 'epubcfi(/6/16)', sectionIndex: 7, range, getAnchor })
+    expect(selection.sectionIndex.value).toBe(7)
+    expect(selection.startSection(6)).toBe(7)
+
+    selection.show({ text: 'First page', cfi: 'epubcfi(/6/2)', sectionIndex: 0, range, getAnchor })
+    expect(selection.startSection(6)).toBe(0)
+
+    selection.show({ text: 'A highlight', cfi: 'epubcfi(/6/16)', sectionIndex: 7, range: null, getAnchor })
+    expect(selection.startSection(6)).toBe(6)
+
+    selection.show({ text: 'No section', cfi: null, sectionIndex: null, range, getAnchor })
+    expect(selection.startSection(6)).toBe(6)
+  })
+
   it('sets overlappingAnnotationId when passed to show()', () => {
     const selection = useReaderSelection()
 

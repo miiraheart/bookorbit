@@ -65,7 +65,8 @@ export function useFoliateSelection(getView: () => unknown) {
       getCFI?: (index: number, range: Range) => string | null
     } | null
     const contents = view?.renderer?.getContents?.()
-    const sectionIndex = sectionOfDocument(contents, doc) ?? contents?.[0]?.index ?? null
+    // A document no longer on screen (the spread moved on) has no section to locate the selection in.
+    const sectionIndex = sectionOfDocument(contents, doc)
     const selectionCfi = sectionIndex !== null ? (view?.getCFI?.(sectionIndex, range) ?? null) : null
 
     const selectionRange = range.cloneRange()

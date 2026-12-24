@@ -55,7 +55,7 @@ describe('useFoliateSelection', () => {
 
     const getCFI = vi.fn<(index: number, rangeArg: Range) => string | null>(() => 'epubcfi(/6/2)')
     const getView = () => ({
-      renderer: { getContents: () => [{ index: 5 }] },
+      renderer: { getContents: () => [{ index: 5, doc }] },
       getCFI,
     })
 
@@ -114,6 +114,25 @@ describe('useFoliateSelection', () => {
 
     expect(getCFI).toHaveBeenCalledWith(7, range)
     expect(onSelected).toHaveBeenCalledWith(expect.objectContaining({ cfi: 'epubcfi(/6/14)', sectionIndex: 7 }))
+    vi.useRealTimers()
+  })
+
+  it('gives no section and no location to a selection in a document no longer on screen', () => {
+    vi.useFakeTimers()
+    const range = makeRange('old page', { left: 0, top: 0, bottom: 10, width: 10 })
+    const selection = { isCollapsed: false, rangeCount: 1, getRangeAt: () => range } as unknown as Selection
+    const stale = makeDoc({ selection })
+    const getCFI = vi.fn<(index: number, rangeArg: Range) => string | null>(() => 'epubcfi(/6/14)')
+    const getView = () => ({ renderer: { getContents: () => [{ index: 8, doc: makeDoc({ selection: null }) }] }, getCFI })
+    const foliateSelection = useFoliateSelection(getView)
+    const onSelected = vi.fn<(detail: SelectionDetail) => void>()
+    foliateSelection.setHandler(onSelected)
+
+    foliateSelection.handleSelectionEnd(stale)
+    vi.advanceTimersByTime(10)
+
+    expect(getCFI).not.toHaveBeenCalled()
+    expect(onSelected).toHaveBeenCalledWith(expect.objectContaining({ text: 'old page', cfi: null, sectionIndex: null }))
     vi.useRealTimers()
   })
 
