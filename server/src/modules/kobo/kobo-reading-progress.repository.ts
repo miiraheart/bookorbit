@@ -53,12 +53,14 @@ export class KoboReadingProgressRepository {
     values: typeof schema.readingProgress.$inferInsert & { percentage: number; updatedAt: Date },
     uncertainDelivery: boolean,
   ): Promise<boolean> {
+    // A Kobo is not a sign-in the guard can name, so no sign-in may claim the position it moved.
+    const position = { ...values, textWrittenBy: null };
     const rows = await this.db
       .insert(schema.readingProgress)
-      .values(values)
+      .values(position)
       .onConflictDoUpdate({
         target: [schema.readingProgress.bookFileId, schema.readingProgress.userId],
-        set: values,
+        set: position,
         setWhere: and(
           lt(schema.readingProgress.updatedAt, values.updatedAt!),
           ...(uncertainDelivery ? [lte(schema.readingProgress.percentage, values.percentage)] : []),
