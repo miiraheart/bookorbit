@@ -130,6 +130,7 @@ describe('read-along following', () => {
     scrollToOffset.mockClear()
     const next = document.implementation.createHTMLDocument('next chapter')
     showOnly(renderer, next)
+    follow.release()
     follow.recentre()
     expect(scrollToOffset).not.toHaveBeenCalled()
     reopenCurrent.mockResolvedValue(sentenceAt(8000, 40, next))
