@@ -12,6 +12,7 @@ export const MARKS_EN = {
   pairHint: 'Pair in Tools, Read-along',
   readyShort: 'Read-along',
   pairedShort: 'Paired',
+  pairableShort: 'Match',
   readAlong: 'Read along',
   readAlongHint: 'Open the read-along: the text highlights as the narration plays',
   createReadAlong: 'Create read-along',

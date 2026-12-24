@@ -34,7 +34,7 @@ const label = (key: Parameters<typeof readAlongMarkKey>[0]) => t(readAlongMarkKe
 const stateShortLabel = computed(() => {
   if (state.value === 'ready') return label('readyShort')
   if (state.value === 'paired') return label('pairedShort')
-  return label('pair')
+  return label(pairLocation.value ? 'pair' : 'pairableShort')
 })
 const ebookLabel = computed(() => label(ebook.value === 'elsewhere' ? 'ebookElsewhere' : 'ebook'))
 const audiobookLabel = computed(() => label(audiobook.value === 'elsewhere' ? 'audiobookElsewhere' : 'audiobook'))

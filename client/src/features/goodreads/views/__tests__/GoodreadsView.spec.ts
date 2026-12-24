@@ -216,7 +216,7 @@ describe('GoodreadsView', () => {
     const wrapper = await mountView()
     const remote = wrapper.findAll('[data-testid="goodreads-remote"]').find((entry) => entry.text().includes('Book wanted'))!
     await remote.find('[data-testid="goodreads-row-select"]').trigger('change')
-    expect(wrapper.find('[data-testid="goodreads-bulk-request"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="goodreads-bulk-request"]').exists()).toBe(false)
   })
 
   it('keeps the shelf and its books when the source already shown is clicked again', async () => {

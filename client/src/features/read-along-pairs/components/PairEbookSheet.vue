@@ -34,6 +34,9 @@ const viewOnly = computed(() => result.value?.canEdit === false)
 /** Edit controls show only once the answer says the person may change the pair. */
 const canChange = computed(() => result.value?.canEdit === true)
 const pair = computed(() => result.value?.pair ?? null)
+const viewOnlyText = computed(() =>
+  t(pair.value || result.value?.pairHidden ? 'tools.readAlong.sheet.viewOnly' : 'tools.readAlong.sheet.viewOnlyUnpaired'),
+)
 const list = computed(() => result.value?.candidates ?? [])
 const dismissed = computed(() => result.value?.dismissed ?? [])
 const pairedTitle = computed(() => {
@@ -147,6 +150,10 @@ function handleRegenerate(): void {
   emit('update:open', false)
 }
 
+function handleRetryLoad(): void {
+  void candidates.load()
+}
+
 function handleClose(): void {
   handleOpenChange(false)
 }
@@ -190,7 +197,11 @@ function handleClose(): void {
         </div>
         <UnpairReadAlongOffer v-if="unpaired" :result="unpaired" @done="handleUnpairDone" />
 
-        <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ t('tools.readAlong.sheet.viewOnly') }}</p>
+        <p v-if="viewOnly" class="text-sm text-muted-foreground" data-testid="pair-view-only">{{ viewOnlyText }}</p>
+        <div v-else-if="!result && candidates.error.value" class="flex flex-wrap items-center gap-2" role="alert" data-testid="pair-load-error">
+          <p class="min-w-0 flex-1 text-sm text-destructive">{{ candidates.error.value }}</p>
+          <Button size="sm" variant="outline" data-testid="pair-load-retry" @click="handleRetryLoad">{{ t('common.retry') }}</Button>
+        </div>
         <div v-else-if="candidates.loading.value && !result" class="flex justify-center py-6" role="status">
           <Loader2 class="size-5 animate-spin text-muted-foreground" aria-hidden="true" /><span class="sr-only">{{ t('common.loading') }}</span>
         </div>

@@ -130,7 +130,7 @@ export class ReadAloudMatchIndexRepository {
     const rows = await this.db
       .select({ id: books.id, libraryId: books.libraryId })
       .from(books)
-      .where(inArray(books.id, [...new Set(bookIds)]));
+      .where(sql`${books.id} = ANY(${sql.param([...new Set(bookIds)])}::int[])`);
     return new Map(rows.map((row) => [row.id, row.libraryId]));
   }
 
