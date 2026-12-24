@@ -14,7 +14,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 copy_guard "$APP" || exit 2
 case "$DB" in bookorbit-db | *bookorbit*) echo "refused: $DB is the live database"; exit 2 ;; *-db) ;; *) echo "refused: $DB is not a copy database (expected <name>-db)"; exit 2 ;; esac
 BOOK=${BOOK:-6498}; FILE=${FILE:-24283}; SECTION=${SECTION:-30}
-SMOKE=/home/miira/forks/bookorbit/smoke
+SMOKE="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}/smoke"
 WORK=$SMOKE/ui-shots
 DIR=$WORK/reader-checks/$RUN
 mkdir -p "$WORK/fork-browser" "$DIR"; chmod 777 "$DIR"
