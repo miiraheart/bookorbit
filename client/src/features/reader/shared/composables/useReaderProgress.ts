@@ -71,8 +71,8 @@ function positionStamp(data: Record<string, unknown>): number {
 }
 
 /**
- * The newest stamp on the row, its own included: the server judges a move back against the later
- * of the row's stamp and the position's, and a rewrite that touches only the row moves the first.
+ * The newest stamp on the row, its own included: the server judges text and narration each by its
+ * own stamp, and by the row's when it has none.
  */
 function rowStamp(data: Record<string, unknown>): number {
   return Math.max(positionStamp(data), serverTime(data.updatedAt) ?? 0)
