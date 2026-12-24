@@ -56,11 +56,18 @@ function describeVersion(version: unknown): string {
   return typeof version === 'number' || typeof version === 'string' ? String(version) : typeof version;
 }
 
+/** A refusal that tells callers only that the pairs could not be read; the reason, with the setting key, is kept for the log. */
+export class UnreadablePairsStoreError extends InternalServerErrorException {
+  constructor(readonly detail: string) {
+    super('Read-along pairs could not be read');
+  }
+}
+
 function parseJson(raw: string): unknown {
   try {
     return JSON.parse(raw) as unknown;
   } catch {
-    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} is not valid JSON`);
+    throw new UnreadablePairsStoreError(`${READ_ALOUD_PAIRS_SETTING_KEY} is not valid JSON`);
   }
 }
 
@@ -71,10 +78,10 @@ function parseJson(raw: string): unknown {
 export function parseReadAlongPairsStore(raw: string | null | undefined): ReadAlongPairsStore {
   if (raw === null || raw === undefined || raw.trim() === '') return emptyReadAlongPairsStore();
   const parsed = parseJson(raw);
-  if (!parsed || typeof parsed !== 'object') throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} is not an object`);
+  if (!parsed || typeof parsed !== 'object') throw new UnreadablePairsStoreError(`${READ_ALOUD_PAIRS_SETTING_KEY} is not an object`);
   const value = parsed as Record<string, unknown>;
   if (value.version !== READ_ALOUD_PAIRS_STORE_VERSION)
-    throw new InternalServerErrorException(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${describeVersion(value.version)}`);
+    throw new UnreadablePairsStoreError(`${READ_ALOUD_PAIRS_SETTING_KEY} has unsupported version ${describeVersion(value.version)}`);
 
   const store = emptyReadAlongPairsStore();
   const unreadable = { pairs: {} as Record<string, unknown>, dismissed: {} as Record<string, unknown>, suggested: {} as Record<string, unknown> };

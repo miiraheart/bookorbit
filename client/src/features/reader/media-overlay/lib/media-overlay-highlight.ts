@@ -31,3 +31,17 @@ export function injectMediaOverlayHighlightCss(doc: Document, activeClass?: stri
   style.textContent = `.${escapedActiveClass} { background-color: var(${MEDIA_OVERLAY_HIGHLIGHT_CSS_VARIABLE}, ${MEDIA_OVERLAY_DEFAULT_HIGHLIGHT}) !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`
   doc.head.appendChild(style)
 }
+
+export interface ResumeMark {
+  el: Element
+  cls: string
+}
+
+/**
+ * Hands the resume mark over once narration lights an item. When that item is the marked element,
+ * foliate has just put the same class on it, so the class stays; anywhere else it comes off.
+ */
+export function releaseResumeMark(mark: ResumeMark | null, narratedId: string | null): void {
+  if (!mark || (narratedId && mark.el.id === narratedId)) return
+  mark.el.classList.remove(mark.cls)
+}
