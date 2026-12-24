@@ -11,6 +11,8 @@ const LINE_FOCUS_WITHIN_CLASS = 'bo-line-focus-within'
 /** On the body only while a block is current, so the rest of the page can never be dimmed alone. */
 const LINE_FOCUS_ON_CLASS = 'bo-line-focus-on'
 const COMFORT_STYLE_ID = 'bo-reader-comfort'
+/** The sheet each chapter was given: a book may carry the same id on an element of its own. */
+const comfortStyles = new WeakMap<Document, HTMLStyleElement>()
 const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${DIV_PARAGRAPH_ATTRIBUTE}]`
 
 export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'> {
@@ -60,10 +62,11 @@ export function applyComfortStyle(doc: Document, css: string): void {
   // move every location in the chapter, because CFIs count the root's element children.
   const parent = doc.head ?? doc.documentElement
   if (!parent) return
-  let style = doc.getElementById(COMFORT_STYLE_ID)
+  let style = comfortStyles.get(doc)
   if (!style) {
     style = doc.createElement('style')
     style.id = COMFORT_STYLE_ID
+    comfortStyles.set(doc, style)
   }
   if (style.textContent !== css) style.textContent = css
   if (style !== parent.lastElementChild) parent.appendChild(style)

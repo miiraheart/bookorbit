@@ -54,6 +54,17 @@ describe('the comfort style sheet', () => {
     expect(styles).toHaveLength(1)
     expect(styles[0]!.textContent).toBe('p { color: blue }')
   })
+
+  it('leaves alone an element of the book that carries the id of the sheet', () => {
+    const chapter = new DOMParser().parseFromString(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="bo-reader-comfort">One</p><p>Two</p></body></html>',
+      'application/xhtml+xml',
+    )
+    applyComfortStyle(chapter, 'p { color: red }')
+    applyComfortStyle(chapter, 'p { color: blue }')
+    expect(Array.from(chapter.body.children, (el) => el.textContent)).toEqual(['One', 'Two'])
+    expect(Array.from(chapter.querySelectorAll('style'), (el) => el.textContent)).toEqual(['p { color: blue }'])
+  })
 })
 
 describe('line focus', () => {
