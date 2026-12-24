@@ -1,5 +1,7 @@
+import { randomUUID } from 'crypto';
+
 import { inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { books, bookFiles } from '../src/db/schema/books';
 import { bookSeries, bookSeriesMemberships } from '../src/db/schema/series';
@@ -75,43 +77,60 @@ describe('issue 1094 - overlapping library paths stay fixed', () => {
 
   beforeAll(async () => {
     ctx = await createScannerE2EContext();
-    tree = await createFixtureTree([file(BOOK_ONE), file(BOOK_TWO)], 'issue-1094-');
-
-    // Both libraries are given the exact same root path, as described in the report.
-    ({ libraryId: globalLibraryId } = await seedLibrary(ctx.db, { rootPath: tree.rootPath, mode: 'book_per_folder', name: 'Global' }));
-    ({ libraryId: userLibraryId } = await seedLibrary(ctx.db, { rootPath: tree.rootPath, mode: 'book_per_folder', name: 'User1' }));
   }, 120_000);
 
-  afterAll(async () => {
+  // Each case gets its own folder and its own pair of libraries, scanned Global first, then User1.
+  beforeEach(async () => {
+    tree = await createFixtureTree([file(BOOK_ONE), file(BOOK_TWO)], 'issue-1094-');
+    const run = randomUUID().slice(0, 8);
+
+    // Both libraries are given the exact same root path, as described in the report. Global's folder is made first.
+    ({ libraryId: globalLibraryId } = await seedLibrary(ctx.db, { rootPath: tree.rootPath, mode: 'book_per_folder', name: `Global ${run}` }));
+    ({ libraryId: userLibraryId } = await seedLibrary(ctx.db, { rootPath: tree.rootPath, mode: 'book_per_folder', name: `User1 ${run}` }));
+    await scan(globalLibraryId);
+    await scan(userLibraryId);
+  }, 120_000);
+
+  afterEach(async () => {
     await tree?.cleanup();
+  });
+
+  afterAll(async () => {
     if (ctx) await closeScannerE2EContext(ctx);
   });
 
-  /** One record per physical book, each holding its own file, and nothing the integrity checker objects to. */
-  const expectOneReadableRecordPerBook = async (when: string) => {
+  /**
+   * One record per physical book, each holding its own file, and nothing the integrity checker objects to. Of two
+   * folders on one path the older one owns it (scanner/lib/library-roots.ts), so both books stay in Global.
+   */
+  const expectOneReadableRecordPerBookInGlobal = async (when: string) => {
     const rows = await loadBooks();
     console.log(`\n--- ${when} ---`);
     for (const row of rows) console.log('  ' + label(row));
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.fileCount === 1 && row.status === 'present' && row.primaryFileOwnedBy === row.id)).toBe(true);
     expect(new Set(rows.map((row) => row.folderPath.split('/').pop()))).toEqual(new Set(['Ready Player One', 'Ready Player Two']));
+    expect(rows.map((row) => row.libraryId)).toEqual([globalLibraryId, globalLibraryId]);
     await assertNoIntegrityViolations(ctx.db);
+    return rows;
   };
 
   // The fork refuses overlapping library folders, and a scan leaves a path another library folder owns to it. These
   // libraries are written straight into the database, as they were before the refusal existed.
   it('scans both libraries without a second, file-less record for any book', async () => {
-    await scan(globalLibraryId);
-    await scan(userLibraryId);
-    await expectOneReadableRecordPerBook('after scanning Global, then User1');
+    await expectOneReadableRecordPerBookInGlobal('after scanning Global, then User1');
   }, 120_000);
 
-  it('keeps one record per book through a forced full rescan of either library', async () => {
+  it('keeps the same records in Global through a forced full rescan of either library', async () => {
     const scanner = ctx.app.get(ScannerService);
+    const bookIds = (await expectOneReadableRecordPerBookInGlobal('before the forced rescans')).map((row) => row.id);
     for (const libraryId of [globalLibraryId, userLibraryId]) {
       const { jobId } = await scanner.startScan(libraryId, 'manual', true);
       await waitForScanCompletion(ctx.db, jobId);
-      await expectOneReadableRecordPerBook(`after a forced full rescan of ${libraryId === globalLibraryId ? 'Global' : 'User1'}`);
+      const rows = await expectOneReadableRecordPerBookInGlobal(
+        `after a forced full rescan of ${libraryId === globalLibraryId ? 'Global' : 'User1'}`,
+      );
+      expect(rows.map((row) => row.id)).toEqual(bookIds);
     }
   }, 120_000);
 
