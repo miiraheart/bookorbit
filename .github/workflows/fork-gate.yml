@@ -79,7 +79,7 @@ jobs:
           echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
           : > "$RUNNER_TEMP/upstream-files"
           if [ -f "$RUNNER_TEMP/checkers/check-upstream-files.sh" ]; then
-            bash "$RUNNER_TEMP/checkers/check-upstream-files.sh" . "$TREE_BASE" HEAD > "$RUNNER_TEMP/upstream-files"
+            bash "$RUNNER_TEMP/checkers/check-upstream-files.sh" . "$TREE_BASE" "$TO" HEAD > "$RUNNER_TEMP/upstream-files"
           fi
           echo "FORK_GATE_UPSTREAM_FILES=$RUNNER_TEMP/upstream-files" >> "$GITHUB_ENV"
 

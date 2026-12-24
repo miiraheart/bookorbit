@@ -507,6 +507,17 @@ check "port: each of them is named with its release" "$(grep '^\[NOTE\]' "$REPO.
   "[NOTE] gate file from upstream v2, unchanged: client/eslint.config.ts|[NOTE] gate file from upstream v2, unchanged: client/scripts/locale-source-keys.mjs"
 echo 'export default 3' > "$REPO/$MACHINE"; commit_change "fix: our own edit"
 check "port: a gate file edited after the merge is refused" "$(port_run | cut -c1)" 1
+# The pull request runner checks out the merge at depth 1, so that commit shows no parents: the head says what is merged.
+port_repo; port "$V2"; head=$(git -C "$REPO" rev-parse HEAD); base=$(git -C "$REPO" rev-parse live)
+git -C "$REPO" switch -q --detach live; git -C "$REPO" merge -q --no-ff -m "Merge the port" "$head"; git -C "$REPO" branch -q pull
+git clone -q --depth 1 --branch pull "file://$REPO" "$REPO.shallow" 2> /dev/null
+git -C "$REPO.shallow" fetch -q origin "$base" "$head" "+refs/upstream-tags/*:refs/upstream-tags/*"
+check "port: found on the pull request runner's shallow checkout" "$(bash "$FILES_CHECK" "$REPO.shallow" "$base" "$head" HEAD | cut -f1 | sort | paste -sd, -)" \
+  "client/eslint.config.ts,client/scripts/locale-source-keys.mjs,server/src/app/app.ts"
+check "port: the shallow merge alone would not show it" "$(bash "$FILES_CHECK" "$REPO.shallow" "$base" HEAD)" ""
+check "workflow: hands over the head beside the merge" "$(grep -cF '"$TREE_BASE" "$TO" HEAD >' "$WORKFLOW")" 1
+port_repo 48148657b; port "$V2"
+check "port: says why a release does not count" "$(bash "$FILES_CHECK" "$REPO" live HEAD 2>&1 > /dev/null | grep -c 'v2')" 1
 port_repo; git -C "$REPO" switch -q -c made-up upstream
 echo 'export default 9' > "$REPO/$MACHINE"; commit_change "feat: release two of upstream"
 FAKE=$(git -C "$REPO" rev-parse HEAD); git -C "$REPO" tag v2 "$FAKE"; git -C "$REPO" switch -q change; port "$FAKE"
@@ -541,6 +552,7 @@ git -C "$REPO" merge -q --no-ff -m "Merge the change" "$change"
 merged=$(git -C "$REPO" rev-parse HEAD)
 check "runner bookorbit-gate: a merged tip of live starts at its first parent" "$(change_base "$merged" "$merged")" "$live_before"
 check "runner bookorbit-gate: a merged tip of live has commits to judge" "$(git -C "$REPO" log --no-merges --format=%s "$(change_base "$merged" "$merged")..$merged")" "fix: a change to judge"
+check "runner bookorbit-gate: a commit live holds only through a merge is refused" "$(change_base "$change" "$merged" > /dev/null 2>&1 && echo judged || echo refused)" refused
 root=$(git -C "$REPO" rev-list --max-parents=0 HEAD | tail -1)
 check "runner bookorbit-gate: a commit of live with no parent is refused" "$(change_base "$root" "$merged" > /dev/null 2>&1 && echo judged || echo refused)" refused
 # The merges of live after its last gated commit are judged too, each on its own: a guard change beside an ordinary one
@@ -553,6 +565,8 @@ git -C "$REPO" commit -q --allow-empty -m "fix: third"; third=$(git -C "$REPO" r
 check "runner bookorbit-gate: with no known pass, it says so" "$(ungated_merges "$third"; echo "code $?")" "code 1"
 echo "GATE PASS $live_before now" > "$LOGS/$live_before.log"
 check "runner bookorbit-gate: every merge since the last pass is judged, oldest first" "$(ungated_merges "$third" | paste -sd' ' -)" "$merged $second"
+check "runner bookorbit-gate: a merge live accepts is not judged again" "$(ungated_merges "$third" "$merged" | paste -sd' ' -)" "$second"
+check "runner bookorbit-gate: history that cannot be read is an error, not a missing pass" "$(ungated_merges nothing 2> /dev/null; echo "code $?")" "code 2"
 echo "GATE FAIL $second now" > "$LOGS/$second.log"
 check "runner bookorbit-gate: a failed gate is not a pass" "$(ungated_merges "$third" | paste -sd' ' -)" "$merged $second"
 echo "GATE PASS $second now" > "$LOGS/$second.log"
@@ -583,6 +597,7 @@ earlier_run() {
 check "earlier merges: a guard change passes on its own" "$(earlier_run "$guard_step")" "PASS commit messages,PASS guard changes"
 check "earlier merges: ordinary work passes on its own" "$(earlier_run "$app_step")" "PASS commit messages,PASS guard changes"
 check "earlier merges: a co-author line in a merge is refused" "$(earlier_run "$merge_step")" "FAIL commit messages,PASS guard changes"
+check "gate.sh: merge messages that are not handed over are printed as skipped" "$(grep -c '^  .*SKIPPED\] merge messages' "$ROOT/scripts/fork/gate.sh")" 1
 check "earlier merges: none to judge, nothing runs" "$(earlier_run)" ""
 check "runner bookorbit-gate: hands the checker the judged commit's lists" "$(grep -cF -e '-e FORK_GATE_JUDGED=/gate/changes/current/judged' "$HOST_GATE")" 1
 

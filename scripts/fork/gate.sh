@@ -40,6 +40,7 @@ step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" sr
 checker() { if [ -f "${FORK_GATE_TRUSTED_CHECKERS:-/nonexistent}/$1" ]; then echo "$FORK_GATE_TRUSTED_CHECKERS/$1"; else echo "scripts/fork/$1"; fi; }
 if [ -n "${FORK_GATE_COMMITS:-}" ]; then
   step "commit messages"       . node "$(checker check-commits.mjs)" "$FORK_GATE_COMMITS" ${FORK_GATE_MERGES:+"$FORK_GATE_MERGES"}
+  [ -n "${FORK_GATE_MERGES:-}" ] || echo "[SKIPPED] merge messages: the runner gave no list of merges (FORK_GATE_MERGES)"
 else
   echo "[SKIPPED] commit messages: the runner gave no commit list (FORK_GATE_COMMITS)"
 fi

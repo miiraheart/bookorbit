@@ -1,0 +1,4 @@
+# Commits of the live branch the server gate does not judge again: full commit, reason. A merge that breaks a message or
+# guard rule cannot be undone, and without a line here every later gate would fail on it. bookorbit-gate reads this list
+# from the live branch and prints each commit it leaves out. Add a line in a pull request of its own, with a "Guard:"
+# reason.
