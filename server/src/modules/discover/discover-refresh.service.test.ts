@@ -222,6 +222,54 @@ describe('DiscoverRefreshService', () => {
     expect(next.failed).toEqual([]);
   });
 
+  it('records each pass as a run: started, reported, and ended completed with its counts', async () => {
+    const { service, runs } = setup({ feeds: quietNight });
+    const status = await service.run(false, 7);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ kind: 'nightly', requestedBy: 7 });
+    expect(runs[0]!.reports).toBeGreaterThan(0);
+    expect(runs[0]!.ended).toEqual({
+      status: 'completed',
+      counts: { requests: status.requests, feedsOk: status.feedsOk, feedsFailed: status.feedsFailed },
+      failure: null,
+    });
+  });
+
+  it('ends a pass a bot challenge stopped as failed, with the code the Jobs page words', async () => {
+    const { service, runs } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
+    await service.run(true);
+    expect(runs[0]).toMatchObject({ kind: 'full', requestedBy: null });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'challenge' } });
+  });
+
+  it('ends a crashed pass as failed and says so, never as a finished refresh', async () => {
+    const { service, runs, repo } = setup({ feeds: quietNight });
+    repo.listFeeds = () => Promise.reject(new Error('database gone'));
+    const status = await service.run(false);
+    expect(status).toMatchObject({ running: false, stopReason: expect.stringContaining('database gone') });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'crashed', error: 'database gone' } });
+  });
+
+  it('runs the slow pass as its own run, and never alongside another pass', async () => {
+    const { service, runs, paths } = setup({ sources: { disabled: [] }, feeds: quietNight });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const listFeeds = service['repo'].listFeeds.bind(service['repo']);
+    service['repo'].listFeeds = async () => {
+      await held;
+      return listFeeds();
+    };
+    const nightly = service.run(false);
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly']);
+    release();
+    await nightly;
+    paths.length = 0;
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly', 'slow']);
+    expect(runs[1]!.ended).toMatchObject({ status: 'completed' });
+  }, 60_000);
+
   it('keeps a bot challenge in the book checks to the checks: the pass stands, Goodreads is not paused, the next night checks again', async () => {
     const checks = (path: string) => path.startsWith('/book/show/');
     const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
@@ -338,7 +386,8 @@ describe('DiscoverRefreshService', () => {
     expect(seen).toEqual([true]);
     expect(service.status().running).toBe(false);
     repo.deleteOrphanItems = () => Promise.reject(new Error('db gone'));
-    await expect(service.run(false)).rejects.toThrow('db gone');
+    // A crash ends the pass as failed and says so in the status (V-08), instead of escaping as a bare rejection.
+    await expect(service.run(false)).resolves.toMatchObject({ stopReason: 'crashed: db gone' });
     expect(service.status()).toMatchObject({ running: false, finishedAt: expect.any(String) });
   });
 
