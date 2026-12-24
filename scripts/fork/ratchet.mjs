@@ -36,7 +36,12 @@ const findings = {
     const root = `${process.cwd()}/`;
     return report.duplicates.map((clone) => {
       const files = [clone.firstFile.name, clone.secondFile.name].map((name) => name.replace(root, "")).sort();
-      const text = clone.fragment.replace(/\s+/g, " ").trim();
+      // The fragment holds the first file's whole lines; the clone runs from the start column of its first line to
+      // the end column of its last, both counted in bytes. Code beside the clone on those lines is not part of it.
+      const bytes = Buffer.from(clone.fragment);
+      const lastLine = bytes.lastIndexOf(10) + 1;
+      const copied = bytes.subarray(clone.firstFile.startLoc.column, lastLine + clone.firstFile.endLoc.column).toString();
+      const text = copied.replace(/\s+/g, " ").trim();
       return `${files[0]} <-> ${files[1]} ${createHash("sha1").update(text).digest("hex").slice(0, 12)}`;
     });
   },

@@ -15,12 +15,15 @@ failures=0
 check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; failures=$((failures + 1)); fi
 }
-# Each argument is first-file,second-file,fragment.
+# Each argument is first-file,second-file,fragment[,start column,end column]: the fragment is the first file's whole
+# lines, and the columns (bytes) bound the clone in its first and last line. By default the clone is all of it.
 report() {
   node -e '
     const duplicates = process.argv.slice(1).map((clone) => {
-      const [first, second, fragment] = clone.split(",");
-      return { firstFile: { name: `${process.cwd()}/${first}` }, secondFile: { name: `${process.cwd()}/${second}` }, fragment };
+      const [first, second, fragment, start, end] = clone.split(",");
+      const lastLine = Buffer.byteLength(fragment.slice(fragment.lastIndexOf("\n") + 1));
+      const loc = { startLoc: { column: Number(start ?? 0) }, endLoc: { column: Number(end ?? lastLine) } };
+      return { firstFile: { name: `${process.cwd()}/${first}`, ...loc }, secondFile: { name: `${process.cwd()}/${second}` }, fragment };
     });
     console.log(JSON.stringify({ duplicates }));
   ' "$@" > report.json
@@ -36,6 +39,26 @@ check "it is named as new" "$(grep -c 'new jscpd finding: a.ts <-> b.ts' out.txt
 report a.ts,b.ts,one c.ts,d.ts,two
 check "a removed copy fails until its line goes" "$(ratchet)" 1
 check "it is named as fixed" "$(grep -c 'finding fixed' out.txt)" 1
+
+report "e.ts,f.ts,const alpha = (items) => {
+  return items
+} // done,14,1"
+ratchet --update > /dev/null
+report "e.ts,f.ts,const beta = (items) => {
+  return items
+} // gone,13,1"
+check "code beside the clone on its first and last line is not hashed" "$(ratchet)" 0
+report "e.ts,f.ts,const alphéé = (items) => {
+  return items
+},17,1"
+check "the columns count bytes" "$(ratchet)" 0
+report "e.ts,f.ts,const alpha = (things) => {
+  return things
+},14,1"
+check "an edit inside the clone is a new finding" "$(ratchet)" 1
+
+report a.ts,b.ts,one a.ts,b.ts,one c.ts,d.ts,two
+ratchet --update > /dev/null
 
 report a.ts,b.ts,one a.ts,b.ts,one c.ts,d.ts,two
 grep -v 'c.ts <-> d.ts' scripts/fork/baselines/jscpd.txt | head -2 > trusted/jscpd.txt
