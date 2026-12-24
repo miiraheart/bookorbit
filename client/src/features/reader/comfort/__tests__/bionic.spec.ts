@@ -9,6 +9,7 @@ type Cfi = {
 
 let CFI: Cfi
 let uncollapse: (range: Range) => Range | Element
+let anchorRange: (anchor: unknown, doc: Document) => Range | null
 
 afterEach(() => (document.body.innerHTML = ''))
 
@@ -22,7 +23,7 @@ beforeAll(async () => {
     disconnect() {}
   }
   const paginator = '../../../../../public/assets/foliate/paginator.js'
-  uncollapse = ((await import(/* @vite-ignore */ paginator)) as { uncollapse: typeof uncollapse }).uncollapse
+  ;({ uncollapse, anchorRange } = (await import(/* @vite-ignore */ paginator)) as { uncollapse: typeof uncollapse; anchorRange: typeof anchorRange })
 })
 
 const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
@@ -267,5 +268,28 @@ describe('bionic emphasis', () => {
     onWrappers.setEnd(today, 0)
     same.setEnd(em.nextSibling!, 1)
     expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
+  })
+})
+
+describe('the place the page engine holds, as a range', () => {
+  function chapter() {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = '<p>Before</p><p id="spoken">The spoken sentence</p>'
+    return doc
+  }
+
+  it('gives the element a link or narration left as a range around it', () => {
+    const doc = chapter()
+    expect(anchorRange(doc.getElementById('spoken'), doc)?.toString()).toBe('The spoken sentence')
+  })
+
+  it('gives a range as it is, and nothing for a fraction or a chapter that is gone', () => {
+    const doc = chapter()
+    const range = doc.createRange()
+    range.selectNodeContents(doc.body.firstChild!)
+    expect(anchorRange(range, doc)).toBe(range)
+    expect(anchorRange(0.5, doc)).toBeNull()
+    expect(anchorRange(range, chapter())).toBeNull()
+    expect(anchorRange(doc.getElementById('spoken'), chapter())).toBeNull()
   })
 })

@@ -147,6 +147,11 @@ const PATCHES: Patch[] = [
     marker: 'the nearest letter, where upstream returned the whole parent',
     anchors: ['else return nearestLetter(endContainer, endOffset) ?? endContainer.parentNode'],
   },
+  {
+    file: 'paginator.js',
+    marker: 'an anchor of the paginator as a range of this document',
+    anchors: ['export const anchorRange = (anchor, doc) => {'],
+  },
   { file: 'paginator.js', marker: 'the place a reflow comes back to', anchors: ['get place() {'] },
   { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },
 ]
