@@ -5,7 +5,8 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookFiles, bookMetadata, books, libraries } from '../../db/schema';
-import { formatKeyRank, normalizeFormatPriority } from '@bookorbit/types';
+import { formatKeyRank, normalizeFormatPriority, type ContentFilterRules } from '@bookorbit/types';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -26,17 +27,22 @@ const formatsSubquery = sql<string[]>`COALESCE((
 export class MissingResourcesRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async countMissingBooks(libraryIds: number[]): Promise<number> {
+  /** The user's content filters, none for a superuser: a book they hide is not theirs to see or clean here. */
+  private visible(contentFilters: ContentFilterRules | undefined) {
+    return contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
+  }
+
+  async countMissingBooks(libraryIds: number[], contentFilters?: ContentFilterRules): Promise<number> {
     if (libraryIds.length === 0) return 0;
     const [row] = await this.db
       .select({ value: count() })
       .from(books)
-      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds)));
+      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), ...this.visible(contentFilters)));
     return row?.value ?? 0;
   }
 
   /** Each book's formats are its editions, in its library's format priority. */
-  async findMissingBooks(libraryIds: number[], offset: number, limit: number) {
+  async findMissingBooks(libraryIds: number[], offset: number, limit: number, contentFilters?: ContentFilterRules) {
     if (libraryIds.length === 0) return [];
     const rows = await this.db
       .select({
@@ -53,7 +59,7 @@ export class MissingResourcesRepository {
       .from(books)
       .innerJoin(libraries, eq(libraries.id, books.libraryId))
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds)))
+      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), ...this.visible(contentFilters)))
       .orderBy(asc(books.libraryId), asc(books.id))
       .offset(offset)
       .limit(limit);
@@ -66,24 +72,24 @@ export class MissingResourcesRepository {
     });
   }
 
-  async findMissingBookIds(libraryIds: number[], afterId: number, limit: number): Promise<number[]> {
+  async findMissingBookIds(libraryIds: number[], afterId: number, limit: number, contentFilters?: ContentFilterRules): Promise<number[]> {
     if (libraryIds.length === 0) return [];
     const rows = await this.db
       .select({ id: books.id })
       .from(books)
-      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), gt(books.id, afterId)))
+      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), gt(books.id, afterId), ...this.visible(contentFilters)))
       .orderBy(asc(books.id))
       .limit(limit);
     return rows.map((row) => row.id);
   }
 
   /** Re-verification for cleanup: only ids that are still missing and still in scope survive. */
-  async filterStillMissingBookIds(bookIds: number[], libraryIds: number[]): Promise<number[]> {
+  async filterStillMissingBookIds(bookIds: number[], libraryIds: number[], contentFilters?: ContentFilterRules): Promise<number[]> {
     if (bookIds.length === 0 || libraryIds.length === 0) return [];
     const rows = await this.db
       .select({ id: books.id })
       .from(books)
-      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), inArray(books.id, bookIds)));
+      .where(and(eq(books.status, 'missing'), inArray(books.libraryId, libraryIds), inArray(books.id, bookIds), ...this.visible(contentFilters)));
     return rows.map((row) => row.id);
   }
 
