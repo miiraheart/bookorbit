@@ -2767,6 +2767,7 @@ export class BookService {
     fileId: number,
     dto: SaveProgressDto,
     previous: { percentage: number; cfi: string | null; pageNumber: number | null } | null,
+    measured: boolean,
   ) {
     if (dto.source !== 'narration') {
       return { percentage: dto.percentage, cfi: dto.cfi ?? null, pageNumber: dto.pageNumber ?? null, moved: true };
@@ -2778,8 +2779,11 @@ export class BookService {
     const sentence = await this.narratedSentenceCfi(fileId, dto);
     const order = sentence && previous?.cfi ? compareCfi(sentence, previous.cfi) : sentence ? 1 : null;
     if (sentence && order !== null) {
+      // A measured sentence past the stored place says how far the text is, even below a stored
+      // number: that one was a share of the audio, and it would go on to every copy and e-reader.
+      const reached = measured ? dto.percentage : Math.max(stored, dto.percentage);
       return order > 0
-        ? { percentage: Math.max(stored, dto.percentage), cfi: sentence, pageNumber: previous?.pageNumber ?? null, moved: true }
+        ? { percentage: reached, cfi: sentence, pageNumber: previous?.pageNumber ?? null, moved: true }
         : { percentage: stored, cfi: previous?.cfi ?? null, pageNumber: previous?.pageNumber ?? null, moved: false };
     }
     if (dto.percentage > stored) {
@@ -2811,22 +2815,16 @@ export class BookService {
   private async withNarrationPercentage(
     file: { id: number; bookId: number; mediaOverlayAvailable?: boolean | null; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
-  ): Promise<SaveProgressDto> {
-    if (dto.source !== 'narration' || file.mediaOverlayAvailable !== true) return dto;
+  ): Promise<{ dto: SaveProgressDto; measured: boolean }> {
+    if (dto.source !== 'narration' || file.mediaOverlayAvailable !== true) return { dto, measured: false };
     const clock = await this.narrationClock(file, dto);
-    if (!clock) return dto;
+    if (!clock) return { dto, measured: false };
     const narrated = Math.min(100, Math.max(0, (clock.seconds / clock.totalSeconds) * 100));
-    if (narrated < NARRATION_END_PERCENT) {
-      const share = await this.audiobookEbookProgressSync?.narrationTextPercentage?.({
-        bookId: file.bookId,
-        bookFileId: file.id,
-        positionSeconds: dto.positionSeconds ?? null,
-        mediaOverlayFragment: dto.mediaOverlayFragment ?? null,
-        mediaOverlaySectionIndex: dto.mediaOverlaySectionIndex ?? null,
-      });
-      if (share != null) return { ...dto, percentage: share };
+    if (narrated < NARRATION_END_PERCENT && clock.textPercentage != null) {
+      return { dto: { ...dto, percentage: clock.textPercentage }, measured: true };
     }
-    return Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE ? { ...dto, percentage: narrated } : dto;
+    const far = Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE;
+    return { dto: far ? { ...dto, percentage: narrated } : dto, measured: false };
   }
 
   /**
@@ -2837,7 +2835,7 @@ export class BookService {
   private async narrationClock(
     file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
-  ): Promise<{ seconds: number; totalSeconds: number } | null> {
+  ): Promise<{ seconds: number; totalSeconds: number; textPercentage?: number | null } | null> {
     const placed = await this.audiobookEbookProgressSync?.narrationClockPosition({
       bookId: file.bookId,
       bookFileId: file.id,
@@ -2869,9 +2867,9 @@ export class BookService {
   ): Promise<boolean> {
     const startedAt = Date.now();
     const file = await this.verifyFileAccess(fileId, user);
-    const dto = await this.withNarrationPercentage(file, request);
+    const { dto, measured } = await this.withNarrationPercentage(file, request);
     const writer = progressWriterOf(user, seenAt);
-    const landed = await this.landProgress(userId, file, dto, writer, editedAt, startedAt);
+    const landed = await this.landProgress(userId, file, dto, measured, writer, editedAt, startedAt);
     if (!landed) return false;
     const { previous, now, text } = landed;
     if (progressStage(previous?.percentage) !== progressStage(text.percentage)) this.bookChanges?.notify({ userId });
@@ -2936,6 +2934,7 @@ export class BookService {
     userId: number,
     file: { id: number; bookId: number; mediaOverlayDurationSeconds?: number | null },
     dto: SaveProgressDto,
+    measured: boolean,
     writer: ProgressWriter,
     editedAt: Date | undefined,
     startedAt: number,
@@ -2943,7 +2942,7 @@ export class BookService {
     let previous = await this.bookRepo.findProgress(userId, file.id);
     for (let attempt = 0; attempt < 2; attempt++) {
       const now = new Date();
-      const text = await this.resolveTextPosition(file.id, dto, previous ?? null);
+      const text = await this.resolveTextPosition(file.id, dto, previous ?? null, measured);
       if (previous && (await this.movesBackUnseen(file, dto, text, previous, writer, startedAt))) return null;
       const saved = await this.bookRepo.upsertProgress(
         userId,

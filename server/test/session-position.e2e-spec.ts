@@ -72,7 +72,12 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       })
       .returning({ id: schema.bookFiles.id });
     audioFileId = audio!.id;
-    await ctx.db.update(schema.bookFiles).set({ mediaOverlayAvailable: true }).where(eq(schema.bookFiles.id, epub.bookFileId));
+    // Twelve points of a narration this short would count as reading on. Without its length the guard
+    // allows half a point, as it does on a real book.
+    await ctx.db
+      .update(schema.bookFiles)
+      .set({ mediaOverlayAvailable: true, mediaOverlayDurationSeconds: null })
+      .where(eq(schema.bookFiles.id, epub.bookFileId));
 
     const reader = await createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync] });
     userId = reader.userId;

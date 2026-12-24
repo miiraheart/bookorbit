@@ -472,14 +472,17 @@ describe('AudiobookEbookProgressSyncService', () => {
     await expect(service.narrationClockPosition({ ...marker, positionSeconds: 950, mediaOverlayFragment: 'OPS/chapter.xhtml#c' })).resolves.toEqual({
       seconds: 200,
       totalSeconds: 300,
+      textPercentage: null,
     });
     await expect(service.narrationClockPosition({ ...marker, positionSeconds: 510, mediaOverlayFragment: 'OPS/chapter.xhtml#b' })).resolves.toEqual({
       seconds: 100,
       totalSeconds: 300,
+      textPercentage: null,
     });
     await expect(service.narrationClockPosition({ ...marker, positionSeconds: 150, mediaOverlayFragment: 'OPS/chapter.xhtml#b' })).resolves.toEqual({
       seconds: 150,
       totalSeconds: 300,
+      textPercentage: null,
     });
     await expect(service.narrationClockPosition({ ...marker, bookFileId: 20, positionSeconds: 150 })).resolves.toBeNull();
   });
@@ -1082,13 +1085,12 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
     it('measures a narration by its sentence, or by its seconds without one', async () => {
       mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
       const { service, positionConverter } = makeChosenFixture(1000);
-      const at = (place: object) => service.narrationTextPercentage({ bookId: 5, bookFileId: READ_ALONG, ...place });
+      const at = async (place: object) => (await service.narrationClockPosition({ bookId: 5, bookFileId: READ_ALONG, ...place }))?.textPercentage;
 
       await expect(at(marker)).resolves.toBe(48.2);
       await expect(at({ positionSeconds: 150 })).resolves.toBe(48.2);
       expect(positionConverter.fragmentToPositions).toHaveBeenLastCalledWith(expect.objectContaining({ fragment: 'b' }));
-      await expect(at({})).resolves.toBeNull();
-      await expect(service.narrationTextPercentage({ bookId: 5, bookFileId: 20, ...marker })).resolves.toBeNull();
+      await expect(service.narrationClockPosition({ bookId: 5, bookFileId: READ_ALONG })).resolves.toBeNull();
     });
 
     it('lets an audiobook save past a row that still holds the share of the audio', async () => {
@@ -1097,6 +1099,7 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
       const stamp = new Date('2026-12-23T21:00:00.000Z');
       bookRepo.findProgress.mockResolvedValue({
         ...marker,
+        bookFileId: READ_ALONG,
         percentage: 55,
         cfi: 'epubcfi(/6/2!/4/2)',
         narrationPercentage: 55,
@@ -1108,6 +1111,20 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
       });
 
       await expect(service.syncFromAudioProgress(listen as never)).resolves.toBe(true);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer).toHaveBeenCalledWith(expect.objectContaining({ fileId: READ_ALONG, percentage: 48.2 }));
+    });
+
+    // The last sentence is stored as the end of the audio, 99.6, with pages of notes still behind it.
+    it('measures a narration that reached its end, but leaves a finished one finished', async () => {
+      mockBuildPlaylist.mockResolvedValue(makeGappedPlaylist());
+      const { service } = makeChosenFixture(1000);
+      const row = (percentage: number) =>
+        ({ ...marker, bookFileId: READ_ALONG, percentage, cfi: 'epubcfi(/6/2!/4/2)', narrationPercentage: percentage }) as never;
+
+      for (const half of ['text', 'narration'] as const) {
+        await expect(service.storedOnTextScale(5, row(99.6), half)).resolves.toMatchObject({ percentage: 48.2 });
+        await expect(service.storedOnTextScale(5, row(100), half)).resolves.toMatchObject({ percentage: 100 });
+      }
     });
   });
 

@@ -705,8 +705,11 @@ export class AudiobookEbookProgressSyncService {
   }
 
   /**
-   * Where a narration marker sits on the narration clock, and how long that clock runs. Null when
-   * the file has no narration to place it on.
+   * Where a narration marker sits on the narration clock, how long that clock runs, and how far
+   * into the text its sentence is. Null when the file has no narration to place it on.
+   *
+   * Every position of an EPUB is stored as the share of the text: a narrator's pace makes the share
+   * of the audio another number, by points, and one device's save then reads as a move back.
    */
   async narrationClockPosition(params: {
     bookId: number;
@@ -714,7 +717,7 @@ export class AudiobookEbookProgressSyncService {
     positionSeconds?: number | null;
     mediaOverlayFragment?: string | null;
     mediaOverlaySectionIndex?: number | null;
-  }): Promise<{ seconds: number; totalSeconds: number } | null> {
+  }): Promise<{ seconds: number; totalSeconds: number; textPercentage: number | null } | null> {
     try {
       const syncFiles = await this.bookRepo.findAudioEbookProgressSyncFiles(params.bookId);
       const file = syncFiles?.files.find((candidate) => candidate.id === params.bookFileId && candidate.mediaOverlayAvailable === true);
@@ -723,34 +726,10 @@ export class AudiobookEbookProgressSyncService {
       if (playlist.items.length === 0 || !this.isPositiveFinite(playlist.durationSeconds)) return null;
       if (!this.isNonNegativeFinite(params.positionSeconds) && !params.mediaOverlayFragment) return null;
       const seconds = this.markerClockSeconds(playlist, playlist.durationSeconds, params);
-      return { seconds, totalSeconds: playlist.durationSeconds };
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * How far into the text a narration is, by the sentence it names or its seconds. Every position
-   * of an EPUB is stored as this share: a narrator's pace makes the share of the audio another
-   * number, by points, and one device's save then reads as a move back from another's.
-   */
-  async narrationTextPercentage(params: {
-    bookId: number;
-    bookFileId: number;
-    positionSeconds?: number | null;
-    mediaOverlayFragment?: string | null;
-    mediaOverlaySectionIndex?: number | null;
-  }): Promise<number | null> {
-    const clock = await this.narrationClockPosition(params);
-    if (!clock) return null;
-    try {
-      const file = (await this.bookRepo.findAudioEbookProgressSyncFiles(params.bookId))?.files.find(
-        (candidate) => candidate.id === params.bookFileId,
-      );
-      if (!file) return null;
-      const item = this.findItemBySeconds(await this.getPlaylist(file, params.bookId), clock.seconds);
-      const place = item && (await this.resolveFragmentPositions(file, item, file.id));
-      return place ? await this.textPercentageAt(file.id, place.cfi) : null;
+      const item = this.findItemBySeconds(playlist, seconds);
+      const place = item ? await this.resolveFragmentPositions(file, item, file.id) : null;
+      const textPercentage = place ? await this.textPercentageAt(file.id, place.cfi) : null;
+      return { seconds, totalSeconds: playlist.durationSeconds, textPercentage };
     } catch {
       return null;
     }
@@ -763,10 +742,10 @@ export class AudiobookEbookProgressSyncService {
    */
   async storedOnTextScale(bookId: number, row: StoredProgressRow, half: 'text' | 'narration'): Promise<StoredPosition> {
     const stored = storedHalfPosition(row, half);
-    if ((stored.percentage ?? 0) >= NARRATION_END_PERCENT) return stored;
+    if ((stored.percentage ?? 0) >= 100) return stored;
     const measured =
       half === 'narration'
-        ? await this.narrationTextPercentage({ bookId, ...row })
+        ? ((await this.narrationClockPosition({ bookId, ...row }))?.textPercentage ?? null)
         : row.cfi
           ? await this.textPercentageAt(row.bookFileId, row.cfi)
           : null;
