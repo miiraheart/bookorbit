@@ -10153,7 +10153,14 @@
         "volumeIndexLabel": "Volume this belongs to",
         "volumeIndexPlaceholder": "Vol.",
         "volumeIndexHint": "The volume this chapter or issue belongs to. Issue numbers that restart in each volume sort volume by volume.",
-        "invalidVolumeIndex": "Enter the volume number as digits, such as 2."
+        "invalidVolumeIndex": "Enter the volume number as digits, such as 2.",
+        "suggestion": {
+          "triggerLabel": "Suggested positions in {series}",
+          "heading": "Position read from this book",
+          "description": "Found in the title or the folder name. Pick one to fill the field, then save.",
+          "singleVolumeName": "The name \"{series}\" already holds a number, so it looks like one book rather than the series. Check the series name first.",
+          "evidence": "\"{text}\" in {sources}"
+        }
       },
       "storyGuide": {
         "title": "Story guide",
@@ -16020,6 +16027,7 @@
     "newerPositionDialog": {
       "title": "Continue from another device?",
       "description": "This book was read to {remote} on another device while it was open here at {local}.",
+      "descriptionListen": "You listened to {remote} of this book on another device while it was open here at {local}.",
       "follow": "Go to {pct}",
       "stay": "Stay at {pct}"
     },
@@ -16867,6 +16875,31 @@
         "chapters": "Chapters",
         "issues": "Issues"
       }
+    },
+    "numbering": {
+      "sources": {
+        "title": "the title",
+        "folder": "the folder name",
+        "both": "the title and the folder name"
+      },
+      "unnumbered": "{count, plural, one {# book here has no position in the series} other {# books here have no position in the series}}",
+      "review": "Number them",
+      "title": "Books with no position",
+      "description": "Positions read from each book's title and folder name in {series}. Only the books you tick are saved, and only where no position is set.",
+      "save": "{count, plural, =0 {Save} one {Save # position} other {Save # positions}}",
+      "saved": "{count, plural, one {# position saved} other {# positions saved}}",
+      "skipped": "{count, plural, one {# book was left as it was: it already had a position, is locked, or could not be saved} other {# books were left as they were: they already had a position, are locked, or could not be saved}}",
+      "saveFailed": "The positions could not be saved. Try again.",
+      "loadFailed": "The books could not be loaded.",
+      "include": "Save a position for {title}",
+      "positionLabel": "Position of {title}",
+      "singleVolumeName": "This series name holds a number, so it looks like one book. Fix the series in the book's details.",
+      "suggestion": "#{value} from \"{text}\"",
+      "noSuggestion": "Nothing found. Type the position.",
+      "pageRange": "Books {from} to {to} of {total}",
+      "previous": "Previous",
+      "next": "Next",
+      "saveBeforePaging": "Save or undo your changes to see other books."
     }
   },
   "smartScope": {
@@ -18759,6 +18792,26 @@
           "interrupted": "Stopped reporting: the server restarted or the run hung. The next run reads its series.",
           "unexpected": "The run stopped on an error. The next run reads its series.",
           "series_ambiguous": "Several series on Hardcover carry these names: pick the right one."
+        }
+      },
+      "discover-refresh": {
+        "label": "Discover refresh",
+        "title": "Discover refresh",
+        "kinds": {
+          "nightly": "Reading tonight's Discover lists",
+          "full": "Reading every Discover list",
+          "slow": "Reading the slow French sites"
+        },
+        "completed": "Refreshed.",
+        "completedFailed": "{count, plural, one {Refreshed, # list failed.} other {Refreshed, # lists failed.}}",
+        "failedDefault": "The refresh stopped on an error.",
+        "reasons": {
+          "challenge": "Stopped: Goodreads answered with a bot check. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
+          "throttled": "Stopped: Goodreads kept refusing requests. Goodreads is paused for six hours; the lists not reached keep yesterday's books.",
+          "paused": "Stopped: Goodreads was paused after a bot check; the lists not reached keep yesterday's books.",
+          "cap": "Stopped at its request cap; the lists not reached keep yesterday's books.",
+          "crashed": "Stopped on an error; the lists not reached keep yesterday's books.",
+          "interrupted": "Ended without a result: the server restarted during the refresh, or its end could not be saved."
         }
       }
     },

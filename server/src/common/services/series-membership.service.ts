@@ -118,6 +118,15 @@ export class SeriesMembershipService {
     }
   }
 
+  /** Holds the book's memberships for the rest of the transaction, so two saves rebuilding them take turns. */
+  async lockForBook(bookId: number, tx: DbTransaction): Promise<void> {
+    await tx
+      .select({ bookId: bookSeriesMemberships.bookId })
+      .from(bookSeriesMemberships)
+      .where(eq(bookSeriesMemberships.bookId, bookId))
+      .for('update');
+  }
+
   async findByBookId(bookId: number, executor: SeriesMembershipReadExecutor = this.db): Promise<SeriesMembershipRef[]> {
     const map = await this.findByBookIds([bookId], executor);
     return map.get(bookId) ?? [];

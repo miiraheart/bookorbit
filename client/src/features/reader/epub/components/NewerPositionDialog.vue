@@ -9,6 +9,8 @@ const props = defineProps<{
   open: boolean
   remotePercentage: number
   localPercentage: number
+  /** What the other device did with the book; the audiobook player asks about listening. */
+  kind?: 'read' | 'listen'
 }>()
 
 const emit = defineEmits<{ follow: []; stay: [] }>()
@@ -18,6 +20,9 @@ const { t } = useI18n()
 // One decimal, because the two places are often within a percent of each other.
 const remote = computed(() => formatPercent(props.remotePercentage / 100, 1))
 const local = computed(() => formatPercent(props.localPercentage / 100, 1))
+const descriptionKey = computed(() =>
+  props.kind === 'listen' ? 'reader.newerPositionDialog.descriptionListen' : 'reader.newerPositionDialog.description',
+)
 
 // Only the two answers close it: staying saves this page over the other device's, so it is never
 // the outcome of a stray Escape or click.
@@ -47,7 +52,7 @@ function handleStay() {
       >
         <DialogTitle class="text-lg font-semibold text-foreground">{{ t('reader.newerPositionDialog.title') }}</DialogTitle>
         <DialogDescription class="mt-1 text-sm text-muted-foreground">
-          {{ t('reader.newerPositionDialog.description', { remote, local }) }}
+          {{ t(descriptionKey, { remote, local }) }}
         </DialogDescription>
         <div class="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" @click="handleStay">{{ t('reader.newerPositionDialog.stay', { pct: local }) }}</Button>

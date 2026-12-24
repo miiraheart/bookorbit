@@ -25,6 +25,7 @@ export const JOB_TYPES = [
   "story-guide-import",
   "storygraph-sync",
   "series-catalog",
+  "discover-refresh",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
