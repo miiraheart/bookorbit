@@ -17,7 +17,7 @@ export interface PaceClock {
  * One Goodreads conversation for the whole app: the nightly pass, list pages opened on demand and book
  * lookups for the sheet take turns, one request at a time, each after the spacing since the last request
  * anyone sent. A challenge or a lasting throttle seen by the pass, a list page or a lookup pauses all of them; the
- * book checks after the pass stop only themselves (see `DiscoverRefreshService.checkBooks`).
+ * book checks after the pass stop only themselves (see `checkBooks` in `discover-book-checks.ts`).
  */
 @Injectable()
 export class DiscoverPace {
