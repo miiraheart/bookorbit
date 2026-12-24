@@ -38,12 +38,12 @@ function pairsOf(shownWhere: SQL): SQL {
       group by i.source_id, i.title
     ),
     copies as (
-      select distinct m.goodreads_id as gid, m.isbn13, lower(m.title) as t
+      select b.id as book_id, m.goodreads_id as gid, m.isbn13, lower(m.title) as t
       from books b join book_metadata m on m.book_id = b.id
       where b.status = 'present' and (m.goodreads_id is not null or m.isbn13 is not null)
     ),
     pairs as (
-      select s.best, 'gr:' || s.gid as item_key,
+      select s.best, 'gr:' || s.gid as item_key, c.book_id,
         case when c.gid is not null then 'gr:' || c.gid else 'isbn:' || c.isbn13 end as library_key
       from shown s join copies c on c.t = s.t
       where c.gid is distinct from s.gid and ${shownWhere}
@@ -78,22 +78,26 @@ export class DiscoverHoldingsRepository {
   }
 
   /**
-   * The books still being matched: a library copy of the same title waits for one side's work to be known.
-   * A side Goodreads had no work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it:
-   * nothing will ask again before then, so the book is not left "checking" for good.
+   * The books still being matched, each with the library copies of its title that wait for one side's work to be
+   * known. Every library is read here: the caller keeps only the copies its viewer may see. A side Goodreads had no
+   * work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it: nothing will ask again before
+   * then, so the book is not left "checking" for good.
    */
-  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Set<string>> {
-    if (goodreadsIds.length === 0) return new Set();
-    const found = await rows<{ gid: string }>(
+  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Map<string, number[]>> {
+    if (goodreadsIds.length === 0) return new Map();
+    const found = await rows<{ gid: string; bookId: number }>(
       this.db,
       sql`
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
-        select distinct substr(item_key, 4) as gid from pairs p
+        select distinct substr(item_key, 4) as gid, book_id as "bookId" from pairs p
         where not exists (select 1 from discover_title_matches d where d.key = p.item_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
            or not exists (select 1 from discover_title_matches d where d.key = p.library_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+        order by 1, 2
       `,
     );
-    return new Set(found.map((row) => row.gid));
+    const pending = new Map<string, number[]>();
+    for (const { gid, bookId } of found) pending.set(gid, [...(pending.get(gid) ?? []), bookId]);
+    return pending;
   }
 
   /** Goodreads books listed by a French prize whose edition language is not checked yet: Goodreads may list a translation. */
