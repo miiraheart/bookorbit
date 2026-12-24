@@ -36,6 +36,7 @@ commit_verdict() {
 }
 check "commit: plain subject passes" "$(commit_verdict "fix: plain subject")" pass
 check "commit: subject over two lines is measured whole (15)" "$(commit_verdict $'fix: a subject that git shows\nas one line of more than fifty')" "fail: subject is 60 characters, more than 50"
+check "commit: lines that end in CRLF are split like any other" "$(commit_verdict $'fix: plain subject\r\n\r\nA body that is long enough to pass fifty characters.\r')" pass
 check "commit: a key-like line inside prose is not a trailer (16)" "$(commit_verdict $'fix: cache\n\nThe old code sorted twice.\nNote: the cache is cleared on start')" pass
 check "commit: a trailer block before a --- line is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nReviewed-by: someone\n---\nmore text')" 'fail: has a trailer line (Co-authored-by and the like): "Reviewed-by: someone"'
 check "commit: a trailer as git reads it is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nSigned-off-by: x\nprose one\nprose two\nprose three')" 'fail: has a trailer line (Co-authored-by and the like): "Signed-off-by: x"'
@@ -150,6 +151,45 @@ echo 'test.skip()' > "$REPO/client/scripts/palette-colours.spec.mjs"
 app_change
 commit_change
 check "guard: a checker's spec changed beside other work is refused" "$(guard_run)" "$REFUSED"
+
+# A list git calls binary comes without its lines in the diff, so nothing would seem added.
+new_repo
+echo 'scripts/fork/known-*-failures.txt -diff' > "$REPO/.gitattributes"
+echo 'src/x.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
+commit_change
+check "guard: a list marked as binary is refused" "$(guard_run | cut -c1)$(grep -c 'binary' "$REPO.out")" 11
+new_repo
+printf 'binaries a b\0\n' >> "$REPO/scripts/fork/baselines/knip.txt"
+commit_change
+check "guard: a baseline with a NUL byte is refused" "$(guard_run | cut -c1)$(grep -c 'binary' "$REPO.out")" 11
+new_repo
+printf 'a\0b' > "$REPO/client/picture.png"
+app_change
+commit_change
+check "guard: a picture beside ordinary work passes" "$(guard_run)" "0 Guard changes: none in 2 changed files"
+
+for settings in client/eslint.config.ts client/.oxlintrc.json client/vitest.config.ts client/tsconfig.app.json server/eslint.config.mjs server/vitest.config.e2e.ts server/tsconfig.build.json; do
+  new_repo
+  echo '{}' > "$REPO/$settings"
+  app_change
+  commit_change
+  check "guard: the checkers' settings are machinery: $settings" "$(guard_run)" "$REFUSED"
+done
+# Every script the two client checks import decides what they find, so each must count as the check itself.
+for script in $(sed -nE "s/^import .* from '\.\/([^']+)'.*/\1/p" "$ROOT"/client/scripts/validate-{locales,styles}.mjs | sort -u); do
+  new_repo
+  echo 'export const x = 1' > "$REPO/client/scripts/$script"
+  app_change
+  commit_change
+  check "guard: what the client checks import is machinery: $script" "$(guard_run)" "$REFUSED"
+done
+
+new_repo
+inplace 's/  skip  /\tskip /' "$REPO/$UPSTREAM_LIST"
+commit_change
+inplace 's/rewrites a file twice/reworded: rewrites a file twice/' "$REPO/$UPSTREAM_LIST"
+commit_change
+check "guard: a list line is keyed by its columns, tab or spaces" "$(guard_run)" "0 Guard changes: none in 1 changed files"
 
 # ---- ratchet additions: a new baseline entry under a Ratchet line travels with the code that causes it ----
 KNIP=scripts/fork/baselines/knip.txt

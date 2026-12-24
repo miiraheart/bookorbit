@@ -73,7 +73,7 @@ let failed = 0;
 for (const record of records) {
   const cut = record.indexOf("\n");
   const commit = cut < 0 ? record : record.slice(0, cut);
-  const message = cut < 0 ? "" : record.slice(cut + 1);
+  const message = cut < 0 ? "" : record.slice(cut + 1).replace(/\r\n?/g, "\n");
   const subject = message
     .trim()
     .split(/\n[ \t]*\n/)[0]

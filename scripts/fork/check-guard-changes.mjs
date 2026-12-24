@@ -3,7 +3,7 @@
 // baselines are never edited to make a change pass). A guard change is:
 //   - any change to the gate and its machinery: scripts/fork/** (gate.sh, host commands, checkers, ratchets),
 //     the Fork gate workflow and the setup action it runs, the checkers' configuration (knip.json,
-//     .dependency-cruiser.cjs, .jscpd.json), the client scripts the gate runs or imports for wording and styles (and their specs),
+//     .dependency-cruiser.cjs, .jscpd.json), the client scripts the gate runs or imports for wording and styles (with what they import and their specs), the lint, test and type settings of both sides,
 //     ui-registry.spec.ts, and background-work.test.ts outside its two lists and its ceiling;
 //   - an entry added to scripts/fork/known-*-failures.txt (the `# upstream:` line counts as one), to a ratchet
 //     baseline (scripts/fork/baselines/*, client/scripts/*-baseline.json) or to the lists of background-work.test.ts
@@ -37,7 +37,8 @@ const GATE_MACHINERY = [
   /^\.github\/workflows\/fork-gate\.yml$/,
   /^\.github\/actions\/setup-node-pnpm\//,
   /^(knip\.json|\.dependency-cruiser\.cjs|\.jscpd\.json)$/,
-  /^client\/scripts\/(validate-styles|validate-locales|palette-colours|raw-styles|raw-style-baseline)(\.spec)?\.mjs$/,
+  /^client\/scripts\/(validate-styles|validate-locales|palette-colours|raw-styles|raw-style-baseline|locale-(?:configuration|catalog-validation|message-validation|source-keys|protected-terms))(\.spec)?\.mjs$/,
+  /^(client|server)\/(eslint\.config\.[^/]+|\.oxlintrc\.json|vitest\.config\.[^/]+|tsconfig[^/]*\.json)$/,
   /^client\/src\/__tests__\/ui-registry\.spec\.ts$/,
 ];
 const KNOWN_FAILURES = /^scripts\/fork\/known-[^/]+-failures\.txt$/;
@@ -119,6 +120,8 @@ function parseDiff(text) {
       current.removed.push(...hunk.removed);
       continue;
     }
+    if (current && line.startsWith("Binary files ") && [...ADD_ONLY, ...RATCHETED].concat(new RegExp(`^${JOB_LISTS}$`)).some((list) => list.test(current.path)))
+      return { error: `${current.path} is binary to git, so its additions cannot be read` };
     if (current && EXTENDED_HEADER.test(line)) continue;
     return { error: `${where} cannot be read: ${line.slice(0, 120)}` };
   }
@@ -159,7 +162,7 @@ function entries(text, json, columns) {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (/^#\s*upstream:/.test(line)) add(line.replace(/\s+/g, " "), 1);
-    else if (line && !line.startsWith("#")) add(columns ? line.split(line.includes("\t") ? /\t+/ : /\s+/).slice(0, 2).join("\t") : line.replace(/\s+/g, " "), 1);
+    else if (line && !line.startsWith("#")) add(columns ? line.split(/\s+/).slice(0, 2).join("\t") : line.replace(/\s+/g, " "), 1);
   }
   return counts;
 }
