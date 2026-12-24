@@ -505,7 +505,7 @@ describe('BookRequestBulkService', () => {
   });
 
   it('asks for a half-numbered book at its own position, and reads a position stored as a number', async () => {
-    const { service, requests } = setup();
+    const { service, requests } = setup({ searchMs: 0 });
     await service.submitItem('ebook', book('Threshing Day', { seriesName: 'The Empyrean', seriesIndex: 3.5 }), USER);
     await service.submitItem('ebook', book('Onyx Storm', { seriesName: 'The Empyrean', seriesIndex: 3 }), USER);
     expect(requests.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({ title: 'Threshing Day', seriesIndex: '3.5' }), USER);
