@@ -419,6 +419,7 @@ describe('SeriesDetailView', () => {
           total: items.length,
           page: 0,
           size: 50,
+          order: 'a',
           summary: { state, checkedAt: new Date().toISOString(), total: 14, owned: 13, missing: 1, toCheck: 0, upcoming: 0, hidden: 0 },
         }),
     })

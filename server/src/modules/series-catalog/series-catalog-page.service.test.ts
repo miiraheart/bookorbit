@@ -230,6 +230,18 @@ describe('SeriesCatalogPageService', () => {
     for (const position of ['1', '7', '10', '14']) expect(at(items, position)).not.toHaveProperty('blocked');
   });
 
+  it('names the order of the list the same on every page, and anew once a place moved', async () => {
+    const { service, repo } = setup();
+    const { order } = await service.page(reader, SERIES_ID, { size: 5 });
+    expect((await service.page(reader, SERIES_ID, { size: 5, page: 1 })).order).toBe(order);
+    expect((await service.page(reader, SERIES_ID, { size: 5 })).order).toBe(order);
+    expect((await service.page(reader, SERIES_ID, { size: 5, all: true })).order).not.toBe(order);
+    const extra = (await service.page(reader, SERIES_ID, { size: 100 })).items.find((item) => item.kind === 'extra')!;
+    const members = (await repo.members()) as SeriesMember[];
+    repo.members.mockResolvedValue(members.filter((member) => member.bookId !== extra.book.id));
+    expect((await service.page(reader, SERIES_ID, { size: 5 })).order).not.toBe(order);
+  });
+
   it('looks in every library the reader can open, a hidden one included, under their content filters', async () => {
     const hidden = { ...reader, settings: { libraryVisibility: { hidden: { series: [AUDIOBOOKS] } } } } as unknown as RequestUser;
     const { service, repo, matchRepo } = setup();

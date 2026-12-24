@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { SeriesCatalogPage, SeriesCatalogSummary, SeriesSlot } from '@bookorbit/types';
 
@@ -22,6 +24,7 @@ const LISTS_KEPT = 100;
 interface WorkedOutSeries {
   summary: SeriesCatalogSummary;
   slots: TimelineSlot[];
+  order: string;
   books: Map<number, WorkBook>;
   inSeries: Set<number>;
   expiresAt: number;
@@ -61,6 +64,7 @@ export class SeriesCatalogPageService {
       summary: list.summary,
       items: await this.withBooks(onPage(list.slots), user, seriesId, list, libraryIds),
       total: list.slots.length,
+      order: list.order,
       page,
       size,
     };
@@ -86,6 +90,7 @@ export class SeriesCatalogPageService {
     return {
       summary: { state: state.linkState ?? 'unchecked', checkedAt: state.checkedAt?.toISOString() ?? null, ...counts },
       slots,
+      order: orderOf(slots),
       books,
       inSeries: new Set(members.map((member) => member.bookId)),
       expiresAt: Date.now() + LIST_KEPT_MS,
@@ -160,6 +165,11 @@ export class SeriesCatalogPageService {
       ];
     });
   }
+}
+
+function orderOf(slots: TimelineSlot[]): string {
+  const places = slots.map((slot) => (slot.kind === 'extra' ? `b${slot.bookId}` : `e${slot.entry.id}`));
+  return createHash('sha256').update(places.join()).digest('base64url').slice(0, 16);
 }
 
 function bookIdsOf(slot: TimelineSlot): number[] {

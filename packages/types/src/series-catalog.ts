@@ -117,6 +117,8 @@ export interface SeriesCatalogPage {
   summary: SeriesCatalogSummary;
   items: SeriesSlot[];
   total: number;
+  /** Names the places of the list in their order. Another one than the page before had: places moved, and one may be skipped. */
+  order: string;
   page: number;
   size: number;
 }

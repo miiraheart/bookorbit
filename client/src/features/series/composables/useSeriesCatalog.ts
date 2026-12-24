@@ -18,6 +18,7 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
   const hasMore = computed(() => slots.value.length < total.value && !failed.value)
   const available = computed(() => summary.value?.state === 'linked' && total.value > 0)
   let page = 0
+  let order = ''
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
   let reloading: Promise<void> = Promise.resolve()
@@ -38,22 +39,35 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
     loading.value = true
     failed.value = false
     try {
-      const read: SeriesSlot[] = from === 0 ? [] : [...slots.value]
-      let answer: SeriesCatalogPage
+      let read: SeriesSlot[] = from === 0 ? [] : [...slots.value]
+      let seen = order
+      let restarted = false
       let next = from
-      do {
+      let answer: SeriesCatalogPage
+      for (;;) {
         answer = await fetchSeriesCatalog(seriesId.value, { page: next, all: wantAll })
         if (current !== generation) return latest
-        // A list worked out again between two pages may name a book twice.
+        // Places moved since the page before, so one may sit behind the cut: once per read, start over.
+        if (next > 0 && answer.order !== seen && !restarted) {
+          restarted = true
+          to = Math.max(to, next)
+          next = 0
+          read = []
+          continue
+        }
+        seen = answer.order
         const known = new Set(read.map(slotKey))
         read.push(...answer.items.filter((slot) => !known.has(slotKey(slot))))
-      } while (answer.items.length > 0 && read.length < answer.total && next++ < to)
+        if (answer.items.length === 0 || read.length >= answer.total || next >= to) break
+        next++
+      }
+      order = seen
       all.value = wantAll
       slots.value = read
       // A page that came back empty ends the list, whatever the count said when it was asked.
       total.value = answer.items.length > 0 ? answer.total : slots.value.length
       summary.value = answer.summary
-      page = Math.min(next, to)
+      page = next
     } catch {
       if (current === generation) failed.value = true
     } finally {

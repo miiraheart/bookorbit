@@ -8,11 +8,12 @@ vi.mock('../api/series-catalog', () => ({ fetchSeriesCatalog }))
 
 const slot = (id: number): SeriesSlot => ({ kind: 'missing', entry: { id } }) as SeriesSlot
 
-function page(items: SeriesSlot[], total: number, state: SeriesCatalogPage['summary']['state'] = 'linked'): SeriesCatalogPage {
+function page(items: SeriesSlot[], total: number, state: SeriesCatalogPage['summary']['state'] = 'linked', order = 'a'): SeriesCatalogPage {
   return {
     items,
     total,
     page: 0,
+    order,
     size: 50,
     summary: { state, checkedAt: null, total, owned: 0, missing: total, toCheck: 0, upcoming: 0, hidden: 0 },
   }
@@ -126,5 +127,19 @@ describe('useSeriesCatalog', () => {
     await Promise.all([catalog.reload(), catalog.reload(), catalog.reload(), catalog.reload()])
     expect(fetchSeriesCatalog).toHaveBeenCalledTimes(3)
     expect(catalog.refreshing.value).toBe(false)
+  })
+
+  it('starts over when the list was worked out anew between two pages, so no book is skipped', async () => {
+    const linked = 'linked' as const
+    fetchSeriesCatalog
+      .mockResolvedValueOnce(page([slot(1), slot(2)], 4))
+      .mockResolvedValueOnce(page([slot(4)], 4, linked, 'b'))
+      .mockResolvedValueOnce(page([slot(1), slot(3)], 4, linked, 'b'))
+      .mockResolvedValueOnce(page([slot(2), slot(4)], 4, linked, 'b'))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    await catalog.loadMore()
+    expect(fetchSeriesCatalog.mock.calls.map(([, query]) => query.page)).toEqual([0, 1, 0, 1])
+    expect(catalog.slots.value).toEqual([slot(1), slot(3), slot(2), slot(4)])
   })
 })
