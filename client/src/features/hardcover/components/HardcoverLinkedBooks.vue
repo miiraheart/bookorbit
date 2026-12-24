@@ -202,7 +202,7 @@ async function handleSetEdition(book: HardcoverLinkedBook, edition: HardcoverEdi
                     <BookCoverArtwork
                       :src="edition.coverUrl"
                       :has-cover="true"
-                      :title="edition.title ?? null"
+                      :title="edition.title ?? ''"
                       :seed="String(edition.id)"
                       mode="fill-crop"
                       :spine="false"

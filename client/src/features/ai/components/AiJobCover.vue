@@ -14,6 +14,6 @@ const props = withDefaults(
 
 <template>
   <span class="relative block shrink-0 overflow-hidden rounded-md border border-border bg-muted" :class="props.class" aria-hidden="true">
-    <BookCoverArtwork :src="src" :has-cover="src !== null" :title="null" :seed="src ?? 'job'" mode="fill-crop" :spine="false" />
+    <BookCoverArtwork :src="src" :has-cover="src !== null" title="" :seed="src ?? 'job'" mode="fill-crop" :spine="false" />
   </span>
 </template>

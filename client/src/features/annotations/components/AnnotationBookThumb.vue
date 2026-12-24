@@ -11,6 +11,6 @@ const src = computed(() => coverUrl(props.bookId, 'thumbnail'))
 
 <template>
   <span class="relative flex shrink-0 overflow-hidden rounded-xs border border-border bg-muted">
-    <BookCoverArtwork :src="src" :has-cover="true" :title="title ?? null" :alt="title ?? ''" :seed="String(bookId)" mode="fill-crop" :spine="false" />
+    <BookCoverArtwork :src="src" :has-cover="true" :title="title ?? ''" :alt="title ?? ''" :seed="String(bookId)" mode="fill-crop" :spine="false" />
   </span>
 </template>
