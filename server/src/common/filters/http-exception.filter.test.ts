@@ -4,11 +4,11 @@ import { BadRequestException, HttpException, HttpStatus, Logger } from '@nestjs/
 import { isHttpLogMarkedAsDebug } from '../utils/http-log-level.utils';
 import { GlobalExceptionFilter } from './http-exception.filter';
 
-function makeHost(options: { sent?: boolean } = {}) {
+function makeHost(options: { sent?: boolean; clientGone?: boolean } = {}) {
   const send = vi.fn();
   const status = vi.fn().mockReturnValue({ send });
-  const reply = { status, sent: options.sent ?? false };
-  const raw = {};
+  const reply = { status, sent: options.sent ?? false, raw: { destroyed: options.clientGone ?? false } };
+  const raw = { destroyed: options.clientGone ?? false };
   const request = { url: '/api/books/1', id: 'req-123', raw };
 
   const host = {
@@ -154,6 +154,28 @@ describe('GlobalExceptionFilter', () => {
 
     expect(loggerSpy).not.toHaveBeenCalled();
     expect(status).not.toHaveBeenCalled();
+  });
+
+  it('drops quietly the abort of a request whose client already left, so closing a page logs no error', () => {
+    const loggerSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const filter = new GlobalExceptionFilter();
+    const { host, status } = makeHost({ clientGone: true });
+
+    filter.catch(new DOMException('This operation was aborted', 'AbortError'), host);
+
+    expect(loggerSpy).not.toHaveBeenCalled();
+    expect(status).not.toHaveBeenCalled();
+  });
+
+  it('still logs an abort while the client is waiting, such as a provider timeout', () => {
+    const loggerSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const filter = new GlobalExceptionFilter();
+    const { host, status } = makeHost();
+
+    filter.catch(new DOMException('This operation was aborted', 'AbortError'), host);
+
+    expect(loggerSpy).toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(500);
   });
 
   it('skips sending a reply when reply is already sent', () => {
