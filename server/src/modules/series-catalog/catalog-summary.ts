@@ -44,7 +44,8 @@ export function nextRefreshAt(input: { state: CatalogLinkState; finished: boolea
   if (input.state === 'ambiguous') return null;
   if (input.state === 'disabled') return inDays(1);
   if (input.state === 'not_found') return inDays(30);
-  const soon = input.nextReleaseDate !== null && new Date(`${input.nextReleaseDate}T00:00:00Z`).getTime() - now.getTime() <= SOON_DAYS * DAY_MS;
-  if (soon) return inDays(1);
+  // A date already past is a year or a month that has begun: it names no day worth asking every day for.
+  const wait = input.nextReleaseDate === null ? null : new Date(`${input.nextReleaseDate}T00:00:00Z`).getTime() - now.getTime();
+  if (wait !== null && wait > -DAY_MS && wait <= SOON_DAYS * DAY_MS) return inDays(1);
   return inDays(input.finished ? 30 : 7);
 }

@@ -156,9 +156,11 @@ export function toCatalogEntries(series: HardcoverSeriesAnswer, today: Date): Ca
     return entry(row, position, mainTitles.has(normalisedTitle(row.book.title)) ? 'edition' : 'novella');
   });
   const ordered = numbered.sort((a, b) => Number(a.position) - Number(b.position));
-  return [
+  const drafts = [
     ...ordered,
     ...compilations.map((row) => entry(row, row.position === null ? null : parseSeriesIndex(row.position), 'compilation')),
     ...unnumbered.map((row) => entry(row, null, 'companion')),
   ];
+  const seen = new Set<string>();
+  return drafts.filter((draft) => !seen.has(draft.providerBookId) && seen.add(draft.providerBookId));
 }

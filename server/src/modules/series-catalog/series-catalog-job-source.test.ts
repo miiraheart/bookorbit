@@ -39,8 +39,14 @@ function setup() {
     dismiss: vi.fn(),
   };
   const repo = { ambiguousCount: vi.fn().mockResolvedValue({ count: 3, since: new Date('2026-12-18T09:00:00Z') }) };
+  const libraries = { findEditableLibraryIds: vi.fn().mockResolvedValue([14]) };
   const changes = { notify: vi.fn() };
-  return { source: new SeriesCatalogJobSource(registry as never, runs as never, repo as never, changes as never), runs, repo, changes };
+  return {
+    source: new SeriesCatalogJobSource(registry as never, runs as never, repo as never, libraries as never, changes as never),
+    runs,
+    repo,
+    changes,
+  };
 }
 
 const query = (view: string) => ({ view, owner: { id: 4, ownerless: true }, cutoffAt: new Date(0), after: null, typeIndex: 13, limit: 50 }) as never;
@@ -78,6 +84,19 @@ describe('SeriesCatalogJobSource', () => {
     expect(actions('paused')).toEqual(['cancel', 'resume']);
     expect(actions('failed')).toEqual(['retry', 'dismiss']);
     expect(actions('completed')).toEqual([]);
+  });
+
+  it('counts only the series to pick in libraries the viewer may edit', async () => {
+    const { source, repo } = setup();
+    await source.list(query('needs-you'), viewer([Permission.LibraryEditMetadata]));
+    await source.counts({ owner: null, cutoffAt: new Date(0) } as never, viewer([Permission.LibraryEditMetadata]));
+    expect(repo.ambiguousCount.mock.calls).toEqual([[[14]], [[14]]]);
+  });
+
+  it('offers no resume on a run that used its share of the day, since it would only pause again', () => {
+    const { source } = setup();
+    const row = { nativeId: '9', key: {} as never, run: run('paused', { errorCode: 'daily_budget' }) as never, item: {} as never };
+    expect(source.actions(row).actions).toEqual(['cancel']);
   });
 
   it('retries a failed run as the same work, a new run of its scope, and leaves Failed', async () => {

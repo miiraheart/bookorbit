@@ -31,6 +31,7 @@ function setup(link: Partial<{ linkSource: 'auto' | 'manual'; linkState: string;
     writeEntries: vi.fn().mockResolvedValue(undefined),
     recordFailure: vi.fn().mockResolvedValue(undefined),
     reschedule: vi.fn().mockResolvedValue(undefined),
+    recordManualRead: vi.fn().mockResolvedValue(undefined),
   };
   const hardcover = {
     seriesByName: vi.fn().mockResolvedValue(WOT.map(withoutRows)),
@@ -81,6 +82,36 @@ describe('SeriesCatalogService.readSeries', () => {
 
     expect(hardcover.seriesByName).not.toHaveBeenCalled();
     expect(hardcover.seriesWithBooks).toHaveBeenCalledWith(1097, 'key');
+  });
+
+  it('plans the next read of a series a person picked, so it is not due again at once', async () => {
+    const { service, repo } = setup({ linkSource: 'manual', linkState: 'linked', providerSeriesId: '1097' });
+
+    await service.readSeries(7367, 'key', NOW);
+
+    expect(repo.saveLink).not.toHaveBeenCalled();
+    expect(repo.recordManualRead).toHaveBeenCalledWith(
+      7367,
+      '1097',
+      expect.objectContaining({ finished: true, nextRefreshAt: new Date('2027-01-17T12:00:00Z') }),
+    );
+  });
+
+  it('reads a series it already linked by its id, so a namesake or a new name on Hardcover changes nothing', async () => {
+    const { service, hardcover } = setup({ linkState: 'linked', providerSeriesId: '1097' });
+
+    await expect(service.readSeries(7367, 'key', NOW)).resolves.toMatchObject({ state: 'linked', calls: 1 });
+
+    expect(hardcover.seriesByName).not.toHaveBeenCalled();
+  });
+
+  it('puts a series that breaks the read off to tomorrow before the run fails, so it cannot block the others', async () => {
+    const { service, repo } = setup();
+    repo.writeEntries.mockRejectedValueOnce(new Error('value too long'));
+
+    await expect(service.readSeries(7367, 'key', NOW)).rejects.toThrow('value too long');
+
+    expect(repo.recordFailure).toHaveBeenCalledWith(7367, 'unexpected', new Date('2026-12-19T12:00:00Z'));
   });
 
   it('leaves a series a person said is not on Hardcover, asking nothing and checking again in a month', async () => {

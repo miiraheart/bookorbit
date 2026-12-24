@@ -107,6 +107,15 @@ describe('what a request and a cover need from a Hardcover book', () => {
   });
 });
 
+describe('a book Hardcover lists twice in one series', () => {
+  it('is kept once, at its first position', () => {
+    const [series] = fixture('hardcover-series-the-wheel-of-time').filter((candidate) => candidate.id === 1097);
+    const eye = series!.book_series.find((row) => row.book.title === 'The Eye of the World')!;
+    const entries = toCatalogEntries({ ...series!, book_series: [eye, { ...eye, position: 2 }] }, TODAY);
+    expect(entries.map((entry) => entry.position)).toEqual(['1']);
+  });
+});
+
 describe('releasePrecisionOf', () => {
   it.each([
     ['2027-03-12', 'day'],

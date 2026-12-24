@@ -8,6 +8,7 @@ import { JobChangesService } from '../jobs/job-changes.service';
 import type { JobAccess, JobSource, JobViewer, SourceActionResult, SourceCountQuery, SourceListQuery, SourceRow } from '../jobs/job-source';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { SeriesCatalogRunsRepository, type CatalogRunPageRow } from './series-catalog-runs.repository';
+import { LibraryService } from '../library/library.service';
 import { SeriesCatalogRepository } from './series-catalog.repository';
 
 /** A failed run stays in Failed for a week; the series it did not read are read by the next sweep. */
@@ -28,7 +29,7 @@ function stateAllows(run: Pick<SeriesCatalogRunRow, 'status' | 'dismissedAt'>, a
     case 'cancel':
       return run.status === 'queued' || run.status === 'running' || run.status === 'paused';
     case 'resume':
-      return run.status === 'paused';
+      return run.status === 'paused' && run.errorCode !== 'daily_budget';
     case 'retry':
     case 'dismiss':
       return run.status === 'failed' && run.dismissedAt === null;
@@ -51,6 +52,7 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
     private readonly registry: JobSourceRegistry,
     private readonly runs: SeriesCatalogRunsRepository,
     private readonly repo: SeriesCatalogRepository,
+    private readonly libraries: LibraryService,
     private readonly changes: JobChangesService,
   ) {}
 
@@ -96,7 +98,7 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
   async counts(query: SourceCountQuery, viewer: JobViewer): Promise<JobCounts> {
     const [counts, review] = await Promise.all([
       this.runs.countForJobs(query.owner, query.cutoffAt),
-      this.mayPick(viewer) ? this.repo.ambiguousCount() : null,
+      this.mayPick(viewer) ? this.toPick(viewer) : null,
     ]);
     return {
       queue: counts.running + counts.queued + counts.paused,
@@ -169,9 +171,14 @@ export class SeriesCatalogJobSource implements JobSource<SeriesCatalogJobRow>, O
     return viewer.user.isSuperuser || viewer.user.permissions.includes(Permission.LibraryEditMetadata);
   }
 
+  /** Only what the review page will show this person: series in libraries they may edit. */
+  private async toPick(viewer: JobViewer): Promise<{ count: number; since: Date | null }> {
+    return this.repo.ambiguousCount(await this.libraries.findEditableLibraryIds(viewer.user));
+  }
+
   private async reviewRow(viewer: JobViewer): Promise<SeriesCatalogJobRow[]> {
     if (!this.mayPick(viewer)) return [];
-    const { count, since } = await this.repo.ambiguousCount();
+    const { count, since } = await this.toPick(viewer);
     if (count === 0) return [];
     const at = (since ?? new Date()).getTime() * 1000;
     return [

@@ -149,7 +149,14 @@ describe('Series catalogue storage (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     let due = await catalog.dueSeriesIds(now, 50);
     expect(due).not.toContain(seriesId);
     expect(due).not.toContain(emptySeriesId);
-    expect((await catalog.ambiguousCount()).count).toBeGreaterThanOrEqual(1);
+    const [holder] = await ctx.db
+      .select({ libraryId: schema.books.libraryId })
+      .from(schema.books)
+      .innerJoin(schema.bookSeriesMemberships, eq(schema.bookSeriesMemberships.bookId, schema.books.id))
+      .where(eq(schema.bookSeriesMemberships.seriesId, seriesId));
+    expect((await catalog.ambiguousCount([holder!.libraryId])).count).toBe(1);
+    expect((await catalog.ambiguousCount([])).count).toBe(0);
+    expect((await catalog.ambiguous([holder!.libraryId], 0, 50)).map((row) => row.seriesId)).toEqual([seriesId]);
 
     await catalog.saveLink(seriesId, {
       state: 'linked',
@@ -187,6 +194,25 @@ describe('Series catalogue storage (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
       fetched: true,
     });
     expect(await catalog.findLink(seriesId)).toMatchObject({ providerSeriesId: '1097', linkSource: 'manual', linkState: 'linked' });
+
+    const later = new Date(now.getTime() + 86_400_000);
+    await catalog.recordManualRead(seriesId, '1097', { providerSlug: 'the-wheel-of-time', finished: true, nextRefreshAt: later });
+    expect(await catalog.dueSeriesIds(new Date(now.getTime() + 1000), 50)).not.toContain(seriesId);
+
+    const columns = { lastReleasedPosition: '1', releasedMainCount: 1, announcedCount: 0, nextReleaseDate: null };
+    await catalog.writeEntries(seriesId, [entry('old-series-book', '1')], columns);
+    const pick = {
+      state: 'linked' as const,
+      providerSlug: null,
+      candidates: null,
+      finished: null,
+      nextRefreshAt: now,
+      errorCode: null,
+      fetched: false,
+      manualBy: user!.id,
+    };
+    await catalog.saveLink(seriesId, { ...pick, providerSeriesId: '42' });
+    expect(await ctx.db.select().from(schema.seriesCatalogEntries).where(eq(schema.seriesCatalogEntries.seriesId, seriesId))).toEqual([]);
   });
 
   it('lists the runs on the Jobs page in their bands, sweeps showing to anyone allowed ownerless rows', async () => {

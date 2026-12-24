@@ -154,6 +154,16 @@ describe('SeriesCatalogRunner', () => {
     expect(runs.rows[0]).toMatchObject({ status: 'paused', errorCode: 'daily_budget', pausedUntil: new Date('2026-12-19T00:00:00Z') });
   });
 
+  it('waits a day, asking no more series, once Hardcover refuses the key', async () => {
+    const { runner, runs, catalog } = setup();
+    catalog.readSeries.mockResolvedValue({ state: 'failed', calls: 1, errorCode: 'provider_disabled' } as never);
+
+    await runner.tick();
+
+    expect(catalog.readSeries).toHaveBeenCalledTimes(1);
+    expect(runs.rows[0]).toMatchObject({ status: 'paused', errorCode: 'provider_disabled', pausedUntil: new Date('2026-12-19T00:00:00Z') });
+  });
+
   it('reads one series when that is what the run asks for', async () => {
     const { runner, runs, catalog } = setup({ due: [] });
     await runs.enqueue('series', 7367);

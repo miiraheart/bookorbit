@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -35,6 +36,16 @@ export interface AmbiguousSeries {
   seriesId: number;
   seriesName: string;
   candidates: SeriesCatalogCandidate[];
+}
+
+/** The series holds a book in one of these libraries. */
+function holdsBookIn(seriesId: AnyPgColumn, libraryIds: number[]) {
+  return sql`EXISTS (SELECT 1 FROM ${bookSeriesMemberships} m JOIN ${books} b ON b.id = m.book_id WHERE m.series_id = ${seriesId} AND b.library_id IN ${libraryIds})`;
+}
+
+function finishedValue(finished: boolean | null): 'unknown' | 'yes' | 'no' {
+  if (finished === null) return 'unknown';
+  return finished ? 'yes' : 'no';
 }
 
 /** Everything the catalogue stores per series: its link, its entries and the columns on the series row. */
@@ -107,20 +118,71 @@ export class SeriesCatalogRepository {
       providerSeriesId: link.providerSeriesId,
       providerSlug: link.providerSlug,
       candidates: link.candidates,
-      seriesFinished: link.finished === null ? 'unknown' : link.finished ? 'yes' : 'no',
+      seriesFinished: finishedValue(link.finished),
       nextRefreshAt: link.nextRefreshAt,
       lastErrorCode: link.errorCode,
       ...(link.fetched ? { fetchedAt: new Date() } : {}),
       ...(link.manualBy !== undefined ? { linkSource: 'manual', linkedByUserId: link.manualBy } : {}),
     };
+    await this.db.transaction(async (tx) => {
+      if (link.manualBy !== undefined) await this.forgetOtherSeries(tx, seriesId, link.providerSeriesId);
+      await tx
+        .insert(seriesCatalogLinks)
+        .values({ seriesId, provider: CATALOG_PROVIDER, ...values })
+        .onConflictDoUpdate({
+          target: [seriesCatalogLinks.seriesId, seriesCatalogLinks.provider],
+          set: { ...values, updatedAt: new Date() },
+          ...(link.manualBy === undefined ? { setWhere: eq(seriesCatalogLinks.linkSource, 'auto') } : {}),
+        });
+    });
+  }
+
+  /** What a read of a series a person picked changes: never the pick, and nothing when they picked another meanwhile. */
+  async recordManualRead(
+    seriesId: number,
+    providerSeriesId: string,
+    read: { providerSlug: string | null; finished: boolean | null; nextRefreshAt: Date | null },
+  ): Promise<void> {
     await this.db
-      .insert(seriesCatalogLinks)
-      .values({ seriesId, provider: CATALOG_PROVIDER, ...values })
-      .onConflictDoUpdate({
-        target: [seriesCatalogLinks.seriesId, seriesCatalogLinks.provider],
-        set: { ...values, updatedAt: new Date() },
-        ...(link.manualBy === undefined ? { setWhere: sql`${seriesCatalogLinks.linkSource} = 'auto' OR excluded.link_state <> 'linked'` } : {}),
-      });
+      .update(seriesCatalogLinks)
+      .set({
+        providerSlug: read.providerSlug,
+        seriesFinished: finishedValue(read.finished),
+        nextRefreshAt: read.nextRefreshAt,
+        lastErrorCode: null,
+        fetchedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(seriesCatalogLinks.seriesId, seriesId),
+          eq(seriesCatalogLinks.provider, CATALOG_PROVIDER),
+          eq(seriesCatalogLinks.linkSource, 'manual'),
+          eq(seriesCatalogLinks.providerSeriesId, providerSeriesId),
+        ),
+      );
+  }
+
+  /** A person picked another series, or none: the books read for the one before are not this series'. */
+  private async forgetOtherSeries(tx: Pick<Db, 'select' | 'delete' | 'update'>, seriesId: number, providerSeriesId: string | null): Promise<void> {
+    const [before] = await tx
+      .select({ providerSeriesId: seriesCatalogLinks.providerSeriesId })
+      .from(seriesCatalogLinks)
+      .where(and(eq(seriesCatalogLinks.seriesId, seriesId), eq(seriesCatalogLinks.provider, CATALOG_PROVIDER)));
+    if (!before || before.providerSeriesId === providerSeriesId) return;
+    await tx
+      .delete(seriesCatalogEntries)
+      .where(and(eq(seriesCatalogEntries.seriesId, seriesId), eq(seriesCatalogEntries.provider, CATALOG_PROVIDER)));
+    await tx
+      .update(bookSeries)
+      .set({
+        catalogLastReleasedPosition: null,
+        catalogReleasedMainCount: null,
+        catalogAnnouncedCount: null,
+        catalogNextReleaseDate: null,
+        catalogRefreshedAt: null,
+      })
+      .where(eq(bookSeries.id, seriesId));
   }
 
   async reschedule(seriesId: number, at: Date): Promise<void> {
@@ -156,7 +218,7 @@ export class SeriesCatalogRepository {
               seriesId,
               provider: CATALOG_PROVIDER,
               providerBookId: entry.providerBookId,
-              providerSlug: entry.providerSlug,
+              providerSlug: entry.providerSlug?.slice(0, 255) ?? null,
               title: entry.title.slice(0, 500),
               authors: entry.authors,
               coverUrl: entry.coverUrl,
@@ -232,7 +294,7 @@ export class SeriesCatalogRepository {
           eq(seriesCatalogLinks.provider, CATALOG_PROVIDER),
           eq(seriesCatalogLinks.linkState, 'ambiguous'),
           gt(bookSeries.id, afterSeriesId),
-          sql`EXISTS (SELECT 1 FROM ${bookSeriesMemberships} m JOIN ${books} b ON b.id = m.book_id WHERE m.series_id = ${bookSeries.id} AND ${inArray(books.libraryId, libraryIds)})`,
+          holdsBookIn(bookSeries.id, libraryIds),
         ),
       )
       .orderBy(asc(bookSeries.id))
@@ -241,11 +303,18 @@ export class SeriesCatalogRepository {
   }
 
   /** How many series wait for a person, for the Jobs page row. */
-  async ambiguousCount(): Promise<{ count: number; since: Date | null }> {
+  async ambiguousCount(libraryIds: number[]): Promise<{ count: number; since: Date | null }> {
+    if (libraryIds.length === 0) return { count: 0, since: null };
     const [row] = await this.db
       .select({ count: sql<number>`count(*)::int`, since: sql<Date | null>`min(${seriesCatalogLinks.updatedAt})` })
       .from(seriesCatalogLinks)
-      .where(and(eq(seriesCatalogLinks.provider, CATALOG_PROVIDER), eq(seriesCatalogLinks.linkState, 'ambiguous')));
+      .where(
+        and(
+          eq(seriesCatalogLinks.provider, CATALOG_PROVIDER),
+          eq(seriesCatalogLinks.linkState, 'ambiguous'),
+          holdsBookIn(seriesCatalogLinks.seriesId, libraryIds),
+        ),
+      );
     return { count: Number(row?.count ?? 0), since: row?.since ? new Date(row.since) : null };
   }
 

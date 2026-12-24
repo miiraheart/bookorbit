@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
 import { catalogColumns, nextRefreshAt, type CatalogLinkState } from './catalog-summary';
+import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { pickHardcoverSeries, toCatalogEntries } from './hardcover-catalog';
 import { HardcoverCatalogClient, SeriesCatalogProviderError } from './hardcover-catalog.client';
 import { SeriesCatalogRepository } from './series-catalog.repository';
@@ -51,7 +52,7 @@ export class SeriesCatalogService {
       return { state: link.linkState, calls: 0, errorCode: null };
     }
     try {
-      let providerSeriesId = link.linkSource === 'manual' && link.linkState === 'linked' ? Number(link.providerSeriesId) : null;
+      let providerSeriesId = link.linkState === 'linked' && link.providerSeriesId ? Number(link.providerSeriesId) : null;
       if (!providerSeriesId) {
         const candidates = await this.hardcover.seriesByName(link.seriesName, apiKey);
         calls++;
@@ -83,22 +84,30 @@ export class SeriesCatalogService {
       const entries = toCatalogEntries(read.series, now);
       const columns = catalogColumns(entries);
       await this.repo.writeEntries(seriesId, entries, columns);
-      await this.repo.saveLink(seriesId, {
-        state: 'linked',
-        providerSeriesId: String(read.series.id),
+      const outcome = {
         providerSlug: read.series.slug,
-        candidates: null,
         finished: read.series.is_completed,
         nextRefreshAt: nextRefreshAt({ state: 'linked', finished: read.series.is_completed === true, nextReleaseDate: columns.nextReleaseDate }, now),
-        errorCode: null,
-        fetched: true,
-      });
+      };
+      if (link.linkSource === 'manual') await this.repo.recordManualRead(seriesId, String(providerSeriesId), outcome);
+      else {
+        await this.repo.saveLink(seriesId, {
+          ...outcome,
+          state: 'linked',
+          providerSeriesId: String(read.series.id),
+          candidates: null,
+          errorCode: null,
+          fetched: true,
+        });
+      }
       this.logEnd(event, seriesId, startedAt, 'linked', calls, entries.length);
       return { state: 'linked', calls, errorCode: null };
     } catch (err) {
-      if (!(err instanceof SeriesCatalogProviderError)) throw err;
-      // The last good read stays; the series is tried again tomorrow.
-      await this.repo.recordFailure(seriesId, err.code, new Date(now.getTime() + DAY_MS));
+      if (err instanceof ProviderThrottleError) throw err;
+      // The last good read stays; the series is tried again tomorrow, so one that always breaks never blocks the rest.
+      const known = err instanceof SeriesCatalogProviderError;
+      await this.repo.recordFailure(seriesId, known ? err.code : 'unexpected', new Date(now.getTime() + DAY_MS));
+      if (!known) throw err;
       this.logger.warn(
         `[${event}] [fail] seriesId=${seriesId} durationMs=${Date.now() - startedAt} calls=${calls} errorClass=${err.name} error="${sanitizeLogValue(err.code)}" - refresh failed`,
       );

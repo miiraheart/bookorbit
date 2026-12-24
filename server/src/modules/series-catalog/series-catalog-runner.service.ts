@@ -97,6 +97,11 @@ export class SeriesCatalogRunner implements OnModuleDestroy {
         if (outcome.state === 'failed') counts.failed++;
         if (outcome.state === 'ambiguous') counts.needsYou++;
         await this.runs.progress(run.id, counts);
+        // A refused key refuses every series: the sweep waits a day instead of failing them one by one.
+        if (run.scope === 'sweep' && outcome.errorCode === 'provider_disabled') {
+          await this.runs.pause(run.id, nextUtcDay(this.now()), 'provider_disabled');
+          return this.notify(true);
+        }
         this.notify(false);
       }
       await this.end(run, 'completed', null, counts, startedAt);

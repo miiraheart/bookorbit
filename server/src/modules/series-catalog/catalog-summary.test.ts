@@ -52,6 +52,7 @@ describe('catalogColumns', () => {
 describe('nextRefreshAt', () => {
   it.each([
     ['a book out within 30 days: tomorrow', { state: 'linked' as const, finished: false, nextReleaseDate: '2027-01-10' }, 1],
+    ['a book dated only by a year that has begun: in a week', { state: 'linked' as const, finished: false, nextReleaseDate: '2026-01-01' }, 7],
     ['an unfinished series: in a week', { state: 'linked' as const, finished: false, nextReleaseDate: null }, 7],
     ['a finished series: in a month', { state: 'linked' as const, finished: true, nextReleaseDate: null }, 30],
     ['a series the provider does not know: in a month', { state: 'not_found' as const, finished: false, nextReleaseDate: null }, 30],
