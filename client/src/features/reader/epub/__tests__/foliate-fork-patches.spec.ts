@@ -102,6 +102,11 @@ const PATCHES: Patch[] = [
     anchors: ['scrollToOffset(offset, smooth = false) {', "this.#afterScroll('follow')"],
   },
   {
+    file: 'paginator.js',
+    marker: 'a wheel beside the page scrolls it as one over it does',
+    anchors: ['scrollByWheel({ deltaX, deltaY, deltaMode }) {', 'this.#container.scrollBy(deltaX * unit, deltaY * unit)'],
+  },
+  {
     file: 'view.js',
     marker: 'two-level read-along marking. The narrated item',
     anchors: [

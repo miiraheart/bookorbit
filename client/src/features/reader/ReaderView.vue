@@ -1549,7 +1549,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1" ref="bookAreaRef" :class="{ 'mt-3': isPinned }">
+      <div class="relative min-h-0 flex-1" ref="bookAreaRef" data-reader-book-area :class="{ 'mt-3': isPinned }">
         <div ref="containerRef" class="absolute inset-0" :style="bookAreaStyle" />
         <Transition name="bookmark-fade">
           <div v-if="bookmarks.isCurrentCfiBookmarked.value" class="pointer-events-none absolute start-8 top-0 z-30" aria-hidden="true">

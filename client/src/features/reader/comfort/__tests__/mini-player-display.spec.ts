@@ -83,6 +83,10 @@ describe('read-along mini player display settings', () => {
       window.dispatchEvent(new Event('resize'))
       expect(space.value).toBe(120)
       useTtsMiniPlayerUi().setReaderFooterVisible(false)
+      // The player is still sliding back down when it is measured.
+      root.style.bottom = '40px'
+      window.dispatchEvent(new Event('resize'))
+      expect(space.value).toBe(120)
       root.style.bottom = '16px'
 
       overlay.stop()
@@ -94,6 +98,63 @@ describe('read-along mini player display settings', () => {
       for (const spy of offsets) spy.mockRestore()
       useMiniPlayerSpace().setSpace(0)
     }
+  })
+
+  it('keeps the room it took when a line of the closed player goes away, until the window changes size', async () => {
+    let cardHeight = 104
+    const resized: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => cardHeight)
+    const { space } = useMiniPlayerSpace()
+    try {
+      overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+      const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
+      await nextTick()
+      await nextTick()
+      expect(space.value).toBe(120)
+      cardHeight = 134
+      for (const callback of resized) callback()
+      expect(space.value).toBe(150)
+      cardHeight = 104
+      for (const callback of resized) callback()
+      expect(space.value).toBe(150)
+      window.dispatchEvent(new Event('resize'))
+      expect(space.value).toBe(120)
+      wrapper.unmount()
+    } finally {
+      height.mockRestore()
+      vi.unstubAllGlobals()
+      useMiniPlayerSpace().setSpace(0)
+    }
+  })
+
+  it('holds the place of both position rows until the first time arrives, so the book is laid out once', async () => {
+    const mo = fakeOverlay()
+    overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 2, title: 'Book', author: null, coverUrl: null } as never)
+    const wrapper = mount(MediaOverlayMiniPlayer, { attachTo: document.body })
+    await nextTick()
+    expect(wrapper.findAll('[data-testid="narration-position-pending"]')).toHaveLength(2)
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+
+    mo.dispatchEvent(new CustomEvent('progress', { detail: { sectionIndex: 1, position: 5, duration: 60, before: 0, after: 60, total: 120 } }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="narration-position-pending"]').exists()).toBe(false)
+    expect(wrapper.findAll('[role="progressbar"]')).toHaveLength(2)
+
+    mo.dispatchEvent(new CustomEvent('progress', { detail: null }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="narration-position-pending"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('says why the page layout does not change while read-along forces the scrolled view', async () => {

@@ -16,6 +16,7 @@ import { formatNarrationClock, formatNarrationSpoken, wholeNarrationSeconds } fr
 import SkipSecondsIcon from '../../shared/components/SkipSecondsIcon.vue'
 
 const SKIP_SECONDS = 10
+const POSITION_SCOPES = ['chapter', 'book'] as const
 
 const { t } = useI18n()
 const {
@@ -25,6 +26,7 @@ const {
   rate,
   currentBook,
   timeLeft,
+  awaitingClock,
   error,
   errorCode,
   sleepTimer,
@@ -48,37 +50,41 @@ const showDisplay = ref(false)
  * The closed player's reach from the window bottom, so the reader keeps its last line above it. Read
  * from layout offsets, which leave out the slide-in shift, and from the bar alone: open panels float
  * over the book instead. So does the player raised over a shown reader footer, which itself floats
- * over the book: a tap that shows the footer never resizes the page.
+ * over the book: a tap that shows the footer never resizes the page. Within a session the reach only
+ * grows, so a line that comes and goes (an error, a wrapped time) does not lay the book out twice.
  */
-const playerRoot = ref<HTMLElement | null>(null)
 const playerCard = ref<HTMLElement | null>(null)
 const playerBar = ref<HTMLElement | null>(null)
 const { setSpace } = useMiniPlayerSpace()
 let playerObserver: ResizeObserver | null = null
-let restingInset: number | null = null
+let reach = 0
 
-/** The player's inset from the window bottom while the reader footer is hidden. */
-function insetOf(root: HTMLElement): number {
-  if (!isReaderFooterVisible.value) restingInset = Number.parseFloat(getComputedStyle(root).bottom) || 0
-  // Before the footer was ever seen hidden: the resting inset is one rem (`bottom-4`).
-  return restingInset ?? (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+/** One rem (`bottom-4`), not the computed `bottom`, which is animated when the reader footer hides. */
+function restingInset(): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 }
 
 function measureSpace() {
-  const root = playerRoot.value
   const card = playerCard.value
   const bar = playerBar.value
-  if (!root || !card || !bar) {
+  if (!card || !bar) {
+    reach = 0
     setSpace(0)
     return
   }
-  setSpace(insetOf(root) + card.offsetHeight - bar.offsetTop + card.clientTop)
+  reach = Math.max(reach, restingInset() + card.offsetHeight - bar.offsetTop + card.clientTop)
+  setSpace(reach)
+}
+
+function remeasureSpace() {
+  reach = 0
+  measureSpace()
 }
 
 watch(playerBar, (bar) => {
   playerObserver?.disconnect()
   if (!bar) {
-    setSpace(0)
+    remeasureSpace()
     return
   }
   if (typeof ResizeObserver !== 'undefined') {
@@ -87,15 +93,15 @@ watch(playerBar, (bar) => {
   }
   void nextTick(measureSpace)
 })
-window.addEventListener('resize', measureSpace)
+window.addEventListener('resize', remeasureSpace)
 onUnmounted(() => {
-  window.removeEventListener('resize', measureSpace)
+  window.removeEventListener('resize', remeasureSpace)
   playerObserver?.disconnect()
   setSpace(0)
 })
 
 interface PositionRow {
-  scope: 'chapter' | 'book'
+  scope: (typeof POSITION_SCOPES)[number]
   label: string
   elapsed: string | null
   shortLeft: string
@@ -199,7 +205,6 @@ function handleStop() {
   <Transition name="slide-up">
     <div
       v-if="isActive"
-      ref="playerRoot"
       data-mini-player
       class="fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100vw-16px)] max-w-[480px] sm:max-w-[600px] lg:max-w-[720px] transition-[bottom] duration-300 motion-reduce:transition-none"
       :class="containerPositionClass"
@@ -235,6 +240,13 @@ function handleStop() {
                 <span class="ml-auto whitespace-nowrap sm:hidden" data-testid="narration-left-short">{{ row.shortLeft }}</span>
                 <span class="ml-auto whitespace-nowrap max-sm:hidden" data-testid="narration-left-long">{{ row.longLeft }}</span>
               </div>
+            </div>
+          </div>
+
+          <div v-else-if="awaitingClock" class="space-y-2 px-3 pt-3" aria-hidden="true">
+            <div v-for="scope in POSITION_SCOPES" :key="scope" data-testid="narration-position-pending">
+              <div class="h-1 rounded-full bg-muted" />
+              <div class="mt-1 text-xs">&nbsp;</div>
             </div>
           </div>
 

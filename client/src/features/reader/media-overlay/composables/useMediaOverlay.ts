@@ -43,6 +43,8 @@ const currentFragment = ref<string | null>(null)
 const currentSentenceFragment = ref<string | null>(null)
 const currentSectionIndex = ref<number | null>(null)
 const clock = ref<MediaOverlayClock | null>(null)
+// From the start of a session until the audio first says where it stands, or that it cannot.
+const awaitingClock = ref(false)
 const fallbackDuration = ref<number | null>(null)
 const timeLeft = computed(() => narrationTimeLeft(clock.value, rate.value, fallbackDuration.value))
 
@@ -89,6 +91,7 @@ function stop() {
   currentSentenceFragment.value = null
   currentSectionIndex.value = null
   clock.value = null
+  awaitingClock.value = false
   fallbackDuration.value = null
   errorCode.value = null
   sessionOptions = {}
@@ -162,6 +165,7 @@ function onProgress(e: Event) {
   sleepTimer.checkExpiry()
   const detail = (e as CustomEvent<MediaOverlayClock | null>).detail
   clock.value = detail
+  awaitingClock.value = false
   mediaSession.setPositionState(detail ? { duration: detail.duration, position: detail.position, playbackRate: rate.value } : null)
 }
 
@@ -259,6 +263,7 @@ export function useMediaOverlay() {
     currentBook.value = book
     sessionOptions = options
     fallbackDuration.value = options.durationSeconds ?? null
+    awaitingClock.value = true
     isActive.value = true
     isPlaying.value = playing
 
@@ -314,6 +319,7 @@ export function useMediaOverlay() {
     currentSentenceFragment,
     currentSectionIndex,
     timeLeft,
+    awaitingClock,
     error,
     errorCode,
     sleepTimer,

@@ -765,6 +765,75 @@ describe('useFoliateInput', () => {
     }
   })
 
+  describe('beside the read-along player, under the book', () => {
+    function openBand(touchPoints: number) {
+      vi.useFakeTimers()
+      vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(touchPoints)
+      const touch = Object.getOwnPropertyDescriptor(window, 'ontouchstart')
+      Reflect.deleteProperty(window as unknown as Record<string, unknown>, 'ontouchstart')
+      const band = document.createElement('div')
+      band.setAttribute('data-reader-book-area', '')
+      const player = document.createElement('div')
+      band.append(player)
+      document.body.append(band)
+      const scrollByWheel = vi.fn<(e: WheelEvent) => void>()
+      const heard = vi.fn<() => void>()
+      const view = Object.assign(new EventTarget(), {
+        prev: vi.fn<() => void>(),
+        next: vi.fn<() => void>(),
+        getBoundingClientRect: () => ({ left: 0, width: 1000 }) as DOMRect,
+        renderer: { scrollByWheel },
+      })
+      view.addEventListener('wheel', heard)
+      const onMiddleTap = vi.fn<() => void>()
+      const input = useFoliateInput(() => view, onMiddleTap, vi.fn<() => void>(), vi.fn<() => void>())
+      function close() {
+        input.cleanup()
+        band.remove()
+        vi.restoreAllMocks()
+        vi.useRealTimers()
+        if (touch) Object.defineProperty(window, 'ontouchstart', touch)
+      }
+      return { band, player, view, scrollByWheel, heard, onMiddleTap, close }
+    }
+
+    function tap(target: HTMLElement, clientX: number, clientY: number) {
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+      vi.advanceTimersByTime(400)
+    }
+
+    it('takes a tap as the page above would', () => {
+      const { band, player, view, onMiddleTap, close } = openBand(0)
+      tap(band, 950, window.innerHeight - 100)
+      expect(view.next).toHaveBeenCalledTimes(1)
+      tap(band, 950, window.innerHeight - 20)
+      expect(onMiddleTap).toHaveBeenCalledTimes(1)
+      tap(player, 950, window.innerHeight - 100)
+      expect(view.next).toHaveBeenCalledTimes(1)
+      close()
+    })
+
+    it('shows the toolbars on a touch there', () => {
+      const { band, view, onMiddleTap, close } = openBand(5)
+      tap(band, 950, window.innerHeight - 100)
+      expect(onMiddleTap).toHaveBeenCalledTimes(1)
+      expect(view.next).not.toHaveBeenCalled()
+      close()
+    })
+
+    it('scrolls the book with a wheel there, and lets the view hear it so following pauses', () => {
+      const { band, player, scrollByWheel, heard, close } = openBand(0)
+      const wheel = new WheelEvent('wheel', { bubbles: true, deltaY: 120 })
+      band.dispatchEvent(wheel)
+      expect(scrollByWheel).toHaveBeenCalledExactlyOnceWith(wheel)
+      expect(heard).toHaveBeenCalledTimes(1)
+      player.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 120 }))
+      band.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 120, ctrlKey: true }))
+      expect(scrollByWheel).toHaveBeenCalledTimes(1)
+      close()
+    })
+  })
+
   it('toggles overlays on parent document click near top/bottom on desktop', () => {
     const onMiddleTap = vi.fn<() => void>()
     const view: ViewLike = {
