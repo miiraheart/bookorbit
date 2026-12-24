@@ -348,6 +348,11 @@ describe('Kobo multi-device library sync (e2e)', { timeout: 180_000 }, () => {
       CurrentBookmark: { LastModified: readAt, ProgressPercent: 15 },
       StatusInfo: { LastModified: readAt, Status: 'Reading' },
     });
+    const appliedState = await ctx.db.query.koboReadingStates.findFirst({
+      where: and(eq(schema.koboReadingStates.userId, userId), eq(schema.koboReadingStates.bookId, remainingIdentity!.bookId)),
+    });
+    expect(appliedState?.currentBookmark).toEqual(expect.objectContaining({ ProgressPercent: 15 }));
+    expect(appliedState?.statusInfo).toEqual(expect.objectContaining({ Status: 'Reading' }));
     expect(await snapshotState(remainingIdentity!.bookId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ deviceId: deviceA.id, synced: true }),
