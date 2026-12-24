@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     position = 0
     loads = 0
     plays = 0
+    startedAt: number | null = null
     unloaded = false
     speed = 1
     loudness = 1
@@ -63,6 +64,7 @@ const mocks = vi.hoisted(() => {
     }
     play() {
       this.plays++
+      this.startedAt = this.position
       if (this.slowStart) this.starting = true
       else this.emitStarted()
       return 1
@@ -78,7 +80,14 @@ const mocks = vi.hoisted(() => {
     }
     seek(position?: number) {
       if (position !== undefined && this.starting) this.lost.push('seek')
-      else if (position !== undefined) this.position = position
+      else if (position !== undefined) {
+        this.position = position
+        // Howler plays a sounding file again after a seek, under the same lock and without a play event.
+        if (this.sounding && this.slowStart) {
+          this.starting = true
+          this.stateValue = 'loading'
+        }
+      }
       return this.position
     }
     duration() {
@@ -314,8 +323,9 @@ describe('useAudioQueue media error recovery', () => {
       queue.setVolume(0.4)
       expect(queue.position()).toBe(90)
       howl.emitStarted()
+      howl.emitStarted()
 
-      expect(howl).toMatchObject({ position: 90, speed: 1.5, loudness: 0.4, lost: [] })
+      expect(howl).toMatchObject({ position: 90, sounding: true, speed: 1.5, loudness: 0.4, lost: [] })
       expect(queue.position()).toBe(90)
     })
 
@@ -329,10 +339,35 @@ describe('useAudioQueue media error recovery', () => {
       // Howler takes a refused sound back to its start.
       howl.position = 0
       queue.play()
-      howl.emitStarted()
       expect(howl.plays).toBe(2)
-      expect(howl.position).toBe(90)
+      expect(howl.startedAt).toBe(90)
+      howl.emitStarted()
       expect(queue.isPlaying.value).toBe(true)
+    })
+
+    it('keeps a skip and a pause made while an earlier jump still buffers', () => {
+      const { queue, howl } = starting()
+      howl.emitStarted()
+      queue.seek(300)
+      queue.seek(285)
+      expect(queue.position()).toBe(285)
+      queue.pause()
+      howl.emitStarted()
+
+      expect(howl).toMatchObject({ position: 285, sounding: false, lost: [] })
+      expect(queue.position()).toBe(285)
+      expect(queue.isPlaying.value).toBe(false)
+    })
+
+    it('silences the file left behind even while the new one renews its access', () => {
+      mocks.refresh.mockReturnValue(deferred().promise)
+      const { queue, howl } = starting([file, next])
+      queue.nextFile()
+      queue.play()
+      mocks.howls.find((candidate) => candidate !== howl)!.emitError()
+      howl.emitStarted()
+
+      expect(howl.sounding).toBe(false)
     })
   })
 
@@ -347,6 +382,46 @@ describe('useAudioQueue media error recovery', () => {
 
     expect(howl.plays).toBe(1)
     expect(howl).toMatchObject({ position: 120, lost: [] })
+  })
+
+  it('starts at its place when play is pressed between the end of the load and its event', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 120)
+    const howl = mocks.howls[0]!
+    howl.slowStart = true
+    howl.stateValue = 'loaded'
+    queue.play()
+    howl.emitLoad()
+    howl.emitStarted()
+
+    expect(howl).toMatchObject({ position: 120, lost: [] })
+  })
+
+  it('loads a file once when the listener leaves it and comes back while it loads', () => {
+    const queue = useAudioQueue(7, [file, { ...file, assetId: 'aud_next' }], vi.fn())
+    queue.goToAsset(file.assetId, 0)
+    queue.nextFile()
+    queue.prevFile()
+
+    expect(mocks.howls[0]!.loads).toBe(1)
+  })
+
+  it('builds a failed file again when the listener comes back to it', async () => {
+    mocks.refresh.mockRejectedValue(new Error('refresh failed'))
+    const queue = useAudioQueue(7, [file, { ...file, assetId: 'aud_next' }], vi.fn())
+    queue.goToAsset(file.assetId, 0)
+    const broken = mocks.howls[0]!
+    broken.emitError()
+    await flushPromises()
+    queue.nextFile()
+    queue.prevFile()
+    queue.play()
+
+    expect(broken.unloaded).toBe(true)
+    const again = mocks.howls.at(-1)!
+    expect(again.options).toMatchObject({ src: [contentUrl] })
+    again.emitLoad()
+    expect(again.plays).toBe(1)
   })
 
   it('loads a failed file again on the next press', async () => {

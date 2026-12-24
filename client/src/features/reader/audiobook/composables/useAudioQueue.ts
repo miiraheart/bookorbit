@@ -32,6 +32,8 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
   // may never run it, so none is made: the latest request is applied once the sound starts.
   const starting = new WeakSet<Howl>()
   let seekOnStart: number | null = null
+  // A Howl that failed to load never plays again: the next visit or press builds a new one.
+  const failed = new WeakSet<Howl>()
   let recoveryPending = false
   let destroyed = false
   let activationEpoch = 0
@@ -58,11 +60,12 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
       },
       onplay() {
         starting.delete(howl)
-        if (recoveryPending || destroyed || howls.get(file.assetId) !== howl) return
+        if (destroyed || howls.get(file.assetId) !== howl) return
         if (index !== currentIndex.value) {
           howl.stop()
           return
         }
+        if (recoveryPending) return
         if (!playRequested.value) howl.pause()
         applyWaiting(howl)
         isPlaying.value = playRequested.value
@@ -87,7 +90,7 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
         recoveryPending = false
         duration.value = howl.duration()
         if (pendingSeek !== null) {
-          howl.seek(pendingSeek)
+          seekLoaded(howl, pendingSeek)
           currentPosition.value = pendingSeek
           pendingSeek = null
         }
@@ -95,6 +98,7 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
       },
       onloaderror(_id: number, err: unknown) {
         starting.delete(howl)
+        failed.add(howl)
         if (index !== currentIndex.value || howls.get(file.assetId) !== howl || destroyed || recovering) return
         isPlaying.value = false
         const message = typeof err === 'string' ? err : 'Failed to load audio file'
@@ -136,6 +140,8 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
 
   function startHowl(howl: Howl) {
     if (starting.has(howl) || howl.playing()) return
+    if (seekOnStart !== null) howl.seek(seekOnStart)
+    seekOnStart = null
     starting.add(howl)
     howl.play()
   }
@@ -143,14 +149,22 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
   function applyWaiting(howl: Howl) {
     if (howl.rate() !== playbackRate) howl.rate(playbackRate)
     if (howl.volume() !== playbackVolume) howl.volume(playbackVolume)
-    if (seekOnStart === null) return
-    howl.seek(seekOnStart)
+    const seconds = seekOnStart
     seekOnStart = null
+    if (seconds !== null) seekLoaded(howl, seconds)
   }
 
   function seekLoaded(howl: Howl, seconds: number) {
-    if (starting.has(howl) || seekOnStart !== null) seekOnStart = seconds
-    else howl.seek(seconds)
+    if (starting.has(howl) || seekOnStart !== null) {
+      seekOnStart = seconds
+      return
+    }
+    // Howler plays a sounding file again after a seek, without a play event: started here instead, so
+    // that a call made while the new place buffers is held like any other.
+    const wasPlaying = howl.playing()
+    if (wasPlaying) howl.pause()
+    howl.seek(seconds)
+    if (wasPlaying) startHowl(howl)
   }
 
   function getOrCreate(index: number): Howl {
@@ -159,6 +173,14 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
       howls.set(file.assetId, buildHowl(index))
     }
     return howls.get(file.assetId)!
+  }
+
+  function dropFailed(index: number) {
+    const { assetId } = files[index]!
+    const howl = howls.get(assetId)
+    if (!howl || !failed.has(howl)) return
+    howl.unload()
+    howls.delete(assetId)
   }
 
   function evictDistant(activeIndex: number) {
@@ -185,6 +207,8 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
       recoveryPending = false
     }
 
+    // While its access is renewed, the recovery replaces the file itself.
+    if (!recoveryPending) dropFailed(clamped)
     const howl = getOrCreate(clamped)
     if (clamped + 1 < files.length) getOrCreate(clamped + 1)
     if (clamped - 1 >= 0) getOrCreate(clamped - 1)
@@ -199,7 +223,7 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
       seekLoaded(howl, positionSeconds)
     } else {
       pendingSeek = positionSeconds
-      howl.load()
+      if (howl.state() === 'unloaded') howl.load()
     }
   }
 
@@ -208,17 +232,9 @@ export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (as
     return assetId !== undefined ? howls.get(assetId) : undefined
   }
 
-  /** A file that failed to load never loads again in the same Howl. */
-  function reloadFailedFile() {
-    const { assetId } = files[currentIndex.value]!
-    howls.get(assetId)?.unload()
-    howls.delete(assetId)
-    activateIndex(currentIndex.value, currentPosition.value)
-  }
-
   /** A file still loading starts from its load event, once it is at its place. */
   function play() {
-    if (loadError.value) reloadFailedFile()
+    if (loadError.value) activateIndex(currentIndex.value, currentPosition.value)
     const h = currentHowl()
     if (!h) return
     playRequested.value = true
