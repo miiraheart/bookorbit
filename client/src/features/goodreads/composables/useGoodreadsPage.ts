@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { refDebounced, useLocalStorage, useSessionStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
@@ -43,8 +43,11 @@ export function useGoodreadsPage() {
   const viewMode = useLocalStorage<GoodreadsViewMode>('goodreads.viewMode', 'grid')
   const router = useRouter()
 
-  const shelvesState = useGoodreadsShelves(source, shelf, sort, search)
-  const { overview, rows, loadOverview, loadRows, patchRow } = shelvesState
+  const shelvesState = useGoodreadsShelves(source, shelf, sort, search, (append) => {
+    toast.error(gt(append ? 'loadMoreFailed' : 'refreshFailed'))
+  })
+  const { overview, rows, loading, loadOverview, loadRows, patchRow } = shelvesState
+  const retrying = ref(false)
 
   const canRequest = computed(() => hasPermission('book_request_access'))
   const readAlongAccess = useReadAlongAccess()
@@ -58,10 +61,12 @@ export function useGoodreadsPage() {
   })
   const canBulkRequest = computed(() => canRequest.value && requestableRows(selectedRows.value, 'ebook').length > 0)
   const bulkCancelIds = computed(() => cancellableRequestIds(selectedRows.value))
+  const notSynced = computed(() => !!currentSource.value && !currentSource.value.lastSyncedAt)
   const emptyText = computed(() => {
-    if (currentSource.value && !currentSource.value.lastSyncedAt) return gt('notSyncedSource')
+    if (notSynced.value) return gt('notSyncedSource')
     return search.value.trim() ? gt('emptySearch') : gt('empty')
   })
+  const emptyHint = computed(() => (notSynced.value ? gt('notSyncedHint') : undefined))
 
   function shelfLabel(name: string): string {
     return goodreadsShelfLabel(name, t)
@@ -91,14 +96,24 @@ export function useGoodreadsPage() {
     selectedKeys.value = new Set()
   })
 
-  /** The page frame, then the open shelf: on first load and on Retry after either failed. */
+  /**
+   * The page frame, then the open shelf: on first load and on Retry after either failed. When the
+   * overview picks the source or shelf, its watchers have already started the shelf read.
+   */
   async function reload() {
     await loadOverview()
-    if (shelf.value) await loadRows(false)
+    await nextTick()
+    if (shelf.value && !loading.value) await loadRows(false)
   }
 
-  function handleRetry() {
-    void reload()
+  async function handleRetry() {
+    if (retrying.value) return
+    retrying.value = true
+    try {
+      await reload()
+    } finally {
+      retrying.value = false
+    }
   }
 
   onMounted(async () => {
@@ -280,6 +295,8 @@ export function useGoodreadsPage() {
     canBulkRequest,
     bulkCancelIds,
     emptyText,
+    emptyHint,
+    retrying,
     handleRetry,
     shelfLabel,
     readDate,

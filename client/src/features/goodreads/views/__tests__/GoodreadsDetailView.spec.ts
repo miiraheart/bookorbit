@@ -107,16 +107,34 @@ describe('GoodreadsDetailView', () => {
     expect(lookupGoodreadsBook).toHaveBeenCalledWith('55401')
   })
 
-  it('shows placeholders, not a spinner, while it looks the book up', async () => {
+  it('shows placeholders inside the synopsis, not a spinner, while it looks the book up', async () => {
     let answer: (value: unknown) => void = () => undefined
     vi.mocked(lookupGoodreadsBook).mockImplementation(() => new Promise((resolve) => (answer = resolve as never)))
     const { wrapper } = await mountAt('/goodreads/book/me/55401')
-    const waiting = wrapper.find('[data-testid="goodreads-detail-looking-up"]')
-    expect(waiting.attributes('role')).toBe('status')
-    expect(waiting.find('.animate-spin').exists()).toBe(false)
+    const synopsis = wrapper.find('[data-testid="goodreads-detail-synopsis"]')
+    const status = wrapper.find('[data-testid="goodreads-detail-lookup-status"]')
+    expect(synopsis.find('[data-testid="goodreads-detail-looking-up"]').exists()).toBe(true)
+    expect(synopsis.text()).not.toContain(t('goodreads.detail.noMetadata'))
+    expect(status.attributes('role')).toBe('status')
+    expect(status.text()).toBe(t('goodreads.detail.searching'))
+    expect(wrapper.find('.animate-spin').exists()).toBe(false)
     answer(candidate)
     await flushPromises()
     expect(wrapper.find('[data-testid="goodreads-detail-looking-up"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-detail-lookup-status"]').text()).toBe('')
+  })
+
+  it('shows the page placeholders, not a spinner, while the book loads', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    vi.mocked(fetchGoodreadsItem).mockImplementation(() => new Promise((resolve) => (answer = resolve as never)))
+    const { wrapper } = await mountAt('/goodreads/book/me/55401')
+    expect(wrapper.find('[data-testid="goodreads-detail-loading"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="goodreads-detail-status"]').text()).toBe(t('goodreads.detail.loading'))
+    expect(wrapper.find('.animate-spin').exists()).toBe(false)
+    answer(fixture)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-detail-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-detail-title"]').text()).toBe('Deadhouse Gates')
   })
 
   it('renders the library details layout from the fixture', async () => {
@@ -183,7 +201,8 @@ describe('GoodreadsDetailView', () => {
 
     expect(wrapper.find('[data-testid="goodreads-detail-missing"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="goodreads-detail-failed"]').text()).toContain(t('goodreads.detail.loadFailed'))
-    await wrapper.find('[data-testid="goodreads-detail-retry"]').trigger('click')
+    expect(wrapper.find('[data-testid="goodreads-detail-failed"]').attributes('role')).toBe('alert')
+    await wrapper.find('[data-testid="goodreads-detail-failed"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="goodreads-detail-title"]').text()).toBe('Deadhouse Gates')
     expect(wrapper.find('[data-testid="goodreads-detail-failed"]').exists()).toBe(false)

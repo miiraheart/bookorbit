@@ -7,6 +7,7 @@ import BookCoverCard from './BookCoverCard.vue'
 import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover-aspect-ratio'
+import { gridLabelAreaHeight } from '../lib/grid-label-area'
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
@@ -113,11 +114,7 @@ const cardWidth = computed(() => Math.max(1, itemSecondarySize.value - gapPx.val
 const cardHeight = computed(() => Math.max(1, Math.round(cardWidth.value * aspectMultiplier.value)))
 
 const { gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
-const labelAreaHeight = computed(() => {
-  if (cardInfoMode.value !== 'below-cover') return 0
-  const hasSecondary = gridCardSecondaryLabel.value !== 'hidden'
-  return hasSecondary ? 40 : 24
-})
+const labelAreaHeight = computed(() => gridLabelAreaHeight(cardInfoMode.value, gridCardSecondaryLabel.value))
 const showLabel = computed(() => cardInfoMode.value === 'below-cover')
 
 const itemSize = computed(() => cardHeight.value + labelAreaHeight.value + gapPx.value)
