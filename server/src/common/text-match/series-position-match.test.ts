@@ -38,10 +38,15 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('Dune 64kbps [M4B]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 1080p', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune v2.0 [M4B]', 'Dune')).toBeNull();
-    expect(inferSeriesPositionFromTitle('Dune 1.5 GB [M4B]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 2 1.5GB', 'Dune')).toBe('2');
     expect(inferSeriesPositionFromTitle('The Empyrean 2024 Edition', 'The Empyrean')).toBeNull();
     expect(inferSeriesPositionFromTitle('The Empyrean 2024.05 [EPUB]', 'The Empyrean')).toBeNull();
+  });
+
+  it('keeps the whole number live read before a size, and reads a decimal that is no size', () => {
+    expect(inferSeriesPositionFromTitle('Dune 1.5 GB [M4B]', 'Dune')).toBe('1');
+    expect(inferSeriesPositionFromTitle('Dune 1.5GB', 'Dune')).toBe('1');
+    expect(inferSeriesPositionFromTitle('Dune 1.5 audiobook', 'Dune')).toBe('1.5');
   });
 
   it('matches a series name with a number in it word by word, as before', () => {
