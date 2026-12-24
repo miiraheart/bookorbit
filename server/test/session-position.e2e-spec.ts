@@ -13,7 +13,7 @@ import {
 
 import * as schema from '../src/db/schema';
 import { AudiobookEbookProgressSyncService } from '../src/modules/book/audiobook-ebook-progress-sync.service';
-import { AUDIO_SECONDS, writeReadAlongEpub } from '../src/modules/reading-session/read-along-book.fixtures';
+import { AUDIO_SECONDS, SENTENCES, writeReadAlongEpub } from '../src/modules/reading-session/read-along-book.fixtures';
 import { createPdfFixture, writeFixtureFile } from './e2e/reader-state-isolation/reader-state-isolation-fixture-builder';
 import {
   authHeader,
@@ -29,11 +29,15 @@ import {
   type ReaderStateIsolationE2EContext,
 } from './e2e/reader-state-isolation/reader-state-isolation-harness';
 
+/** Sentences after the last one read aloud, in the second book. */
+const NOTES = 10;
+
 // The incident: the web reached 63.46%, then an iPhone session threw the book back to 30% on every
 // half, before any save named its writer. Two sign-ins of one user stand for the two devices.
 describe('Position of a book from its reading sessions (e2e)', { timeout: 120_000 }, () => {
   let ctx!: ReaderStateIsolationE2EContext;
   let epub!: LocatedBookFile;
+  let withNotes!: LocatedBookFile;
   let pdf!: LocatedBookFile;
   let audioFileId = 0;
   let userId = 0;
@@ -42,6 +46,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
   let neighbour = '';
   let outsider = '';
   let manifest!: AudiobookManifest;
+  let notesManifest!: AudiobookManifest;
   let webSession = 0;
   let phoneSession = 0;
 
@@ -50,34 +55,16 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     const library = await createLibraryWithFolder(ctx, { name: `session-position-${randomUUID()}` });
     const epubPath = join(library.folderPath, 'read-along.epub');
     await writeReadAlongEpub(epubPath);
+    const notesPath = join(library.folderPath, 'with-notes.epub');
+    await writeReadAlongEpub(notesPath, NOTES);
     const pdfPath = await createPdfFixture(library.folderPath, 'pages.pdf', 'Pages');
     await triggerAndWaitForLibraryScan(ctx, library.libraryId);
     epub = await locateBookByAbsolutePath(ctx, epubPath);
+    withNotes = await locateBookByAbsolutePath(ctx, notesPath);
     pdf = await locateBookByAbsolutePath(ctx, pdfPath);
 
-    const audioPath = await writeFixtureFile(library.folderPath, 'read-along.m4b', 'audio');
-    const [scanned] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, epub.bookFileId));
-    const [audio] = await ctx.db
-      .insert(schema.bookFiles)
-      .values({
-        bookId: epub.bookId,
-        libraryFolderId: scanned!.libraryFolderId,
-        absolutePath: audioPath,
-        relPath: 'read-along.m4b',
-        ino: BigInt(1),
-        sizeBytes: 2048,
-        format: 'm4b',
-        role: 'content',
-        durationSeconds: AUDIO_SECONDS,
-      })
-      .returning({ id: schema.bookFiles.id });
-    audioFileId = audio!.id;
-    // Twelve points of a narration this short would count as reading on. Without its length the guard
-    // allows half a point, as it does on a real book.
-    await ctx.db
-      .update(schema.bookFiles)
-      .set({ mediaOverlayAvailable: true, mediaOverlayDurationSeconds: null })
-      .where(eq(schema.bookFiles.id, epub.bookFileId));
+    audioFileId = await addAudio(library.folderPath, epub, 1);
+    await addAudio(library.folderPath, withNotes, 2);
 
     const reader = await createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync] });
     userId = reader.userId;
@@ -89,14 +76,46 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     await grantLibraryAccess(ctx, reader.userId, library.libraryId, 'viewer');
     await grantLibraryAccess(ctx, other.userId, library.libraryId, 'viewer');
 
-    const response = await ctx.app.inject({ method: 'GET', url: `/api/v1/audiobooks/${epub.bookId}/manifest`, headers: authHeader(web) });
-    expect(response.statusCode, response.body).toBe(200);
-    manifest = response.json<AudiobookManifest>();
+    manifest = await manifestOf(epub);
+    notesManifest = await manifestOf(withNotes);
   }, 120_000);
 
   afterAll(async () => {
     if (ctx) await closeReaderStateIsolationE2EContext(ctx);
   });
+
+  async function addAudio(folder: string, book: LocatedBookFile, ino: number): Promise<number> {
+    const relPath = `read-along-${ino}.m4b`;
+    const audioPath = await writeFixtureFile(folder, relPath, 'audio');
+    const [scanned] = await ctx.db.select().from(schema.bookFiles).where(eq(schema.bookFiles.id, book.bookFileId));
+    const [audio] = await ctx.db
+      .insert(schema.bookFiles)
+      .values({
+        bookId: book.bookId,
+        libraryFolderId: scanned!.libraryFolderId,
+        absolutePath: audioPath,
+        relPath,
+        ino: BigInt(ino),
+        sizeBytes: 2048,
+        format: 'm4b',
+        role: 'content',
+        durationSeconds: AUDIO_SECONDS,
+      })
+      .returning({ id: schema.bookFiles.id });
+    // Twelve points of a narration this short would count as reading on. Without its length the guard
+    // allows half a point, as it does on a real book.
+    await ctx.db
+      .update(schema.bookFiles)
+      .set({ mediaOverlayAvailable: true, mediaOverlayDurationSeconds: null })
+      .where(eq(schema.bookFiles.id, book.bookFileId));
+    return audio!.id;
+  }
+
+  async function manifestOf(book: LocatedBookFile): Promise<AudiobookManifest> {
+    const response = await ctx.app.inject({ method: 'GET', url: `/api/v1/audiobooks/${book.bookId}/manifest`, headers: authHeader(web) });
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<AudiobookManifest>();
+  }
 
   async function insertSession(bookId: number, bookFileId: number, endProgress: number, endedAt: string, source: 'web' | 'ios'): Promise<number> {
     const [row] = await ctx.db
@@ -153,15 +172,15 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
   const post = (token: string, url: string) => ctx.app.inject({ method: 'POST', url, headers: authHeader(token) });
   const get = (token: string, url: string) => ctx.app.inject({ method: 'GET', url, headers: authHeader(token) });
 
-  async function stored() {
+  async function stored(book = epub) {
     const [text] = await ctx.db
       .select()
       .from(schema.readingProgress)
-      .where(and(eq(schema.readingProgress.userId, userId), eq(schema.readingProgress.bookFileId, epub.bookFileId)));
+      .where(and(eq(schema.readingProgress.userId, userId), eq(schema.readingProgress.bookFileId, book.bookFileId)));
     const [audio] = await ctx.db
       .select()
       .from(schema.audiobookProgress)
-      .where(and(eq(schema.audiobookProgress.userId, userId), eq(schema.audiobookProgress.bookId, epub.bookId)));
+      .where(and(eq(schema.audiobookProgress.userId, userId), eq(schema.audiobookProgress.bookId, book.bookId)));
     const sessions = await ctx.db
       .select({ id: schema.readingSessions.id })
       .from(schema.readingSessions)
@@ -424,6 +443,80 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       });
       expect(pushed.statusCode, pushed.body).toBe(200);
       expect(await putNarration(web, 64.45)).toBe('saved');
+    });
+  });
+
+  describe('a book whose audio ends before its text', () => {
+    const LAST = SENTENCES - 1;
+    const spokenShare = (LAST / (SENTENCES + NOTES)) * 100;
+    const cfiOf = (sentence: number) => `epubcfi(/6/2!/4/2/${2 * (sentence + 1)}/1:0)`;
+
+    const listenTo = async (token: string, positionMs: number) => {
+      const response = await ctx.app.inject({
+        method: 'PUT',
+        url: `/api/v1/audiobooks/${withNotes.bookId}/playback-state`,
+        headers: authHeader(token),
+        payload: {
+          assetId: notesManifest.assets[0]!.assetId,
+          positionMs,
+          capturedAt: new Date().toISOString(),
+          operationId: randomUUID(),
+          baseRevision: (await stored(withNotes)).audio?.revision ?? 0,
+          manifestRevision: notesManifest.revision,
+        },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+    };
+    const narrate = (token: string, sentence: number) =>
+      putProgress(token, {
+        fileId: withNotes.bookFileId,
+        kind: 'narration',
+        percentage: (sentence / (SENTENCES + NOTES)) * 100,
+        narration: { fragment: `OPS/ch1.xhtml#s${sentence}`, sectionIndex: 0 },
+      });
+    const read = (token: string, sentence: number) =>
+      putProgress(token, {
+        fileId: withNotes.bookFileId,
+        kind: 'text',
+        percentage: (sentence / (SENTENCES + NOTES)) * 100,
+        text: { cfi: cfiOf(sentence) },
+      });
+
+    it('takes the last sentence from another sign-in once the audio is as good as over', async () => {
+      await listenTo(iphone, 999_000);
+      expect((await stored(withNotes)).text.percentage).toBeCloseTo(99.9, 1);
+
+      expect(await narrate(web, 30)).toBe('superseded');
+      expect(await narrate(web, LAST)).toBe('saved');
+      expect((await stored(withNotes)).text.narrationPercentage).toBeCloseTo(spokenShare, 0);
+    });
+
+    it('takes the last page from another sign-in, and the notes after it', async () => {
+      await listenTo(iphone, 999_000);
+
+      expect(await read(web, LAST)).toBe('saved');
+      expect(await read(web, SENTENCES + 5)).toBe('saved');
+      expect((await stored(withNotes)).text.percentage).toBeCloseTo(((SENTENCES + 5) / (SENTENCES + NOTES)) * 100, 1);
+    });
+
+    it('stays finished at the exact end when another sign-in sends an old place', async () => {
+      await listenTo(iphone, 1_000_000);
+      const { text, audio } = await stored(withNotes);
+      expect([text.percentage, text.narrationPercentage, audio.percentage]).toEqual([100, 100, 100]);
+
+      expect(await narrate(web, 50)).toBe('superseded');
+      expect(await read(web, 50)).toBe('superseded');
+      expect((await stored(withNotes)).text.percentage).toBe(100);
+    });
+
+    it.each([999_000, 1_000_000])('lets another sign-in start the book again after it was heard to %i ms', async (end) => {
+      await listenTo(iphone, end);
+
+      expect(await narrate(web, 0)).toBe('saved');
+      expect(await read(web, 0)).toBe('saved');
+      const { text } = await stored(withNotes);
+      expect(text.percentage).toBeLessThan(1);
+      expect(text.narrationPercentage).toBeLessThan(1);
     });
   });
 });

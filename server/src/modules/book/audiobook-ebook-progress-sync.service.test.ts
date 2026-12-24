@@ -1079,7 +1079,7 @@ describe('AudiobookEbookProgressSyncService chosen position', () => {
 
       await service.syncFromAudioProgress({ ...listen, positionSeconds: 1000, percentage: 100 } as never);
 
-      expect(bookRepo.upsertSyncedEpubProgressIfNewer.mock.calls.every(([copy]) => copy.percentage >= 99.5)).toBe(true);
+      expect(bookRepo.upsertSyncedEpubProgressIfNewer.mock.calls.map(([copy]) => copy.percentage)).toEqual([100, 100]);
     });
 
     it('measures a narration by its sentence, or by its seconds without one', async () => {

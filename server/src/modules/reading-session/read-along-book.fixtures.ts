@@ -3,7 +3,7 @@ import { writeFile } from 'fs/promises';
 import { ZipArchive } from 'archiver';
 
 export const AUDIO_SECONDS = 1000;
-const SENTENCES = 100;
+export const SENTENCES = 100;
 // The reader speaks the first 63 sentences slower than the rest, so a place in the text sits
 // further along in the audio: the 64th sentence starts 63 percent into the one, 67.05 into the other.
 const SLOW_SENTENCES = 63;
@@ -15,9 +15,10 @@ function sentenceStart(index: number): number {
   return slow + fast;
 }
 
-function epubEntries(): Record<string, string> {
+function epubEntries(unspoken: number): Record<string, string> {
   const indexes = Array.from({ length: SENTENCES }, (_, index) => index);
-  const spans = indexes.map((index) => `<span id="s${index}">Sentence number ${String(index).padStart(2, '0')} ends.</span>`).join(' ');
+  const written = Array.from({ length: SENTENCES + unspoken }, (_, index) => index);
+  const spans = written.map((index) => `<span id="s${index}">Sentence number ${String(index).padStart(2, '0')} ends.</span>`).join(' ');
   const pars = indexes
     .map(
       (index) =>
@@ -33,8 +34,11 @@ function epubEntries(): Record<string, string> {
   };
 }
 
-/** A read-along EPUB of one chapter, whose narration does not run at the pace of its text. */
-export async function writeReadAlongEpub(path: string): Promise<void> {
+/**
+ * A read-along EPUB of one chapter, whose narration does not run at the pace of its text.
+ * `unspoken` sentences follow the last one read aloud, as notes do at the end of a book.
+ */
+export async function writeReadAlongEpub(path: string, unspoken = 0): Promise<void> {
   const archive = new ZipArchive({ zlib: { level: 0 } });
   const chunks: Buffer[] = [];
   archive.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -43,7 +47,7 @@ export async function writeReadAlongEpub(path: string): Promise<void> {
     archive.on('error', reject);
   });
   archive.append('application/epub+zip', { name: 'mimetype' });
-  for (const [name, content] of Object.entries(epubEntries())) archive.append(content, { name });
+  for (const [name, content] of Object.entries(epubEntries(unspoken))) archive.append(content, { name });
   await archive.finalize();
   await done;
   await writeFile(path, Buffer.concat(chunks));
