@@ -2626,9 +2626,7 @@ export class BookService {
   }
 
   async saveAudioProgress(userId: number, bookId: number, dto: UpsertAudioProgressDto, user: RequestUser) {
-    const libraryId = await this.bookRepo.findLibraryIdByBookId(bookId);
-    if (libraryId === null) throw new NotFoundException(`Book ${bookId} not found`);
-    await this.libraryService.verifyAccess(user, libraryId);
+    await this.verifyBookAccess(bookId, user);
     const currentFile = await this.verifyFileAccess(dto.currentFileId, user);
     if (currentFile.bookId !== bookId) {
       throw new BadRequestException(`currentFileId ${dto.currentFileId} does not belong to book ${bookId}`);
@@ -2646,7 +2644,7 @@ export class BookService {
       sourceUpdatedAt: saved.capturedAt,
     });
     const strongRereadEvidence = previous != null && previous.percentage - dto.percentage >= 10;
-    await this.autoUpdateReadStatusForProgress(userId, { bookId, libraryId }, dto.percentage, {
+    await this.autoUpdateReadStatusForProgress(userId, { bookId, libraryId: currentFile.libraryId }, dto.percentage, {
       origin: 'bookorbit',
       timeZone: this.resolveUserTimeZone(user),
       strongRereadEvidence,

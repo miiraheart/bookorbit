@@ -650,6 +650,14 @@ describe('Reader state isolation (e2e)', { timeout: 120_000 }, () => {
         },
       });
       expect(audioProgressResponse.statusCode).toBe(404);
+
+      const bookAudioProgressResponse = await ctx.app.inject({
+        method: 'PATCH',
+        url: `/api/v1/books/${sharedAudioA.bookId}/audio-progress`,
+        headers: authHeader(outsider.accessToken),
+        payload: { currentFileId: sharedAudioA.bookFileId, positionSeconds: 60, percentage: 10 },
+      });
+      expect(bookAudioProgressResponse.statusCode).toBe(404);
     });
   });
 
