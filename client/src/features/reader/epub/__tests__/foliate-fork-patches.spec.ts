@@ -54,6 +54,11 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'epub.js',
+    marker: "whether the narration after this file's clips carries on in the same file",
+    anchors: ['#playsOnInSameFile() {', '!this.#playsOnInSameFile()'],
+  },
+  {
+    file: 'epub.js',
     marker: 'a slow check as well, so a stop at the end is noticed',
     anchors: ['this.#watch = setInterval(() => this.#tick(), WATCH_MS)', 'if (this.#watch !== null) clearInterval(this.#watch)'],
   },

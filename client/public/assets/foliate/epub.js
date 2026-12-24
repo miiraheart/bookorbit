@@ -759,11 +759,21 @@ class MediaOverlay extends EventTarget {
     const nearLastClip = Number.isFinite(last?.end) && last.end - t <= END_SLACK_SECONDS && !this.#playsOnInSameFile()
     return nearFileEnd || nearLastClip
   }
-  // Whether the narration after this file's clips carries on in the same file (a file shared by
-  // chapters), where a stall near the last clip is a stall in the middle of the file.
+  // BookOrbit: whether the narration after this file's clips carries on in the same file (a file shared by
+  // chapters), where a stall near the last clip is a stall in the middle of the file. While the timing of
+  // the next chapter is not loaded this cannot be told, and only the end of the file itself counts.
   #playsOnInSameFile() {
-    const next = this.#entries[this.#audioIndex + 1] ?? this.#nextSMIL?.entries[0]
-    return next?.src === this.#source
+    const next = this.#entries[this.#audioIndex + 1]
+    if (next) return next.src === this.#source
+    for (const section of this.book.sections.slice(this.#sectionIndex + 1)) {
+      const item = section.mediaOverlay
+      if (!item) continue
+      const entries = item === this.#lastMediaOverlayItem ? this.#entries : item === this.#nextSMIL?.item ? this.#nextSMIL.entries : null
+      if (!entries) return true
+      const first = entries.find(({ items }) => items.some(({ text }) => text.split('#')[0] === section.id))
+      if (first) return first.src === this.#source
+    }
+    return false
   }
   #startFrames() {
     // BookOrbit: a slow check as well, so a stop at the end is noticed on a hidden page, where neither

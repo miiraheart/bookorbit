@@ -96,16 +96,45 @@ describe('foliate MediaOverlay engine: a file whose playback stops short of its 
     expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w8')
   })
 
-  it('waits while a seek near the end is still under way', async () => {
+  it('waits on such a stop while the timing of the next chapter is still loading', async () => {
+    const first = wordSmil('c1', 'a.mp4', [10])
+    const second = wordSmil('c2', 'a.mp4', [10], 5)
+    let arrive!: (smil: string) => void
+    const loading = new Promise<string>((resolve) => (arrive = resolve))
+    const { overlay, events } = makeBook(
+      [
+        { name: 'c1', smil: first },
+        { name: 'c2', smil: second },
+      ],
+      (src) => (src.endsWith('c1.smil') ? Promise.resolve(first) : loading),
+    )
+    await overlay.start(0)
+    audio().loaded(600)
+    audio().playTo(4.1)
+
+    await vi.advanceTimersByTimeAsync(3000)
+    arrive(second)
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w8')
+  })
+
+  it('waits while a seek near the end is still under way, and counts the stop from its end', async () => {
     const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
     await overlay.start(0)
     audio().loaded(5)
     audio().playTo(4.6)
-    Object.defineProperty(audio(), 'seeking', { configurable: true, value: true })
+    let seeking = true
+    Object.defineProperty(audio(), 'seeking', { configurable: true, get: () => seeking })
 
     await vi.advanceTimersByTimeAsync(5000)
-
     expect(events.state).not.toContain('ended')
+
+    seeking = false
+    await vi.advanceTimersByTimeAsync(1400)
+    expect(events.state).not.toContain('ended')
+    await vi.advanceTimersByTimeAsync(200)
+    expect(events.state.at(-1)).toBe('ended')
   })
 
   it('ends on the last clip when the file states no length', async () => {
@@ -151,7 +180,7 @@ describe('foliate MediaOverlay engine: a file whose playback stops short of its 
     await vi.advanceTimersByTimeAsync(1400)
     expect(events.state).not.toContain('ended')
 
-    await vi.advanceTimersByTimeAsync(600)
+    await vi.advanceTimersByTimeAsync(200)
     expect(events.state.at(-1)).toBe('ended')
   })
 
@@ -161,6 +190,13 @@ describe('foliate MediaOverlay engine: a file whose playback stops short of its 
     audio().loaded(5)
     audio().playTo(1)
     book.overlay.pause()
+    expect(vi.getTimerCount()).toBe(0)
+
+    const stopped = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
+    await stopped.overlay.start(0)
+    audio().loaded(5)
+    audio().playTo(1)
+    stopped.overlay.stop()
     expect(vi.getTimerCount()).toBe(0)
 
     const other = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
