@@ -55,7 +55,7 @@ const remoteRow = computed(() =>
         authors: entry.value.authors,
         coverUrl: entry.value.coverUrl,
         ownedBookIds: [],
-        requests: { ebook: null, audiobook: null },
+        requests: {},
       })
     : null,
 )

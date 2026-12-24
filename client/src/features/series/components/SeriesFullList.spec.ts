@@ -18,11 +18,11 @@ vi.mock('@/composables/useDisplaySettings', () => ({
 
 const send = vi.hoisted(() => vi.fn<(action: string, items: BulkRequestItemPayload[]) => Promise<boolean>>())
 vi.mock('@/features/bulk-request/composables/useBulkRequestRun', () => ({
-  useBulkRequestRun: () => ({ send, sending: ref(false), batch: ref(null), open: ref(false), close: vi.fn() }),
+  useBulkRequestRun: () => ({ send, sending: ref(false), batch: ref(null), open: ref(false), close: vi.fn<() => void>() }),
 }))
 vi.mock('@/features/bulk-request/composables/useGetCompleteAccess', () => ({ useGetCompleteAccess: () => ref(false) }))
 vi.mock('@/features/book-requests/composables/useRequestDestinationDefault', () => ({
-  useRequestLanguageDefault: () => ({ load: vi.fn(), resolveLanguage: () => 'en' }),
+  useRequestLanguageDefault: () => ({ load: vi.fn<() => Promise<void>>(), resolveLanguage: () => 'en' }),
 }))
 const onRequestsChanged = vi.hoisted(() => vi.fn<(refresh: () => void) => void>())
 vi.mock('@/features/book-requests/composables/useBookRequestProgress', () => ({ useBookRequestProgress: () => ({ onRequestsChanged }) }))
