@@ -210,7 +210,11 @@ export class PositionConverterService {
 
     const { chapterIndex, fraction } = section;
 
-    const cp = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), Math.max(0, doc.index.collapsedCpLength - 1));
+    const last = Math.max(0, doc.index.collapsedCpLength - 1);
+    const at = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), last);
+    // The space between two sentences has no pointer, and on a Kobo it is a blank span of its own. The
+    // next letter stands in, or the one before where the section ends on a space.
+    const cp = [at, at + 1, at - 1].find((near) => near >= 0 && near <= last && collapsedPointToXPointer(doc, chapterIndex, near)) ?? at;
     const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
     if (!cfi) return { status: 'failed', reason: 'cfi_generation_failed', chapterIndex };
     return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };

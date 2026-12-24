@@ -278,6 +278,27 @@ describe('PositionConverterService percentages', () => {
     await expect(service.cfiToPercentage({ bookFileId: 1, cfi: 'nothing' })).resolves.toBeNull();
   });
 
+  describe('a percentage that falls on a space, which has no place of its own', () => {
+    const placeIn = (paragraph: string, percentage: number) => {
+      const chapter = parseChapterDocument(
+        `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head><body><p>${paragraph}</p></body></html>`,
+      );
+      return makeSizedService([100], [chapter]).percentageToPositions({ bookFileId: 1, percentage });
+    };
+
+    it('steps to the sentence after it', async () => {
+      await expect(placeIn('<span>Ab.</span> <span>Cd.</span>', 50)).resolves.toEqual(
+        expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2/4/1:0)', koreaderProgress: '/body/DocFragment[1]/body/p/span[2]/text().0' }),
+      );
+    });
+
+    it.each([95, 100])('takes the last letter when nothing follows at %s percent, the end of the book', async (percentage) => {
+      await expect(placeIn('<span>Ab.</span> <span>Cd.</span> ', percentage)).resolves.toEqual(
+        expect.objectContaining({ cfi: 'epubcfi(/6/2!/4/2/4/1:2)', koreaderProgress: '/body/DocFragment[1]/body/p/span[2]/text().2' }),
+      );
+    });
+  });
+
   it('starts the next section exactly on its boundary and skips sections without weight', async () => {
     const service = makeSizedService([100, 0, 100], [SOURCE_CHAPTER, DIFFERENT_CHAPTER, STORYTELLER_CHAPTER]);
 
