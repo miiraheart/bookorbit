@@ -56,9 +56,13 @@ const OPTIONAL_META_INF_FILES = [
 interface CacheEntry {
   info: EpubBookInfo;
   mtime: number;
-  /** With the mtime, so a file replaced within the mtime's resolution, or with its mtime kept, is read again. */
+  /**
+   * With the mtime, so a file replaced within the mtime's resolution, or with its mtime kept, is read again;
+   * the ctime also catches a rewrite in place that keeps the size, the inode and a restored mtime.
+   */
   size: number;
   ino: number;
+  ctime: number;
   validPaths: Set<string>;
   lastAccessed: number;
   /** Narration playlists built from this copy of the file, by `bookId:fileId`. */
@@ -73,7 +77,8 @@ interface CacheEntry {
 
 interface MediaEntry {
   entry: EpubZipEntryRecord;
-  dataStart: number;
+  /** Read from the local header only when bytes are sent, so a 416 or an empty entry never needs it. */
+  dataStart: () => Promise<number>;
 }
 
 /** A media-overlay range request whose first byte takes longer than this is logged with its Range header. */
@@ -414,7 +419,7 @@ export class EpubService {
     if (existing) return existing;
     const found = (async () => {
       const entry = findEpubZipEntry(await this.cachedZipEntries(cached, absolutePath), href);
-      return entry ? { entry, dataStart: await epubZipEntryDataOffset(absolutePath, entry) } : null;
+      return entry ? { entry, dataStart: this.lazyDataStart(absolutePath, entry) } : null;
     })();
     entries.set(href, found);
     // A failure is not kept, so the next request tries again.
@@ -422,6 +427,20 @@ export class EpubService {
       if (entries.get(href) === found) entries.delete(href);
     });
     return found;
+  }
+
+  /** The entry's data offset, read once; a failure is not kept, so the next request reads it again. */
+  private lazyDataStart(absolutePath: string, entry: EpubZipEntryRecord): () => Promise<number> {
+    let read: Promise<number> | undefined;
+    return () => {
+      if (read) return read;
+      const current = epubZipEntryDataOffset(absolutePath, entry);
+      read = current;
+      current.catch(() => {
+        if (read === current) read = undefined;
+      });
+      return current;
+    };
   }
 
   /**
@@ -505,7 +524,7 @@ export class EpubService {
     const length = end - start + 1;
     let body: Readable | Buffer = Buffer.alloc(0);
     if (length > 0) {
-      const stream = await openEpubZipEntryRange(resolved.absolutePath, entry, start, end, dataStart);
+      const stream = await openEpubZipEntryRange(resolved.absolutePath, entry, start, end, await dataStart());
       this.watchRange(stream, startedAt, { bookId, fileId: resolved.fileId, rangeHeader, length, size, entry });
       body = stream;
     }
@@ -596,9 +615,9 @@ export class EpubService {
   }
 
   private async getCachedEntry(epubPath: string): Promise<CacheEntry> {
-    const { mtimeMs, size, ino } = await this.statBookFile(epubPath);
+    const { mtimeMs, size, ino, ctimeMs } = await this.statBookFile(epubPath);
     const cached = this.cache.get(epubPath);
-    if (cached && cached.mtime === mtimeMs && cached.size === size && cached.ino === ino) {
+    if (cached && cached.mtime === mtimeMs && cached.size === size && cached.ino === ino && cached.ctime === ctimeMs) {
       cached.lastAccessed = Date.now();
       return cached;
     }
@@ -610,7 +629,7 @@ export class EpubService {
     for (const item of info.manifest) validPaths.add(normalizeZipPath(item.href));
     for (const path of info.optionalFiles ?? []) validPaths.add(normalizeZipPath(path));
 
-    const entry: CacheEntry = { info, mtime: mtimeMs, size, ino, validPaths, lastAccessed: Date.now() };
+    const entry: CacheEntry = { info, mtime: mtimeMs, size, ino, ctime: ctimeMs, validPaths, lastAccessed: Date.now() };
     this.evict();
     this.cache.set(epubPath, entry);
     return entry;
