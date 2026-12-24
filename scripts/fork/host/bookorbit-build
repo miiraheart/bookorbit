@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds a BookOrbit image from one commit, only when the gate passed on that commit.
+# Builds a BookOrbit image from one commit, only when the gate passed on that commit: on this server (bookorbit-gate),
+# or in the GitHub Fork gate run started on the branch (see github_gate_passed), so a build needs no second gate here.
 # Usage: bookorbit-build <worktree path | commit> <tag, for example 3.12.0-gate1>
 # The image is built from the commit as git stores it, never from a folder that can be edited while the
 # build waits. It carries that commit (label fork.commit), which bookorbit-deploy checks.
@@ -7,8 +8,41 @@ set -u
 ARG="${1:?worktree path or commit}"
 TAG="${2:?image tag}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
-REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
+LIVE_BRANCH=audibox/3.12.0
+GITHUB_REPO="${BOOKORBIT_GITHUB_REPO:-miiraheart/bookorbit}"
+
+gate_passed_here() {
+  tail -1 "$LOGS/$SHA.log" 2> /dev/null | grep -q "^GATE PASS $SHA"
+}
+
+# A green Fork gate run on GitHub counts when it was started on the branch (workflow_dispatch): that run checks out
+# exactly this commit, where a pull request run tests its merge with the live branch. It counts only while the commit's
+# gate.sh and workflow are the live branch's own, since the run uses the commit's copies: a commit that changed them
+# is judged here by bookorbit-gate, which reads them from the live branch.
+github_gate_passed() {
+  if [ "${BOOKORBIT_BUILD_NO_FETCH:-0}" != 1 ]; then
+    git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" || return 1
+  fi
+  if ! git -C "$REPO" diff --quiet "origin/$LIVE_BRANCH" "$SHA" -- scripts/fork/gate.sh .github/workflows/fork-gate.yml .github/actions/setup-node-pnpm; then
+    echo "note: gate.sh or the gate workflow at $SHA differ from $LIVE_BRANCH: a GitHub run of it does not count" >&2
+    return 1
+  fi
+  curl -fsS "https://api.github.com/repos/$GITHUB_REPO/actions/workflows/fork-gate.yml/runs?head_sha=$SHA&event=workflow_dispatch&status=success&per_page=20" |
+    node -e '
+      let body = ""
+      process.stdin.on("data", (chunk) => (body += chunk))
+      process.stdin.on("end", () => {
+        const runs = JSON.parse(body).workflow_runs ?? []
+        const ok = runs.some((run) => run.head_sha === process.argv[1] && run.conclusion === "success" && run.event === "workflow_dispatch")
+        process.exit(ok ? 0 : 1)
+      })
+    ' "$SHA"
+}
+
+[ "${BOOKORBIT_BUILD_FUNCTIONS_ONLY:-0}" = 1 ] && return 0 2> /dev/null
+
+REPO="$FORK_HOME/bookorbit"
 case "$TAG" in 3.12.0|latest|rollback-*) echo "that tag is reserved: build under another tag, bookorbit-deploy switches live"; exit 2;; esac
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
@@ -18,7 +52,14 @@ else
   SHA=$(git -C "$REPO" rev-parse --verify --quiet "$ARG^{commit}") || { echo "no such commit: $ARG"; exit 2; }
   BRANCH=""
 fi
-tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || { echo "no gate pass for $SHA: run bookorbit-gate $ARG first"; exit 3; }
+if gate_passed_here; then
+  echo "gate: passed on this server"
+elif github_gate_passed; then
+  echo "gate: a green Fork gate run on GitHub, started on the branch, on $SHA"
+else
+  echo "no gate pass for $SHA: dispatch the Fork gate on its branch on GitHub, or run bookorbit-gate $ARG"
+  exit 3
+fi
 free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
 [ "${free:-0}" -ge 12 ] || { echo "only ${free}G free on /: clean up before building"; exit 4; }
 OUT="$LOGS/$SHA.build.log"
