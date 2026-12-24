@@ -82,6 +82,8 @@ export class ReadAloudPublisher {
       partialKey: row.id.slice(0, 8),
       maxBytes: this.config.maxOutputBytes,
       user,
+      // A read-along is a change to the book: edit access is needed, checked again as the file is written.
+      access: 'editor' as const,
     };
     const replaceTarget = await this.replaceTarget(row);
     // Permissions can change while a job waits in the queue or for review, and a superuser may be

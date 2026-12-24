@@ -832,4 +832,123 @@ describe('useFoliateInput', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(next).not.toHaveBeenCalled()
   })
+
+  describe('a tap on the text', () => {
+    function touchDevice() {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => 5 })
+      return () => {
+        if (original) Object.defineProperty(navigator, 'maxTouchPoints', original)
+      }
+    }
+
+    function setup(take: (tap: string) => Promise<boolean>) {
+      vi.useFakeTimers()
+      const posted: unknown[] = []
+      const postMessage = vi.spyOn(window, 'postMessage').mockImplementation((data: unknown) => void posted.push(data))
+      const onMiddleTap = vi.fn<() => void>()
+      const view: ViewLike = {
+        prev: vi.fn<() => void>(),
+        next: vi.fn<() => void>(),
+        getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect,
+      }
+      const input = useFoliateInput(() => view, onMiddleTap, vi.fn<() => void>(), vi.fn<() => void>())
+      const capture = vi.fn<(doc: Document, x: number, y: number, viewportY: number) => string | null>(() => 'tapped text')
+      const takeSpy = vi.fn<(tap: string) => Promise<boolean>>(take)
+      input.setTextTapHandler({ capture, take: takeSpy })
+      const doc = makeDocTarget()
+      input.attachIframeClicks(doc)
+      const tap = (x = 50, y = 50) => {
+        doc.dispatchEvent(makeTouchEvent('touchstart', [{ clientX: x, clientY: y }]))
+        doc.dispatchEvent(makeTouchEvent('touchend', [], [{ clientX: x, clientY: y }]))
+        window.dispatchEvent(new MessageEvent('message', { data: posted.at(-1), origin: window.location.origin }))
+      }
+      const done = () => {
+        postMessage.mockRestore()
+        input.cleanup()
+      }
+      return { capture, take: takeSpy, onMiddleTap, tap, posted, doc, done }
+    }
+
+    it('captures the tap where it lands and posts only an id', () => {
+      const restore = touchDevice()
+      const { capture, posted, tap, doc, done } = setup(async () => true)
+
+      tap(30, 40)
+
+      expect(capture).toHaveBeenCalledWith(doc, 30, 40, 40)
+      expect(posted.at(-1)).toEqual(expect.objectContaining({ type: 'foliate-click', tapId: expect.any(Number) }))
+      expect(() => structuredClone(posted.at(-1))).not.toThrow()
+      done()
+      restore()
+    })
+
+    it('gives the handler the height in the window of a tap on a scaled page', () => {
+      const restore = touchDevice()
+      const { capture, tap, doc, done } = setup(async () => true)
+      const frame = doc.defaultView!.frameElement as HTMLIFrameElement
+      frame.getBoundingClientRect = () => ({ left: 0, top: 20, width: 400, height: 500 }) as DOMRect
+      Object.defineProperty(frame, 'offsetHeight', { value: 1000 })
+
+      tap(30, 800)
+
+      expect(capture).toHaveBeenCalledWith(doc, 30, 800, 420)
+      done()
+      restore()
+    })
+
+    it('lets the handler take the tap instead of toggling the reader controls', async () => {
+      const restore = touchDevice()
+      const { take, onMiddleTap, tap, done } = setup(async () => true)
+
+      tap()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(take).toHaveBeenCalledWith('tapped text')
+      expect(onMiddleTap).not.toHaveBeenCalled()
+      done()
+      restore()
+    })
+
+    it('does what a tap does when the handler declines it', async () => {
+      const restore = touchDevice()
+      const { onMiddleTap, tap, done } = setup(async () => false)
+
+      tap()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(onMiddleTap).toHaveBeenCalledOnce()
+      done()
+      restore()
+    })
+
+    it('does what a tap does when the handler captured nothing', async () => {
+      const restore = touchDevice()
+      const { capture, take, onMiddleTap, tap, done } = setup(async () => true)
+      capture.mockReturnValue(null)
+
+      tap()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(take).not.toHaveBeenCalled()
+      expect(onMiddleTap).toHaveBeenCalledOnce()
+      done()
+      restore()
+    })
+
+    it('leaves a double tap alone', async () => {
+      const restore = touchDevice()
+      const { take, onMiddleTap, tap, done } = setup(async () => true)
+
+      tap()
+      await vi.advanceTimersByTimeAsync(100)
+      tap()
+      await vi.advanceTimersByTimeAsync(600)
+
+      expect(take).not.toHaveBeenCalled()
+      expect(onMiddleTap).not.toHaveBeenCalled()
+      done()
+      restore()
+    })
+  })
 })

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { SystemCron } from '../../common/decorators/system-cron.decorator';
 import { DiscoverRefreshService } from './discover-refresh.service';
+import { DISCOVER_NIGHTLY_CRON } from './discover-sources.config';
 
 @Injectable()
 export class DiscoverRefreshJob {
@@ -9,7 +10,7 @@ export class DiscoverRefreshJob {
 
   constructor(private readonly refresh: DiscoverRefreshService) {}
 
-  @SystemCron('30 3 * * *')
+  @SystemCron(DISCOVER_NIGHTLY_CRON)
   async runNightly() {
     try {
       await this.refresh.run(false);

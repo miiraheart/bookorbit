@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CronTime } from 'cron';
+
+import { SYSTEM_TIME_ZONE } from '../../common/utils/timezone.utils';
 
 import { ProviderThrottleError } from '../metadata-fetch/provider-throttle.error';
 import { DISCOVER_POLITENESS, TRENDING_GENRES } from './discover.config';
+import { DISCOVER_NIGHTLY_CRON } from './discover-sources.config';
 import { APPLE_CHARTS, appleFeedKey } from './discover-apple.config';
 import {
   awardPass,
@@ -20,6 +24,10 @@ import {
 
 const HOUR = 60 * 60 * 1000;
 const firstChart = 'gr:chart:all:week';
+
+function nextNightlyStart(from: number): number {
+  return new CronTime(DISCOVER_NIGHTLY_CRON, SYSTEM_TIME_ZONE).getNextDateFrom(new Date(from)).toMillis();
+}
 
 describe('DiscoverRefreshService', () => {
   it('reads only the nightly pages while awards and the twice-weekly pages are recent, charts first', async () => {
@@ -214,6 +222,132 @@ describe('DiscoverRefreshService', () => {
     expect(next.failed).toEqual([]);
   });
 
+  it('records each pass as a run: started, reported, and ended completed with its counts', async () => {
+    const { service, runs } = setup({ feeds: quietNight });
+    const status = await service.run(false, 7);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ kind: 'nightly', requestedBy: 7 });
+    expect(runs[0]!.reports).toBeGreaterThan(0);
+    expect(runs[0]!.ended).toEqual({
+      status: 'completed',
+      counts: { requests: status.requests, feedsOk: status.feedsOk, feedsFailed: status.feedsFailed },
+      failure: null,
+    });
+  });
+
+  it('ends a pass a bot challenge stopped as failed, with the code the Jobs page words', async () => {
+    const { service, runs } = setup({ override: (_, call) => (call === 2 ? { status: 202, body: '' } : null) });
+    await service.run(true);
+    expect(runs[0]).toMatchObject({ kind: 'full', requestedBy: null });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'challenge' } });
+  });
+
+  it('ends a crashed pass as failed and says so, never as a finished refresh', async () => {
+    const { service, runs, repo } = setup({ feeds: quietNight });
+    repo.listFeeds = () => Promise.reject(new Error('database gone'));
+    const status = await service.run(false);
+    expect(status).toMatchObject({ running: false, stopReason: expect.stringContaining('database gone') });
+    expect(runs[0]!.ended).toMatchObject({ status: 'failed', failure: { code: 'crashed', error: 'database gone' } });
+  });
+
+  it('runs the slow pass as its own run, and never alongside another pass', async () => {
+    const { service, runs, paths } = setup({ sources: { disabled: [] }, feeds: quietNight });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const listFeeds = service['repo'].listFeeds.bind(service['repo']);
+    service['repo'].listFeeds = async () => {
+      await held;
+      return listFeeds();
+    };
+    const nightly = service.run(false);
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly']);
+    release();
+    await nightly;
+    paths.length = 0;
+    await service.slowPass();
+    expect(runs.map((run) => run.kind)).toEqual(['nightly', 'slow']);
+    expect(runs[1]!.ended).toMatchObject({ status: 'completed' });
+  }, 60_000);
+
+  it('keeps a bot challenge in the book checks to the checks: the pass stands, Goodreads is not paused, the next night checks again', async () => {
+    const checks = (path: string) => path.startsWith('/book/show/');
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    const first = setup({ feeds: quietNight, pairs, override: (path) => (checks(path) ? { status: 202, body: '' } : null) });
+
+    const status = await first.service.run(false);
+
+    expect(first.paths.filter(checks)).toHaveLength(1);
+    expect(status.stopReason).toBeNull();
+    expect(first.pace.pausedUntil).toBe(0);
+    const stop = first.stored.get('stop:checks') as { until: string; reason: string };
+    expect(Date.parse(stop.until)).toBeGreaterThan(first.clock());
+    expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(NOW));
+    expect(stop.reason).toMatch(/bot challenge on \/book\/show\/1/);
+
+    first.paths.length = 0;
+    await first.service.run(false);
+    expect(first.paths.filter(checks)).toEqual([]);
+
+    // The next night, the same clock a day on: the checks ask again.
+    const base = first.service.fetchDeps;
+    const shift = nextNightlyStart(NOW) - first.clock();
+    first.service.fetchDeps = { ...base, now: () => base.now() + shift };
+    first.paths.length = 0;
+    await first.service.run(false);
+    expect(first.paths.filter(checks)).toHaveLength(1);
+  });
+
+  it('ends a stop from a daytime refresh before the next nightly checks', async () => {
+    const checks = (path: string) => path.startsWith('/book/show/');
+    const t = setup({
+      feeds: quietNight,
+      pairs: [{ itemKey: 'gr:1', libraryKey: 'gr:2' }],
+      override: (path) => (checks(path) ? { status: 202, body: '' } : null),
+    });
+    const base = t.service.fetchDeps;
+    t.service.fetchDeps = { ...base, now: () => base.now() + 10 * HOUR };
+
+    await t.service.run(false);
+
+    const stop = t.stored.get('stop:checks') as { until: string };
+    expect(Date.parse(stop.until)).toBeLessThanOrEqual(nextNightlyStart(NOW + 10 * HOUR));
+  });
+
+  it('skips a book a check cannot read and goes on: no stop, the pass ends as usual', async () => {
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    const t = setup({ feeds: quietNight, pairs, override: (path) => (path === '/book/show/1' ? { status: 400, body: '' } : null) });
+
+    const status = await t.service.run(false);
+
+    expect(status.stopReason).toBeNull();
+    expect(t.paths).toContain('/book/show/2');
+    expect(t.stored.get('stop:checks')).toBeUndefined();
+    expect(t.calls.prune).toBe(1);
+  });
+
+  it('writes no stop when the checks meet a pause set elsewhere', async () => {
+    const pairs = [{ itemKey: 'gr:1', libraryKey: 'gr:2' }];
+    let pausedAt = 0;
+    const t = setup({
+      feeds: quietNight,
+      pairs,
+      override: (path) => {
+        if (path === '/book/show/1') {
+          pausedAt = t.clock() + HOUR;
+          t.pace.pause(pausedAt);
+        }
+        return null;
+      },
+    });
+
+    const status = await t.service.run(false);
+
+    expect(status.stopReason).toBeNull();
+    expect(t.stored.get('stop:checks')).toBeUndefined();
+    expect(t.pace.pausedUntil).toBe(pausedAt);
+  });
+
   it('drops the cached tab pages when a run ends', async () => {
     const { service, cache } = setup({ feeds: quietNight });
     await cache.get('all|x|', () =>
@@ -288,7 +422,8 @@ describe('DiscoverRefreshService', () => {
     expect(seen).toEqual([true]);
     expect(service.status().running).toBe(false);
     repo.deleteOrphanItems = () => Promise.reject(new Error('db gone'));
-    await expect(service.run(false)).rejects.toThrow('db gone');
+    // A crash ends the pass as failed and says so in the status (V-08), instead of escaping as a bare rejection.
+    await expect(service.run(false)).resolves.toMatchObject({ stopReason: 'crashed: db gone' });
     expect(service.status()).toMatchObject({ running: false, finishedAt: expect.any(String) });
   });
 
