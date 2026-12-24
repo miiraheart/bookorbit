@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, ListEnd, ListMinus, ListStart, Pencil, Trash2, X } from '@lucide/vue'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
@@ -40,6 +40,16 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const route = useRoute()
+
+// A link inside the sheet (a "More like this" card) leaves the page: the sheet goes with it, as it
+// does for every other way out of it.
+watch(
+  () => route.fullPath,
+  () => {
+    if (props.open) emit('update:open', false)
+  },
+)
 const { detail, loading, fetch } = useBookDetail()
 
 const coverLoaded = ref(false)

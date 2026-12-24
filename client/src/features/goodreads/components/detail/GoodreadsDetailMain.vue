@@ -140,7 +140,7 @@ function toggleDescription() {
       </div>
     </section>
 
-    <RecommendedBooksRow :book-id="libraryCopyId" :outside="outsideBook" />
+    <RecommendedBooksRow :book-id="libraryCopyId" :outside="outsideBook" :exclude-book-ids="row.bookIds" />
   </div>
 </template>
 

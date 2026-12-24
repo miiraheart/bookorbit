@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import type { BookDetail } from '@bookorbit/types'
 import BookQuickView from '../BookQuickView.vue'
 
@@ -15,6 +15,7 @@ const permissionState = {
 
 const fetchMock = vi.fn<(bookId: number) => void>()
 const pushMock = vi.fn<(...args: unknown[]) => unknown>()
+const routeState = reactive({ fullPath: '/books' })
 
 const detailRef = ref<BookDetail | null>(null)
 const loadingRef = ref(false)
@@ -26,6 +27,7 @@ vi.mock('vue-router', async (importOriginal) => {
     useRouter: () => ({
       push: pushMock,
     }),
+    useRoute: () => routeState,
   }
 })
 
@@ -172,6 +174,14 @@ describe('BookQuickView', () => {
     loadingRef.value = false
     displaySettings.bookCoverDisplayMode.value = 'blurred-fit'
     detailRef.value = makeDetail()
+  })
+
+  it('closes when a link inside it leaves the page', async () => {
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+    routeState.fullPath = '/books/7'
+    await nextTick()
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    routeState.fullPath = '/books'
   })
 
   it('fetches detail when mounted with a book id', () => {
