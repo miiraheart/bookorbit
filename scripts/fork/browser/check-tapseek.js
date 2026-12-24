@@ -60,6 +60,13 @@ async function openBook(page, settings) {
         window.__audio = this
         return play.apply(this, args)
       }
+      // The size of every audio file the narration engine is handed, to compare with the book's own files.
+      window.__audioBlobs = []
+      const createObjectURL = URL.createObjectURL
+      URL.createObjectURL = function (object) {
+        if (object instanceof Blob && object.size > 100_000) window.__audioBlobs.push({ size: object.size, type: object.type })
+        return createObjectURL.call(this, object)
+      }
     })
     await go(page, `/read/${E.BOOK}/${E.FILE}?format=epub`)
     const ok = await page.waitForSelector('foliate-view', { timeout: 20000 }).then(() => true).catch(() => false)
@@ -248,6 +255,7 @@ async function endCheck(page) {
     ended = (await state(page)).ended
   }
   const at = await state(page)
+  fact('audio files the engine played', { blobs: await page.evaluate(() => window.__audioBlobs) })
   at.audio = await page.evaluate(() => {
     const a = window.__audio
     return a ? { currentTime: a.currentTime, duration: a.duration, ended: a.ended, paused: a.paused, readyState: a.readyState, networkState: a.networkState, error: a.error?.code ?? null, rate: a.playbackRate } : null

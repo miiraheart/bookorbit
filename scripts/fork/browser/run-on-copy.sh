@@ -39,6 +39,28 @@ seed() {
   psql_copy "delete from reader_default_preferences where user_id = 1 and format_group = 'epub'" >/dev/null
   psql_copy "insert into reader_default_preferences (user_id, format_group, settings) values (1, 'epub', '$1'::jsonb)" >/dev/null
 }
+# Whether each audio file the engine played arrived whole: its size against the size of an audio entry in the
+# book's EPUB on disk (read from the zip directory only, on the host, through the copy app's mounts).
+audio_whole() {
+  local inside host
+  inside=$(psql_copy "select absolute_path from book_files where id = $FILE")
+  host=$(docker inspect "$APP" --format '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' | while IFS== read -r dest src; do
+    case "$inside" in "$dest"/*) echo "$src${inside#"$dest"}"; break ;; esac
+  done)
+  [ -f "$host" ] || { echo "fact audio files arrive whole {\"pass\":false,\"error\":\"book file not found on the host\"}"; return; }
+  nice -n 10 python3 - "$host" "$DIR" <<'PY'
+import glob, json, sys, zipfile
+entries = {i.file_size: i.filename for i in zipfile.ZipFile(sys.argv[1]).infolist() if i.filename.lower().endswith(('.mp4', '.m4a', '.mp3', '.aac', '.ogg', '.opus'))}
+for path in sorted(glob.glob(sys.argv[2] + '/facts-tapseek-*.json')):
+    facts = json.load(open(path))
+    blobs = next((f['value']['blobs'] for f in facts if f['name'] == 'audio files the engine played'), None)
+    if not blobs:
+        continue
+    played = [b['size'] for b in blobs]
+    missing = [s for s in played if s not in entries]
+    print('fact', path.rsplit('-', 1)[-1][:-5], 'audio files arrive whole', json.dumps({'pass': not missing, 'played': played, 'matched': [entries.get(s) for s in played], 'notInBook': missing}))
+PY
+}
 browse() { # script mode case
   timeout 1800 docker exec -e WUSER="$WUSER" -e WPW -e BASE_URL="http://$APP:3000" -e MODE="$2" -e CASE="${3:-}" -e RUN="$RUN" \
     -e OUTDIR="/work/reader-checks/$RUN" -e BOOK="$BOOK" -e FILE="$FILE" -e SECTION="$SECTION" -e PROFILE="$RUN-$2-${3:-x}-$(date +%s)" \
@@ -61,6 +83,7 @@ browse() { # script mode case
       seed '{"flow":"paginated"}'
       browse check-tapseek.js "$m"
     done
+    audio_whole
   fi
   psql_copy "delete from reader_default_preferences where user_id = 1 and format_group = 'epub'" >/dev/null
   echo "=== end $(date -u +%FT%TZ)"
