@@ -49,6 +49,25 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('Dune 1.5 audiobook', 'Dune')).toBe('1.5');
   });
 
+  it('never reads a year after the volume as its fraction', () => {
+    const wheel = 'Robert.Jordan.-.The.Eye.Of.The.World.The.Wheel.Of.Time.1.2000.RETAIL.EPUB.eBook-CTO';
+    expect(inferSeriesPositionFromTitle(wheel, 'The Wheel of Time')).toBe('1');
+    expect(inferSeriesPositionFromTitle('The.Empyrean.03.1999.EPUB', 'The Empyrean')).toBe('03');
+    expect(inferSeriesPositionFromTitle('The.Empyrean.Book.1.2000.EPUB', 'The Empyrean')).toBe('1');
+    expect(inferSeriesPositionFromTitle('Onyx.Storm.Book.1.2000.EPUB', null)).toBe('1');
+  });
+
+  it('keeps a real fraction that a year follows', () => {
+    expect(inferSeriesPositionFromTitle('The.Empyrean.1.5.2003.EPUB', 'The Empyrean')).toBe('1.5');
+    expect(inferSeriesPositionFromTitle('The.Empyrean.3.10.2003.EPUB', 'The Empyrean')).toBe('3.10');
+    expect(inferSeriesPositionFromTitle('Threshing.Day.Book.1.5.2003.EPUB', null)).toBe('1.5');
+  });
+
+  it('reads no position from a year alone, and the first volume of a range', () => {
+    expect(inferSeriesPositionFromTitle('The.Empyrean.2003.EPUB', 'The Empyrean')).toBeNull();
+    expect(inferSeriesPositionFromTitle('The.Empyrean.1-3.2003.EPUB', 'The Empyrean')).toBe('1');
+  });
+
   it('matches a series name with a number in it word by word, as before', () => {
     expect(inferSeriesPositionFromTitle('Warhammer 40.000 - 3 - Horus Rising', 'Warhammer 40,000')).toBe('3');
     expect(inferSeriesPositionFromTitle('Warhammer 40 000 3 Horus', 'Warhammer 40,000')).toBe('3');
