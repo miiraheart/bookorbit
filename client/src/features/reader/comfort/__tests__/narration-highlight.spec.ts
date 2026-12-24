@@ -70,6 +70,25 @@ function render(markup: string, page: Page, comfort: Partial<EpubComfortSettings
 }
 
 const bg = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor
+
+/** The one opaque colour in a computed value (a colour, or a shadow that carries one), as hex. */
+function colourIn(value: string): string {
+  const hexMatch = /#[0-9a-f]{6}\b/i.exec(value)
+  if (hexMatch) return hexMatch[0].toLowerCase()
+  const rgb = /rgba?\(([^)]*)\)/.exec(value)
+  if (!rgb) throw new Error(`no colour in "${value}"`)
+  const [r, g, b, a = 1] = rgb[1]!.split(',').map(Number)
+  if (a < 1) throw new Error(`a see-through mark "${value}" proves nothing about contrast`)
+  return '#' + [r, g, b].map((n) => n!.toString(16).padStart(2, '0')).join('')
+}
+
+/** The marks a style draws in WORD_BOOK: the dotted sentence line, and the word's own mark. */
+function markColours(style: EpubComfortSettings['readAlongHighlightStyle']): string[] {
+  const sentence = getComputedStyle(document.getElementById('s')!)
+  const word = getComputedStyle(document.getElementById('w0')!)
+  const own = { filled: word.boxShadow, underline: word.textDecorationColor, outline: word.outlineColor, bold: null }[style]
+  return [sentence.borderBottomColor, ...(own === null ? [] : [own])].map(colourIn)
+}
 /** The fill strength a rule declares, as written (jsdom keeps only two decimals of a computed alpha). */
 function declaredAlpha(css: string, selector: string): number {
   const rule = css.split('\n').find((line) => line.includes(`${selector} {`))
@@ -336,25 +355,49 @@ describe('narration highlight', () => {
     (key) => {
       const [name, mode] = key.split(':') as [string, 'light' | 'dark']
       const page = pageOf(name, mode === 'dark')
-      const hex = (rgb: string) =>
-        '#' +
-        (rgb.match(/\d+/g) ?? [])
-          .slice(0, 3)
-          .map((n) => Number(n).toString(16).padStart(2, '0'))
-          .join('')
       for (const swatch of ['#ffd54f', '#a5d6a7', '#ce93d8']) {
         for (const style of ['filled', 'underline', 'outline', 'bold'] as const) {
           render(WORD_BOOK, page, { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: swatch })
-          const sentence = getComputedStyle(document.getElementById('s')!)
-          const word = getComputedStyle(document.getElementById('w0')!)
-          const wordMark = { filled: [], bold: [], underline: [word.textDecorationColor], outline: [word.outlineColor] }[style] as string[]
-          const marks = [sentence.borderBottomColor, ...wordMark.filter(Boolean)]
-          expect(sentence.borderBottomStyle, `${style} ${swatch}`).toBe('dotted')
-          for (const mark of marks) expect(contrastRatio(hex(mark), page.bg), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)
+          expect(getComputedStyle(document.getElementById('s')!).borderBottomStyle, `${style} ${swatch}`).toBe('dotted')
+          for (const mark of markColours(style)) expect(contrastRatio(mark, page.bg), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)
         }
       }
     },
   )
+
+  it('draws every highlight mark at least 3:1 from the white page a book keeps when the reader leaves its colours', () => {
+    for (const swatch of HIGHLIGHT_SWATCHES) {
+      for (const style of ['filled', 'underline', 'outline', 'bold'] as const) {
+        render(WORD_BOOK, null, { readAlongHighlightStyle: style, readAlongHighlightUnit: 'sentence-word', readAlongHighlightColor: swatch })
+        for (const mark of markColours(style)) expect(contrastRatio(mark, '#ffffff'), `${style} ${swatch} ${mark}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  it.each(['word', 'sentence'] as const)(
+    'draws the filled line in the highlight colour, as a shadow, on a page the reader colours (%s unit)',
+    (unit) => {
+      render(WORD_BOOK, pageOf('default', true), {
+        readAlongHighlightStyle: 'filled',
+        readAlongHighlightUnit: unit,
+        readAlongHighlightColor: '#ffd54f',
+      })
+      const lit = getComputedStyle(document.getElementById(unit === 'word' ? 'w0' : 's')!)
+      expect(lit.boxShadow).toMatch(/inset/)
+      expect(colourIn(lit.boxShadow)).toBe('#ffd54f')
+      expect(lit.borderBottomStyle).toBe('none')
+    },
+  )
+
+  it('adds no border to a lit paragraph, so the page never grows as narration moves on', () => {
+    render(`<p id="para" class="${ACTIVE}">You barely knew.</p><p id="next">Then</p>`, pageOf('cream', false), {
+      readAlongHighlightStyle: 'filled',
+      readAlongHighlightUnit: 'word',
+    })
+    const para = getComputedStyle(document.getElementById('para')!)
+    expect(para.borderBottomStyle).toBe('none')
+    expect(para.boxShadow).toMatch(/inset/)
+  })
 
   it('keeps the chosen fill strength while marking the filled sentence', () => {
     render(WORD_BOOK, pageOf('cream', false), {
@@ -364,7 +407,7 @@ describe('narration highlight', () => {
       readAlongHighlightOpacity: 0.6,
     })
     expect(getComputedStyle(document.getElementById('s')!).backgroundColor).toBe('rgba(255, 213, 79, 0.6)')
-    expect(getComputedStyle(document.getElementById('s')!).borderBottomStyle).not.toBe('none')
+    expect(getComputedStyle(document.getElementById('s')!).boxShadow).toMatch(/inset/)
   })
 
   it('keeps the sentence mark in the highlight colour on a page the reader colours', () => {

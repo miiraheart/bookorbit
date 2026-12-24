@@ -408,8 +408,12 @@ export function useFoliateInput(
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    // Fields, focused controls and a view laid over the page (the lyrics view) keep their own keys.
+    // Fields and focused controls keep their own keys.
     if (keyBelongsToTarget(e)) return
+    // A view laid over the page (the lyrics view) scrolls itself; the page under it must not turn,
+    // and narration takes its keys from the window listener.
+    const target = (e.composedPath?.()[0] ?? e.target) as Element | null
+    if (target?.closest?.('[data-reader-own-keys]')) return
     if (takeKeyFirst?.(e)) return
     const view = getViewEl()
     if (!view) return

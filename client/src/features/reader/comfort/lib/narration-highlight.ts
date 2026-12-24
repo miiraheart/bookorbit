@@ -67,7 +67,8 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
       ? readableAlpha(color, pageHex.fg, pageHex.bg, opacity, painted(pageHex.bg))
       : opacity
   const { soft, strongOnSoft } = layers(total)
-  const mark = pageHex ? visibleOn(color, pageHex.fg, pageHex.bg) : color
+  // A book that keeps its own colours is read on the plain white page.
+  const mark = pageHex ? visibleOn(color, pageHex.fg, pageHex.bg) : visibleOn(color, '#000000', '#ffffff')
   return { color, mark, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
 
@@ -87,7 +88,9 @@ function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'
       return `${shape} background-color: transparent !important; -webkit-text-stroke: ${BOLD_STROKE} currentColor !important; paint-order: stroke fill;`
     default:
       // A fill pale enough to keep the text readable can be close to the page; the line under it is not.
-      return `${shape} background-color: ${fill} !important; border-block-end: 0.08em solid ${color} !important; border-block-end-color: ${color} !important;`
+      // A shadow, not a border: it adds no height to a lit paragraph, and the page colour rule that
+      // sets every border to the text colour leaves it alone.
+      return `${shape} background-color: ${fill} !important; box-shadow: inset 0 -0.08em 0 0 ${color} !important;`
   }
 }
 

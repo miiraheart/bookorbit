@@ -522,6 +522,7 @@ describe('useFoliateInput', () => {
     const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
     const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>())
     document.body.innerHTML = '<button>Bookmark</button>'
+    document.body.querySelector('button')!.focus()
     const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
     document.body.querySelector('button')!.dispatchEvent(event)
     expect(next).not.toHaveBeenCalled()

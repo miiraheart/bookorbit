@@ -46,6 +46,7 @@ describe('narration keys', () => {
   it('leaves Space to a focused button, which presses it instead of pausing narration', () => {
     const { actions, wrapper } = setup()
     document.body.innerHTML = '<button>Lyrics</button>'
+    document.body.querySelector('button')!.focus()
     const event = keydown(document.body.querySelector('button')!, ' ')
     expect(actions.togglePlayPause).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)

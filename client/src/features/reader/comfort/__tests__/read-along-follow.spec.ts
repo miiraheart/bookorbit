@@ -219,8 +219,11 @@ describe('comfort rules', () => {
       ...base,
       comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' },
     })
-    // A mark is drawn in the chosen colour moved toward the text until it stands 3:1 from the page (bead 8lb2).
-    const mark = visibleOn('#22aa88', base.page.fg, base.page.bg)
+    // A mark is drawn in the chosen colour moved toward the text until it stands 3:1 from the page (bead 8lb2):
+    // #22aa88 is 2.93:1 on white, the first step toward black that clears 3:1 is #20a281 (3.21:1).
+    const mark = '#20a281'
+    expect(visibleOn('#22aa88', base.page.fg, base.page.bg)).toBe(mark)
+    expect(contrastRatio('#22aa88', base.page.bg)).toBeLessThan(3)
     expect(contrastRatio(mark, base.page.bg)).toBeGreaterThanOrEqual(3)
     expect(underline).toContain(`text-decoration: underline ${mark}`)
     // Bold keeps letter widths, so the lines do not re-wrap as narration moves (bead e9up).
