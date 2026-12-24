@@ -56,6 +56,17 @@ describe('MediaOverlayMarks', () => {
     expect(marked(doc)).toEqual([`p2:bo-read-along-sentence ${ACTIVE}`])
   })
 
+  it('keeps to the sentence the book tags when it is also handed a group of words', () => {
+    const doc = chapter()
+    const marks = new MediaOverlayMarks(ACTIVE)
+    const group = [doc.getElementById('s0-w0')!, doc.getElementById('s0-w1')!]
+
+    marks.mark(marks.begin(), group[0], doc.getElementById('s0'), group)
+
+    expect(marked(doc)).toEqual(['s0:bo-read-along-sentence', `s0-w0:${ACTIVE} bo-read-along-word`])
+    expect(doc.querySelector('[data-bo-sentence-group]')).toBeNull()
+  })
+
   it('clears the previous word and sentence on every mark', () => {
     const doc = chapter()
     const marks = new MediaOverlayMarks(ACTIVE)

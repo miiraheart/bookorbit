@@ -62,6 +62,29 @@ describe('sentences of a book narrated word by word that tags none', () => {
     expect(hook(doc.getElementById('a')!, 4)).toBeNull()
   })
 
+  it('works the groups out again for a chapter narrated anew and for another page document', () => {
+    const body = `<p><span id="a">You</span> <span id="b">barely</span> <span id="c">know</span>.</p>`
+    const doc = chapterDoc(body)
+    const itemsOf = (ids: string[]) => ids.map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    let items = itemsOf(['a', 'b'])
+    const hook = sentenceGroupHook(() => ({ sectionIndex: 4, items }))
+    expect(hook(doc.getElementById('a')!, 4)?.map((el) => el.id)).toEqual(['a', 'b'])
+    items = itemsOf(['a', 'b', 'c'])
+    expect(hook(doc.getElementById('a')!, 4)?.map((el) => el.id)).toEqual(['a', 'b', 'c'])
+    const other = chapterDoc(body)
+    const group = hook(other.getElementById('a')!, 4)!
+    expect(group.map((el) => el.id)).toEqual(['a', 'b', 'c'])
+    expect(group.every((el) => el.ownerDocument === other)).toBe(true)
+  })
+
+  it('keeps a printed sentence of more than 60 words whole, though the lyrics cut it into lines', () => {
+    const ids = Array.from({ length: 90 }, (_, w) => `w${w}`)
+    const doc = chapterDoc(`<p>${ids.map((id) => `<span id="${id}">word</span>`).join(' ')}.</p>`)
+    const items = ids.map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    expect(sentenceGroupsIn(doc, items).get(doc.getElementById('w0')!)).toHaveLength(90)
+    expect(buildLyricsChapter(0, HREF, doc, items).lines).toHaveLength(2)
+  })
+
   it('names no group in a book narrated sentence by sentence', () => {
     const doc = chapterDoc(`<p><span id="s1">A whole sentence narrated at once.</span> <span id="s2">Another one here.</span></p>`)
     const groups = sentenceGroupsIn(doc, [
