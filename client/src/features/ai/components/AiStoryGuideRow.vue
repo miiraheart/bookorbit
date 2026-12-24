@@ -10,6 +10,7 @@ import { formatBytes } from '@/lib/formatting'
 import { formatAiDollars, formatBuildTime, modelPairLabel } from '../lib/ai-format'
 import AiJobCover from './AiJobCover.vue'
 import JobAiBadge from '@/features/jobs/components/JobAiBadge.vue'
+import { storyGuideModelNames } from '@/features/story-guide/lib/story-guide-presentation'
 
 const props = defineProps<{
   item: StoryGuideListItem
@@ -23,10 +24,7 @@ const emit = defineEmits<{ rebuild: [item: StoryGuideListItem]; delete: [item: S
 const { t } = useI18n()
 
 const name = computed(() => props.item.title ?? t('aiArea.storyGuides.list.noBook'))
-const aiUse = computed(() => ({
-  model: 'language' as const,
-  names: [...new Set([props.item.models?.fast?.model, props.item.models?.careful?.model].filter((model): model is string => Boolean(model)))],
-}))
+const aiUse = computed(() => ({ model: 'language' as const, names: storyGuideModelNames(props.item) }))
 const bookUrl = computed(() => (props.item.bookId === null ? null : `/book/${props.item.bookId}`))
 const builtText = computed(() => formatRelativeTimeFromNow(props.item.builtAt, { smallestUnit: 'minute' }))
 const builtTitle = computed(() => formatDateTime(new Date(props.item.builtAt)))

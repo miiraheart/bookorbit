@@ -259,6 +259,11 @@ export function storyGuideFraction(job: StoryGuideJob): number | null {
   return Math.min(1, Math.max(0, done / total))
 }
 
+/** What built a stored guide: the names its file gave when imported, otherwise its slots' models, each named once. */
+export function storyGuideModelNames(guide: { modelNames?: unknown; models?: AiJobModels | null }): string[] {
+  return guide.modelNames ? [...new Set(stringsOf(guide.modelNames))] : modelNames(guide.models)
+}
+
 /** The slots' models, fast first, each named once. */
 function modelNames(models: AiJobModels | null | undefined): string[] {
   if (!models) return []
@@ -408,7 +413,7 @@ export function storyGuidePresentation({
   const builtNote = guide
     ? {
         builtAt: parseDate(guide.builtAt),
-        models: guide.modelNames ? stringsOf(guide.modelNames) : modelNames(guide.models),
+        models: storyGuideModelNames(guide),
         coverage: Number.isFinite(guide.coverage) ? guide.coverage : null,
         from: guide.origin !== 'copy' ? null : guide.source ? copyOf(guide.source, bookId) : ('unknown' as const),
         importedAt: guide.origin === 'import' ? parseDate(guide.importedAt) : null,

@@ -5,6 +5,7 @@ import {
   isStoryGuideBuilding,
   isStoryGuideChecking,
   isStoryGuideImporting,
+  storyGuideModelNames,
   storyGuidePresentation,
   type StoryGuidePresentationInput,
 } from './story-guide-presentation'
@@ -433,5 +434,18 @@ describe('isStoryGuideBuilding and isStoryGuideChecking', () => {
     expect(isStoryGuideChecking(status({ build: { allowed: false, reason: 'checking' } }))).toBe(true)
     expect(isStoryGuideChecking(status({ build: { allowed: false, reason: 'too-short' } }))).toBe(false)
     expect(isStoryGuideChecking(status({ build: { allowed: false, reason: 'checking' }, guide: GUIDE }))).toBe(false)
+  })
+})
+
+describe('storyGuideModelNames', () => {
+  it('names the slot models fast first, each once', () => {
+    expect(storyGuideModelNames(GUIDE)).toEqual(['gpt-6-luna', 'gpt-6.1-terra'])
+    const same = { connectionId: 1, model: 'gemma3:4b' }
+    expect(storyGuideModelNames({ models: { fast: same, careful: same } })).toEqual(['gemma3:4b'])
+    expect(storyGuideModelNames({ models: null })).toEqual([])
+  })
+
+  it('names what built an imported guide from its file, each once, over its empty slots', () => {
+    expect(storyGuideModelNames({ models: null, modelNames: ['qwen3:8b', 'qwen3:8b', 'gemma3:4b'] })).toEqual(['qwen3:8b', 'gemma3:4b'])
   })
 })

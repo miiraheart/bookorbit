@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatList } from '@/i18n/formatters'
 import type { JobAiUse } from '../lib/job-ai'
 
-/** Marks work that leans on a model: a language model for story guides, speech recognition for read-alongs. */
+/** Marks work that leans on a model: a language model for story guides, the speech model for read-alongs. */
 const props = defineProps<{ use: JobAiUse }>()
 const { t } = useI18n()
 

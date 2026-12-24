@@ -12,7 +12,7 @@ import { jobActionLabel, jobActionOnLabel, jobNoteText, jobStatusLabel, jobSubje
 import { JOB_ACTION_ICONS, jobMoment, jobTypeIcon, orderedJobActions } from '../lib/job-presentation'
 import JobDetailLine from './JobDetailLine.vue'
 import JobStatusBadge from './JobStatusBadge.vue'
-import JobAiBadge from '@/features/jobs/components/JobAiBadge.vue'
+import JobAiBadge from './JobAiBadge.vue'
 import { jobAiUse } from '../lib/job-ai'
 
 const props = defineProps<{
@@ -107,19 +107,21 @@ function handleNote() {
         <div
           class="flex h-5 min-w-0 flex-wrap items-baseline gap-x-2 overflow-hidden @max-4xl/jobs:grid @max-4xl/jobs:h-auto @max-4xl/jobs:gap-1.5 @max-4xl/jobs:overflow-visible"
         >
-          <RouterLink
-            v-if="item.subject.url"
-            :to="item.subject.url"
-            class="min-w-0 truncate rounded-[3px] text-sm leading-5 font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            :title="titleTip"
-            data-testid="job-title"
-          >
-            {{ name }}
-          </RouterLink>
-          <span v-else class="min-w-0 truncate text-sm leading-5 font-medium text-foreground" :title="titleTip" data-testid="job-title">{{
-            name
-          }}</span>
-          <JobAiBadge v-if="aiUse" :use="aiUse" class="w-fit self-center justify-self-start" />
+          <span class="flex min-w-0 max-w-full items-center gap-1.5" data-testid="job-title-group">
+            <RouterLink
+              v-if="item.subject.url"
+              :to="item.subject.url"
+              class="min-w-0 truncate rounded-[3px] text-sm leading-5 font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              :title="titleTip"
+              data-testid="job-title"
+            >
+              {{ name }}
+            </RouterLink>
+            <span v-else class="min-w-0 truncate text-sm leading-5 font-medium text-foreground" :title="titleTip" data-testid="job-title">{{
+              name
+            }}</span>
+            <JobAiBadge v-if="aiUse" :use="aiUse" />
+          </span>
           <span v-if="item.subject.byline" class="flex-none text-[13px] text-muted-foreground @max-4xl/jobs:hidden">{{ item.subject.byline }}</span>
           <JobDetailLine class="@4xl/jobs:hidden" :item="item" compact :show-cost="false" />
           <span class="sr-only @4xl/jobs:hidden">{{ typeLabel }}, {{ statusLabel }}</span>
