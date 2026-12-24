@@ -82,3 +82,6 @@ export const DISCOVER_QUALITY = {
   gemMinRatings: 1_000,
   gemMaxRatings: 75_000,
 } as const;
+
+/** When the nightly pass starts, in the server's time zone; the book checks' stop ends before the next one. */
+export const DISCOVER_NIGHTLY_CRON = '30 3 * * *';
