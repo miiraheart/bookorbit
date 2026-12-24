@@ -23,13 +23,14 @@ function setup(answer: (query: BookRequestAvailabilityQuery) => Partial<BookRequ
   const checkAvailability = vi.fn((queries: BookRequestAvailabilityQuery[]) =>
     Promise.resolve(queries.map((query) => ({ ...NOTHING, ...answer(query) }))),
   );
-  return { service: new SeriesSlotRequestsService({ checkAvailability } as never), checkAvailability };
+  const describeBooks = vi.fn((ids: number[]) => Promise.resolve(ids.map((bookId) => ({ bookId, title: 'Crown of Midnight' }))));
+  return { service: new SeriesSlotRequestsService({ checkAvailability } as never, { describeBooks } as never), checkAvailability };
 }
 
 describe('SeriesSlotRequestsService', () => {
   it('asks once for every book and both formats, the way its request will name it', async () => {
     const { service, checkAvailability } = setup();
-    const found = await service.forEntries([entry(3, { isbn13: '9780812513714' }), entry(4)], reader());
+    const found = await service.forEntries([entry(3, { isbn13: '9780812513714' }), entry(4)], reader(), [3]);
     expect(checkAvailability).toHaveBeenCalledTimes(1);
     expect(checkAvailability.mock.calls[0]![0]).toHaveLength(4);
     expect(checkAvailability.mock.calls[0]![0][1]).toEqual({
@@ -44,11 +45,11 @@ describe('SeriesSlotRequestsService', () => {
   });
 
   it.each([
-    ['certain', { ownedBookId: 77 }, '#77'],
+    ['certain', { ownedBookId: 77 }, 'Crown of Midnight'],
     ['possible', { possiblyOwnedBookId: 77, possiblyOwnedTitle: 'Throne of Glass: Crown of Midnight' }, 'Throne of Glass: Crown of Midnight'],
   ])('offers no request the server would hold back for a %s copy, in either format', async (_case, answer, title) => {
     const { service } = setup((query) => (query.mediaKind === 'audiobook' ? answer : {}));
-    expect((await service.forEntries([entry(1)], reader())).get(1)!.blocked).toEqual({ reason: 'held', bookId: 77, title });
+    expect((await service.forEntries([entry(1)], reader(), [3])).get(1)!.blocked).toEqual({ reason: 'held', bookId: 77, title });
   });
 
   it('gives the state of a live request, and never names one somebody else made', async () => {
@@ -57,7 +58,7 @@ describe('SeriesSlotRequestsService', () => {
       existingRequestStatus: query.mediaKind === 'ebook' ? 'searching' : 'pending',
       alreadySubscribed: query.mediaKind === 'ebook',
     }));
-    expect((await service.forEntries([entry(1)], reader())).get(1)!.requests).toEqual([
+    expect((await service.forEntries([entry(1)], reader(), [3])).get(1)!.requests).toEqual([
       { mediaKind: 'ebook', status: 'searching', requestId: 5 },
       { mediaKind: 'audiobook', status: 'pending', requestId: null },
     ]);
@@ -71,15 +72,17 @@ describe('SeriesSlotRequestsService', () => {
         entry(2, { kind: 'compilation' }),
         entry(3, { position: null }),
         entry(4, { position: '0', kind: 'prequel' }),
+        entry(5, { position: '5.0' }),
       ],
       reader(),
+      [3],
     );
-    expect([1, 2, 3, 4].map((id) => found.get(id)!.blocked?.reason)).toEqual(['position', 'record', 'record', undefined]);
+    expect([1, 2, 3, 4, 5].map((id) => found.get(id)!.blocked?.reason)).toEqual(['position', 'record', 'record', undefined, undefined]);
   });
 
   it('asks nothing for a reader who may not request', async () => {
     const { service, checkAvailability } = setup();
-    await service.forEntries([entry(1)], reader([]));
+    await service.forEntries([entry(1)], reader([]), [3]);
     expect(checkAvailability).not.toHaveBeenCalled();
   });
 });

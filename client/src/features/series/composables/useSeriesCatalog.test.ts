@@ -19,7 +19,9 @@ function page(items: SeriesSlot[], total: number, state: SeriesCatalogPage['summ
 }
 
 describe('useSeriesCatalog', () => {
-  beforeEach(() => fetchSeriesCatalog.mockReset())
+  beforeEach(() => {
+    fetchSeriesCatalog.mockReset()
+  })
 
   it('loads page after page until the list is whole', async () => {
     fetchSeriesCatalog.mockResolvedValueOnce(page([slot(1), slot(2)], 3)).mockResolvedValueOnce(page([slot(3)], 3))
@@ -93,9 +95,36 @@ describe('useSeriesCatalog', () => {
     for (const id of [1, 2, 3]) fetchSeriesCatalog.mockResolvedValueOnce(page([slot(id)], 3))
     const catalog = useSeriesCatalog(ref(7))
     await catalog.load()
-    await catalog.loadRest()
+    expect(await catalog.loadRest()).toBe(true)
     expect(catalog.slots.value).toHaveLength(3)
     await catalog.loadRest()
     expect(fetchSeriesCatalog).toHaveBeenCalledTimes(3)
+  })
+
+  it('still ends with the whole list when a refresh comes in while the rest is loading', async () => {
+    fetchSeriesCatalog.mockImplementation((_id, query) => Promise.resolve(page([slot(query.page + 1)], 3)))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    const rest = catalog.loadRest()
+    await Promise.resolve()
+    void catalog.reload()
+    expect(await rest).toBe(true)
+    expect(catalog.slots.value).toEqual([slot(1), slot(2), slot(3)])
+  })
+
+  it('says so when the rest cannot be read', async () => {
+    fetchSeriesCatalog.mockResolvedValueOnce(page([slot(1)], 3)).mockRejectedValueOnce(new Error('500'))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    expect(await catalog.loadRest()).toBe(false)
+  })
+
+  it('answers any number of changes during a reload with one more', async () => {
+    fetchSeriesCatalog.mockImplementation(() => Promise.resolve(page([slot(1)], 1)))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    await Promise.all([catalog.reload(), catalog.reload(), catalog.reload(), catalog.reload()])
+    expect(fetchSeriesCatalog).toHaveBeenCalledTimes(3)
+    expect(catalog.refreshing.value).toBe(false)
   })
 })

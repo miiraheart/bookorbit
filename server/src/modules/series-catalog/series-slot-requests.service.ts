@@ -10,6 +10,7 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import { BookRequestService } from '../book-request/book-request.service';
+import { WorkMatchService, workVisibilityFor } from '../work-match/work-match.service';
 import { isNumberedBook } from './series-timeline';
 
 export interface EntryRequests {
@@ -23,9 +24,12 @@ export interface EntryRequests {
  */
 @Injectable()
 export class SeriesSlotRequestsService {
-  constructor(private readonly requests: BookRequestService) {}
+  constructor(
+    private readonly requests: BookRequestService,
+    private readonly works: WorkMatchService,
+  ) {}
 
-  async forEntries(entries: readonly SeriesCatalogEntryView[], user: RequestUser): Promise<Map<number, EntryRequests>> {
+  async forEntries(entries: readonly SeriesCatalogEntryView[], user: RequestUser, libraryIds: number[]): Promise<Map<number, EntryRequests>> {
     const found = new Map(entries.map((entry): [number, EntryRequests] => [entry.id, { requests: [], blocked: blockOf(entry) }]));
     if (entries.length === 0 || !(user.isSuperuser || user.permissions.includes(Permission.BookRequestAccess))) return found;
 
@@ -41,6 +45,10 @@ export class SeriesSlotRequestsService {
       })),
       user,
     );
+    // The check names a copy only when it is unsure of it.
+    const certain = [...new Set(answers.flatMap((answer) => (answer.ownedBookId === null ? [] : [answer.ownedBookId])))];
+    const owned = certain.length > 0 ? await this.works.describeBooks(certain, workVisibilityFor(user, libraryIds)) : [];
+    const titles = new Map(owned.map((book) => [book.bookId, book.title?.trim()]));
     asked.forEach(({ entry, mediaKind }, index) => {
       const answer = answers[index]!;
       const state = found.get(entry.id)!;
@@ -49,7 +57,8 @@ export class SeriesSlotRequestsService {
         state.requests.push({ mediaKind, status: answer.existingRequestStatus, requestId });
       }
       const bookId = answer.ownedBookId ?? answer.possiblyOwnedBookId ?? null;
-      if (bookId !== null) state.blocked ??= { reason: 'held', bookId, title: answer.possiblyOwnedTitle?.trim() || `#${bookId}` };
+      if (bookId !== null)
+        state.blocked ??= { reason: 'held', bookId, title: titles.get(bookId) || answer.possiblyOwnedTitle?.trim() || `#${bookId}` };
     });
     return found;
   }
@@ -57,5 +66,5 @@ export class SeriesSlotRequestsService {
 
 function blockOf(entry: SeriesCatalogEntryView): SeriesRequestBlock | null {
   if (!isNumberedBook(entry)) return { reason: 'record' };
-  return /^\d+$/.test(entry.position ?? '') ? null : { reason: 'position' };
+  return /^\d+(?:\.0+)?$/.test(entry.position ?? '') ? null : { reason: 'position' };
 }

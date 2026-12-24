@@ -81,7 +81,8 @@ function render(props: Partial<InstanceType<typeof SeriesFullList>['$props']> = 
       all: false,
       seriesName: 'The Wheel of Time',
       canRequest: true,
-      loadRest: async () => undefined,
+      loadRest: async () => true,
+      refreshing: false,
       ...props,
     },
     global: { plugins: [i18n], stubs },
@@ -197,7 +198,7 @@ describe('SeriesFullList', () => {
           language: 'en',
         },
       ])
-      expect(list.emitted('changed')).toHaveLength(1)
+      await vi.waitFor(() => expect(list.emitted('changed')).toHaveLength(1))
     })
 
     it('picks every missing book of the whole series for review, the pages not shown included', async () => {
@@ -206,6 +207,7 @@ describe('SeriesFullList', () => {
         hasMore: true,
         loadRest: async () => {
           await list.setProps({ slots: [missing(1), missing(3), missing(4, { blocked: { reason: 'position' } })], hasMore: false })
+          return true
         },
       })
       await list.find('[data-testid="series-request-all"]').trigger('click')
@@ -213,6 +215,30 @@ describe('SeriesFullList', () => {
       expect(send).not.toHaveBeenCalled()
       await list.find('[data-testid="bulk-action-both"]').trigger('click')
       expect(send.mock.calls[0]![1].map((item) => item.title)).toEqual(['Book 1', 'Book 3'])
+    })
+
+    it('picks nothing when the rest of the series cannot be read, and offers the button while pages are left', async () => {
+      const list = render({ slots: [SLOTS[0]!], hasMore: true, loadRest: async () => false })
+      await list.find('[data-testid="series-request-all"]').trigger('click')
+      await flushPromises()
+      expect(list.find('[data-testid="bulk-request-bar"]').exists()).toBe(false)
+    })
+
+    it('drops a picked book that somebody asked for meanwhile', async () => {
+      const list = render({ slots: [missing(1), missing(2)] })
+      await list.find('[data-testid="series-request-all"]').trigger('click')
+      await flushPromises()
+      await list.setProps({ slots: [missing(1), missing(2, { requests: [{ mediaKind: 'ebook', status: 'pending', requestId: null }] })] })
+      await list.find('[data-testid="bulk-action-ebook"]').trigger('click')
+      expect(send.mock.calls[0]![1].map((item) => item.title)).toEqual(['Book 1'])
+    })
+
+    it('takes the card under a checkbox out of the keyboard’s way while picking', async () => {
+      const list = render()
+      const content = () => list.find('[data-kind="missing"] [data-testid="bulk-selectable-content"]').element
+      expect(content().hasAttribute('inert')).toBe(false)
+      await list.find(ask).trigger('click')
+      expect(content().hasAttribute('inert')).toBe(true)
     })
   })
 })

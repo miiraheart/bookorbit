@@ -349,6 +349,7 @@ defineOptions({ name: 'SeriesDetailView' })
           :series-name="seriesInfo.name"
           :can-request="canRequest"
           :load-rest="catalog.loadRest"
+          :refreshing="catalog.refreshing"
           @changed="catalog.reload"
           @load-more="catalog.loadMore"
           @show-all="catalog.showAll"

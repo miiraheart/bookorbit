@@ -59,7 +59,7 @@ export class SeriesCatalogPageService {
 
     return {
       summary: list.summary,
-      items: await this.withBooks(onPage(list.slots), user, seriesId, list),
+      items: await this.withBooks(onPage(list.slots), user, seriesId, list, libraryIds),
       total: list.slots.length,
       page,
       size,
@@ -111,6 +111,7 @@ export class SeriesCatalogPageService {
     user: RequestUser,
     seriesId: number,
     { books, inSeries }: Pick<WorkedOutSeries, 'books' | 'inSeries'>,
+    libraryIds: number[],
   ): Promise<SeriesSlot[]> {
     const shown = new Map(slots.flatMap((slot) => (slot.kind === 'owned' ? [[slot.entry.id, shownCopy(slot.copies, inSeries)] as const] : [])));
     const cardIds = slots.flatMap((slot) => {
@@ -122,7 +123,7 @@ export class SeriesCatalogPageService {
     const [cards, read, asked] = await Promise.all([
       this.series.cardsInSeries(seriesId, cardIds, user.id),
       this.repo.readBookIds(user.id, copyIds),
-      this.slotRequests.forEntries(unowned, user),
+      this.slotRequests.forEntries(unowned, user, libraryIds),
     ]);
     const cardById = new Map(cards.map((card) => [card.id, card]));
 

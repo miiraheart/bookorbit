@@ -134,7 +134,7 @@ function setup(
       Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null }))),
     ),
   };
-  const slotRequests = new SeriesSlotRequestsService(requests as never);
+  const slotRequests = new SeriesSlotRequestsService(requests as never, works);
   const copies = new SeriesOwnershipService(repo as never, works);
   const service = new SeriesCatalogPageService(repo as never, libraries as never, copies, works, series as never, slotRequests);
   return { service, repo, matchRepo, series, shelf };

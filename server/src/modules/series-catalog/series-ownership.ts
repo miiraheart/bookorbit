@@ -205,7 +205,8 @@ function numberedEntries(book: OwnershipBook, index: EntryIndex, seriesName: str
 function placeOf(position: SeriesIndex): string {
   const [whole = '', fraction = ''] = position.split('.');
   const place = whole.replace(/^0+(?=\d)/, '');
-  return /^0*$/.test(fraction) ? place : `${place}.${fraction}`;
+  const rest = fraction.replace(/0+$/, '');
+  return rest === '' ? place : `${place}.${rest}`;
 }
 
 function namesSeries(book: OwnershipBook, seriesName: string): boolean {

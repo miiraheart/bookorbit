@@ -19,11 +19,22 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
   const available = computed(() => summary.value?.state === 'linked' && total.value > 0)
   let page = 0
   let generation = 0
+  let latest: Promise<void> = Promise.resolve()
+  let reloading: Promise<void> = Promise.resolve()
+  let again = false
+  /** Set once the whole list was asked for: a reload then reads all of it, not only the pages shown before. */
+  let whole = false
+  const refreshing = ref(false)
 
   /** Asks for the pages one after the other and shows them together, so a longer list never shrinks while it is read again. */
-  async function read(from: number, to: number, wantAll = all.value): Promise<void> {
+  function read(from: number, to: number, wantAll = all.value): Promise<void> {
+    latest = run(++generation, from, to, wantAll)
+    return latest
+  }
+
+  /** A read that a newer one replaced ends with the newer one, so its caller sees the list that won. */
+  async function run(current: number, from: number, to: number, wantAll: boolean): Promise<void> {
     if (seriesId.value === null) return
-    const current = ++generation
     loading.value = true
     failed.value = false
     try {
@@ -32,7 +43,7 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
       let next = from
       do {
         answer = await fetchSeriesCatalog(seriesId.value, { page: next, all: wantAll })
-        if (current !== generation) return
+        if (current !== generation) return latest
         // A list worked out again between two pages may name a book twice.
         const known = new Set(read.map(slotKey))
         read.push(...answer.items.filter((slot) => !known.has(slotKey(slot))))
@@ -53,23 +64,47 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
     }
   }
 
-  const load = () => read(0, 0)
+  function load(): Promise<void> {
+    whole = false
+    return read(0, 0)
+  }
 
-  /** Reads again every page already shown, after something changed. */
-  const reload = () => read(0, page)
+  /** Reads again every page already shown. One at a time: a change while it runs asks for one more after it. */
+  function reload(): Promise<void> {
+    again = refreshing.value
+    if (!refreshing.value) reloading = readAgain()
+    return reloading
+  }
+
+  async function readAgain(): Promise<void> {
+    refreshing.value = true
+    do {
+      again = false
+      await read(0, whole ? Number.MAX_SAFE_INTEGER : page)
+    } while (again)
+    refreshing.value = false
+  }
 
   async function loadMore(): Promise<void> {
     if (!loading.value && hasMore.value) await read(page + 1, page + 1)
   }
 
-  /** The whole list, for what acts on every book of it. */
-  async function loadRest(): Promise<void> {
+  /** Loads the whole list, for what acts on every book of it; says whether all of it is in. */
+  async function loadRest(): Promise<boolean> {
+    whole = true
+    await latest
     if (hasMore.value) await read(page + 1, Number.MAX_SAFE_INTEGER)
+    return !hasMore.value && !failed.value
   }
 
-  const showAll = (value: boolean) => read(0, 0, value)
+  function showAll(value: boolean): Promise<void> {
+    whole = false
+    return read(0, 0, value)
+  }
 
   function updateBook(updated: BookCard) {
+    // A reload under way may have been answered before this change.
+    again = refreshing.value
     slots.value = slots.value.map((slot) => {
       if (!('book' in slot) || slot.book.id !== updated.id) return slot
       if (slot.kind === 'extra') return { ...slot, book: updated }
@@ -77,5 +112,5 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
     })
   }
 
-  return { summary, slots, all, loading, failed, settled, hasMore, available, load, reload, loadMore, loadRest, showAll, updateBook }
+  return { summary, slots, all, loading, refreshing, failed, settled, hasMore, available, load, reload, loadMore, loadRest, showAll, updateBook }
 }

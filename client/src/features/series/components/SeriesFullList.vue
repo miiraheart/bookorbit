@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, toRef } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, ref, toRef, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import type { BookCard, SeriesSlot } from '@bookorbit/types'
@@ -16,7 +17,7 @@ import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.
 import BulkSelectable from '@/features/bulk-request/components/BulkSelectable.vue'
 import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
-import { isRequestable, requestablePayloads, seriesEntryPayload } from '../lib/series-request'
+import { isRequestable, requestablePayloads, seriesEntryKey, seriesEntryPayload } from '../lib/series-request'
 import SeriesSlotItem from './SeriesSlotItem.vue'
 import type { SeriesBookAction } from '../types/series'
 
@@ -31,7 +32,9 @@ const props = defineProps<{
   seriesName: string
   canRequest: boolean
   /** Loads the pages not shown yet, so "all missing" is the whole series. */
-  loadRest: () => Promise<void>
+  loadRest: () => Promise<boolean>
+  /** The list is being read again behind what is shown. */
+  refreshing: boolean
 }>()
 const emit = defineEmits<{
   'load-more': []
@@ -44,8 +47,8 @@ const emit = defineEmits<{
 
 type ListedSlot = Exclude<SeriesSlot, { kind: 'extra' }>
 
-/** Every read works the whole series out again, and one batch moves many requests. */
-const CHANGE_REFRESH_WINDOW_MS = 5_000
+/** Every read works the whole series out again, and a batch asks for one book every 15 seconds at most. */
+const CHANGE_REFRESH_WINDOW_MS = 15_000
 
 const { t } = useI18n()
 const { md } = useBreakpoints(breakpointsTailwind)
@@ -72,6 +75,17 @@ onMounted(() => void language.load())
 const selection = useBulkSelection()
 const askable = computed(() => (props.canRequest ? requestablePayloads(props.slots, props.seriesName, language.resolveLanguage(null)) : []))
 const gathering = ref(false)
+/** The pages not loaded yet may hold the missing books. */
+const mayAskAll = computed(() => askable.value.length > 0 || (props.canRequest && props.hasMore))
+const requestableKeys = computed(() => new Set(props.slots.filter(isRequestable).map((slot) => seriesEntryKey(slot.entry.id))))
+
+// A picked book somebody asked for meanwhile, or that arrived, leaves the selection with its checkbox.
+watch(requestableKeys, (keys) => {
+  const kept = selection.items.value.filter((item) => keys.has(item.key))
+  if (kept.length === selection.count.value) return
+  selection.clear()
+  selection.selectAll(kept)
+})
 
 function payloadOf(item: ListedSlot) {
   return seriesEntryPayload(item.entry, props.seriesName, language.resolveLanguage(null))
@@ -89,8 +103,12 @@ function handleRequest(item: ListedSlot) {
 
 async function handleRequestAll() {
   gathering.value = true
-  await props.loadRest()
+  const whole = await props.loadRest()
   gathering.value = false
+  if (!whole) return void toast.error(t('seriesCatalog.request.notWhole'))
+  const count = askable.value.length
+  if (count === 0) return void toast.info(t('seriesCatalog.request.none'))
+  if (requestableKeys.value.size > count) toast.info(t('seriesCatalog.request.firstOnly', { count }))
   selection.start()
   selection.selectAll(askable.value)
 }
@@ -99,11 +117,21 @@ function handleToggle(item: ListedSlot) {
   selection.toggle(payloadOf(item))
 }
 
+// The view is kept alive behind other pages, and reads its list again when it comes back.
+const active = ref(true)
+onActivated(() => {
+  active.value = true
+})
+onDeactivated(() => {
+  active.value = false
+})
+
 function handleChanged() {
-  emit('changed')
+  if (active.value) emit('changed')
 }
 
-if (props.canRequest) useBookRequestProgress().onRequestsChanged(useCoalescedRefresh(handleChanged, CHANGE_REFRESH_WINDOW_MS))
+const refreshSoon = useCoalescedRefresh(handleChanged, CHANGE_REFRESH_WINDOW_MS)
+if (props.canRequest) useBookRequestProgress().onRequestsChanged(refreshSoon)
 
 function handleShowAll() {
   emit('show-all', !props.all)
@@ -120,19 +148,19 @@ function handleUpdate(book: BookCard) {
 
 <template>
   <section class="rounded-lg border border-border/70 bg-card/60 p-3">
-    <div v-if="hidden > 0 || askable.length > 0 || selection.selecting.value" class="mb-3 flex flex-wrap items-center justify-end gap-2">
+    <div v-if="hidden > 0 || mayAskAll || selection.selecting.value" class="mb-3 flex flex-wrap items-center justify-end gap-2">
       <Button
-        v-if="askable.length > 0 && !selection.selecting.value"
+        v-if="mayAskAll && !selection.selecting.value"
         type="button"
         size="sm"
-        :disabled="gathering || loading"
+        :disabled="gathering"
         data-testid="series-request-all"
         @click="handleRequestAll"
       >
         {{ t('seriesCatalog.request.all') }}
       </Button>
       <BulkSelectToggle
-        v-if="askable.length > 0 || selection.selecting.value"
+        v-if="!gathering && (askable.length > 0 || selection.selecting.value)"
         :selecting="selection.selecting.value"
         @start="selection.start"
         @stop="selection.stop"
@@ -148,7 +176,7 @@ function handleUpdate(book: BookCard) {
       <li v-for="item in listed" :key="item.entry.id" class="min-w-0" data-testid="series-slot" :data-kind="item.kind">
         <BulkSelectable
           :selecting="selection.selecting.value && isAskable(item)"
-          :selected="selection.isSelected(payloadOf(item).key)"
+          :selected="selection.isSelected(seriesEntryKey(item.entry.id))"
           :title="item.entry.title"
           @toggle="handleToggle(item)"
         >
@@ -184,10 +212,10 @@ function handleUpdate(book: BookCard) {
       </ul>
     </section>
 
-    <div v-if="loading" class="mt-3" :class="listClass" :style="listStyle" aria-hidden="true">
+    <div v-if="loading && !refreshing" class="mt-3" :class="listClass" :style="listStyle" aria-hidden="true">
       <Skeleton v-for="n in 6" :key="n" :class="md ? 'aspect-2/3 w-full' : 'h-20 w-full'" />
     </div>
     <div ref="sentinel" class="h-1" />
-    <BulkRequestDock v-if="canRequest" :selection="selection" :page-items="askable" @sent="handleChanged" />
+    <BulkRequestDock v-if="canRequest" :selection="selection" :page-items="askable" @sent="refreshSoon" />
   </section>
 </template>

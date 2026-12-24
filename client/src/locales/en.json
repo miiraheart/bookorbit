@@ -20186,7 +20186,10 @@
       "button": "Request",
       "one": "Request {title}",
       "all": "Request all missing",
-      "notYet": "Can't be requested yet"
+      "notYet": "Can't be requested yet",
+      "notWhole": "The whole series could not be read. Try again.",
+      "none": "Nothing left to request in this series.",
+      "firstOnly": "The first {count} books are picked: one batch holds no more."
     }
   }
 }

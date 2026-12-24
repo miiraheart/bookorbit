@@ -11,11 +11,13 @@ export function isRequestable(slot: SeriesSlot): slot is Extract<SeriesSlot, { k
   return slot.kind === 'missing' && slot.blocked === null && slot.requests.length === 0
 }
 
+export const seriesEntryKey = (entryId: number) => `series-entry-${entryId}`
+
 /** One book of the series as a batch asks for it, filed under its Hardcover page. */
 export function seriesEntryPayload(entry: SeriesCatalogEntryView, seriesName: string, language: string | null): BulkRequestItemPayload {
   const publishedYear = entry.releaseDate ? Number(entry.releaseDate.slice(0, 4)) : null
   return {
-    key: `series-entry-${entry.id}`,
+    key: seriesEntryKey(entry.id),
     title: entry.title,
     seriesName,
     providerKey: AUTHOR_WORKS_PROVIDER_KEY,
