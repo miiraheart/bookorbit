@@ -20146,6 +20146,41 @@
     "save": "Save",
     "saved": "Saved. The series is being read.",
     "savedNotOn": "Saved. It is not asked again.",
-    "saveFailed": "The choice could not be saved."
+    "saveFailed": "The choice could not be saved.",
+    "tabs": {
+      "label": "Series view",
+      "full": "Full series",
+      "library": "In my library"
+    },
+    "summary": {
+      "have": "You have {owned} of {total}.",
+      "missing": "{count, plural, one {# missing.} other {# missing.}}",
+      "toCheck": "{count, plural, one {# to check.} other {# to check.}}",
+      "upcoming": "{count, plural, one {# not out yet.} other {# not out yet.}}",
+      "checked": "Checked {when} from Hardcover",
+      "reading": "The full series is being read from Hardcover.",
+      "unchecked": "The full series has not been checked yet.",
+      "ambiguous": "Several series on Hardcover have this name.",
+      "pick": "Pick the right one",
+      "notFound": "This series was not found on Hardcover.",
+      "disabled": "Hardcover is not set up, so missing books cannot be listed.",
+      "failed": "The full series could not be loaded."
+    },
+    "list": {
+      "label": "All books of the series",
+      "unconfirmed": "Match not confirmed",
+      "unconfirmedHint": "Matched by its title or number, not by an id. It counts as yours.",
+      "read": "Read",
+      "copies": "{count, plural, one {# copy} other {# copies}}",
+      "check": "To check",
+      "checkHint": "A book you own may be this one:",
+      "upcoming": "Not out yet",
+      "noDate": "Date not announced",
+      "extras": "Also in your library",
+      "extrasHint": "Filed in this series, but not on Hardcover's list.",
+      "showAll": "{count, plural, one {Show # box set or other record} other {Show # box sets and other records}}",
+      "showFewer": "Hide box sets and other records",
+      "empty": "No books listed"
+    }
   }
 }

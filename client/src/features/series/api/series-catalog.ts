@@ -1,5 +1,12 @@
 import { api } from '@/lib/api'
-import type { PickSeriesCatalogLinkPayload, SeriesCatalogLink, SeriesCatalogReviewPage } from '@bookorbit/types'
+import type { PickSeriesCatalogLinkPayload, SeriesCatalogLink, SeriesCatalogPage, SeriesCatalogReviewPage } from '@bookorbit/types'
+
+/** The full series as this reader sees it; `all` adds box sets, other editions and unnumbered records. */
+export async function fetchSeriesCatalog(seriesId: number, query: { page: number; all: boolean }): Promise<SeriesCatalogPage> {
+  const res = await api(`/api/v1/series/${seriesId}/catalog?page=${query.page}${query.all ? '&all=true' : ''}`)
+  if (!res.ok) throw new Error(`Failed to load the full series: ${res.status}`)
+  return res.json()
+}
 
 /** Series waiting for a person to pick which Hardcover series they are, a page at a time. */
 export async function fetchSeriesCatalogReview(after: number): Promise<SeriesCatalogReviewPage> {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft } from '@lucide/vue'
@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner'
 
 import type { BookCard, SeriesUnitClass } from '@bookorbit/types'
 import EntityNotFound from '@/components/EntityNotFound.vue'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
@@ -17,13 +18,17 @@ import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrol
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
+import SeriesCatalogSummaryLine from '../components/SeriesCatalogSummaryLine.vue'
 import SeriesDetailHeader from '../components/SeriesDetailHeader.vue'
+import SeriesFullList from '../components/SeriesFullList.vue'
 import SeriesLeadBookPanel from '../components/SeriesLeadBookPanel.vue'
 import SeriesNumberingSheet from '../components/SeriesNumberingSheet.vue'
 import SeriesOwnedGrid from '../components/SeriesOwnedGrid.vue'
+import SeriesViewTabs from '../components/SeriesViewTabs.vue'
+import { useSeriesCatalog } from '../composables/useSeriesCatalog'
 import { useSeriesDetail } from '../composables/useSeriesDetail'
 import { useSeriesLeadBook } from '../composables/useSeriesLeadBook'
-import type { SeriesBookAction, SeriesBookSort, SortDirection } from '../types/series'
+import type { SeriesBookAction, SeriesBookSort, SeriesDetailTab, SortDirection } from '../types/series'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -66,6 +71,16 @@ const pageTitle = computed(() => {
 })
 usePageTitle(pageTitle)
 
+const catalog = reactive(useSeriesCatalog(seriesId))
+const chosenTab = ref<SeriesDetailTab | null>(null)
+const tab = computed<SeriesDetailTab>(() => (catalog.available ? (chosenTab.value ?? 'full') : 'library'))
+// The series says whether a full list exists before the list itself is in, so the page never opens on one view and jumps to the other.
+const awaitingCatalog = computed(() => seriesInfo.value?.hasCatalog === true && !catalog.settled)
+
+function handleTabSelect(value: SeriesDetailTab) {
+  chosenTab.value = value
+}
+
 const ownedGrid = ref<InstanceType<typeof SeriesOwnedGrid> | null>(null)
 const sentinel = computed(() => ownedGrid.value?.sentinel ?? null)
 let observer: IntersectionObserver | null = null
@@ -97,6 +112,7 @@ function handleNumberingOpenChange(open: boolean) {
 function handleNumberingSaved() {
   void loadBooks({ reset: true, keepPreviousData: true })
   void loadLeadBookPreview(true)
+  void catalog.load()
 }
 const addToCollectionOpen = ref(false)
 const addToCollectionBookId = ref<number | null>(null)
@@ -112,6 +128,7 @@ const {
   confirmDelete,
 } = useDeleteBook((id) => {
   books.value = books.value.filter((b) => b.id !== id)
+  void catalog.load()
 })
 
 function handleBookAction(book: BookCard, action: SeriesBookAction) {
@@ -143,6 +160,7 @@ function handleAddToCollectionOpenChange(open: boolean) {
 function handleBookUpdate(updated: BookCard) {
   const idx = books.value.findIndex((b) => b.id === updated.id)
   if (idx !== -1) books.value = books.value.map((b, i) => (i === idx ? updated : b))
+  catalog.updateBook(updated)
 }
 
 function goBack() {
@@ -201,6 +219,7 @@ async function editSeriesMetadata() {
 }
 
 onMounted(async () => {
+  void catalog.load()
   await fetchLibraries()
   await loadBooks({ reset: true })
 
@@ -307,8 +326,25 @@ defineOptions({ name: 'SeriesDetailView' })
         </div>
 
         <!-- Books section -->
+        <div v-if="seriesInfo && catalog.settled" class="mb-3 flex flex-col gap-2 px-1 md:flex-row md:items-center md:justify-between">
+          <SeriesCatalogSummaryLine :summary="catalog.summary" :failed="catalog.failed" :can-pick="canEditMetadata" @retry="catalog.load" />
+          <SeriesViewTabs v-if="catalog.available" :tab="tab" @select="handleTabSelect" />
+        </div>
+        <Skeleton v-if="awaitingCatalog" class="h-64 w-full" data-testid="series-catalog-loading" />
+        <SeriesFullList
+          v-else-if="seriesInfo && tab === 'full'"
+          :slots="catalog.slots"
+          :loading="catalog.loading"
+          :has-more="catalog.hasMore"
+          :hidden="catalog.summary?.hidden ?? 0"
+          :all="catalog.all"
+          @load-more="catalog.loadMore"
+          @show-all="catalog.showAll"
+          @action="handleBookAction"
+          @update:book="handleBookUpdate"
+        />
         <SeriesOwnedGrid
-          v-if="seriesInfo"
+          v-else-if="seriesInfo"
           ref="ownedGrid"
           :books="books"
           :total="total"

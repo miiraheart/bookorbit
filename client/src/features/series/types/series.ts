@@ -8,5 +8,8 @@ export type SeriesViewMode = 'cards' | 'list'
 
 export type SeriesGrouping = 'none' | 'letter' | 'library' | 'status'
 
+/** The two views of a series page: every book of it, or only the reader's own. */
+export type SeriesDetailTab = 'full' | 'library'
+
 /** What a book card asks its page to do. 'move-to-library' is part of the shared card contract; the series page does not opt in. */
 export type SeriesBookAction = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'

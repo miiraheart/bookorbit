@@ -12,7 +12,10 @@ export function hardcoverBookUrl(slug: string): string {
   return `https://hardcover.app/books/${encodeURIComponent(slug)}`
 }
 
-function newestRequest(work: AuthorWork): GoodreadsRequestState | null {
+/** What a book known only by its Hardcover record says of itself. */
+export type HardcoverWork = Pick<AuthorWork, 'slug' | 'title' | 'authors' | 'coverUrl' | 'ownedBookIds' | 'requests'>
+
+function newestRequest(work: HardcoverWork): GoodreadsRequestState | null {
   let newest: GoodreadsRequestState | null = null
   for (const kind of BOOK_REQUEST_MEDIA_KINDS) {
     const state = work.requests[kind]
@@ -22,7 +25,7 @@ function newestRequest(work: AuthorWork): GoodreadsRequestState | null {
 }
 
 /** A work in the shape the Goodreads card, menu and pair panel take, so its requests go out under the Hardcover slug. */
-export function toShelfRow(work: AuthorWork): GoodreadsShelfRow {
+export function toShelfRow(work: HardcoverWork): GoodreadsShelfRow {
   return {
     key: work.slug,
     goodreadsId: null,

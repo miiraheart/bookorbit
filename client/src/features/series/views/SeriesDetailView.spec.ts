@@ -76,6 +76,7 @@ vi.mock('@/composables/useDisplaySettings', () => ({
     bookCoverDisplayMode: ref('blurred-fit'),
     gridCardPrimaryLabel: ref('hidden'),
     gridCardSecondaryLabel: ref('hidden'),
+    cardInfoMode: ref('below-cover'),
   }),
 }))
 
@@ -392,6 +393,68 @@ describe('SeriesDetailView', () => {
     expect(ownership.attributes('aria-valuenow')).toBe('2')
     expect(ownership.attributes('aria-valuemax')).toBe('7')
     expect(wrapper.text()).toContain('2 of 7')
+  })
+
+  describe('full series', () => {
+    const missing = {
+      kind: 'missing',
+      entry: {
+        id: 3,
+        providerBookId: '3',
+        slug: 'dragon',
+        title: 'The Dragon Reborn',
+        authors: [],
+        coverUrl: null,
+        position: '3',
+        kind: 'main',
+        releaseDate: '1991-10-15',
+        releasePrecision: 'day',
+      },
+    }
+    const answer = (state: string, items: unknown[]) => ({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          items,
+          total: items.length,
+          page: 0,
+          size: 50,
+          summary: { state, checkedAt: new Date().toISOString(), total: 14, owned: 13, missing: 1, toCheck: 0, upcoming: 0, hidden: 0 },
+        }),
+    })
+
+    it('opens on the full series, and gives today’s page back under In my library', async () => {
+      mocks.api.mockResolvedValue(answer('linked', [missing]))
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect(mocks.api).toHaveBeenCalledWith('/api/v1/series/42/catalog?page=0')
+      expect(wrapper.get('[data-testid="series-catalog-summary"]').text()).toContain('You have 13 of 14. 1 missing.')
+      expect(wrapper.get('[data-testid="series-slot"]').text()).toContain('The Dragon Reborn')
+      expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(false)
+
+      await wrapper.get('[data-testid="series-view-tab-library"]').trigger('click')
+      expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="series-slot"]').exists()).toBe(false)
+    })
+
+    it('keeps today’s page, with one line, for a series not found on Hardcover', async () => {
+      mocks.api.mockResolvedValue(answer('not_found', []))
+      const wrapper = mountView()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="series-view-tab-full"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="series-catalog-summary"]').text()).toContain('was not found on Hardcover')
+    })
+
+    it('waits for the full list when the series says it has one, instead of showing the other view first', async () => {
+      mocks.seriesInfo = ref(makeSeriesInfo({ hasCatalog: true }))
+      mocks.api.mockReturnValue(new Promise(() => undefined))
+      const wrapper = mountView()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="series-catalog-loading"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(false)
+    })
   })
 
   describe('series units', () => {

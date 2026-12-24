@@ -19470,6 +19470,41 @@
     "save": "Enregistrer",
     "saved": "Enregistré. La série est en cours de lecture.",
     "savedNotOn": "Enregistré. La question n'est plus posée.",
-    "saveFailed": "Le choix n'a pas pu être enregistré."
+    "saveFailed": "Le choix n'a pas pu être enregistré.",
+    "tabs": {
+      "label": "Vue de la série",
+      "full": "Série complète",
+      "library": "Dans ma bibliothèque"
+    },
+    "summary": {
+      "have": "Vous en avez {owned} sur {total}.",
+      "missing": "{count, plural, one {# manquant.} other {# manquants.}}",
+      "toCheck": "{count, plural, one {# à vérifier.} other {# à vérifier.}}",
+      "upcoming": "{count, plural, one {# à paraître.} other {# à paraître.}}",
+      "checked": "Vérifié {when} sur Hardcover",
+      "reading": "La série complète est en cours de lecture sur Hardcover.",
+      "unchecked": "La série complète n'a pas encore été vérifiée.",
+      "ambiguous": "Plusieurs séries portent ce nom sur Hardcover.",
+      "pick": "Choisir la bonne",
+      "notFound": "Cette série est introuvable sur Hardcover.",
+      "disabled": "Hardcover n'est pas configuré : les livres manquants ne peuvent pas être listés.",
+      "failed": "La série complète n'a pas pu être chargée."
+    },
+    "list": {
+      "label": "Tous les livres de la série",
+      "unconfirmed": "Correspondance non confirmée",
+      "unconfirmedHint": "Reconnu par son titre ou son numéro, pas par un identifiant. Il compte comme possédé.",
+      "read": "Lu",
+      "copies": "{count, plural, one {# exemplaire} other {# exemplaires}}",
+      "check": "À vérifier",
+      "checkHint": "Un livre que vous avez est peut-être celui-ci :",
+      "upcoming": "Pas encore paru",
+      "noDate": "Date non annoncée",
+      "extras": "Aussi dans votre bibliothèque",
+      "extrasHint": "Classés dans cette série, mais absents de la liste de Hardcover.",
+      "showAll": "{count, plural, one {Afficher # coffret ou autre fiche} other {Afficher # coffrets et autres fiches}}",
+      "showFewer": "Masquer les coffrets et autres fiches",
+      "empty": "Aucun livre listé"
+    }
   }
 }

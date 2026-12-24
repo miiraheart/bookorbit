@@ -9,7 +9,7 @@ import GoodreadsRemoteMenu from './GoodreadsRemoteMenu.vue'
 import type { ReadAlongAccess } from '../composables/useReadAlongAccess'
 import { GOODREADS_MESSAGE_ROOT } from '../i18n'
 
-/** The list row of a Goodreads book with no library card, laid out like BookListRow beside the owned rows. */
+/** The list row of a book with no library card, laid out like BookListRow beside the owned rows. */
 const props = defineProps<{
   row: GoodreadsShelfRow
   canRequest: boolean
@@ -19,7 +19,11 @@ const props = defineProps<{
   selected?: boolean
   readAlongAccess?: ReadAlongAccess | null
   readDate?: string | null
-  firstSeen: string
+  firstSeen?: string
+  /** A row outside a shelf: no selection box, NEW badge or own rating beside it. */
+  plain?: boolean
+  /** Said instead of "Not in library" when the page knows more. */
+  pillLabel?: string
 }>()
 
 const emit = defineEmits<{ open: []; request: [kind: BookRequestMediaKind]; readAlong: []; toggle: [] }>()
@@ -30,7 +34,7 @@ function gt(key: string, params: Record<string, unknown> = {}): string {
 }
 
 const authorLine = computed(() => props.row.authors.join(', '))
-const pillText = computed(() => (props.row.bookIds.length > 0 ? gt('inLibrary') : gt('notInLibrary')))
+const pillText = computed(() => (props.row.bookIds.length > 0 ? gt('inLibrary') : (props.pillLabel ?? gt('notInLibrary'))))
 
 function handleRowClick() {
   if (props.selectionMode) emit('toggle')
@@ -57,6 +61,7 @@ function handleToggle() {
 <template>
   <div class="flex min-w-0 flex-1 items-center gap-3" data-testid="goodreads-remote">
     <input
+      v-if="!plain"
       type="checkbox"
       class="size-4 shrink-0 cursor-pointer rounded-xs border-border accent-primary"
       :checked="selected"
@@ -102,7 +107,7 @@ function handleToggle() {
         <span v-if="authorLine" class="truncate text-xs text-muted-foreground">{{ authorLine }}</span>
         <span class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span v-if="readDate">{{ readDate }}</span>
-          <span data-testid="goodreads-first-seen">{{ firstSeen }}</span>
+          <span v-if="firstSeen" data-testid="goodreads-first-seen">{{ firstSeen }}</span>
         </span>
       </div>
 
@@ -130,6 +135,7 @@ function handleToggle() {
           :busy="busy"
           :selected="selected"
           :read-along-access="readAlongAccess"
+          :plain="plain"
           @request="handleRequest"
           @read-along="handleReadAlong"
           @info="handleOpen"
@@ -138,7 +144,7 @@ function handleToggle() {
       </div>
     </div>
 
-    <div class="flex w-40 shrink-0 flex-wrap items-center justify-end gap-1.5">
+    <div v-if="!plain" class="flex w-40 shrink-0 flex-wrap items-center justify-end gap-1.5">
       <span
         v-if="row.isNew"
         class="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground uppercase"
