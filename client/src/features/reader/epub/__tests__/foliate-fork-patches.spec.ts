@@ -55,7 +55,7 @@ const PATCHES: Patch[] = [
   {
     file: 'epub.js',
     marker: "whether the narration after this file's clips carries on in the same file",
-    anchors: ['#playsOnInSameFile() {', '!this.#playsOnInSameFile()'],
+    anchors: ['#playsOnInSameFile() {', '!this.#playsOnInSameFile()', 'return item !== this.#nextSMILFailed'],
   },
   {
     file: 'epub.js',

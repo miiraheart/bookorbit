@@ -119,6 +119,25 @@ describe('foliate MediaOverlay engine: a file whose playback stops short of its 
     expect(fragment(events.highlight.at(-1))).toBe('c1-s0-w8')
   })
 
+  it('says so, instead of waiting for good, when the timing of the next chapter could not be loaded', async () => {
+    const first = wordSmil('c1', 'a.mp4', [10])
+    const { overlay, events } = makeBook(
+      [
+        { name: 'c1', smil: first },
+        { name: 'c2', smil: '' },
+      ],
+      (src) => Promise.resolve(src.endsWith('c1.smil') ? first : null),
+    )
+    await overlay.start(0)
+    audio().loaded(600)
+    audio().playTo(4.6)
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(events.error.at(-1)?.code).toBe('load')
+    expect(events.state.at(-1)).toBe('paused')
+  })
+
   it('waits while a seek near the end is still under way, and counts the stop from its end', async () => {
     const { overlay, events } = makeBook([{ name: 'c1', smil: wordSmil('c1', 'a.mp4', [10]) }])
     await overlay.start(0)

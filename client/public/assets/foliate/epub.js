@@ -495,6 +495,7 @@ class MediaOverlay extends EventTarget {
   #sourceURL = null
   #preload = null
   #nextSMIL = null
+  #nextSMILFailed = null
   #pendingSeek = null
   #unlocked = false
   #lit = false
@@ -761,7 +762,8 @@ class MediaOverlay extends EventTarget {
   }
   // BookOrbit: whether the narration after this file's clips carries on in the same file (a file shared by
   // chapters), where a stall near the last clip is a stall in the middle of the file. While the timing of
-  // the next chapter is not loaded this cannot be told, and only the end of the file itself counts.
+  // the next chapter is still loading this cannot be told, and only the end of the file itself counts. When
+  // it could not be loaded, narration moves on, which asks for it again and says so if it fails again.
   #playsOnInSameFile() {
     const next = this.#entries[this.#audioIndex + 1]
     if (next) return next.src === this.#source
@@ -769,7 +771,7 @@ class MediaOverlay extends EventTarget {
       const item = section.mediaOverlay
       if (!item) continue
       const entries = item === this.#lastMediaOverlayItem ? this.#entries : item === this.#nextSMIL?.item ? this.#nextSMIL.entries : null
-      if (!entries) return true
+      if (!entries) return item !== this.#nextSMILFailed
       const first = entries.find(({ items }) => items.some(({ text }) => text.split('#')[0] === section.id))
       if (first) return first.src === this.#source
     }
@@ -878,6 +880,7 @@ class MediaOverlay extends EventTarget {
     }
     this.#preload = null
     this.#nextSMIL = null
+    this.#nextSMILFailed = null
   }
   #preloadBlob(src) {
     if (!src || src === this.#source || this.#preload?.src === src) return
@@ -897,9 +900,11 @@ class MediaOverlay extends EventTarget {
       const entries = await this.#parseSMIL(item)
       if (playbackId !== this.#playbackId || this.#state === 'stopped') return
       this.#nextSMIL = { item, entries }
+      this.#nextSMILFailed = null
       this.#preloadBlob(entries[0]?.src)
     } catch {
       this.#nextSMIL = null
+      if (playbackId === this.#playbackId) this.#nextSMILFailed = item
     }
   }
   // BookOrbit: one audio element for every file: the same file is only seeked (or, when the next
