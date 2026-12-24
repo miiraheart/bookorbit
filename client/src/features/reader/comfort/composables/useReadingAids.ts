@@ -77,36 +77,32 @@ function rowAt(block: Element | null, x: number, y: number): { top: number; bott
 type Box = { left: number; top: number; width: number; height: number }
 
 function boxAround(rects: DOMRect[]): Box | null {
-  const shown = rects.filter((r) => r.width > 0 || r.height > 0)
+  const shown = rects.filter((r) => r.width > 0 && r.height > 0)
   if (shown.length === 0) return null
   const left = Math.min(...shown.map((r) => r.left))
   const top = Math.min(...shown.map((r) => r.top))
   return { left, top, width: Math.max(...shown.map((r) => r.right)) - left, height: Math.max(...shown.map((r) => r.bottom)) - top }
 }
 
+const overlaps = (r: DOMRect, box: Box) => r.right > box.left && r.left < box.left + box.width && r.bottom > box.top && r.top < box.top + box.height
+
 /**
  * The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on
- * each page. The page shown is the range of the last relocate, because the book area around the page also
- * holds the line ends of the pages beside it, in the margins the reader cannot see. Null when the element
- * is not on that page at all.
+ * each page. In paginated flow the page shown is the box of the text of the last relocate, kept as numbers
+ * (a live range would move when the reader's aids replace text nodes), because the book area around the
+ * page also holds the line ends of the pages beside it, in margins the reader cannot see. In scrolled flow,
+ * and before a relocate, everything inside the book area is on screen. Null when no part is on the page.
  */
-function shownPart(el: Element, host: HTMLElement, page: Range | null): Box | null {
+function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: Box } | null): Box | null {
   const doc = el.ownerDocument
-  if (page && page.startContainer.isConnected && (page.startContainer.ownerDocument ?? page.startContainer) === doc) {
-    if (!page.intersectsNode(el)) return null
-    const part = doc.createRange()
-    part.selectNodeContents(el)
-    if (part.compareBoundaryPoints(part.START_TO_START, page) < 0) part.setStart(page.startContainer, page.startOffset)
-    if (part.compareBoundaryPoints(part.END_TO_END, page) > 0) part.setEnd(page.endContainer, page.endOffset)
-    const onPage = boxAround(Array.from(part.getClientRects?.() ?? []))
-    if (onPage) return onPage
-  }
+  const rects = Array.from(el.getClientRects?.() ?? [])
+  if (page && page.doc === doc) return boxAround(rects.filter((r) => overlaps(r, page.box)))
   const whole = el.getBoundingClientRect()
   const offset = frameOffset(doc, host)
   if (!offset) return whole
   const width = host.clientWidth
   const height = host.clientHeight
-  const inHost = Array.from(el.getClientRects?.() ?? []).filter(
+  const inHost = rects.filter(
     (r) =>
       (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
       (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
@@ -154,6 +150,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
   let stepped = false
   let pointer: { doc: Document; x: number; y: number; target: Element | null } | null = null
   let lastRange: Range | null = null
+  let page: { doc: Document; box: Box } | null = null
   const attached = new WeakSet<Document>()
 
   function place(doc: Document, host: HTMLElement, line: { top: number; height: number; x: number }, block: Element | null): RulerBand | null {
@@ -224,7 +221,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if ((options.narrating() || stepped) && sentence?.isConnected) {
-      const shown = shownPart(sentence, host, lastRange)
+      const shown = shownPart(sentence, host, page)
       band.value = shown ? bandAround(sentence.ownerDocument, host, shown, sentence, focusBlockOf(sentence)) : null
       return
     }
@@ -350,6 +347,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
   /** After a page turn, a scroll or a chapter change, the focus follows what is on screen. */
   function onRelocate(range: Range | null | undefined) {
     if (range) lastRange = range
+    const box = range && !options.scrolled() ? boxAround(Array.from(range.getClientRects?.() ?? [])) : null
+    page = range && box ? { doc: range.startContainer.ownerDocument ?? (range.startContainer as Document), box } : null
     if (stepped && range && !(sentence?.isConnected && range.intersectsNode(sentence))) stepped = false
     // A pointer left on the page that was turned away no longer marks a line on this one.
     if (range && pointer?.target && !range.intersectsNode(pointer.target)) pointer = null

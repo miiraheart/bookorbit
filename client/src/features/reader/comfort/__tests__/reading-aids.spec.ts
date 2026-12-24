@@ -376,6 +376,8 @@ describe('reading aids', () => {
         document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span><p id="next">Next</p>')
         const loose = document.getElementById('loose')!
         rectsOf.set(loose.firstChild!, rect(240, -30, 20, 35))
+        rectsOf.set(document.getElementById('next')!.firstChild!, rect(500, 20, 20, 500))
+        loose.getClientRects = () => [rect(240, -30, 20, 35)] as unknown as DOMRectList
         loose.getBoundingClientRect = () => rect(240, -30, 20, 35)
         narrated = loose
         const reading = aids(host)
@@ -385,11 +387,49 @@ describe('reading aids', () => {
         expect(reading.band.value).toBeNull()
       })
 
+      it('keeps the parts of a sentence over a page turn on the page once bold word starts replace its text nodes', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        const sentence = document.getElementById('w')!
+        const tail = sentence.firstChild!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(tail, rect(60, -10, 20, 15))
+        rectsOf.set(start, rect(900, 40, 20, 150))
+        sentence.getClientRects = () => [rect(60, -10, 20, 15), rect(900, 40, 20, 150)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, -700, 300, 715), rect(880, 30, 300, 560)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        start.replaceWith(document.createTextNode('start'))
+        reading.measure()
+        expect(reading.band.value!.left + reading.band.value!.width / 2).toBe(20 + 910)
+      })
+
+      it('counts everything in the book area as on screen in scrolled flow, margins included', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(start, rect(40, 200, 400, 20))
+        sentence.getClientRects = () => [rect(40, -5, 400, 20), rect(40, 200, 400, 20)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host, true)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        const band = reading.band.value!
+        expect(band.top).toBe(10 - 5)
+      })
+
       it('veils nothing for a narrated span on the next page in horizontal text', () => {
         narrating = true
         document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span>')
         const loose = document.getElementById('loose')!
         rectsOf.set(loose.firstChild!, rect(1200, 300, 80, 20))
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 400, 20))
+        rectsOf.set(document.getElementById('c')!.firstChild!, rect(40, 500, 400, 20))
+        loose.getClientRects = () => [rect(1200, 300, 80, 20)] as unknown as DOMRectList
         loose.getBoundingClientRect = () => rect(1200, 300, 80, 20)
         narrated = loose
         const page = document.createRange()
