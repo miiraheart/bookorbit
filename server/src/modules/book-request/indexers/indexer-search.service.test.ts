@@ -274,9 +274,7 @@ describe('IndexerSearchService', () => {
     const torznab = { search: vi.fn().mockResolvedValue([stated('other', '3.1'), stated('asked', '3.10')]) };
     const { service } = makeService([indexer()], { torznab });
 
-    const result = await service.search(
-      request({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.10' }),
-    );
+    const result = await service.search(request({ title: 'A Novella', authors: ['Author Name'], seriesName: 'Example Series', seriesIndex: '3.10' }));
 
     expect(result.releases.map((item) => item.guid)).toEqual(['asked', 'other']);
     expect(result.releases.find((item) => item.guid === 'other')?.score).toBeLessThan(50);
