@@ -39,9 +39,39 @@ const animate = (a, b, duration, ease, render) =>
     requestAnimationFrame(step)
   })
 
+// BookOrbit: a place in a text node of one or two characters is shown by the letter at or after it in
+// the same block, else by the one before it. Upstream shows the whole parent there, which is the first
+// line of the paragraph, and bold word starts make such nodes common: each space is one.
+const LETTER = /[^\s\u00AD\u200B-\u200D\u2060\uFEFF]/
+const nearestLetter = (textNode, offset) => {
+  const doc = textNode.ownerDocument
+  const isInline = (el) => /^(inline|ruby|contents)/.test(doc.defaultView?.getComputedStyle(el).display ?? '')
+  let block = textNode.parentElement
+  while (block?.parentElement && isInline(block)) block = block.parentElement
+  if (!block) return null
+  const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION)
+  const letterIn = (node, start, end, last) => {
+    if (node.parentElement?.checkVisibility?.() === false) return null
+    const letters = Array.from({ length: end - start }, (_, i) => start + i).filter((i) => LETTER.test(node.data[i]))
+    const at = last ? letters.at(-1) : letters[0]
+    if (at === undefined) return null
+    const range = doc.createRange()
+    range.setStart(node, at)
+    range.setEnd(node, at + 1)
+    return range
+  }
+  let letter = null
+  walker.currentNode = textNode
+  for (let node = textNode, start = offset; node && !letter; node = walker.nextNode(), start = 0) letter = letterIn(node, start, node.length, false)
+  if (letter) return letter
+  walker.currentNode = textNode
+  for (let node = textNode, end = offset; node && !letter; node = walker.previousNode(), end = node?.length) letter = letterIn(node, 0, end, true)
+  return letter
+}
+
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
-const uncollapse = (range) => {
+export const uncollapse = (range) => {
   if (!range?.collapsed) return range
   const { endOffset, endContainer } = range
   if (endContainer.nodeType === 1) {
@@ -51,7 +81,8 @@ const uncollapse = (range) => {
   }
   if (endOffset + 1 < endContainer.length) range.setEnd(endContainer, endOffset + 1)
   else if (endOffset > 1) range.setStart(endContainer, endOffset - 1)
-  else return endContainer.parentNode
+  // BookOrbit: the nearest letter, where upstream returned the whole parent.
+  else return nearestLetter(endContainer, endOffset) ?? endContainer.parentNode
   return range
 }
 

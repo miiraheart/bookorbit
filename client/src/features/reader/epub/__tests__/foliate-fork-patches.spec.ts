@@ -137,6 +137,16 @@ const PATCHES: Patch[] = [
     ],
   },
   { file: 'view.js', marker: 'the reader’s text aids replace text nodes', anchors: ['redrawSearchResults() {'] },
+  {
+    file: 'paginator.js',
+    marker: 'a place in a text node of one or two characters',
+    anchors: ['const nearestLetter = (textNode, offset) => {'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'the nearest letter, where upstream returned the whole parent',
+    anchors: ['else return nearestLetter(endContainer, endOffset) ?? endContainer.parentNode'],
+  },
   { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },
 ]
 

@@ -8,11 +8,19 @@ type Cfi = {
 }
 
 let CFI: Cfi
+let uncollapse: (range: Range) => Range | Element
 
 beforeAll(async () => {
   Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
   const path = '../../../../../public/assets/foliate/epubcfi.js'
   CFI = (await import(/* @vite-ignore */ path)) as Cfi
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  const paginator = '../../../../../public/assets/foliate/paginator.js'
+  uncollapse = ((await import(/* @vite-ignore */ paginator)) as { uncollapse: typeof uncollapse }).uncollapse
 })
 
 const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
@@ -177,6 +185,37 @@ describe('bionic emphasis', () => {
     expect(place.startContainer.parentElement?.classList.contains(BIONIC_CLASS)).toBe(true)
     const plainPlace = CFI.toRange(plain, CFI.parse(cfi))
     expect((plainPlace.startContainer as Text).data.slice(plainPlace.startOffset)).toMatch(/^is/)
+  })
+
+  it('scrolls to the letter at or after any place of the paragraph, never to the paragraph itself', () => {
+    const text = 'Hello world, it is a test.'
+    const page = () => new DOMParser().parseFromString(`<body><p id="p">Before.</p><p id="q">${text}</p><p>After.</p></body>`, 'text/html')
+    const plain = page()
+    const bionic = page()
+    applyBionic(bionic)
+    for (let offset = 0; offset <= text.length; offset++) {
+      const cfi = CFI.fromRange(textRange(plain, 'q', offset, offset))
+      const shown = uncollapse(CFI.toRange(bionic, CFI.parse(cfi)))
+      expect(shown, `offset ${offset}`).toBeInstanceOf(Range)
+      const range = shown as Range
+      expect(bionic.getElementById('q')!.contains(range.startContainer), `offset ${offset}`).toBe(true)
+      const before = bionic.createRange()
+      before.setStart(bionic.getElementById('q')!, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      expect(Math.abs(before.toString().length - offset), `offset ${offset}`).toBeLessThanOrEqual(1)
+      expect(range.toString().trim(), `offset ${offset}`).not.toBe('')
+    }
+  })
+
+  it('keeps the place and the text of a range that starts inside a word the emphasis splits', () => {
+    const plain = chapter()
+    const start = 'Reading is won'.length
+    const cfi = CFI.fromRange(textRange(plain, 'p1', start, start + 9))
+    const bionic = chapter()
+    applyBionic(bionic)
+    const range = CFI.toRange(bionic, CFI.parse(cfi))
+    expect(range.toString()).toBe('derful to')
+    expect(CFI.fromRange(range)).toBe(cfi)
   })
 
   it('keeps the place of a range that starts or ends on an emphasis wrapper itself, as the visible page range does', () => {
