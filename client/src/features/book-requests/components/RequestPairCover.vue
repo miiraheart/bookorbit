@@ -54,6 +54,7 @@ function handleSourceChange(payload: { key: string | undefined; src: string | nu
       :fallback-sources="audioFallbacks"
       :source-key="sourceKey === undefined ? undefined : `${sourceKey}|audio`"
       media-kind="audiobook"
+      frame-aspect-ratio="1/1"
       class="absolute -end-1.5 -bottom-1.5 aspect-square w-[58%] shadow-sm ring-2 ring-card"
       @source-change="handleSourceChange"
     />

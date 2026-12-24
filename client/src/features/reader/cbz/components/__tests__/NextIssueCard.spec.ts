@@ -37,4 +37,10 @@ describe('NextIssueCard', () => {
   it('shows only the title without a position', () => {
     expect(label(mountCard({ seriesIndex: null, seriesUnit: 'chapter' }))).toBe('Embers')
   })
+
+  it('does not let the cover be dragged out of the reader', () => {
+    const event = new Event('dragstart', { cancelable: true })
+    mountCard().find('[aria-hidden="true"]').element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  })
 })

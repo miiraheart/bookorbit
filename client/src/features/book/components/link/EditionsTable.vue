@@ -126,7 +126,7 @@ function handleRemove(row: Row): void {
             class="relative block h-[51px] w-[34px] overflow-hidden rounded-[3px] bg-muted shadow-(--book-cover-mini-shadow)"
             data-testid="edition-row-cover"
           >
-            <BookCoverArtwork :src="row.cover" :has-cover="true" :title="row.label" :seed="String(row.bookId)" :spine="false" />
+            <BookCoverArtwork :src="row.cover" :has-cover="true" :title="row.label" :seed="String(row.bookId)" mode="fill-crop" :spine="false" />
           </span>
 
           <div class="min-w-0">

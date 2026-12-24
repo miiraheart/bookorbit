@@ -204,6 +204,7 @@ async function handleSetEdition(book: HardcoverLinkedBook, edition: HardcoverEdi
                       :has-cover="true"
                       :title="edition.title ?? null"
                       :seed="String(edition.id)"
+                      mode="fill-crop"
                       :spine="false"
                     />
                   </span>

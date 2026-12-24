@@ -11,10 +11,12 @@ const props = withDefaults(
     mediaKind: StoredBookRequestMediaKind
     /** Named on the placeholder when no cover loads. */
     title?: string | null
+    /** The frame's shape, for a square inset of audiobook art. */
+    frameAspectRatio?: string
     /** Sizing lives with the caller, because a table thumbnail and a page header differ. */
     class?: string
   }>(),
-  { title: null, class: '' },
+  { title: null, frameAspectRatio: undefined, class: '' },
 )
 
 /**
@@ -58,15 +60,20 @@ function handleError() {
 </script>
 
 <template>
-  <span class="relative block shrink-0 overflow-hidden rounded-xs border border-border bg-muted" :class="props.class" aria-hidden="true">
-    <BookCoverArtwork
-      :src="currentSrc"
-      :has-cover="currentSrc !== null"
-      :title="title"
-      :is-audio="isAudio"
-      :seed="sourceKey ?? title ?? mediaKind"
-      :spine="false"
-      @error="handleError"
-    />
+  <span class="block shrink-0 overflow-hidden rounded-xs border border-border bg-muted" :class="props.class" aria-hidden="true">
+    <!-- Positioning stays with the caller (an inset is absolute), so the cover's own frame sits inside. -->
+    <span class="relative block size-full">
+      <BookCoverArtwork
+        :src="currentSrc"
+        :has-cover="currentSrc !== null"
+        :title="title"
+        :is-audio="isAudio"
+        :seed="sourceKey ?? title ?? mediaKind"
+        :frame-aspect-ratio="frameAspectRatio"
+        mode="fill-crop"
+        :spine="false"
+        @error="handleError"
+      />
+    </span>
   </span>
 </template>

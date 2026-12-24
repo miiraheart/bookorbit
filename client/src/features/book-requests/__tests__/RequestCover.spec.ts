@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import RequestCover from '../components/RequestCover.vue'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 describe('RequestCover', () => {
   it('renders the cover when there is one', () => {
@@ -88,5 +89,18 @@ describe('RequestCover', () => {
 
     expect(withCover.find('img').attributes('alt')).toBe('')
     expect(withoutCover.attributes('aria-hidden')).toBe('true')
+  })
+
+  it('leaves its own positioning to the caller, so an inset can sit absolutely in its frame', () => {
+    const wrapper = mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'audiobook' }, attrs: { class: 'absolute -end-1.5 aspect-square' } })
+
+    expect(wrapper.classes()).toContain('absolute')
+    expect(wrapper.classes()).not.toContain('relative')
+  })
+
+  it('draws a square cover in a square frame when told', () => {
+    const wrapper = mount(RequestCover, { props: { src: '/x.jpg', mediaKind: 'audiobook', frameAspectRatio: '1/1' } })
+
+    expect(wrapper.getComponent(BookCoverArtwork).props('frameAspectRatio')).toBe('1/1')
   })
 })

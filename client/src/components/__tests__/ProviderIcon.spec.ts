@@ -28,4 +28,11 @@ describe('ProviderIcon', () => {
     await wrapper.setProps({ src: '/other.svg' })
     expect(wrapper.get('img').attributes('src')).toBe('/other.svg')
   })
+
+  it('names the provider on the fallback when the icon carried a name', () => {
+    const wrapper = mount(ProviderIcon, { props: { src: null, alt: 'Goodreads' }, slots: fallback })
+    const named = wrapper.get('[role="img"]')
+    expect(named.attributes('aria-label')).toBe('Goodreads')
+    expect(named.find('[data-testid="mark"]').exists()).toBe(true)
+  })
 })

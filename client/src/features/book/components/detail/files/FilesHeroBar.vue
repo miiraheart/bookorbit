@@ -134,7 +134,7 @@ function handlePairEbook() {
         class="hero-cover relative block h-[4.125rem] w-11 shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm"
         aria-hidden="true"
       >
-        <BookCoverArtwork :src="coverSrc" :has-cover="hasCover" :title="book.title" :seed="String(book.id)" :spine="false" />
+        <BookCoverArtwork :src="coverSrc" :has-cover="hasCover" :title="book.title" :seed="String(book.id)" mode="fill-crop" :spine="false" />
       </span>
 
       <div class="hero-id min-w-0 flex-1">

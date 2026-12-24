@@ -189,6 +189,7 @@ function fileDetail(file: BookRequestReviewFile): string {
                 :title="null"
                 :alt="t('bookRequests.review.importedCover')"
                 :seed="coverUrl ?? 'imported'"
+                mode="fill-crop"
                 :spine="false"
                 @error="handleCoverError"
               />

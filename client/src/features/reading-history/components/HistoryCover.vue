@@ -31,6 +31,7 @@ const isAudio = computed(() => !!props.item.format && isAudioFormat(props.item.f
       :series-index="item.seriesIndex"
       :is-audio="isAudio"
       :seed="seed"
+      mode="fill-crop"
       :spine="false"
     />
   </span>
