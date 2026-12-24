@@ -4076,7 +4076,24 @@ describe('BookService', () => {
           const { save, bookRepo } = slowSetup(40, { ...onAudioScale, percentage: 80, narrationPercentage: 30 });
 
           await expect(save(40)).resolves.toBe(true);
-          expect((bookRepo.upsertProgress.mock.calls[0] as unknown[])[4]).toBe(80);
+          // With the sentence's place beside the 80, the next sentence would be measured against that place.
+          expect((bookRepo.upsertProgress.mock.calls[0] as unknown[]).slice(2, 5)).toEqual([null, null, 80]);
+        });
+
+        it('gives a text place without a location the sentence that passes it', async () => {
+          const { save, bookRepo } = slowSetup(80.5, { ...onAudioScale, percentage: 80, narrationPercentage: 79 });
+
+          await expect(save(80.5)).resolves.toBe(true);
+          expect((bookRepo.upsertProgress.mock.calls[0] as unknown[]).slice(2, 5)).toEqual(['epubcfi(/6/2!/4/8)', null, 80.5]);
+        });
+
+        it('starts a finished book over by the clock when the sentence cannot be measured on the text', async () => {
+          const { save, bookRepo, audiobookEbookProgressSync } = slowSetup(4.3, { ...onAudioScale, percentage: 100, narrationPercentage: 100 });
+          audiobookEbookProgressSync.storedOnTextScale.mockResolvedValue({ percentage: 100, writtenBy: 'session:4', stamp });
+          audiobookEbookProgressSync.narrationClockPosition.mockResolvedValue({ seconds: 0, totalSeconds: 36000, textPercentage: null });
+
+          await expect(save(4.3)).resolves.toBe(true);
+          expect(bookRepo.upsertProgress).toHaveBeenCalledOnce();
         });
 
         it('starts a finished book over by the start of its narration, however long its foreword is', async () => {

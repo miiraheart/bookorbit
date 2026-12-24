@@ -2777,12 +2777,14 @@ export class BookService {
     // too coarse to tell (it can hold still across a page or more) and the page a client reports is
     // its own page start, so a phone, a Kobo or KOReader opened pages behind what was heard.
     const sentence = await this.narratedSentenceCfi(fileId, dto);
-    const order = sentence && previous?.cfi ? compareCfi(sentence, previous.cfi) : sentence ? 1 : null;
+    // A stored number without a place, as a Kobo or KOReader can leave, is judged by the number. A
+    // sentence behind it leaves no place either, or the next one would be measured against that place.
+    const byNumber = dto.percentage >= stored ? 1 : -1;
+    const order = sentence ? (previous?.cfi ? compareCfi(sentence, previous.cfi) : byNumber) : null;
     if (sentence && order !== null) {
       // A measured sentence past the stored place says how far the text is, even below a stored
       // number: that one was a share of the audio, and it would go on to every copy and e-reader.
-      // A stored number without a place, as a Kobo can leave, may well be ahead of the sentence.
-      const reached = measured && previous?.cfi ? dto.percentage : Math.max(stored, dto.percentage);
+      const reached = measured ? dto.percentage : Math.max(stored, dto.percentage);
       return order > 0
         ? { percentage: reached, cfi: sentence, pageNumber: previous?.pageNumber ?? null, moved: true }
         : { percentage: stored, cfi: previous?.cfi ?? null, pageNumber: previous?.pageNumber ?? null, moved: false };
@@ -2825,7 +2827,7 @@ export class BookService {
       return { dto: { ...dto, percentage: clock.textPercentage }, measured: true, heardPercentage: narrated };
     }
     const far = Math.abs(narrated - dto.percentage) > NARRATION_PERCENT_TOLERANCE;
-    return { dto: far ? { ...dto, percentage: narrated } : dto, measured: false };
+    return { dto: far ? { ...dto, percentage: narrated } : dto, measured: false, heardPercentage: narrated };
   }
 
   /**
