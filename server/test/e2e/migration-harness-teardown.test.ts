@@ -32,7 +32,9 @@ async function fixtureWithFile(): Promise<string> {
 
 describe('migration harness teardown', () => {
   beforeEach(() => {
-    vi.mocked(spawn).mockReset().mockImplementation(() => exitingChild(1) as never);
+    vi.mocked(spawn)
+      .mockReset()
+      .mockImplementation(() => exitingChild(1) as never);
     vi.mocked(closeE2EContext).mockReset().mockResolvedValue(undefined);
     vi.mocked(reclaimOwnership).mockReset().mockResolvedValue(undefined);
   });
@@ -77,7 +79,7 @@ describe('migration harness teardown', () => {
     vi.stubEnv('ABS_E2E_IMAGE', 'abs-test-image');
     vi.mocked(reclaimOwnership).mockRejectedValue(new Error('reclaim failed'));
 
-    await expect(createMigrationAudiobookshelfE2EContext(async () => undefined)).rejects.toThrow('docker failed (1)');
+    await expect(createMigrationAudiobookshelfE2EContext(() => Promise.resolve())).rejects.toThrow('docker failed (1)');
 
     expect(reclaimOwnership).toHaveBeenCalledWith('abs-test-image', expect.stringContaining('bookorbit-migration-audiobookshelf-'));
     const [, fixtureRoot] = vi.mocked(reclaimOwnership).mock.calls[0];
@@ -88,7 +90,7 @@ describe('migration harness teardown', () => {
     vi.stubEnv('CWA_E2E_IMAGE', 'cwa-test-image');
     vi.mocked(reclaimOwnership).mockRejectedValue(new Error('reclaim failed'));
 
-    await expect(createMigrationCalibreWebAutomatedE2EContext(async () => undefined)).rejects.toThrow('docker failed (1)');
+    await expect(createMigrationCalibreWebAutomatedE2EContext(() => Promise.resolve())).rejects.toThrow('docker failed (1)');
 
     expect(reclaimOwnership).toHaveBeenCalledWith('cwa-test-image', expect.stringContaining('bookorbit-migration-cwa-'));
     const [, fixtureRoot] = vi.mocked(reclaimOwnership).mock.calls[0];
