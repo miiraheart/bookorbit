@@ -62,8 +62,8 @@ export const LINK_SKIPPED_NO_ACCESS: LinkSkip = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
 /**
- * The audiobook was paired with another ebook after this "complete" was asked for, by a person or a
- * later "complete": that newer pair is kept, and this one stops until the pair is changed back.
+ * The audiobook was paired with another ebook after this "complete" was asked for, by a person or
+ * another "complete" (an earlier ask whose books landed first counts too): that newer pair is kept, and this one stops until the pair is changed back.
  * A row stopped this way after its month of being followed is not looked at again.
  */
 export const PAIR_CHANGED = 'PAIR_CHANGED';

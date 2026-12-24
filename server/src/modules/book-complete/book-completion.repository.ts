@@ -42,7 +42,7 @@ export class BookCompletionRepository {
    * a request retried, or editions a person linked by hand, carry it on from where it stopped.
    * Older ones not yet finished are still followed while their read-along job runs, waits for
    * review or ended well, the same rule `expireStale` spares them by. Newest ask first, so when two
-   * ask for one audiobook in the same pass the later one pairs and the earlier one stops.
+   * ask for one audiobook in the same pass the later one pairs and the earlier one stops. Across passes the first to pair wins.
    */
   findOpen(): Promise<CompletionRow[]> {
     return this.db
@@ -146,11 +146,6 @@ export class BookCompletionRepository {
       .from(schema.bookRequests)
       .where(inArray(schema.bookRequests.id, requestIds));
     return new Map(rows.map(({ id, ...snapshot }) => [id, snapshot]));
-  }
-
-  async bookExists(bookId: number): Promise<boolean> {
-    const [row] = await this.db.select({ id: schema.books.id }).from(schema.books).where(eq(schema.books.id, bookId)).limit(1);
-    return row !== undefined;
   }
 
   /** Whether two books are editions of one work: members of the same link group. */

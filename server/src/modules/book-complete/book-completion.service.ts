@@ -245,10 +245,10 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
-  /** The ebook the audiobook is paired with, when that book is still there: a pair to a book deleted or merged away is no pair to keep. */
+  /** The ebook the audiobook is paired with, where it is now: one merged into another book is that book, one deleted is no pair to keep. */
   private async livePairedEbook(pairedEbookBookId: number | null, ebookBookId: number | null): Promise<number | null> {
     if (pairedEbookBookId === null || pairedEbookBookId === ebookBookId) return pairedEbookBookId;
-    return (await this.repository.bookExists(pairedEbookBookId)) ? pairedEbookBookId : null;
+    return this.pairStore.currentBookId(pairedEbookBookId);
   }
 
   private async snapshot(

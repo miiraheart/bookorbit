@@ -578,6 +578,22 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     }
   });
 
+  it('finds where the ebook of a stored pair is now: itself, the book it was merged into, or nowhere', async () => {
+    const where = await library();
+    const target = await book(where, [{ format: 'epub' }]);
+    const merged = await book(where, [{ format: 'epub' }]);
+    const gone = await book(where, [{ format: 'epub' }]);
+    const pairs = new ReadAloudPairsRepository(db as never);
+    expect(await pairs.currentBookId(merged.bookId)).toBe(merged.bookId);
+
+    await db.delete(schema.books).where(inArray(schema.books.id, [merged.bookId, gone.bookId]));
+    await db
+      .insert(schema.bookMerges)
+      .values({ sourceBookId: merged.bookId, targetBookId: target.bookId, libraryId: where.libraryId, snapshot: {} as never });
+    expect(await pairs.currentBookId(merged.bookId)).toBe(target.bookId);
+    expect(await pairs.currentBookId(gone.bookId)).toBeNull();
+  });
+
   it('leaves the stored pairs as they were when a pair write is refused inside its lock', async () => {
     const pairs = new ReadAloudPairsRepository(db as never);
     const key = String(2_000_000_000 + Math.floor(Math.random() * 100_000_000));

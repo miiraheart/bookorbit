@@ -47,6 +47,8 @@ function setup(
     user?: RequestUser | null;
     visible?: number[];
     goneBooks?: number[];
+    /** Books merged away, each with the book it was merged into. */
+    mergedBooks?: Record<number, number>;
     pairedAt?: string;
   } = {},
 ) {
@@ -64,7 +66,6 @@ function setup(
     }),
     findRequests: vi.fn((ids: number[]) => new Map(ids.flatMap((id) => (state.requests?.[id] ? [[id, state.requests[id]] as const] : [])))),
     areLinked: vi.fn(() => state.linked ?? false),
-    bookExists: vi.fn((id: number) => !(state.goneBooks ?? []).includes(id)),
     findPlainEpubFileId: vi.fn(() => 9001 as number | null),
     findLatestJob: vi.fn(() => state.job ?? null),
     findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
@@ -76,6 +77,7 @@ function setup(
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = {
     read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK } } : {} })),
+    currentBookId: vi.fn((id: number) => state.mergedBooks?.[id] ?? ((state.goneBooks ?? []).includes(id) ? null : id)),
   };
   const builds = {
     build: vi.fn(() => ({ id: 'job-1' })),
@@ -95,7 +97,7 @@ function setup(
     books as never,
   );
   service.now = () => NOW;
-  return { service, repository, pairs, builds, links, rows };
+  return { service, repository, pairs, pairStore, builds, links, rows };
 }
 
 const available = {
@@ -345,10 +347,34 @@ describe('BookCompletionService', () => {
   });
 
   it('asks whether the paired ebook is still there only when it is another ebook', async () => {
-    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10 });
+    const { service, pairStore, rows } = setup({ requests: available, linked: true, paired: 10 });
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
-    expect(repository.bookExists).not.toHaveBeenCalled();
+    expect(pairStore.currentBookId).not.toHaveBeenCalled();
+  });
+
+  it('keeps a newer pair whose ebook was merged into another book, stopped or not', async () => {
+    for (const before of [{ state: 'linking' as const }, { state: 'attention' as const, reason: 'PAIR_CHANGED' }]) {
+      const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedAt: AFTER_ASK, mergedBooks: { 99: 98 } });
+      rows.set(1, row({ ...before, updatedAt: NOW }));
+      await service.advance(rows.get(1)!);
+      expect(pairs.pair).not.toHaveBeenCalled();
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+    }
+  });
+
+  it('carries on with a pair whose ebook was merged into the one asked for', async () => {
+    const { service, pairs, builds, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 99,
+      pairedAt: AFTER_ASK,
+      mergedBooks: { 99: 10 },
+    });
+    rows.set(1, row({ state: 'attention', reason: 'PAIR_CHANGED', updatedAt: NOW }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(builds.build).toHaveBeenCalled();
   });
 
   it('pairs again once stopped when the newer pair ebook has left the shelf', async () => {
