@@ -1,7 +1,9 @@
 import { foldTextForComparison, normalizeTitleText } from './title-match';
 
+// Release names put a year after the volume, "Series.1.2000.RETAIL": digits after a point that are a year are never its fraction.
+const POINT_YEAR = String.raw`\.(?:19|20)\d\d(?!\d)`;
 // A fraction is one separator between two runs of digits, so "1,2,3" or "10,11,12" is a list of volumes.
-const POSITION_NUMBER = String.raw`\d+(?:[.,]\d+(?![.,]?\d))?`;
+const POSITION_NUMBER = String.raw`\d+(?:(?!${POINT_YEAR})[.,]\d+(?!\d)(?:(?=${POINT_YEAR})|(?![.,]\d)))?`;
 const EXPLICIT_POSITION = new RegExp(
   String.raw`(?:^|[^\p{L}\p{N}])(?:book|bk|vol(?:ume)?|part)\.?\s*(?:#\s*)?(${POSITION_NUMBER})(?![\p{L}\p{N}])`,
   'giu',
@@ -10,7 +12,7 @@ const HASH_POSITION = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])#\s*(${POSITION_N
 const TITLE_WORD = /[\p{L}\p{M}\p{N}]+/gu;
 // Right after a series name only a point makes a fraction: "1,2" there starts a list, and "1.5 GB" is a size,
 // so it keeps the whole number it read before fractions were read.
-const NUMBER_AFTER_SERIES_NAME = String.raw`\d+(?:\.\d+(?!\.?\d)(?!\s*[kmgt]i?b(?![\p{L}\p{N}])))?`;
+const NUMBER_AFTER_SERIES_NAME = String.raw`\d+(?:(?!${POINT_YEAR})\.\d+(?!\d)(?:(?=${POINT_YEAR})|(?!\.\d))(?!\s*[kmgt]i?b(?![\p{L}\p{N}])))?`;
 const NUMBER_AFTER_SERIES = new RegExp(
   String.raw`[^\p{L}\p{M}\p{N}]*(?:(?:book|bk|vol|volume|part)[^\p{L}\p{M}\p{N}]+)?(${NUMBER_AFTER_SERIES_NAME})(?![\p{L}\p{N}])`,
   'uy',
