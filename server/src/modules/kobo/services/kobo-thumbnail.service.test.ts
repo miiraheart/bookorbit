@@ -72,7 +72,7 @@ describe('KoboThumbnailService', () => {
 
     expect(coverStore.resolve).toHaveBeenCalledWith(12, { medium: 'ebook', variant: 'thumbnail' });
     expect(createReadStreamMock).toHaveBeenCalledWith('/app-data/covers/12/ebook/thumbnail.jpg');
-    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'max-age=86400');
+    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, max-age=86400');
     expect(reply.header).toHaveBeenCalledWith('ETag', '"5678"');
     expect(reply.type).toHaveBeenCalledWith('image/jpeg');
     expect(reply.send).toHaveBeenCalledWith(stream);
