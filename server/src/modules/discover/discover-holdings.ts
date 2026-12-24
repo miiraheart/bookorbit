@@ -17,7 +17,7 @@ export const DISCOVER_OWNERSHIP = {
 } as const;
 
 const EBOOK = ['epub', 'pdf', 'mobi', 'azw3', 'azw', 'fb2', 'cbz', 'cbr', 'djvu'];
-const AUDIO = ['m4b', 'mp3', 'm4a', 'flac', 'ogg', 'opus', 'aac'];
+export const AUDIO_FORMATS: readonly string[] = ['m4b', 'mp3', 'm4a', 'flac', 'ogg', 'opus', 'aac'];
 
 /**
  * What the library holds of a book, from the files of its proven copies: the formats a reader picks
@@ -25,11 +25,11 @@ const AUDIO = ['m4b', 'mp3', 'm4a', 'flac', 'ogg', 'opus', 'aac'];
  * No copy, no holdings: the card says "Not in library".
  */
 export function holdingsOf(formats: readonly string[]): DiscoverHoldings | null {
-  const kept = [...EBOOK, ...AUDIO].filter((format) => formats.includes(format));
+  const kept = [...EBOOK, ...AUDIO_FORMATS].filter((format) => formats.includes(format));
   if (kept.length === 0) return null;
   return {
     formats: kept.map((format) => format.toUpperCase()),
     ebook: kept.some((format) => EBOOK.includes(format)),
-    audiobook: kept.some((format) => AUDIO.includes(format)),
+    audiobook: kept.some((format) => AUDIO_FORMATS.includes(format)),
   };
 }

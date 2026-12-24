@@ -4,6 +4,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
+import { AUDIO_FORMATS } from './discover-holdings';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -79,17 +80,19 @@ export class DiscoverHoldingsRepository {
 
   /**
    * The books still being matched, each with the library copies of its title that wait for one side's work to be
-   * known. Every library is read here: the caller keeps only the copies its viewer may see.
+   * known. Every library is read here: the caller keeps only the copies its viewer may see. A side Goodreads had no
+   * work for, checked since `checkedSince`, is settled as `unsettledPairs` counts it: nothing will ask again before
+   * then, so the book is not left "checking" for good.
    */
-  async checking(goodreadsIds: readonly string[]): Promise<Map<string, number[]>> {
+  async checking(goodreadsIds: readonly string[], checkedSince: Date): Promise<Map<string, number[]>> {
     if (goodreadsIds.length === 0) return new Map();
     const found = await rows<{ gid: string; bookId: number }>(
       this.db,
       sql`
         ${pairsOf(sql`s.gid in (${list(goodreadsIds)})`)}
         select distinct substr(item_key, 4) as gid, book_id as "bookId" from pairs p
-        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and d.work_id is not null)
-           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and d.work_id is not null)
+        where not exists (select 1 from discover_title_matches d where d.key = p.item_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
+           or not exists (select 1 from discover_title_matches d where d.key = p.library_key and (d.work_id is not null or d.checked_at > ${checkedSince}))
         order by 1, 2
       `,
     );
@@ -153,12 +156,27 @@ export class DiscoverHoldingsRepository {
     return linked;
   }
 
-  /** The file formats of each book, lower case. */
+  /**
+   * The formats of each book's content files, lower case. A supplement is not a format the book is held in,
+   * and neither is a PDF beside the audio of an audiobook: the scanner keeps a whole audiobook folder as one
+   * book and stores its PDF booklet as content, which would otherwise read as an owned ebook.
+   */
   async formats(bookIds: readonly number[]): Promise<Map<number, string[]>> {
     if (bookIds.length === 0) return new Map();
     const found = await rows<{ bookId: number; format: string }>(
       this.db,
-      sql`select distinct book_id as "bookId", lower(format) as format from book_files where book_id in (${list(bookIds)}) and format is not null`,
+      sql`
+        select distinct f.book_id as "bookId", lower(f.format) as format
+        from book_files f
+        where f.book_id in (${list(bookIds)}) and f.role = 'content' and f.format is not null
+          and not (
+            lower(f.format) = 'pdf'
+            and exists (
+              select 1 from book_files a
+              where a.book_id = f.book_id and a.role = 'content' and lower(a.format) in (${list(AUDIO_FORMATS)})
+            )
+          )
+      `,
     );
     const formats = new Map<number, string[]>();
     for (const { bookId, format } of found) formats.set(bookId, [...(formats.get(bookId) ?? []), format]);
