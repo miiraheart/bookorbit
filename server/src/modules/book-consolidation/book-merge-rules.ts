@@ -68,6 +68,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_chapter_jobs.book_id': 'block-if-active',
   'read_aloud_jobs.book_id': 'block-if-active',
   'file_write_log.book_id': 'repoint',
+  'book_file_extension_renames.book_id': 'repoint',
   'email_send_log.book_id': 'repoint',
   'book_requests.matched_book_id': 'repoint',
   'book_requests.target_book_id': 'repoint',
@@ -105,4 +106,5 @@ export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'book_link_groups.lead_book_id',
   'book_completions.ebook_book_id',
   'book_completions.audiobook_book_id',
+  'book_file_extension_renames.book_id',
 ] as const;

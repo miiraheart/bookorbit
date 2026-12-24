@@ -690,6 +690,7 @@ export class BookConsolidationRepository {
     const s = sourceBookId;
     await tx.execute(sql`update file_write_log set book_id = ${k} where book_id = ${s}`);
     await tx.execute(sql`update email_send_log set book_id = ${k} where book_id = ${s}`);
+    await tx.execute(sql`update book_file_extension_renames set book_id = ${k}, updated_at = now() where book_id = ${s}`);
     const keep = hiddenRequestIds.length > 0 ? sql`and id not in ${hiddenRequestIds}` : sql``;
     await tx.execute(sql`update book_requests set matched_book_id = ${k}, updated_at = now() where matched_book_id = ${s} ${keep}`);
     await tx.execute(sql`update book_requests set target_book_id = ${k}, updated_at = now() where target_book_id = ${s} ${keep}`);
@@ -918,6 +919,7 @@ export class BookConsolidationRepository {
       sql`koreader_session_tombstones`,
       sql`email_send_log`,
       sql`file_write_log`,
+      sql`book_file_extension_renames`,
     ]) {
       await tx.execute(sql`update ${table} set book_file_id = ${w} where book_file_id = ${l}`);
     }

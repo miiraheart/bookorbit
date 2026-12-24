@@ -194,6 +194,27 @@ describe('Book merge (e2e)', () => {
       await ctx.db.insert(schema.userBookStatus).values({ userId: reader.userId, bookId: sourceId, status: 'reading', source: 'auto' });
       await ctx.db.insert(schema.bookmarks).values({ clientId: randomUUID(), userId: reader.userId, bookId: sourceId, title: 'Chapter 2' });
 
+      // A past rename of the source's file to its real extension, so its undo still finds the book after the merge.
+      const sourceFile = await locateBookFileByRelPath(ctx, library.libraryId, join('Dune Scan', 'Dune.pdf'));
+      const [rename] = await ctx.db
+        .insert(schema.bookFileExtensionRenames)
+        .values({
+          batchId: randomUUID(),
+          bookFileId: sourceFile.bookFileId,
+          bookId: sourceId,
+          libraryId: library.libraryId,
+          requestedBy: adminId,
+          oldAbsolutePath: join(dirname(sourceFile.absolutePath), 'Dune.epub'),
+          newAbsolutePath: sourceFile.absolutePath,
+          oldRelPath: join('Dune Scan', 'Dune.epub'),
+          newRelPath: join('Dune Scan', 'Dune.pdf'),
+          oldFormat: 'epub',
+          newFormat: 'pdf',
+          oldContentProblem: 'pdf',
+          status: 'renamed',
+        })
+        .returning({ id: schema.bookFileExtensionRenames.id });
+
       // Story corrections: one id on both books (the source's edit is newer), one on each book alone.
       const [shared, sourceOnly, keptOnly] = [randomUUID(), randomUUID(), randomUUID()];
       const correction = (bookId: number, id: string, name: string, at: string) => ({
@@ -280,6 +301,11 @@ describe('Book merge (e2e)', () => {
       ]);
       const shelved = await ctx.db.select().from(schema.collectionBooks).where(eq(schema.collectionBooks.collectionId, shelf.id));
       expect(shelved.map((row) => row.bookId)).toEqual([keptId]);
+      const [renameAfter] = await ctx.db
+        .select({ bookId: schema.bookFileExtensionRenames.bookId, bookFileId: schema.bookFileExtensionRenames.bookFileId })
+        .from(schema.bookFileExtensionRenames)
+        .where(eq(schema.bookFileExtensionRenames.id, rename!.id));
+      expect(renameAfter).toEqual({ bookId: keptId, bookFileId: sourceFile.bookFileId });
 
       const merged = await ctx.app.inject({ method: 'GET', url: `/api/v1/books/${sourceId}`, headers: authHeader(ctx.adminToken) });
       expect(merged.statusCode).toBe(404);

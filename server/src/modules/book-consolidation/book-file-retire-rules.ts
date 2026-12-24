@@ -34,6 +34,7 @@ export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleK
   'delivery_inspections.book_file_id': 'drop',
   'email_send_log.book_file_id': 'repoint',
   'file_write_log.book_file_id': 'repoint',
+  'book_file_extension_renames.book_file_id': 'repoint',
   'kobo_device_deliveries.source_file_id': 'drop',
   'read_aloud_jobs.output_file_id': 'repoint',
   'read_aloud_jobs.replace_file_id': 'repoint',
