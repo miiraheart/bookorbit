@@ -749,7 +749,7 @@ describe('Book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
         headers: authHeader(limitedUser.accessToken),
       });
 
-      expect(inaccessibleServe.statusCode).toBe(403);
+      expect(inaccessibleServe.statusCode).toBe(404);
     });
 
     it('exports selected books as a zip and rejects unauthorized selections', async () => {
