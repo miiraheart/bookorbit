@@ -83,7 +83,12 @@ export class AuthSessionService {
     refreshToken: string,
     expiresAt: Date,
   ): NativeCredentials {
-    const accessToken = this.jwt.sign({ sub: session.userId, ver: session.tokenVersion, amr: session.authenticationMethod, sid: session.id });
+    const claims = { sub: session.userId, ver: session.tokenVersion, amr: session.authenticationMethod, sid: session.id };
+    const untilRefreshEnds = expiresAt.getTime() - Date.now();
+    const accessToken =
+      untilRefreshEnds < ms(this.config.jwtExpiresIn as StringValue)
+        ? this.jwt.sign(claims, { expiresIn: Math.max(1, Math.floor(untilRefreshEnds / 1000)) })
+        : this.jwt.sign(claims);
     const { exp } = this.jwt.decode<{ exp: number }>(accessToken);
     return {
       accessToken,

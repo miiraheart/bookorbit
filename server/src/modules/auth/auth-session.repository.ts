@@ -97,7 +97,8 @@ export class AuthSessionRepository {
       // and a browser coming back must still be told why it is signed out.
       const deadline = new Date(session.createdAt.getTime() + maxAgeMs);
       const endedIdle = session.expiresAt <= now && session.expiresAt < deadline;
-      if (deadline <= now && !endedIdle) {
+      const revokedEarlier = !!session.revokedAt && session.revokedAt < deadline;
+      if (deadline <= now && !endedIdle && !revokedEarlier) {
         if (!session.revokedAt) await this.revokeWithin(tx, sessionId, now);
         return SESSION_MAX_AGE_REACHED;
       }
@@ -145,13 +146,35 @@ export class AuthSessionRepository {
         if (!current.revokedAt || elapsed < 0 || elapsed > graceMs || current.replacedByTokenHash !== tokenHashes[index]) break;
         const next = byHash.get(tokenHashes[index]);
         if (!next || next.expiresAt <= now || next.userId !== userId || next.authenticationMethod !== session.authenticationMethod) break;
-        if (!next.revokedAt) return { session, refresh: next, tokenIndex: index };
+        if (!next.revokedAt) return { ...(await this.capRecovered(tx, session, next, deadline)), tokenIndex: index };
         current = next;
       }
 
       await this.revokeWithin(tx, sessionId, now);
       return null;
     });
+  }
+
+  /**
+   * A replacement issued before the lifetime existed can run past the deadline; recovering it must
+   * not hand that later expiry back. Expiries are only ever lowered here, never extended.
+   */
+  private async capRecovered(tx: Transaction, session: SessionRow, refresh: RefreshRow, deadline: Date) {
+    if (refresh.expiresAt <= deadline && session.expiresAt <= deadline) return { session, refresh };
+    await tx
+      .update(schema.refreshTokens)
+      .set({ expiresAt: deadline })
+      .where(and(eq(schema.refreshTokens.sessionId, session.id), gt(schema.refreshTokens.expiresAt, deadline)));
+    await tx
+      .update(schema.authSessions)
+      .set({ expiresAt: deadline })
+      .where(and(eq(schema.authSessions.id, session.id), gt(schema.authSessions.expiresAt, deadline)));
+    await tx
+      .update(schema.oidcSessions)
+      .set({ expiresAt: deadline })
+      .where(and(eq(schema.oidcSessions.sessionId, session.id), gt(schema.oidcSessions.expiresAt, deadline)));
+    const cap = (date: Date) => (date > deadline ? deadline : date);
+    return { session: { ...session, expiresAt: cap(session.expiresAt) }, refresh: { ...refresh, expiresAt: cap(refresh.expiresAt) } };
   }
 
   private async revokeWithin(tx: Transaction, sessionId: number, now: Date) {

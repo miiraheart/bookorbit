@@ -207,6 +207,35 @@ describe('AuthSessionRepository refresh transactions', () => {
       expect(await repository.exchange(params)).toBe(SESSION_MAX_AGE_REACHED);
     });
 
+    it('keeps the ordinary refusal for a sign-in that was revoked before its lifetime ended', async () => {
+      const createdAt = daysAgo(31);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const { repository, writes } = await fixture({
+        session: { ...session, createdAt, expiresAt: deadline, revokedAt: new Date(deadline.getTime() - DAY) },
+      });
+      expect(await repository.exchange(params)).toBeNull();
+      expect(writes).toEqual([]);
+    });
+
+    it('caps a replacement from before the limit when a lost response is recovered', async () => {
+      const createdAt = daysAgo(29);
+      const deadline = new Date(createdAt.getTime() + maxAgeMs);
+      const lateExpiry = new Date(now.getTime() + 7 * DAY);
+      const { repository, writes } = await fixture({
+        session: { ...session, createdAt, expiresAt: lateExpiry },
+        tokens: [
+          { ...token, revokedAt: now, rotatedAt: now, replacedByTokenHash: 'next' },
+          { ...token, id: 11, tokenHash: 'next', expiresAt: lateExpiry },
+        ],
+      });
+      expect(await repository.exchange(params)).toMatchObject({ tokenIndex: 1, session: { expiresAt: deadline }, refresh: { expiresAt: deadline } });
+      expect(writes).toEqual([
+        { table: schema.refreshTokens, value: { expiresAt: deadline } },
+        { table: schema.authSessions, value: { expiresAt: deadline } },
+        { table: schema.oidcSessions, value: { expiresAt: deadline } },
+      ]);
+    });
+
     it('still refuses a changed account without a reason, whatever its age', async () => {
       const { repository, writes } = await fixture({ session: { ...session, createdAt: daysAgo(31) }, user: { active: true, tokenVersion: 4 } });
       expect(await repository.exchange(params)).toBeNull();

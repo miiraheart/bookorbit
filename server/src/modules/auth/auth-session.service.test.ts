@@ -18,7 +18,10 @@ async function fixture(sessionMaxAgeMs = 30 * DAY) {
       AuthSessionService,
       { provide: AuthSessionRepository, useValue: repository },
       { provide: JwtService, useValue: jwt },
-      { provide: authConfig.KEY, useValue: { jwtSecret: secret, jwtRefreshExpiresIn: '7d', refreshRotationGraceMs: 30_000, sessionMaxAgeMs } },
+      {
+        provide: authConfig.KEY,
+        useValue: { jwtSecret: secret, jwtExpiresIn: '15m', jwtRefreshExpiresIn: '7d', refreshRotationGraceMs: 30_000, sessionMaxAgeMs },
+      },
     ],
   }).compile();
   return { service: module.get(AuthSessionService), repository, jwt };
@@ -96,6 +99,16 @@ describe('AuthSessionService', () => {
     expect(refusal).toBeInstanceOf(UnauthorizedException);
     expect((refusal as UnauthorizedException).getResponse()).toMatchObject({ errorCode: SessionEndCode.MAX_AGE_REACHED, errorMeta: { days: 30 } });
     expect(repository.exchange).toHaveBeenCalledWith(expect.objectContaining({ maxAgeMs: 30 * DAY }));
+  });
+
+  it('ends the access token with the sign-in when that comes first', async () => {
+    const { service, repository, jwt } = await fixture();
+    const sessionEnd = new Date(Date.now() + 60_000);
+    repository.exchange.mockResolvedValue({ session: user, refresh: { expiresAt: sessionEnd }, tokenIndex: 1 });
+    const result = await service.refresh('a'.repeat(64), 1, 2, 9);
+    const { exp } = jwt.decode<{ exp: number }>(result.accessToken);
+    expect(exp * 1000).toBeLessThanOrEqual(sessionEnd.getTime());
+    expect(new Date(result.accessTokenExpiresAt).getTime()).toBeLessThanOrEqual(sessionEnd.getTime());
   });
 
   it('uses a keyed, domain-separated successor rather than a publicly computable hash', () => {
