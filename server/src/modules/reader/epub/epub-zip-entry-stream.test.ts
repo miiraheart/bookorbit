@@ -38,11 +38,18 @@ describe('openEpubZipEntryRange', () => {
     await complete;
     await writeFile(archivePath, Buffer.concat(chunks));
     files = (await unzipper.Open.file(archivePath)).files;
+  });
+
+  // One descriptor per case, as each request has its own: a range destroyed before its end closes it.
+  beforeEach(async () => {
     file = await open(archivePath, 'r');
   });
 
+  afterEach(async () => {
+    await file.close();
+  });
+
   afterAll(async () => {
-    await file?.close();
     await rm(root, { recursive: true, force: true });
   });
 

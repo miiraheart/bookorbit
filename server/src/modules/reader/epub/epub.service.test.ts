@@ -744,6 +744,20 @@ describe('EpubService', () => {
     expect(mockDataOffset).toHaveBeenCalledTimes(2);
   });
 
+  // A request that opened the old copy just before a rename must not cancel the read of the new one.
+  it('keeps the copy the path names when reads of two copies overlap', async () => {
+    mockOpenFile.mockImplementation(() => Promise.resolve(makeEpubArchive() as any));
+    const copy = (ino: number) => ({ mtimeMs: 500, ctimeMs: 500, size: 10, ino }) as Awaited<ReturnType<typeof stat>>;
+    mockStat.mockResolvedValueOnce(copy(2)).mockResolvedValueOnce(copy(1)).mockResolvedValue(copy(2));
+
+    await Promise.all([service.getBookInfo(1, undefined, user), service.getBookInfo(1, undefined, user)]);
+    const reads = mockOpenFile.mock.calls.length;
+    await service.getBookInfo(1, undefined, user);
+
+    expect(reads).toBe(2);
+    expect(mockOpenFile.mock.calls.length).toBe(reads);
+  });
+
   it('logs a range that fails while it is sent', async () => {
     mockOpenFile.mockImplementation(() => Promise.resolve(makeMediaOverlayArchive() as any));
     const broken = new Readable({ read() {} });
@@ -755,7 +769,7 @@ describe('EpubService', () => {
       broken.destroy(new Error('Zip entry ended before the requested range'));
       await vi.waitFor(() => expect(warnings.some((line) => line.startsWith('[epub.media_overlay_range] [fail]'))).toBe(true));
       expect(warnings.find((line) => line.startsWith('[epub.media_overlay_range] [fail]'))).toMatch(
-        /bookId=99 fileId=none range="bytes=2-5" bytes=4 size=10 stored=\w+ firstByteMs=none durationMs=\d+ sent=0 errorClass=Error error="Zip entry ended before the requested range"/,
+        /bookId=99 fileId=none range="bytes=2-5" bytes=4 size=10 stored=\w+ firstByteMs=none durationMs=\d+ read=0 errorClass=Error error="Zip entry ended before the requested range"/,
       );
     } finally {
       warn.mockRestore();

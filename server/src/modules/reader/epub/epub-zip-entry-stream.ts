@@ -26,7 +26,11 @@ export function epubZipEntryRecord(file: EpubZipEntryRecord): EpubZipEntryRecord
   };
 }
 
-/** A read of `file` that leaves it open, so one descriptor serves the directory, the header and the data. */
+/**
+ * A read of `file` that leaves it open when it ends, so one descriptor serves the directory, the header and
+ * the data. A read destroyed before its end (a dropped reply, a deflated range left early) closes the
+ * descriptor, so every read that shares it is awaited before the range itself is opened.
+ */
 function readFrom(file: FileHandle, start: number, end?: number): Readable {
   return file.createReadStream({ start, end, autoClose: false });
 }

@@ -390,8 +390,11 @@ export class EpubService {
   /** Overridden in tests. */
   slowRangeMs = EPUB_SLOW_RANGE_MS;
   private readonly cache = new Map<string, CacheEntry>();
-  /** A copy being read, so requests that arrive together share one read of it. */
-  private readonly loading = new Map<string, { stamp: string; entry: Promise<CacheEntry> }>();
+  /**
+   * Copies being read, by path and then by stamp, so requests that arrive together share one read of a
+   * copy, and a read of the old copy during a rename never cancels the read of the new one.
+   */
+  private readonly loading = new Map<string, Map<string, Promise<CacheEntry>>>();
 
   constructor(
     private readonly bookReadService: BookReadService,
@@ -470,7 +473,7 @@ export class EpubService {
    */
   private logRange(fields: string, startedAt: number, outcome: EpubRangeOutcome): void {
     const firstByteMs = outcome.firstByteAt === null ? null : outcome.firstByteAt - startedAt;
-    const timing = `firstByteMs=${firstByteMs ?? 'none'} durationMs=${Date.now() - startedAt} sent=${outcome.sent}`;
+    const timing = `firstByteMs=${firstByteMs ?? 'none'} durationMs=${Date.now() - startedAt} read=${outcome.read}`;
     if (outcome.error) {
       this.logger.warn(
         `[epub.media_overlay_range] [fail] ${fields} ${timing} errorClass=${outcome.error.name} error="${sanitizeLogValue(outcome.error.message.slice(0, 200))}" - media-overlay range failed while sent`,
@@ -653,23 +656,42 @@ export class EpubService {
       cached.lastAccessed = Date.now();
       return cached;
     }
-    const pending = this.loading.get(epubPath);
-    if (pending?.stamp === stamp) return pending.entry;
+    const loads = this.loading.get(epubPath) ?? new Map<string, Promise<CacheEntry>>();
+    const pending = loads.get(stamp);
+    if (pending) return pending;
 
-    const entry: Promise<CacheEntry> = this.readCopy(epubPath, stamp).then((built) => {
-      // A slower read of an older copy never replaces a newer one.
-      if (this.loading.get(epubPath)?.entry === entry) {
+    const startedFrom = cached;
+    const entry = this.readCopy(epubPath, stamp).then(async (built) => {
+      if (await this.isCurrentCopy(epubPath, stamp, startedFrom)) {
         if (!this.cache.has(epubPath)) this.evict();
         this.cache.set(epubPath, built);
       }
       return built;
     });
-    this.loading.set(epubPath, { stamp, entry });
+    loads.set(stamp, entry);
+    this.loading.set(epubPath, loads);
     const settle = () => {
-      if (this.loading.get(epubPath)?.entry === entry) this.loading.delete(epubPath);
+      if (loads.get(stamp) !== entry) return;
+      loads.delete(stamp);
+      if (loads.size === 0 && this.loading.get(epubPath) === loads) this.loading.delete(epubPath);
     };
     entry.then(settle, settle);
     return entry;
+  }
+
+  /**
+   * Whether a copy just read may be cached. Uncontested, it may. When another copy of the path was read
+   * meanwhile, during a rename, the file on disk decides, so a late read of the old copy never replaces
+   * the new one.
+   */
+  private async isCurrentCopy(epubPath: string, stamp: string, startedFrom: CacheEntry | undefined): Promise<boolean> {
+    const contested = (this.loading.get(epubPath)?.size ?? 0) > 1 || this.cache.get(epubPath) !== startedFrom;
+    if (!contested) return true;
+    try {
+      return copyStamp(await stat(epubPath)) === stamp;
+    } catch {
+      return false;
+    }
   }
 
   private async readCopy(epubPath: string, stamp: string): Promise<CacheEntry> {

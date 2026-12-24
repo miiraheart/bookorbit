@@ -210,7 +210,7 @@ describe('media-overlay audio over HTTP', () => {
       await vi.waitFor(() => expect(lines.some(ours)).toBe(true));
       const line = lines.find(ours)!;
       expect(line).toMatch(
-        /^\[epub\.media_overlay_range\] \[end\] bookId=1 fileId=none range="bytes=12000-15999" bytes=4000 size=20000 stored=false firstByteMs=\d+ durationMs=\d+ sent=4000 aborted=false - slow media-overlay range request$/,
+        /^\[epub\.media_overlay_range\] \[end\] bookId=1 fileId=none range="bytes=12000-15999" bytes=4000 size=20000 stored=false firstByteMs=\d+ durationMs=\d+ read=4000 aborted=false - slow media-overlay range request$/,
       );
     } finally {
       service.slowRangeMs = threshold;
