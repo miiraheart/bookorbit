@@ -5,6 +5,17 @@ const ANNOTATION_CLICK_SUPPRESSION_MS = DOUBLE_CLICK_MS + 100
 const SWIPE_THRESHOLD = 50
 const TAP_MOVEMENT_THRESHOLD = 10
 
+/**
+ * Lets a tap on the text do something of its own (read-along moves narration there). `capture` runs
+ * at the tap, while the page is still as the finger left it, and returns what it needs or null;
+ * `take` runs once the tap is known not to be a double tap, and resolves false to let the tap do what
+ * a tap does.
+ */
+export interface TextTapHandler<T = unknown> {
+  capture: (doc: Document, x: number, y: number, viewportY: number) => T | null
+  take: (tap: T) => Promise<boolean>
+}
+
 interface FoliateInputView {
   prev?: () => void
   next?: () => void
@@ -39,6 +50,27 @@ export function useFoliateInput(
   let lastTouchTime = 0
   let isTextSelectionInProgress = false
   let longHoldTimeout: ReturnType<typeof setTimeout> | null = null
+  let textTap: TextTapHandler | null = null
+  let tapCount = 0
+  let pendingTextTap: { id: number; tap: unknown } | null = null
+
+  function setTextTapHandler<T>(handler: TextTapHandler<T> | null) {
+    textTap = handler as TextTapHandler | null
+  }
+
+  // A fixed layout page is scaled with a transform: its own coordinates are not the window's.
+  function windowY(iframe: HTMLIFrameElement, rect: DOMRect, y: number): number {
+    const scale = iframe.offsetHeight ? rect.height / iframe.offsetHeight : 1
+    return rect.top + y * (scale || 1)
+  }
+
+  // Only an id travels in the message: a posted message cannot carry the document or a range.
+  function recordTap(doc: Document, x: number, y: number, viewportY: number): number {
+    const id = ++tapCount
+    const tap = textTap?.capture(doc, x, y, viewportY) ?? null
+    pendingTextTap = tap === null ? null : { id, tap }
+    return id
+  }
 
   function getViewEl() {
     return getView() as FoliateInputView | null
@@ -162,9 +194,11 @@ export function useFoliateInput(
         if (!iframe) return
         const iframeRect = iframe.getBoundingClientRect()
         const viewportX = iframeRect.left + touch.clientX
+        const tapId = recordTap(doc, touch.clientX, touch.clientY, windowY(iframe, iframeRect, touch.clientY))
         window.postMessage(
           {
             type: 'foliate-click',
+            tapId,
             clientX: viewportX,
             clientY: iframeRect.top + touch.clientY,
             iframeLeft: iframeRect.left,
@@ -214,9 +248,11 @@ export function useFoliateInput(
         const rect = iframe.getBoundingClientRect()
         const viewportX = rect.left + e.clientX
         const viewportY = rect.top + e.clientY
+        const tapId = recordTap(doc, e.clientX, e.clientY, windowY(iframe, rect, e.clientY))
         window.postMessage(
           {
             type: 'foliate-click',
+            tapId,
             clientX: viewportX,
             clientY: viewportY,
             iframeLeft: rect.left,
@@ -275,28 +311,40 @@ export function useFoliateInput(
       if (Date.now() - lastClickTime < DOUBLE_CLICK_MS) return
       if (isNavigating) return
 
-      const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0
-      const y = e.data.clientY
-      const height = window.innerHeight
-
-      if (!isMobile && (y < 64 || y > height - 64)) {
-        onMiddleTap?.()
-      } else if (currentZone === 'left' && !isMobile) {
-        if (!canProceedNavigation()) return
-        isNavigating = true
-        navigateLeft()
-        setTimeout(() => (isNavigating = false), 300)
-      } else if (currentZone === 'right' && !isMobile) {
-        if (!canProceedNavigation()) return
-        isNavigating = true
-        navigateRight()
-        setTimeout(() => (isNavigating = false), 300)
-      } else if (isMobile) {
-        // Touch has no page zones: any tap that is not a double tap toggles the chrome. On a
-        // pointer device the middle zone is deliberately inert, so it must not fall through here.
-        onMiddleTap?.()
+      const text = pendingTextTap?.id === e.data.tapId ? pendingTextTap : null
+      pendingTextTap = null
+      if (text && textTap) {
+        void textTap.take(text.tap).then((took) => {
+          if (!took) runTapAction(e.data, currentZone)
+        })
+        return
       }
+      runTapAction(e.data, currentZone)
     }, DOUBLE_CLICK_MS)
+  }
+
+  function runTapAction(data: { clientY: number }, currentZone: 'left' | 'middle' | 'right') {
+    const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+    const y = data.clientY
+    const height = window.innerHeight
+
+    if (!isMobile && (y < 64 || y > height - 64)) {
+      onMiddleTap?.()
+    } else if (currentZone === 'left' && !isMobile) {
+      if (!canProceedNavigation()) return
+      isNavigating = true
+      navigateLeft()
+      setTimeout(() => (isNavigating = false), 300)
+    } else if (currentZone === 'right' && !isMobile) {
+      if (!canProceedNavigation()) return
+      isNavigating = true
+      navigateRight()
+      setTimeout(() => (isNavigating = false), 300)
+    } else if (isMobile) {
+      // Touch has no page zones: any tap that is not a double tap toggles the chrome. On a
+      // pointer device the middle zone is deliberately inert, so it must not fall through here.
+      onMiddleTap?.()
+    }
   }
 
   function isInteractive(el: HTMLElement | null): boolean {
@@ -399,5 +447,5 @@ export function useFoliateInput(
     document.removeEventListener('click', handleParentClick, true)
   }
 
-  return { attachIframeClicks, suppressNextTapNavigation, cleanup }
+  return { attachIframeClicks, suppressNextTapNavigation, setTextTapHandler, cleanup }
 }

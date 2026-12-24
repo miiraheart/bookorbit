@@ -13,6 +13,7 @@ import { AiJobsBridge } from './ai-jobs-bridge.service';
 import type { AiLedgerRepository } from './ai-ledger.repository';
 import { createInMemoryAiQuota } from './testing/in-memory-ai-quota';
 import { AiLimiterService } from './ai-limiter';
+import type { AiModelLevels } from './ai-model-levels.service';
 import { AiHttpService } from './ai-network';
 import { defaultFeatureSettings, emptySlot, type AiSettingsService, type AiSettingsSnapshot } from './ai-settings.service';
 import { AiTryService } from './ai-try.service';
@@ -152,6 +153,7 @@ function setup(apiType: AiApiType = 'openai-chat', connectionOverrides: Partial<
     new AiJobsBridge(),
     events,
     quota,
+    { levelsFor: () => Promise.resolve(null) } as unknown as AiModelLevels,
   );
   const tryService = new AiTryService(client, settings as unknown as AiSettingsService, repo as unknown as AiConnectionRepository);
   return { connection, snapshot, settings, rows, repo, connections, ledgerRows, events, http, tester, tryService, quota, quotaRows };

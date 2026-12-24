@@ -38,6 +38,14 @@ function mountLine(overrides: Partial<JobListItem> = {}) {
 }
 
 describe('JobDetailLine', () => {
+  it('shows what a build spent against what it was estimated to cost', () => {
+    const line = (overrides: Partial<JobListItem>) =>
+      mount(JobDetailLine, { props: { item: item(overrides), compact: false, showCost: true }, attachTo: document.body })
+    expect(line({ status: 'paused', reason: 'over-estimate', cost: 2.45, extra: { estimate: 0.73 } }).text()).toContain('$2.45 of $0.73 estimated')
+    expect(line({ status: 'running', cost: 0.2, extra: null }).text()).toContain('$0.20')
+    expect(line({ status: 'running', cost: 0.2, extra: null }).text()).not.toContain('estimated')
+  })
+
   it("opens the provider's own words from a failed AI job", async () => {
     const wrapper = mountLine({ extra: { providerMessage: 'Rate limit exceeded: 10 requests per minute' } })
     expect(wrapper.get('[data-testid="job-detail-text"]').text()).toBe('The AI provider refused a request.')
