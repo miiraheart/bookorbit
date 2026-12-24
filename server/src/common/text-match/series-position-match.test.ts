@@ -32,6 +32,14 @@ describe('inferSeriesPositionFromTitle', () => {
     expect(inferSeriesPositionFromTitle('The Empyrean 3.5,4 [EPUB]', 'The Empyrean')).toBe('3.5');
   });
 
+  it('reads a list that holds a half number after a marker as its first volume, in either order', () => {
+    expect(inferSeriesPositionFromTitle('Book 3.5,4 [EPUB]', null)).toBe('3.5');
+    expect(inferSeriesPositionFromTitle('Empyrean #3.5,4', null)).toBe('3.5');
+    expect(inferSeriesPositionFromTitle('Book 4,3.5 [EPUB]', null)).toBe('4');
+    expect(inferSeriesPositionFromTitle('Empyrean #4,3.5', null)).toBe('4');
+    expect(inferSeriesPositionFromTitle('Book 3.5, 4', null)).toBe('3.5');
+  });
+
   it('reads no position from numbers that are not one', () => {
     expect(inferSeriesPositionFromTitle('Frank Herbert - Dune 50th Anniversary Edition [EPUB]', 'Dune')).toBeNull();
     expect(inferSeriesPositionFromTitle('Dune 2nd Edition', 'Dune')).toBeNull();

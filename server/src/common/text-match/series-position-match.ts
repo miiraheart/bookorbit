@@ -2,8 +2,8 @@ import { foldTextForComparison, normalizeTitleText } from './title-match';
 
 // Release names put a year after the volume, "Series.1.2000.RETAIL": digits after a point that are a year are never its fraction.
 const POINT_YEAR = String.raw`\.(?:19|20)\d\d(?!\d)`;
-// A fraction is one separator between two runs of digits, so "1,2,3" or "10,11,12" is a list of volumes.
-const POSITION_NUMBER = String.raw`\d+(?:(?!${POINT_YEAR})[.,]\d+(?!\d)(?:(?=${POINT_YEAR})|(?![.,]\d)))?`;
+// A fraction is one separator between two runs of digits, so "1,2,3" or "10,11,12" is a list of volumes, and "3.5,4" one that starts at 3.5.
+const POSITION_NUMBER = String.raw`\d+(?:(?!${POINT_YEAR})\.\d+(?!\d)(?:(?=${POINT_YEAR})|(?!\.\d))|,\d+(?!\d)(?![.,]\d))?`;
 const EXPLICIT_POSITION = new RegExp(
   String.raw`(?:^|[^\p{L}\p{N}])(?:book|bk|vol(?:ume)?|part)\.?\s*(?:#\s*)?(${POSITION_NUMBER})(?![\p{L}\p{N}])`,
   'giu',

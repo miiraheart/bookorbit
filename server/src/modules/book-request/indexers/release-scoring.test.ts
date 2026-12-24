@@ -310,6 +310,22 @@ describe('scoreRelease', () => {
         expect(pointsFor(scoredFor('3', '1-3'), 'authorMatch')).toBe(61);
       });
 
+      it.each([
+        ['Rebecca Yarros - Empyrean Book 3.5,4 [EPUB]', '3.5', ['3', '4']],
+        ['Rebecca Yarros - Empyrean Book 4,3.5 [EPUB]', '4', ['3', '3.5']],
+      ])('reads the pack name %j as its first volume, %s, and as no other', (title, first, others) => {
+        const points = (seriesIndex: string) => {
+          const scored = scoreRelease(
+            release({ title }),
+            request({ title: 'Empyrean', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex }),
+          );
+          return pointsFor(scored, 'authorMatch') ?? pointsFor(scored, 'titleMatch');
+        };
+
+        expect(points(first)).toBeGreaterThan(0);
+        expect(others.map(points)).toEqual([0, 0]);
+      });
+
       it('reads 3.5 after the series name in a release name that states no position', () => {
         const named = (seriesIndex: string) =>
           scoreRelease(
