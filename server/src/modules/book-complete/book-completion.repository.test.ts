@@ -10,8 +10,8 @@ function capturingDb() {
   const wheres: string[] = [];
   const where = (condition: SQL) => {
     wheres.push(dialect.sqlToQuery(condition).sql);
-    const rows = { then: (resolve: (rows: unknown[]) => unknown) => resolve([]) };
-    return { returning: () => Promise.resolve([]), orderBy: () => rows, ...rows };
+    const then = (resolve: (rows: unknown[]) => unknown) => resolve([]);
+    return { returning: () => Promise.resolve([]), orderBy: () => ({ then }), then };
   };
   const db = {
     update: () => ({ set: () => ({ where }) }),
