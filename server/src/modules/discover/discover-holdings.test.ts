@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { describe, expect, it, vi } from 'vitest';
-import type { BookRequestAvailability } from '@bookorbit/types';
+import type { BookRequestAvailability, BookRequestAvailabilityQuery } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { BookService } from '../book/book.service';
@@ -194,11 +194,17 @@ describe('Ownership on the page', () => {
         ),
       ),
     };
+    const availability = vi.fn<(queries: BookRequestAvailabilityQuery[]) => Promise<BookRequestAvailability[]>>(() => Promise.resolve(answers));
     const service = new DiscoverItemsService(
       { entriesOfItems: () => Promise.resolve([]) } as unknown as DiscoverRepository,
       { all: () => Promise.resolve([]) } as unknown as DiscoverListsRepository,
-      { findSnapshot: () => Promise.resolve(null), findRequests: () => Promise.resolve(new Map()) } as unknown as GoodreadsRepository,
-      { checkAvailability: () => Promise.resolve(answers) } as unknown as BookRequestService,
+      {
+        findSnapshot: () => Promise.resolve(null),
+        findRequests: () => Promise.resolve(new Map()),
+        findIsbnRequests: (...[, isbns]: [number, string[]]) =>
+          Promise.resolve(new Map(isbns.map((isbn) => [isbn, { ebook: { id: 70, status: 'declined' } }]))),
+      } as unknown as GoodreadsRepository,
+      { checkAvailability: availability } as unknown as BookRequestService,
       {
         findCardsByIds: (_: unknown, ids: number[]) => Promise.resolve(ids.filter((id) => visible.includes(id)).map((id) => ({ id }))),
         visibleBookTitles: (ids: number[]) => Promise.resolve(new Map(ids.filter((id) => visible.includes(id)).map((id) => [id, null]))),
@@ -206,7 +212,7 @@ describe('Ownership on the page', () => {
       holdings as unknown as DiscoverHoldingsRepository,
     );
     holdingsOfLastSetup = holdings;
-    return service;
+    return Object.assign(service, { availability });
   }
 
   const hungerGames = discoverEntry({ id: 1, goodreadsId: '2767052', title: 'The Hunger Games (The Hunger Games, #1)' });
@@ -266,5 +272,28 @@ describe('Ownership on the page', () => {
     const service = setup([certain(null), certain(9001)], new Map([['2767052', [6121]]]), [9001]);
     const item = (await service.prepare(user, [hungerGames.item], 'all')).toItem(pick);
     expect(item).toMatchObject({ bookIds: [9001], holdings: { formats: ['M4B'], ebook: false, audiobook: true } });
+  });
+
+  it('asks about a store book with no Goodreads book by its ISBN alone, so its requests show, closed ones too; a title-only winner is not asked about', async () => {
+    const apple = discoverEntry({
+      id: 2,
+      goodreadsId: 't:abc',
+      source: 'title',
+      title: 'Fury Bound',
+      authors: ['A. Writer'],
+      frIsbn13: '9782017349563',
+    });
+    const winner = discoverEntry({ id: 3, goodreadsId: 't:def', source: 'title', title: 'A Winner' });
+    const asked = { ...certain(null), existingRequestId: 77, existingRequestStatus: 'pending' } as BookRequestAvailability;
+    const service = setup([certain(null), asked], new Map(), [9001]);
+    const page = await service.prepare(user, [apple.item, winner.item], 'all');
+    const queries = service.availability.mock.calls[0]![0];
+    expect(queries).toHaveLength(2);
+    expect(queries[0]).toMatchObject({ title: 'Fury Bound', author: 'A. Writer', isbn13: '9782017349563', providerKey: null, providerId: null });
+    expect(page.toItem({ item: apple.item, entry: apple, rank: 1, movement: null })).toMatchObject({
+      isbn13: '9782017349563',
+      providerKey: null,
+      requests: { ebook: { id: 70, status: 'declined' }, audiobook: { id: 77, status: 'pending' } },
+    });
   });
 });

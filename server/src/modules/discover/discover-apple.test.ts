@@ -79,6 +79,8 @@ describe('Apple Books France charts', () => {
     expect(feed.entries[0].book).toMatchObject({ goodreadsId: '223329896', source: 'goodreads', title: 'Les couronnes de glace' });
     expect(feed.entries[0].book.coverUrl).toMatch(/mzstatic\.com/);
     expect(feed.entries[1].book).toMatchObject({ source: 'title', title: 'Fury Bound - The Wolves of Ruin Tome 2 (Édition Française)' });
+    expect(feed.entries[1].book.isbn13).toBe('9782017349563');
+    expect(feed.entries[0].book.isbn13).toBeUndefined();
     expect(feed.entries.some((entry) => entry.book.title === 'Katabasis' || entry.book.title === 'House of Sky and Breath')).toBe(false);
   });
 

@@ -90,7 +90,7 @@ export function toDiscoverItem(
     title: frenchEdition?.frTitle ?? item.title,
     authors: item.authors,
     rating: null,
-    isbn13: frenchEdition?.frIsbn13 ?? null,
+    isbn13: frenchEdition?.frIsbn13 ?? (matched ? null : item.frIsbn13),
     coverUrl: frenchEdition?.frCoverUrl ?? item.coverUrl,
     readAt: null,
     shelves: [],
@@ -117,5 +117,6 @@ export function toDiscoverItem(
     checking: owned.bookIds.length === 0 && owned.checking,
     originalTitle: frenchEdition ? item.title : null,
     matched,
+    ...(matched ? {} : { providerKey: null }),
   };
 }

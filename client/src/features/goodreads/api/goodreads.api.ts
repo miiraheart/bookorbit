@@ -83,8 +83,7 @@ export function goodreadsWork(item: GoodreadsShelfItem, language: string | null)
     ...(item.isbn13 ? { isbn13: item.isbn13 } : {}),
     ...(item.coverUrl ? { coverUrl: item.coverUrl } : {}),
     ...(language ? { language } : {}),
-    providerKey: item.providerKey ?? GOODREADS_PROVIDER_KEY,
-    providerId: item.goodreadsId ?? item.key,
+    ...(item.providerKey === null ? {} : { providerKey: item.providerKey ?? GOODREADS_PROVIDER_KEY, providerId: item.goodreadsId ?? item.key }),
   }
 }
 

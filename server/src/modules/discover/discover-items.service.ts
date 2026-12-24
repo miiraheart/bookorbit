@@ -40,13 +40,18 @@ export class DiscoverItemsService {
     const all = [...new Map(items.map((item) => [item.id, item])).values()];
     if (all.length === 0) return { toItem: (pick) => toDiscoverItem(pick, [], NO_OWNERSHIP, null, new Map(), french), cards: [] };
     const shown = all.filter((item) => item.source !== DISCOVER_SOURCE_TITLE);
-    const { index, queries } = availabilityQueries(shown);
-    const [answers, snapshot, ownRequests, appearances, lists, sameWork, checking] = await Promise.all([
+    const byIsbn = all.flatMap((item) => (item.source === DISCOVER_SOURCE_TITLE && item.frIsbn13 ? [{ item, isbn: item.frIsbn13 }] : []));
+    const { index, queries } = availabilityQueries([...shown, ...byIsbn.map(({ item }) => item)]);
+    const [answers, snapshot, ownRequests, isbnRequests, appearances, lists, sameWork, checking] = await Promise.all([
       this.requests.checkAvailability(queries, user),
       this.goodreads.findSnapshot(user.id),
       this.goodreads.findRequests(
         user.id,
         shown.map((item) => item.goodreadsId),
+      ),
+      this.goodreads.findIsbnRequests(
+        user.id,
+        byIsbn.map(({ isbn }) => isbn),
       ),
       this.repo.entriesOfItems(all.map((item) => item.id)),
       this.lists.all(),
@@ -56,6 +61,10 @@ export class DiscoverItemsService {
         new Date(Date.now() - DISCOVER_OWNERSHIP.retryMissAfterMs),
       ),
     ]);
+    for (const { item, isbn } of byIsbn) {
+      const requests = isbnRequests.get(isbn);
+      if (requests) ownRequests.set(item.goodreadsId, requests);
+    }
     const ownership = foldOwnership(index, answers, readSnapshot(snapshot).bookIdsByGoodreadsId, ownRequests);
     for (const [goodreadsId, bookIds] of sameWork) {
       const owned = ownership.get(goodreadsId);

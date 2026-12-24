@@ -72,4 +72,20 @@ describe('Discover rows', () => {
     expect(none).toMatchObject({ bookIds: [], holdings: null, checking: true, votes: null, award: null });
     expect(item.checking).toBe(false);
   });
+
+  it('gives a book a store listed by ISBN, with no Goodreads book, its ISBN and no provider, so it is asked for by ISBN, title and author', () => {
+    const entry = discoverEntry({ goodreadsId: 't:abc', source: 'title', frIsbn13: '9782017349563', languages: ['fr'], language: 'fr' });
+    const owned = { bookIds: [], holdings: null, checking: false, requests: {} };
+    for (const french of [false, true]) {
+      const item = toDiscoverItem({ item: entry.item, entry, rank: 1, movement: null }, [], owned, null, lists, french);
+      expect(item).toMatchObject({ key: 't:abc', goodreadsId: null, matched: false, isbn13: '9782017349563', providerKey: null });
+    }
+    const winner = discoverEntry({ goodreadsId: 't:def', source: 'title' });
+    const titleOnly = toDiscoverItem({ item: winner.item, entry: winner, rank: 1, movement: null }, [], owned, null, lists);
+    expect(titleOnly).toMatchObject({ isbn13: null, providerKey: null });
+    const goodreads = discoverEntry();
+    expect(toDiscoverItem({ item: goodreads.item, entry: goodreads, rank: 1, movement: null }, [], owned, null, lists)).not.toHaveProperty(
+      'providerKey',
+    );
+  });
 });

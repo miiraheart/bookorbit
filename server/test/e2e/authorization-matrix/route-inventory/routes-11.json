@@ -78,6 +78,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/discover/discover.controller.ts",
+    "className": "DiscoverController",
+    "methodName": "bookDetails",
+    "httpMethod": "GET",
+    "path": "/discover/books/:goodreadsId/details",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
     "file": "server/src/modules/goodreads/goodreads.controller.ts",
     "className": "GoodreadsController",
     "methodName": "getOverview",

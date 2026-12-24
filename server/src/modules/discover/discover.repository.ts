@@ -141,6 +141,7 @@ export class DiscoverRepository {
               language: feed.language,
               languages: filterLanguage ? [filterLanguage] : [],
               genreTabs: [...(tabsOf.get(book.goodreadsId) ?? [])].sort(),
+              frIsbn13: book.isbn13 ?? null,
               updatedAt: now,
             })),
           )
@@ -157,6 +158,8 @@ export class DiscoverRepository {
               language: sql`case when ${discoverItems.language} = 'fr' then 'fr' else coalesce(excluded.language, ${discoverItems.language}) end`,
               languages: jsonbUnion(sql`${discoverItems.languages}`, sql`excluded.languages`),
               genreTabs: jsonbUnion(sql`${discoverItems.genreTabs}`, sql`excluded.genre_tabs`),
+              // The first ISBN stays: requests and copies are found by it, and another store's feed may list another edition's.
+              frIsbn13: sql`coalesce(${discoverItems.frIsbn13}, excluded.fr_isbn13)`,
               updatedAt: now,
             },
           })

@@ -738,6 +738,46 @@ describe('MetadataFetchService', () => {
     expect(candidates).toEqual([candidate(MetadataProviderKey.OPEN_LIBRARY, 'ol1', 'Dune')]);
   });
 
+  it('picks the best candidate across providers, not the first to answer', async () => {
+    const slowIsbnMatch = deferred();
+    const google: MetadataProvider = {
+      key: MetadataProviderKey.GOOGLE,
+      label: 'Google',
+      identifiable: false,
+      search: vi.fn().mockResolvedValue([{ ...candidate(MetadataProviderKey.GOOGLE, 'g1', 'Dune'), authors: ['Frank Herbert'] }]),
+    };
+    const openLibrary: MetadataProvider = {
+      key: MetadataProviderKey.OPEN_LIBRARY,
+      label: 'OpenLibrary',
+      identifiable: false,
+      search: vi.fn().mockImplementation(async () => {
+        await slowIsbnMatch.promise;
+        return [{ ...candidate(MetadataProviderKey.OPEN_LIBRARY, 'ol1', 'Dune'), isbn13: '9782221252055' }];
+      }),
+    };
+    registry.select.mockReturnValue([google, openLibrary]);
+
+    const best = service.bestCandidate({ title: 'Dune', author: 'Frank Herbert', isbn: '9782221252055' }, [
+      MetadataProviderKey.GOOGLE,
+      MetadataProviderKey.OPEN_LIBRARY,
+    ]);
+    slowIsbnMatch.resolve();
+
+    await expect(best).resolves.toMatchObject({ provider: MetadataProviderKey.OPEN_LIBRARY, providerId: 'ol1' });
+  });
+
+  it('answers null when no provider has a relevant candidate', async () => {
+    const google: MetadataProvider = {
+      key: MetadataProviderKey.GOOGLE,
+      label: 'Google',
+      identifiable: false,
+      search: vi.fn().mockResolvedValue([candidate(MetadataProviderKey.GOOGLE, 'g1', 'A Cookbook For Cats')]),
+    };
+    registry.select.mockReturnValue([google]);
+
+    await expect(service.bestCandidate({ title: 'Dune', author: 'Frank Herbert' }, [MetadataProviderKey.GOOGLE])).resolves.toBeNull();
+  });
+
   it('looks up by provider id only for identifiable providers', async () => {
     const nonIdentifiable: MetadataProvider = {
       key: MetadataProviderKey.AMAZON,

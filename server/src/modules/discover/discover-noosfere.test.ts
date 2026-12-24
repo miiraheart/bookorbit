@@ -52,6 +52,13 @@ describe('nooSFere new releases', () => {
     expect(paths.filter((path) => path.startsWith('/book/auto_complete'))).toEqual(['/book/auto_complete?format=json&q=9782382020708']);
   });
 
+  it('keeps the ISBN of a book Goodreads does not know only when it is a French one', async () => {
+    const { matcher } = setup();
+    const listed = (isbn13: string) => ({ isbn13, title: isbn13, author: 'A. Writer', coverUrl: null, publishedYear: 2026 });
+    const books = await matcher.resolveIsbns([listed('9781529959000'), listed('9782382020708'), listed('9791038139145')]);
+    expect(books.map((book) => book.isbn13)).toEqual([undefined, '9782382020708', '9791038139145']);
+  });
+
   it('reads a kept book page never again, and the next two the slot after', async () => {
     const { fetcher, cache, paths, matcher } = setup();
     await fetchNoosfereFeed(fetcher, cache, matcher, NOW);
