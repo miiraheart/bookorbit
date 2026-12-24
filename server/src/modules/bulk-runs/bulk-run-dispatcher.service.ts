@@ -3,6 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { BOOK_GENERATION_KINDS } from '@bookorbit/types';
 
+import { runAsBackgroundWork } from '../../common/provider-pace/pace-lane';
 import type { RequestUser } from '../../common/types/request-user';
 import { IdlePoll } from '../../common/utils/idle-poll';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -323,7 +324,7 @@ export class BulkRunDispatcher implements OnApplicationBootstrap, OnModuleDestro
   /** One item; a throw counts as a failed item unless it says the run itself must stop. */
   private async item(handler: BulkRunHandler, id: number, run: BulkRunRow, actor: RequestUser, state: unknown): Promise<BulkItemOutcome> {
     try {
-      return await this.actors.as(actor, () => handler.processItem(id, { run, actor, state }));
+      return await this.actors.as(actor, () => runAsBackgroundWork(() => handler.processItem(id, { run, actor, state })));
     } catch (error) {
       if (error instanceof BulkRunStopped) throw error;
       return { outcome: 'failed', code: 'error', message: messageOf(error) };
