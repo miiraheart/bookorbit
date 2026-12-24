@@ -41,8 +41,14 @@ step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" sr
 step "unwired code (knip)"     . sh -c './node_modules/.bin/knip --no-suppressions --reporter json > "$1/knip.json" 2> "$1/knip.err"; c=$?
   [ "$c" -le 1 ] || { echo "[FAIL] knip did not finish (exit $c)"; cat "$1/knip.err"; exit 1; }
   node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
-step "feature boundaries (dependency-cruiser)" . sh -c 'npx depcruise client/src server/src --config .dependency-cruiser.cjs --output-type json > "$1/depcruise.json" 2> "$1/depcruise.err"; node scripts/fork/ratchet.mjs depcruise "$1/depcruise.json"' _ "$OUT"
-step "copy-paste (jscpd)"      . sh -c 'pnpm -s check:duplicates --output "$1/jscpd" > "$1/jscpd.out" 2>&1; node scripts/fork/ratchet.mjs jscpd "$1/jscpd/jscpd-report.json"' _ "$OUT"
+# Its json reporter exits 0 whatever it finds, so any other exit is a crash. jscpd exits 0 with clones too; its folder
+# is emptied first so a report left by an earlier run is never read.
+step "feature boundaries (dependency-cruiser)" . sh -c 'npx depcruise client/src server/src --config .dependency-cruiser.cjs --output-type json > "$1/depcruise.json" 2> "$1/depcruise.err" \
+    || { echo "[FAIL] dependency-cruiser did not finish (exit $?)"; cat "$1/depcruise.err"; exit 1; }
+  node scripts/fork/ratchet.mjs depcruise "$1/depcruise.json"' _ "$OUT"
+step "copy-paste (jscpd)"      . sh -c 'rm -rf -- "$1/jscpd"; pnpm -s check:duplicates --output "$1/jscpd" > "$1/jscpd.out" 2>&1; c=$?
+  [ "$c" = 0 ] && [ -f "$1/jscpd/jscpd-report.json" ] || { echo "[FAIL] jscpd did not finish (exit $c) or wrote no report"; cat "$1/jscpd.out"; exit 1; }
+  node scripts/fork/ratchet.mjs jscpd "$1/jscpd/jscpd-report.json"' _ "$OUT"
 step "ratchet cases"           . bash scripts/fork/test-ratchet.sh
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
