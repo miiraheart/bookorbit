@@ -74,7 +74,7 @@ export const FR: typeof EN = {
     scrolledView: 'Défilement continu pendant la lecture synchronisée',
     scrolledViewHint: 'Garde la ligne lue en place. Votre mise en page revient quand la lecture synchronisée s’arrête.',
     layoutForced:
-      'Affiché en défilement pendant la lecture synchronisée. Votre mise en page revient quand la lecture synchronisée s’arrête. Pour l’utiliser maintenant, désactivez « {switch} ».',
+      'Affiché en défilement pendant la lecture synchronisée. Votre mise en page revient quand la lecture synchronisée s’arrête. Pour l’utiliser maintenant, désactivez « {switch} ».',
     lyrics: 'Mode paroles',
     lyricsHint:
       'Affiche le chapitre phrase par phrase, en grand, et garde la phrase lue en vue. Touchez une phrase ou un mot pour lire à partir de là.',
