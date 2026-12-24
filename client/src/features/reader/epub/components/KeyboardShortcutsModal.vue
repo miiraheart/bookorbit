@@ -8,7 +8,7 @@ const { t } = useI18n()
 const { openLegalNotices } = useLegalNotices()
 
 const props = defineProps<{
-  /** The book has narration, so its keys are listed. */
+  /** The narration player is open, so its keys are listed and Space is its own. */
   narration?: boolean
 }>()
 
@@ -30,6 +30,8 @@ const shortcutGroups = computed(() => [
     title: t('reader.shortcuts.groups.reading'),
     shortcuts: [
       { key: '← →', description: t('reader.shortcuts.prevNextPage') },
+      ...(props.narration ? [] : [{ key: t('reader.shortcuts.keys.space'), description: t('reader.shortcuts.spaceNextPage') }]),
+      { key: t('reader.shortcuts.keys.shiftSpace'), description: t('reader.shortcuts.shiftSpacePreviousPage') },
       { key: 'Home', description: t('reader.shortcuts.goToStart') },
       { key: 'End', description: t('reader.shortcuts.goToEnd') },
     ],
@@ -39,7 +41,7 @@ const shortcutGroups = computed(() => [
         {
           title: t('reader.shortcuts.groups.narration'),
           shortcuts: [
-            { key: 'Space', description: t('reader.shortcuts.narrationPlayPause') },
+            { key: t('reader.shortcuts.keys.space'), description: t('reader.shortcuts.narrationPlayPause') },
             { key: '← →', description: t('reader.shortcuts.narrationSentence') },
             { key: '+ −', description: t('reader.shortcuts.narrationSpeed') },
           ],

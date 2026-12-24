@@ -7,13 +7,41 @@ const ENTER_PRESSABLE = `${SPACE_PRESSABLE}, a[href], [role="link"]`
 const ARROW_WIDGETS =
   '[role="slider"], [role="spinbutton"], [role="radiogroup"], [role="radio"], [role="tablist"], [role="tab"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="grid"], [role="tree"]'
 
+type FocusOrigin = 'pointer' | 'keyboard'
+let lastInput: FocusOrigin = 'keyboard'
+const focusOrigins = new WeakMap<EventTarget, FocusOrigin>()
+const watched = new WeakSet<EventTarget>()
+
+/**
+ * Remembers, in this document, whether each focused element got its focus from a click or from the
+ * keyboard. `:focus-visible` cannot tell: browsers turn it on for a clicked button at its first key.
+ */
+export function watchFocusOrigin(doc: Document): void {
+  if (watched.has(doc)) return
+  watched.add(doc)
+  doc.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastInput = 'pointer'
+      // A click on the element that already has focus gives no new focus event.
+      for (const element of event.composedPath()) if (focusOrigins.has(element)) focusOrigins.set(element, 'pointer')
+    },
+    { capture: true, passive: true },
+  )
+  doc.addEventListener('keydown', () => (lastInput = 'keyboard'), { capture: true, passive: true })
+  doc.addEventListener(
+    'focusin',
+    (event) => {
+      const element = event.composedPath()[0] ?? event.target
+      if (element) focusOrigins.set(element, lastInput)
+    },
+    { capture: true, passive: true },
+  )
+}
+
 /** A click leaves a button focused too; only focus she gave it from the keyboard hands it Space and Enter. */
 function focusedFromKeyboard(element: Element): boolean {
-  try {
-    return element.matches(':focus-visible')
-  } catch {
-    return true
-  }
+  return focusOrigins.get(element) !== 'pointer'
 }
 
 /**

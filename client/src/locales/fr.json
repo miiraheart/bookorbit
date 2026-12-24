@@ -15734,7 +15734,13 @@
       "cycleFooterMode": "Mode d'information du pied de page du cycle",
       "narrationPlayPause": "Lire ou mettre en pause la narration",
       "narrationSentence": "Phrase précédente/suivante pendant la narration",
-      "narrationSpeed": "Narration plus rapide/plus lente"
+      "narrationSpeed": "Narration plus rapide/plus lente",
+      "spaceNextPage": "Page suivante",
+      "shiftSpacePreviousPage": "Page précédente",
+      "keys": {
+        "space": "Espace",
+        "shiftSpace": "Maj + Espace"
+      }
     },
     "cbz": {
       "fitMode": "Mode d'ajustement",

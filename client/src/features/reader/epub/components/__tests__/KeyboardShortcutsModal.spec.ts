@@ -37,6 +37,18 @@ describe('KeyboardShortcutsModal', () => {
     expect(text).toContain('Narration faster/slower')
   })
 
+  it('gives Space to the page or to narration, whichever has it', () => {
+    const keysOf = (narration: boolean) =>
+      Object.fromEntries(
+        mount(KeyboardShortcutsModal, { props: { narration }, global: globalStubs })
+          .findAll('kbd')
+          .filter((kbd) => kbd.text().includes('Space'))
+          .map((kbd) => [kbd.text(), kbd.element.nextElementSibling?.textContent]),
+      )
+    expect(keysOf(false)).toEqual({ Space: 'Next page', 'Shift + Space': 'Previous page' })
+    expect(keysOf(true)).toEqual({ Space: 'Play or pause narration', 'Shift + Space': 'Previous page' })
+  })
+
   it('renders the title', () => {
     const wrapper = mount(KeyboardShortcutsModal, { global: globalStubs })
     expect(wrapper.text()).toContain('Keyboard Shortcuts')

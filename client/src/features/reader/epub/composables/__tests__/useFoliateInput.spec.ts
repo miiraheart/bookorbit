@@ -533,6 +533,7 @@ describe('useFoliateInput', () => {
             () => true,
             { togglePlayPause: noop, prevBlock: noop, nextBlock: nextSentence, increaseSpeed: noop, decreaseSpeed: noop },
             () => false,
+            () => false,
           )
           return () => null
         },

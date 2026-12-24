@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { keyBelongsToTarget } from '../key-target'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { keyBelongsToTarget, watchFocusOrigin } from '../key-target'
 
 /** Asks during dispatch, where composedPath() still holds the target, as a real key handler does. */
 function pressed(target: HTMLElement, key: string, init: KeyboardEventInit = {}): boolean {
@@ -10,10 +10,16 @@ function pressed(target: HTMLElement, key: string, init: KeyboardEventInit = {})
   return belongs
 }
 
-/** jsdom counts any focus as keyboard focus; a click leaves a button focused without it. */
-function focusedByPointer(element: HTMLElement): void {
-  const matches = element.matches.bind(element)
-  element.matches = ((selector: string) => (selector === ':focus-visible' ? false : matches(selector))) as typeof element.matches
+/** What a click does: the press, then the focus it gives. */
+function click(element: HTMLElement): void {
+  element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }))
+  element.focus()
+}
+
+/** What Tab does: the key, then the focus it moves. */
+function tabTo(element: HTMLElement): void {
+  ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+  element.focus()
 }
 
 /** The keyboard always lands on the focused element, so the control under test has focus. */
@@ -25,6 +31,10 @@ function place(html: string): HTMLElement {
 }
 
 describe('keys a focused control keeps for itself', () => {
+  beforeEach(() => {
+    watchFocusOrigin(document)
+    tabTo(document.body)
+  })
   afterEach(() => (document.body.innerHTML = ''))
 
   it.each([
@@ -56,12 +66,32 @@ describe('keys a focused control keeps for itself', () => {
     expect(pressed(place(html), key)).toBe(false)
   })
 
-  it('lets Space and Enter go to the reader when a click, not the keyboard, left a button focused', () => {
-    const button = place('<button data-target>Contents</button>')
-    button.focus()
-    focusedByPointer(button)
-    expect(pressed(button, ' ')).toBe(false)
-    expect(pressed(button, 'Enter')).toBe(false)
+  it('lets Space and Enter go to the reader when a click left a button focused, however often they are pressed', () => {
+    document.body.innerHTML = '<button>Back</button><button>Contents</button>'
+    const [first, second] = Array.from(document.body.querySelectorAll('button'))
+    click(first!)
+    // Browsers show the focus ring (:focus-visible) from the first key on, so it cannot tell a click.
+    for (const key of [' ', ' ', 'Enter', ' ']) expect(pressed(first!, key)).toBe(false)
+    tabTo(second!)
+    expect(pressed(second!, ' ')).toBe(true)
+    tabTo(first!)
+    expect(pressed(first!, ' ')).toBe(true)
+    click(first!)
+    expect(pressed(first!, ' ')).toBe(false)
+  })
+
+  it('tells a click from the keyboard in a book frame too', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'))
+    const inner = frame.contentDocument!
+    inner.body.innerHTML = '<button>Note</button>'
+    const button = inner.querySelector('button')!
+    watchFocusOrigin(inner)
+    click(button)
+    expect(document.activeElement).toBe(frame)
+    let belongs: boolean | undefined
+    inner.addEventListener('keydown', (event) => (belongs = keyBelongsToTarget(event)))
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    expect(belongs).toBe(false)
   })
 
   it('reads the key target from inside a shadow root', () => {

@@ -16232,7 +16232,13 @@
       "cycleFooterMode": "Cycle footer info mode",
       "narrationPlayPause": "Play or pause narration",
       "narrationSentence": "Previous/next sentence while narration plays",
-      "narrationSpeed": "Narration faster/slower"
+      "narrationSpeed": "Narration faster/slower",
+      "spaceNextPage": "Next page",
+      "shiftSpacePreviousPage": "Previous page",
+      "keys": {
+        "space": "Space",
+        "shiftSpace": "Shift + Space"
+      }
     },
     "cbz": {
       "fitMode": "Fit mode",

@@ -329,6 +329,7 @@ const narrationKeys = useTtsKeyboard(
     decreaseSpeed: mediaOverlay.decreaseRate,
   },
   () => mediaOverlay.isPlaying.value,
+  () => isRightToLeft(),
 )
 const isOverlayFooterVisible = computed(() => footerVisible.value && !showTapZones.value)
 const showTtsResumePrompt = ref(false)
@@ -1034,6 +1035,7 @@ const {
   mediaActiveClass,
   redrawAnnotations,
   setTextTapHandler,
+  isRightToLeft,
 } = useFoliate(
   () => containerRef.value,
   onRelocateHandler,
@@ -1963,7 +1965,7 @@ onUnmounted(() => {
 
     <TranslationSheet v-if="showTranslation && isMobile" :text="translationText" @close="showTranslation = false" />
 
-    <KeyboardShortcutsModal v-if="showHelpModal" :narration="isMediaOverlayAvailable" @close="showHelpModal = false" />
+    <KeyboardShortcutsModal v-if="showHelpModal" :narration="mediaOverlay.isActive.value" @close="showHelpModal = false" />
   </div>
 </template>
 

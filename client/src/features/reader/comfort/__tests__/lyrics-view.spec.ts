@@ -9,6 +9,7 @@ import ReadAlongLyricsLine from '../components/ReadAlongLyricsLine.vue'
 import ReadAlongSettings from '../components/ReadAlongSettings.vue'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
+import { watchFocusOrigin } from '@/lib/key-target'
 import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import type { ReaderState } from '../../epub/composables/useReaderState'
@@ -374,6 +375,22 @@ describe('lyrics view', () => {
     wrapper.unmount()
   })
 
+  it('leaves Space to narration on a line a click left focused, instead of jumping back to it', async () => {
+    watchFocusOrigin(document)
+    const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
+    await flushPromises()
+    const line = wrapper.get(`[data-line-fragment="${HREF}#s4-w0"]`).element as HTMLElement
+    line.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    line.focus()
+    const pageKeys = vi.fn<(event: KeyboardEvent) => void>()
+    document.addEventListener('keydown', pageKeys)
+    line.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    document.removeEventListener('keydown', pageKeys)
+    expect(wrapper.emitted('jump')).toBeUndefined()
+    expect(pageKeys).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('takes the scroll keys from the moment it opens, and leaves Space, the sentence arrows and speed to narration', async () => {
     const wrapper = mountLyrics(chapterOf(5), `${HREF}#s0-w0`)
     await flushPromises()
@@ -397,6 +414,7 @@ describe('lyrics view', () => {
             () => true,
             actions,
             () => true,
+            () => false,
           ),
           () => null
         ),

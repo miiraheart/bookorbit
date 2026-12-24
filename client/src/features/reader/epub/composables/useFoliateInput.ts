@@ -1,4 +1,4 @@
-import { keyBelongsToTarget } from '@/lib/key-target'
+import { keyBelongsToTarget, watchFocusOrigin } from '@/lib/key-target'
 
 const LEFT_ZONE = 0.3
 const RIGHT_ZONE = 0.7
@@ -221,6 +221,7 @@ export function useFoliateInput(
     if (clickedDocs.has(doc)) return
     clickedDocs.add(doc)
 
+    watchFocusOrigin(doc)
     // Keep keyboard navigation active when focus moves into the EPUB iframe.
     doc.addEventListener('keydown', handleKeydown)
 
@@ -444,6 +445,7 @@ export function useFoliateInput(
     }
   }
 
+  watchFocusOrigin(document)
   window.addEventListener('message', handleWindowMessage)
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleParentClick, true)

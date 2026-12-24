@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted } from 'vue'
-import { keyBelongsToTarget } from '@/lib/key-target'
+import { keyBelongsToTarget, watchFocusOrigin } from '@/lib/key-target'
 
 interface TtsKeyboardActions {
   togglePlayPause: () => void
@@ -11,9 +11,10 @@ interface TtsKeyboardActions {
 
 /**
  * `isPlaying` keeps the arrows for page turns while a player is only open and paused (a narrated
- * book shows its player as it opens): they move by sentence only while narration speaks.
+ * book shows its player as it opens): they move by sentence only while narration speaks, in the
+ * direction the pages turn (`isRightToLeft`).
  */
-export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActions, isPlaying: () => boolean) {
+export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActions, isPlaying: () => boolean, isRightToLeft: () => boolean) {
   /**
    * Runs the narration action for a key and returns whether it took the key. The page key handler
    * calls this first, also for keys pressed inside the book's own frame, so a key is acted on once.
@@ -22,15 +23,18 @@ export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActi
     if (event.defaultPrevented || !isActive() || keyBelongsToTarget(event)) return false
     switch (event.key) {
       case ' ':
+        if (event.shiftKey) return false
         actions.togglePlayPause()
         break
       case 'ArrowLeft':
         if (!isPlaying()) return false
-        actions.prevBlock()
+        if (isRightToLeft()) actions.nextBlock()
+        else actions.prevBlock()
         break
       case 'ArrowRight':
         if (!isPlaying()) return false
-        actions.nextBlock()
+        if (isRightToLeft()) actions.prevBlock()
+        else actions.nextBlock()
         break
       case '+':
       case '=':
@@ -50,7 +54,10 @@ export function useTtsKeyboard(isActive: () => boolean, actions: TtsKeyboardActi
     handleKey(event)
   }
 
-  onMounted(() => window.addEventListener('keydown', handleKeydown))
+  onMounted(() => {
+    watchFocusOrigin(document)
+    window.addEventListener('keydown', handleKeydown)
+  })
   onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
   return { handleKey }

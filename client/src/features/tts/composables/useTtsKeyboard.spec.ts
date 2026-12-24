@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useTtsKeyboard } from './useTtsKeyboard'
 
-function setup(active = true, playing = active) {
+function setup(active = true, playing = active, rightToLeft = false) {
   const actions = {
     togglePlayPause: vi.fn<() => void>(),
     prevBlock: vi.fn<() => void>(),
@@ -19,6 +19,7 @@ function setup(active = true, playing = active) {
           () => active,
           actions,
           () => playing,
+          () => rightToLeft,
         )
         return () => null
       },
@@ -55,6 +56,25 @@ describe('narration keys', () => {
     expect(actions.togglePlayPause).toHaveBeenCalledTimes(1)
     expect(actions.nextBlock).toHaveBeenCalledTimes(1)
     expect(actions.prevBlock).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('moves with the arrows the way the pages of a right to left book turn', () => {
+    const { actions, wrapper } = setup(true, true, true)
+    keydown(document.body, 'ArrowLeft')
+    expect(actions.nextBlock).toHaveBeenCalledTimes(1)
+    expect(actions.prevBlock).not.toHaveBeenCalled()
+    keydown(document.body, 'ArrowRight')
+    expect(actions.prevBlock).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('leaves Shift and Space to go back a page', () => {
+    const { actions, keys, wrapper } = setup()
+    const event = new KeyboardEvent('keydown', { key: ' ', shiftKey: true, cancelable: true })
+    expect(keys.handleKey(event)).toBe(false)
+    expect(event.defaultPrevented).toBe(false)
+    expect(actions.togglePlayPause).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
