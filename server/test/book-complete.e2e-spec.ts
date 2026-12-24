@@ -297,6 +297,11 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const owner = await user('resume');
     const others = await bystander('resume');
     const othersBefore = await itemsOf(others);
+    // After each book the queue waits while its request searches, so each title gets a request of this test's own.
+    const ownRequests = new Map([
+      ['X', await request(owner, 'ebook', 'pending')],
+      ['Y', await request(owner, 'ebook', 'pending')],
+    ]);
 
     await onOwnQueue(async (queue) => {
       const batchId = await queue.createBatch(owner, 'ebook', [
@@ -313,7 +318,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
           Promise.resolve(queries.map(() => ({ ownedBookId: null, existingRequestId: null, existingRequestStatus: null, alreadySubscribed: false }))),
         submit: (dto: { title: string }) => {
           sent.push(dto.title);
-          return Promise.resolve({ request: { id: 1, userId: owner }, subscribed: dto.title === 'Y' });
+          return Promise.resolve({ request: { id: ownRequests.get(dto.title)!, userId: owner }, subscribed: dto.title === 'Y' });
         },
       };
       const restarted = new BookRequestBulkService(
