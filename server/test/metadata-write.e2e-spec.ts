@@ -1,3 +1,11 @@
+// The app finds its tools on PATH unless told otherwise, and the audio extractor reads them as it loads. This points it
+// at the same binaries the audio fixtures are made with, ahead of every import below.
+vi.hoisted(() => {
+  const requireFromHere = process.getBuiltinModule('node:module').createRequire(__filename);
+  process.env.FFMPEG_PATH = (requireFromHere('@ffmpeg-installer/ffmpeg') as { path: string }).path;
+  process.env.FFPROBE_PATH = (requireFromHere('@ffprobe-installer/ffprobe') as { path: string }).path;
+});
+
 import { randomUUID } from 'crypto';
 import { mkdir, readFile, stat, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
@@ -33,7 +41,6 @@ import {
   type MetadataWriteE2EContext,
 } from './e2e/metadata-write/metadata-write-harness';
 import {
-  bundledFfmpegPaths,
   createCb7Fixture,
   createCbzFixture,
   createEpubFixture,
@@ -1450,66 +1457,59 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
 
   describe('multi-file write-back', () => {
     it('writes an audiobook beside its ebook only once the library opts in', async () => {
-      const { ffmpeg, ffprobe } = bundledFfmpegPaths();
-      vi.stubEnv('FFMPEG_PATH', ffmpeg);
-      vi.stubEnv('FFPROBE_PATH', ffprobe);
-      try {
-        const library = await createLibraryWithFolder(context, { mode: 'book_per_folder', fileWriteEnabled: true, fileWriteWriteCover: false });
-        await setLibraryFileWriteSettings(context.db, library.libraryId, { fileWriteAudioEnabled: true });
-        await createEpubFixture(library.folderPath, 'Mixed Book/book.epub', { title: 'Mixed Original' });
-        await createM4bFixture(library.folderPath, 'Mixed Book/book.m4b', { title: 'Mixed Original' });
-        await triggerAndWaitForLibraryScan(context, library.libraryId);
+      const library = await createLibraryWithFolder(context, { mode: 'book_per_folder', fileWriteEnabled: true, fileWriteWriteCover: false });
+      await setLibraryFileWriteSettings(context.db, library.libraryId, { fileWriteAudioEnabled: true });
+      await createEpubFixture(library.folderPath, 'Mixed Book/book.epub', { title: 'Mixed Original' });
+      await createM4bFixture(library.folderPath, 'Mixed Book/book.m4b', { title: 'Mixed Original' });
+      await triggerAndWaitForLibraryScan(context, library.libraryId);
 
-        const epub = await locateBookFileByRelPath(context, library.libraryId, 'Mixed Book/book.epub');
-        const m4b = await locateBookFileByRelPath(context, library.libraryId, 'Mixed Book/book.m4b');
-        expect(m4b.bookId).toBe(epub.bookId);
-        const [bookRow] = await context.db
-          .select({ primaryFileId: schema.books.primaryFileId })
-          .from(schema.books)
-          .where(eq(schema.books.id, epub.bookId))
-          .limit(1);
-        expect(bookRow?.primaryFileId).toBe(epub.bookFileId);
+      const epub = await locateBookFileByRelPath(context, library.libraryId, 'Mixed Book/book.epub');
+      const m4b = await locateBookFileByRelPath(context, library.libraryId, 'Mixed Book/book.m4b');
+      expect(m4b.bookId).toBe(epub.bookId);
+      const [bookRow] = await context.db
+        .select({ primaryFileId: schema.books.primaryFileId })
+        .from(schema.books)
+        .where(eq(schema.books.id, epub.bookId))
+        .limit(1);
+      expect(bookRow?.primaryFileId).toBe(epub.bookFileId);
 
-        const syncWithTitle = async (title: string) => {
-          await context.db.update(schema.bookMetadata).set({ title }).where(eq(schema.bookMetadata.bookId, epub.bookId));
-          const response = await context.app.inject({
-            method: 'POST',
-            url: `/api/v1/libraries/${library.libraryId}/write-metadata-to-files`,
-            headers: authHeader(context.adminToken),
-          });
-          expect(response.statusCode).toBe(200);
-          return parseSseEvents(response.body).find((event) => 'done' in event && event.done === true);
-        };
+      const syncWithTitle = async (title: string) => {
+        await context.db.update(schema.bookMetadata).set({ title }).where(eq(schema.bookMetadata.bookId, epub.bookId));
+        const response = await context.app.inject({
+          method: 'POST',
+          url: `/api/v1/libraries/${library.libraryId}/write-metadata-to-files`,
+          headers: authHeader(context.adminToken),
+        });
+        expect(response.statusCode).toBe(200);
+        return parseSseEvents(response.body).find((event) => 'done' in event && event.done === true);
+      };
 
-        await expect(syncWithTitle('Primary Only Title')).resolves.toMatchObject({ processed: 1, succeeded: 1, failed: 0 });
-        expect((await extractEpubMetadata(epub.absolutePath))?.title).toBe('Primary Only Title');
-        expect(await readAudioTags(m4b.absolutePath)).toMatchObject({ title: 'Mixed Original', album: 'Mixed Original' });
+      await expect(syncWithTitle('Primary Only Title')).resolves.toMatchObject({ processed: 1, succeeded: 1, failed: 0 });
+      expect((await extractEpubMetadata(epub.absolutePath))?.title).toBe('Primary Only Title');
+      expect(await readAudioTags(m4b.absolutePath)).toMatchObject({ title: 'Mixed Original', album: 'Mixed Original' });
 
-        await setLibraryFileWriteSettings(context.db, library.libraryId, { fileWriteAllFiles: true });
-        const detail = await context.app.inject({ method: 'GET', url: `/api/v1/books/${epub.bookId}`, headers: authHeader(context.adminToken) });
-        expect(detail.statusCode).toBe(200);
-        expect(detail.json().fileWriteStatus).toMatchObject({ enabled: true, reason: null });
-        expect(detail.json().fileWriteStatus.writableFormats).toEqual(expect.arrayContaining(['epub', 'm4b']));
-        expect(detail.json().fileWriteStatus.targets).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ fileId: epub.bookFileId, format: 'epub', writable: true }),
-            expect.objectContaining({ fileId: m4b.bookFileId, format: 'm4b', writable: true }),
-          ]),
-        );
+      await setLibraryFileWriteSettings(context.db, library.libraryId, { fileWriteAllFiles: true });
+      const detail = await context.app.inject({ method: 'GET', url: `/api/v1/books/${epub.bookId}`, headers: authHeader(context.adminToken) });
+      expect(detail.statusCode).toBe(200);
+      expect(detail.json().fileWriteStatus).toMatchObject({ enabled: true, reason: null });
+      expect(detail.json().fileWriteStatus.writableFormats).toEqual(expect.arrayContaining(['epub', 'm4b']));
+      expect(detail.json().fileWriteStatus.targets).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ fileId: epub.bookFileId, format: 'epub', writable: true }),
+          expect.objectContaining({ fileId: m4b.bookFileId, format: 'm4b', writable: true }),
+        ]),
+      );
 
-        await expect(syncWithTitle('Every File Title')).resolves.toMatchObject({ processed: 1, succeeded: 1, failed: 0 });
-        expect((await extractEpubMetadata(epub.absolutePath))?.title).toBe('Every File Title');
-        // A single audio file is the whole recording, so it takes the book title rather than a file name.
-        expect(await readAudioTags(m4b.absolutePath)).toMatchObject({ title: 'Every File Title', album: 'Every File Title' });
+      await expect(syncWithTitle('Every File Title')).resolves.toMatchObject({ processed: 1, succeeded: 1, failed: 0 });
+      expect((await extractEpubMetadata(epub.absolutePath))?.title).toBe('Every File Title');
+      // A single audio file is the whole recording, so it takes the book title rather than a file name.
+      expect(await readAudioTags(m4b.absolutePath)).toMatchObject({ title: 'Every File Title', album: 'Every File Title' });
 
-        const logs = await context.db
-          .select({ bookFileId: schema.fileWriteLog.bookFileId, status: schema.fileWriteLog.status, triggeredBy: schema.fileWriteLog.triggeredBy })
-          .from(schema.fileWriteLog)
-          .where(eq(schema.fileWriteLog.bookId, epub.bookId));
-        expect(logs).toEqual(expect.arrayContaining([{ bookFileId: m4b.bookFileId, status: 'success', triggeredBy: 'sync' }]));
-      } finally {
-        vi.unstubAllEnvs();
-      }
+      const logs = await context.db
+        .select({ bookFileId: schema.fileWriteLog.bookFileId, status: schema.fileWriteLog.status, triggeredBy: schema.fileWriteLog.triggeredBy })
+        .from(schema.fileWriteLog)
+        .where(eq(schema.fileWriteLog.bookId, epub.bookId));
+      expect(logs).toEqual(expect.arrayContaining([{ bookFileId: m4b.bookFileId, status: 'success', triggeredBy: 'sync' }]));
     });
   });
 
