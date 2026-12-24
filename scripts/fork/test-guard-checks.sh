@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Checks check-commits.mjs and check-guard-changes.mjs on throwaway git repositories, with the git options the two
-# runners pass (host/bookorbit-gate and the Fork gate workflow).
+# runners pass (host/bookorbit-gate and the Fork gate workflow), and the workflow's own listing step on a depth-1
+# checkout as the pull request runner makes it. The lists here are fixtures, so a change to the real lists never
+# changes these cases.
 # Usage: bash scripts/fork/test-guard-checks.sh
 set -u
 unset "${!FORK_GATE_@}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 COMMITS_CHECK="$ROOT/scripts/fork/check-commits.mjs"
 GUARD_CHECK="$ROOT/scripts/fork/check-guard-changes.mjs"
+WORKFLOW="$ROOT/.github/workflows/fork-gate.yml"
+HOST_GATE="$ROOT/scripts/fork/host/bookorbit-gate"
 SCRATCH=$(cd "$(mktemp -d)" && pwd -P)
 trap 'chmod -R u+w "$SCRATCH"; find "$SCRATCH" -mindepth 1 -delete; rmdir "$SCRATCH"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -17,9 +21,10 @@ failures=0
 check() {
   if [ "$2" = "$3" ]; then echo "ok   $1"; passed=$((passed + 1)); else echo "FAIL $1: expected [$3], got [$2]"; failures=$((failures + 1)); fi
 }
-# The names the commit check refuses are never written out here either: they are stored rotated by 13 letters.
 ACCENT=$(printf '\303\251')
+# The names the commit check refuses are never written out here either: they are stored rotated by 13 letters.
 rot13() { tr 'a-zA-Z' 'n-za-mN-ZA-M'; }
+inplace() { sed -i.bak "$1" "$2" && find "$(dirname "$2")" -maxdepth 1 -name '*.bak' -delete; }
 
 # ---- commit messages ----
 commit_verdict() {
@@ -30,28 +35,34 @@ commit_verdict() {
   if node "$COMMITS_CHECK" "$repo.list" > "$repo.out" 2>&1; then echo pass; else echo "fail: $(grep -m1 '^\[FAIL\]' "$repo.out" | sed 's/.*": //')"; fi
 }
 check "commit: plain subject passes" "$(commit_verdict "fix: plain subject")" pass
-check "commit: subject over two lines is measured whole" "$(commit_verdict $'fix: a subject that git shows\nas one line of more than fifty')" "fail: subject is 60 characters, more than 50"
-check "commit: a key-like line inside prose is not a trailer" "$(commit_verdict $'fix: cache\n\nThe old code sorted twice.\nNote: the cache is cleared on start')" pass
-check "commit: a trailer block before a --- line is found" "$(commit_verdict $'fix: cache\n\nBody.\n\nReviewed-by: someone\n---\nmore text')" 'fail: has a trailer line (Co-authored-by and the like): "Reviewed-by: someone"'
-check "commit: a trailer as git reads it is found" "$(commit_verdict $'fix: cache\n\nBody.\n\nSigned-off-by: x\nprose one\nprose two\nprose three')" 'fail: has a trailer line (Co-authored-by and the like): "Signed-off-by: x"'
+check "commit: subject over two lines is measured whole (15)" "$(commit_verdict $'fix: a subject that git shows\nas one line of more than fifty')" "fail: subject is 60 characters, more than 50"
+check "commit: a key-like line inside prose is not a trailer (16)" "$(commit_verdict $'fix: cache\n\nThe old code sorted twice.\nNote: the cache is cleared on start')" pass
+check "commit: a trailer block before a --- line is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nReviewed-by: someone\n---\nmore text')" 'fail: has a trailer line (Co-authored-by and the like): "Reviewed-by: someone"'
+check "commit: a trailer as git reads it is found (16)" "$(commit_verdict $'fix: cache\n\nBody.\n\nSigned-off-by: x\nprose one\nprose two\nprose three')" 'fail: has a trailer line (Co-authored-by and the like): "Signed-off-by: x"'
 check "commit: the Guard line passes" "$(commit_verdict $'fix: gate\n\nGuard: the reason for this change')" pass
 check "commit: a co-author line mid-message is found" "$(commit_verdict $'fix: cache\n\nco-authored-by: x <x@x>\nand prose')" "fail: has a Co-authored-by line"
 check "commit: an em dash is found" "$(commit_verdict "fix: cache $(printf '\342\200\224') now")" "fail: has an em or en dash"
 check "commit: a vendor name is found" "$(commit_verdict "fix: written with $(echo Pynhqr | rot13)")" "fail: names an assistant, model or vendor"
-check "commit: a vendor name glued to letters is found" "$(commit_verdict "fix: written with $(echo Pynhqrpbqr | rot13)")" "fail: names an assistant, model or vendor"
-check "commit: a vendor name glued to digits is found" "$(commit_verdict "fix: written with $(echo TCG5 | rot13)")" "fail: names an assistant, model or vendor"
-check "commit: a vendor name with an accent is found" "$(commit_verdict "fix: written with $(echo "Pynhq" | rot13)$(printf "$ACCENT")")" "fail: names an assistant, model or vendor"
+check "commit: a vendor name glued to letters is found (17)" "$(commit_verdict "fix: written with $(echo Pynhqrpbqr | rot13)")" "fail: names an assistant, model or vendor"
+check "commit: a vendor name glued to digits is found (17)" "$(commit_verdict "fix: written with $(echo TCG5 | rot13)")" "fail: names an assistant, model or vendor"
+check "commit: a vendor name with an accent is found (17)" "$(commit_verdict "fix: written with $(echo "Pynhq" | rot13)$ACCENT")" "fail: names an assistant, model or vendor"
 check "commit: ordinary words with no name pass" "$(commit_verdict "fix: philanthropic misanthropic codes")" pass
 
 # ---- guard changes ----
-# A repository with the live branch's lists in it, a change branch cut from it, and the checker run from its root on
-# the diff and commits as the runners write them.
+# A repository with fixture lists on the live branch, a change branch cut from it, and the checker run from its root
+# on the diff and commits as the runners write them.
+UPSTREAM_LIST=scripts/fork/known-upstream-failures.txt
+JOB_FILE=server/src/modules/architecture/background-work.test.ts
 new_repo() {
   REPO="$SCRATCH/guard-$RANDOM$RANDOM"
   git init -q -b live "$REPO"
-  mkdir -p "$REPO/scripts/fork" "$REPO/server/src/modules/architecture" "$REPO/client/scripts" "$REPO/server/src/app"
-  cp "$ROOT/scripts/fork/known-upstream-failures.txt" "$ROOT/scripts/fork/known-database-failures.txt" "$REPO/scripts/fork/"
-  cp "$ROOT/server/src/modules/architecture/background-work.test.ts" "$REPO/server/src/modules/architecture/"
+  mkdir -p "$REPO/scripts/fork/baselines" "$REPO/server/src/modules/architecture" "$REPO/client/scripts" "$REPO/server/src/app"
+  printf '%s\n' "# Upstream tests that fail on the runner. One per line: path, mode, why." "# upstream: v3.12.0" \
+    "src/a.test.ts  skip  rewrites a file twice within one clock tick" "src/b.test.ts  rerun  rewrites the file in place" > "$REPO/$UPSTREAM_LIST"
+  printf '%s\n' "# findings that predate the ratchet" "binaries package.json luajit" "binaries tools/make.mjs ffmpeg" > "$REPO/scripts/fork/baselines/knip.txt"
+  printf '%s\n' "/** Upstream internals. */" "const UPSTREAM_WITHOUT_JOB: Record<string, string> = {" "  'src/modules/a/a.job.ts': 'cleanup'," "};" "" \
+    "const FORK_WITHOUT_JOB_YET: Record<string, string> = {" "  'src/modules/b/b.service.ts': 'bookorbit-fork-74i'," \
+    "  'src/modules/c/c.service.ts': 'bookorbit-fork-74i'," "};" "const FORK_DEBT_CEILING = 2;" "" "const SCHEDULES = /@Cron\(/;" > "$REPO/$JOB_FILE"
   printf '{\n  "why": "counts only go down",\n  "files": {\n    "a.vue": { "bg-red-500": 2 }\n  }\n}\n' > "$REPO/client/scripts/palette-colour-baseline.json"
   printf 'console.log(1)\n' > "$REPO/client/scripts/validate-locales.mjs"
   printf 'export const app = 1\n' > "$REPO/server/src/app/app.ts"
@@ -70,56 +81,63 @@ guard_verdict() {
   echo "$code $(tail -1 "$REPO.out")"
 }
 guard_run() { write_lists && guard_verdict; }
-upstream_list() { echo "$REPO/scripts/fork/known-upstream-failures.txt"; }
-job_file() { echo "$REPO/server/src/modules/architecture/background-work.test.ts"; }
+app_change() { echo "export const app = $RANDOM$RANDOM" > "$REPO/server/src/app/app.ts"; }
+REFUSED="1 Guard changes: 1 files, refused"
 
 new_repo
-echo 'export const app = 2' > "$REPO/server/src/app/app.ts"
+app_change
 commit_change
 check "guard: ordinary work passes" "$(guard_run)" "0 Guard changes: none in 1 changed files"
 
 new_repo
-echo 'src/x.test.ts  skip  flaky' >> "$(upstream_list)"
+echo 'src/x.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
 commit_change
-check "guard: a list line with no reason is refused" "$(guard_run)" "1 Guard changes: 1 files, refused"
-grep -q 'no reason' "$REPO.out"
-check "guard: the refusal says why" "$?" 0
+check "guard: a list line with no reason is refused" "$(guard_run)" "$REFUSED"
+check "guard: the refusal says why" "$(grep -c 'no reason' "$REPO.out")" 1
 git -C "$REPO" commit -q --allow-empty -m $'chore: give the listing its reason\n\nGuard: the test fails on the runner clock, measured'
 check "guard: a list line on its own with its reason passes" "$(guard_run)" "0 Guard changes: 1 files, on their own with their reason"
-
-new_repo
-sed -i.bak 's/^# upstream: .*/# upstream: v0.0.1/' "$(upstream_list)" && find "$REPO" -name '*.bak' -delete
+app_change
 commit_change
-check "guard: the upstream tag line counts as an entry (8)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: a list line with other work is refused" "$(guard_run)" "$REFUSED"
 
 new_repo
-sed -i.bak 's/  skip  rewrites a file twice/  skip  reworded: rewrites a file twice/; s/\(rerun .*\)$/\1   /' "$(upstream_list)" && find "$REPO" -name '*.bak' -delete
+inplace 's/^# upstream: .*/# upstream: v0.0.1/' "$REPO/$UPSTREAM_LIST"
+commit_change
+check "guard: the upstream tag line counts as an entry (8)" "$(guard_run)" "$REFUSED"
+
+new_repo
+inplace 's/  skip  rewrites a file twice/  skip  reworded: rewrites a file twice/; s/\(rerun .*\)$/\1   /' "$REPO/$UPSTREAM_LIST"
 commit_change
 check "guard: a reworded reason and trailing spaces are no addition (14)" "$(guard_run)" "0 Guard changes: none in 1 changed files"
 
 new_repo
-git -C "$REPO" mv scripts/fork/known-upstream-failures.txt scripts/fork/known-other-failures.txt
+inplace 's/^binaries tools\/make.mjs ffmpeg$/binaries tools\/make.mjs ffprobe/' "$REPO/scripts/fork/baselines/knip.txt"
 commit_change
-check "guard: a list renamed to another list path is an addition (11)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: a text baseline line swapped for another is an addition" "$(guard_run)" "$REFUSED"
+
+new_repo
+git -C "$REPO" mv "$UPSTREAM_LIST" scripts/fork/known-other-failures.txt
+commit_change
+check "guard: a list renamed to another list path is an addition (11)" "$(guard_run)" "$REFUSED"
 
 new_repo
 printf '{ "files": { "b.vue": { "p-1": 1 } } }\n' > "$REPO/client/scripts/raw2.style_v1-baseline.json"
 commit_change
-check "guard: a baseline name with digits, dots and underscores is read (12)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: a baseline name with digits, dots and underscores is read (12)" "$(guard_run)" "$REFUSED"
 
 new_repo
-sed -i.bak 's/"why": "counts only go down"/"why": "counts only ever go down"/; s/"bg-red-500": 2/"bg-red-500": 1/' "$REPO/client/scripts/palette-colour-baseline.json" && find "$REPO" -name '*.bak' -delete
-echo 'export const app = 3' > "$REPO/server/src/app/app.ts"
+inplace 's/"why": "counts only go down"/"why": "counts only ever go down"/; s/"bg-red-500": 2/"bg-red-500": 1/' "$REPO/client/scripts/palette-colour-baseline.json"
+app_change
 commit_change
 check "guard: a lowered count and reworded why travel with the work" "$(guard_run)" "0 Guard changes: none in 2 changed files"
 
 new_repo
 echo 'console.log(2)' > "$REPO/client/scripts/validate-locales.mjs"
 commit_change
-check "guard: the wording check script is machinery (9)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: the wording check script is machinery (9)" "$(guard_run)" "$REFUSED"
 
 new_repo
-echo 'src/y.test.ts  skip  flaky' >> "$(upstream_list)"
+echo 'src/y.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
 mkdir -p "$REPO/server/src/$ACCENT"
 echo 1 > "$REPO/server/src/$ACCENT/x.ts"
 echo 1 > "$REPO/server/src/q\"uote b.ts"
@@ -127,73 +145,140 @@ commit_change $'chore: list\n\nGuard: a reason long enough'
 write_lists
 git -C "$REPO" diff $DIFF_OPTS live...HEAD > "$REPO.diff"
 guard_verdict > /dev/null
-grep -q "server/src/$ACCENT/x.ts" "$REPO.out" && grep -q 'server/src/q"uote b.ts' "$REPO.out"
-check "guard: quoted paths are read and named as other work (7)" "$?$(tail -1 "$REPO.out")" "0Guard changes: 1 files, refused"
+check "guard: quoted paths are read and named as other work (7)" \
+  "$(grep -c "server/src/$ACCENT/x.ts" "$REPO.out")$(grep -c 'server/src/q"uote b.ts' "$REPO.out")$(tail -1 "$REPO.out")" "11Guard changes: 1 files, refused"
 
 new_repo
-echo 'src/z.test.ts  skip  flaky' >> "$(upstream_list)"
+echo 'src/z.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
 commit_change
 write_lists
 printf '[diff]\n\tnoprefix = true\n[color]\n\tui = always\n' > "$SCRATCH/hostile.gitconfig"
 GIT_CONFIG_GLOBAL="$SCRATCH/hostile.gitconfig" git -C "$REPO" diff -U0 live...HEAD > "$REPO.diff"
 check "guard: a diff in another form fails closed (6)" "$(guard_verdict)" "1 Guard changes: refused, the diff cannot be read"
 GIT_CONFIG_GLOBAL="$SCRATCH/hostile.gitconfig" git -C "$REPO" -c core.quotePath=false diff $DIFF_OPTS live...HEAD > "$REPO.diff"
-check "guard: the runners' options hold under any setting (6)" "$(guard_verdict)" "1 Guard changes: 1 files, refused"
+check "guard: the runners' options hold under any setting (6)" "$(guard_verdict)" "$REFUSED"
 printf 'something that is not a diff\n' > "$REPO.diff"
 check "guard: a diff naming no file fails closed (6)" "$(guard_verdict)" "1 Guard changes: refused, the diff cannot be read"
 
 new_repo
 git -C "$REPO" switch -q live
-grep -v 'file-hasher' "$(upstream_list)" > "$REPO.tmp" && cat "$REPO.tmp" > "$(upstream_list)"
+inplace '/src\/a.test.ts/d' "$REPO/$UPSTREAM_LIST"
 commit_change "chore: live drops an entry"
 git -C "$REPO" switch -q change
-echo 'src/w.test.ts  skip  flaky' >> "$(upstream_list)"
+echo 'src/w.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
 commit_change
 write_lists
 git -C "$REPO" switch -q --detach live
 git -C "$REPO" merge -q --no-edit change > /dev/null
 check "guard: a diff not of the tree read fails closed (5)" "$(guard_verdict | cut -c1-2)$(grep -c 'does not match the diff' "$REPO.out")" "1 1"
 git -C "$REPO" -c core.quotePath=false diff $DIFF_OPTS HEAD^1 HEAD > "$REPO.diff"
-check "guard: the merge diffed from its first parent is read (5)" "$(guard_verdict)" "1 Guard changes: 1 files, refused"
+check "guard: the merge diffed from its first parent is read (5)" "$(guard_verdict)" "$REFUSED"
 
 new_repo
-sed -i.bak "/'src\/modules\/book-complete\/book-completion.service.ts'/d; s/^const FORK_DEBT_CEILING = 2;/const FORK_DEBT_CEILING = 1;/" "$(job_file)" && find "$REPO" -name '*.bak' -delete
-echo 'export const app = 4' > "$REPO/server/src/app/app.ts"
+echo 'src/v.test.ts  skip  flaky' >> "$REPO/$UPSTREAM_LIST"
+commit_change
+write_lists
+mkdir -p "$REPO.judged"
+git -C "$REPO" archive HEAD -- scripts/fork client/scripts server/src/modules/architecture | tar -x -C "$REPO.judged"
+git -C "$REPO" show "live:$UPSTREAM_LIST" > "$REPO/$UPSTREAM_LIST"
+check "guard: a reviewed list mounted over the tree is not read as the judged one" "$(guard_verdict | cut -c1-2)$(grep -c 'does not match the diff' "$REPO.out")" "1 1"
+check "guard: the judged commit's copies are read from FORK_GATE_JUDGED" "$(FORK_GATE_JUDGED="$REPO.judged" guard_verdict)" "$REFUSED"
+
+new_repo
+inplace "/'src\/modules\/b\/b.service.ts'/d; s/^const FORK_DEBT_CEILING = 2;/const FORK_DEBT_CEILING = 1;/" "$REPO/$JOB_FILE"
+app_change
 commit_change
 check "guard: a job debt paid off travels with the work" "$(guard_run)" "0 Guard changes: none in 2 changed files"
+inplace "/'src\/modules\/c\/c.service.ts'/d; s/^const FORK_DEBT_CEILING = 1;/const FORK_DEBT_CEILING = 0;/" "$REPO/$JOB_FILE"
+awk '/^const FORK_WITHOUT_JOB_YET/ { print "const FORK_WITHOUT_JOB_YET: Record<string, string> = {};"; skip = 1; next } skip && /^};$/ { skip = 0; next } !skip' \
+  "$REPO/$JOB_FILE" > "$REPO.tmp" && cat "$REPO.tmp" > "$REPO/$JOB_FILE"
+commit_change
+check "guard: the last job debt paid off, its list left empty, travels with the work" "$(guard_run)" "0 Guard changes: none in 2 changed files"
 
 new_repo
-line=$(grep "'src/modules/book-complete/book-completion.service.ts'" "$(job_file)")
-grep -vF "$line" "$(job_file)" | sed "s#^const UPSTREAM_WITHOUT_JOB: Record<string, string> = {#&\\
-  'src/modules/book-complete/book-completion.service.ts': 'moved',#" > "$REPO.tmp" && cat "$REPO.tmp" > "$(job_file)"
+inplace "/'src\/modules\/b\/b.service.ts'/d; s/^const UPSTREAM_WITHOUT_JOB: Record<string, string> = {$/&\\
+  'src\/modules\/b\/b.service.ts': 'moved',/" "$REPO/$JOB_FILE"
 commit_change
-check "guard: a fork debt moved to the upstream list is an addition (10)" "$(guard_run)" "1 Guard changes: 1 files, refused"
-grep -q 'adds to the job check list UPSTREAM_WITHOUT_JOB' "$REPO.out"
-check "guard: the refusal names the list" "$?" 0
+check "guard: a fork debt moved to the upstream list is an addition (10)" "$(guard_run)" "$REFUSED"
+check "guard: the refusal names the list" "$(grep -c 'adds to the job check list UPSTREAM_WITHOUT_JOB' "$REPO.out")" 1
 
 new_repo
-sed -i.bak 's/^const FORK_DEBT_CEILING = 2;/const FORK_DEBT_CEILING = 1 + 2;/' "$(job_file)" && find "$REPO" -name '*.bak' -delete
+inplace 's/^const FORK_DEBT_CEILING = 2;/const FORK_DEBT_CEILING = 1 + 2;/' "$REPO/$JOB_FILE"
 commit_change
-check "guard: a ceiling written as an expression is refused (10)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: a ceiling written as an expression is refused (10)" "$(guard_run)" "$REFUSED"
 
 new_repo
-sed -i.bak 's/^const SCHEDULES = .*/const SCHEDULES = \/never\/;/' "$(job_file)" && find "$REPO" -name '*.bak' -delete
+inplace 's/^const SCHEDULES = .*/const SCHEDULES = \/never\/;/' "$REPO/$JOB_FILE"
 commit_change
-check "guard: the job check outside its lists is machinery (9)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: the job check outside its lists is machinery (9)" "$(guard_run)" "$REFUSED"
 
 new_repo
-git -C "$REPO" rm -q server/src/modules/architecture/background-work.test.ts
+git -C "$REPO" rm -q "$JOB_FILE"
 commit_change
-check "guard: a deleted job check is refused, not a crash (10)" "$(guard_run)" "1 Guard changes: 1 files, refused"
+check "guard: a deleted job check is refused, not a crash (10)" "$(guard_run)" "$REFUSED"
 
-# ---- the runners ----
-host="$ROOT/scripts/fork/host/bookorbit-gate"
-workflow="$ROOT/.github/workflows/fork-gate.yml"
-for file in "$host" "$workflow"; do
+new_repo
+git -C "$REPO" rm -q "$JOB_FILE" && commit_change "chore: live without the job check" && git -C "$REPO" branch -f live HEAD
+mkdir -p "$(dirname "$REPO/$JOB_FILE")" && cp "$ROOT/$JOB_FILE" "$REPO/$JOB_FILE"
+commit_change
+guard_run > /dev/null
+check "guard: the real job check is in the form the checker reads" "$(grep -c 'changes the job check itself' "$REPO.out")" 1
+
+# ---- the step summary shows what the checks counted (1) ----
+eval "$(sed -n '/^step() {/,/^}/p' "$ROOT/scripts/fork/gate.sh")"
+OUT="$SCRATCH/steps" n=0 failed=0
+mkdir -p "$OUT"
+: > "$SCRATCH/no-commits"
+check "summary: the commit step shows its count" "$(step "commit messages" . node "$COMMITS_CHECK" "$SCRATCH/no-commits" | head -1 | sed 's/ ([0-9]*s)//')" \
+  "[PASS] commit messages: Commits 0 checked, 0 breaking the commit rules "
+check "summary: the guard step shows its count" "$(step "guard changes" . node "$GUARD_CHECK" "$SCRATCH/no-commits" "$SCRATCH/no-commits" | head -1 | sed 's/ ([0-9]*s)//')" \
+  "[PASS] guard changes: Guard changes: none in 0 changed files "
+check "summary: these cases show their count" "$(step "cases" . bash -c 'echo "Guard check cases: 3 passed, 0 failed"' | sed 's/ ([0-9]*s)//')" \
+  "[PASS] cases: Guard check cases: 3 passed, 0 failed "
+
+# ---- the workflow's listing step on a depth-1 checkout (4, 5, 18, 19) ----
+# Upstream holds a release tag; the fork's live branch starts from it; the pull request merges a newer upstream release
+# (whose commits are left out) and has two commits of its own, one under a fork tag v9.9.9 (which leaves nothing out).
+W="$SCRATCH/workflow"
+mkdir -p "$W"
+git init -q -b main "$W/upstream"
+(cd "$W/upstream" && echo base > f && git add f && git commit -q -m "chore: upstream base" && git tag v1.0.0 &&
+  echo newer > u && git add u && git commit -q -m "feat(scope): upstream release" && git tag v1.1.0)
+git clone -q "$W/upstream" "$W/fork"
+(cd "$W/fork" && git switch -q -c audibox/3.12.0 v1.0.0 && mkdir -p scripts/fork && echo 'console.log("live")' > scripts/fork/check-commits.mjs &&
+  git add . && git commit -q -m "chore: live" && git switch -q -c pr && git merge -q --no-edit v1.1.0 > /dev/null &&
+  echo one > p && git add p && git commit -q -m "fix: pr one" && git tag v9.9.9 && echo two >> p && git commit -q -am "fix: pr two" &&
+  git switch -q audibox/3.12.0 && echo other > g && git add g && git commit -q -m "chore: live moves on" &&
+  git switch -q --detach && git merge -q --no-ff -m merge pr > /dev/null && git update-ref refs/pull/1/merge HEAD && git switch -q audibox/3.12.0)
+for repo in upstream fork; do git clone -q --bare "$W/$repo" "$W/$repo.git" && git -C "$W/$repo.git" config uploadpack.allowFilter true &&
+  git -C "$W/$repo.git" config uploadpack.allowAnySHA1InWant true; done
+git -C "$W/fork.git" update-ref refs/pull/1/merge "$(git -C "$W/fork" rev-parse refs/pull/1/merge)"
+awk '/^      - name: List the change.s commits/ { found = 1 } found && /^        run: \|/ { run = 1; next } run && /^      - name:/ { exit } run { print substr($0, 11) }' "$WORKFLOW" |
+  sed "s#https://github.com/bookorbit/bookorbit.git#file://$W/upstream.git#" > "$W/step.sh"
+PR_HEAD=$(git -C "$W/fork" rev-parse pr)
+for event in pull_request workflow_dispatch; do
+  C="$W/checkout-$event"
+  git init -q "$C" && git -C "$C" remote add origin "file://$W/fork.git"
+  if [ "$event" = pull_request ]; then ref=refs/pull/1/merge; head=$PR_HEAD; else ref=refs/heads/pr; head=""; fi
+  git -C "$C" fetch -q --no-tags --depth=1 origin "+$ref:refs/remotes/checkout" && git -C "$C" checkout -q --detach refs/remotes/checkout
+  mkdir -p "$C.tmp" && : > "$C.env"
+  (cd "$C" && EVENT=$event HEAD_SHA=$head LIVE_BRANCH=audibox/3.12.0 GITHUB_SHA=$(git rev-parse HEAD) RUNNER_TEMP="$C.tmp" GITHUB_ENV="$C.env" \
+    bash --noprofile --norc -eo pipefail "$W/step.sh") > "$C.out" 2>&1
+  check "workflow $event: the listing step runs" "$?" 0
+  check "workflow $event: the change's own commits, upstream's left out, a fork tag leaving none out" \
+    "$(tr '\0' '\n' < "$C.tmp/commits" 2>/dev/null | grep -E '^(fix|feat|chore)' | sort | paste -sd, -)" "fix: pr one,fix: pr two"
+  check "workflow $event: the diff is of the change only" "$(grep '^diff --git' "$C.tmp/diff" 2>/dev/null | paste -sd, -)" "diff --git a/p b/p,diff --git a/u b/u"
+  check "workflow $event: the live branch's checkers are handed over" "$(cat "$C.tmp/checkers/check-commits.mjs" 2>/dev/null)" 'console.log("live")'
+  check "workflow $event: the gate is told where they are" "$(cut -d= -f1 "$C.env" | paste -sd, -)" "FORK_GATE_COMMITS,FORK_GATE_DIFF,FORK_GATE_TRUSTED_CHECKERS"
+done
+
+# ---- the host runner uses the same options (it cannot run here: it needs the server) ----
+for file in "$HOST_GATE" "$WORKFLOW"; do
   check "runner $(basename "$file"): diffs with the options tested here" "$(grep -cF -- "-c core.quotePath=false diff $DIFF_OPTS" "$file")" 1
   check "runner $(basename "$file"): lists commits with the options tested here" "$(grep -cF -- "log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B'" "$file")" 1
   check "runner $(basename "$file"): leaves out upstream's tags only" "$(grep -cF 'https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*"' "$file")" 1
 done
+check "runner bookorbit-gate: hands the checker the judged commit's lists" "$(grep -cF -e '-e FORK_GATE_JUDGED=/gate/judged' "$HOST_GATE")" 1
 
 echo "Guard check cases: $passed passed, $failures failed"
 [ "$failures" = 0 ]
