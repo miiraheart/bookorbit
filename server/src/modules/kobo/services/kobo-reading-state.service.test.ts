@@ -69,6 +69,7 @@ describe('KoboReadingStateService', () => {
     koboBookmarkToCanonical: vi.fn(),
     cfiToKoboBookmark: vi.fn(),
     narrationToKoboBookmark: vi.fn(),
+    percentageToKoboBookmark: vi.fn(),
     comparePositions: vi.fn(),
   };
   const settingsService = { getSettings: vi.fn() };
@@ -832,6 +833,86 @@ describe('KoboReadingStateService', () => {
         ProgressPercent: 70,
         ContentSourceProgressPercent: 61.9,
         Location: { Source: 'OEBPS/ch6.xhtml', Type: 'KoboSpan', Value: 'kobo.43.3' },
+      });
+    });
+
+    describe('a percentage without a place, with the narration elsewhere', () => {
+      const pushedAt = '2026-08-17T10:00:00.000Z';
+      const pushed = { LastModified: pushedAt, ProgressPercent: 80 };
+
+      const delivery = { id: 'copy-1', state: 'transfer_observed', previousId: null, options: {}, sourceFileId: 55 };
+      const deliveries = { current: vi.fn().mockResolvedValue(delivery) };
+
+      function makeUnplaced(devicePercentage: number, narrationPercentage: number) {
+        const db = makeDb();
+        db.query.books.findFirst.mockResolvedValue({ id: 44 });
+        db.query.koboDeviceReadingStates.findFirst.mockResolvedValue({
+          ...storedState,
+          lastModifiedKobo: pushedAt,
+          priorityTimestamp: pushedAt,
+          currentBookmark: { ...pushed, ProgressPercent: devicePercentage },
+          deliveryId: 'copy-1',
+        });
+        db.select.mockReturnValueOnce(makeSelectChain([{ fileId: 55 }])).mockReturnValueOnce(
+          makeSelectChain([
+            {
+              cfi: null,
+              percentage: 80,
+              narrationPercentage,
+              koboLocationValue: null,
+              mediaOverlayFragment: 'OEBPS/ch6.xhtml#s63',
+              mediaOverlaySectionIndex: 0,
+              textUpdatedAt: new Date('2026-08-17T11:00:00.000Z'),
+              narrationUpdatedAt: new Date('2026-08-17T12:00:00.000Z'),
+              updatedAt: new Date('2026-08-17T12:00:00.000Z'),
+            },
+          ]),
+        );
+        settingsService.getSettings.mockResolvedValue({ twoWayProgressSync: true });
+        progressBridge.narrationToKoboBookmark.mockResolvedValue({ source: 'ch6', value: 'kobo.63.1', contentSourceProgressPercent: 63 });
+        progressBridge.percentageToKoboBookmark.mockResolvedValue({ source: 'ch8', value: 'kobo.80.1', contentSourceProgressPercent: 80 });
+        return db;
+      }
+
+      it('leaves the Kobo that reached it on its own bookmark', async () => {
+        const state = (await makeService(makeUnplaced(80, 63), deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(state.CurrentBookmark).toEqual(pushed);
+        expect(progressBridge.percentageToKoboBookmark).not.toHaveBeenCalled();
+      });
+
+      it.each(['never reported one', 'reported it from an earlier copy'])('sends the place to a Kobo that %s', async (who) => {
+        const db = makeUnplaced(80, 63);
+        const row = await db.query.koboDeviceReadingStates.findFirst();
+        if (who === 'never reported one') {
+          db.query.koboDeviceReadingStates.findFirst.mockResolvedValue(null);
+          db.query.koboReadingStates.findFirst.mockResolvedValue({ ...storedState, currentBookmark: pushed });
+        } else {
+          db.query.koboDeviceReadingStates.findFirst.mockResolvedValue({ ...row, deliveryId: 'copy-0' });
+        }
+
+        const state = (await makeService(db, deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(state.CurrentBookmark).toMatchObject({ ProgressPercent: 80, Location: { Value: 'kobo.80.1' } });
+      });
+
+      it('sends another Kobo to the place of the percentage, not to the narrated sentence', async () => {
+        const state = (await makeService(makeUnplaced(20, 63), deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(progressBridge.percentageToKoboBookmark).toHaveBeenCalledWith(1, 44, 55, 80, 77);
+        expect(progressBridge.narrationToKoboBookmark).not.toHaveBeenCalled();
+        expect(state.CurrentBookmark).toMatchObject({
+          LastModified: '2026-08-17T11:00:00.000Z',
+          ProgressPercent: 80,
+          Location: { Source: 'ch8', Type: 'KoboSpan', Value: 'kobo.80.1' },
+        });
+      });
+
+      it('sends the narrated sentence when the text stands at it', async () => {
+        const state = (await makeService(makeUnplaced(20, 80), deliveries).getRawState(1, 44, 77)) as Record<string, unknown>;
+
+        expect(progressBridge.percentageToKoboBookmark).not.toHaveBeenCalled();
+        expect(state.CurrentBookmark).toMatchObject({ LastModified: '2026-08-17T12:00:00.000Z', Location: { Value: 'kobo.63.1' } });
       });
     });
 

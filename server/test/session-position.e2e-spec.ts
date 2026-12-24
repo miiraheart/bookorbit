@@ -13,6 +13,9 @@ import {
 
 import * as schema from '../src/db/schema';
 import { AudiobookEbookProgressSyncService } from '../src/modules/book/audiobook-ebook-progress-sync.service';
+import { KoboDeliveryService } from '../src/modules/kobo/services/kobo-delivery.service';
+import { KoboProgressBridgeService } from '../src/modules/kobo/services/kobo-progress-bridge.service';
+import { PositionConverterService } from '../src/modules/position-converter/position-converter.service';
 import { AUDIO_SECONDS, SENTENCES, writeReadAlongEpub } from '../src/modules/reading-session/read-along-book.fixtures';
 import { createPdfFixture, writeFixtureFile } from './e2e/reader-state-isolation/reader-state-isolation-fixture-builder';
 import {
@@ -67,7 +70,7 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
     audioFileId = await addAudio(library.folderPath, epub, 1);
     await addAudio(library.folderPath, withNotes, 2);
 
-    const reader = await createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync] });
+    const reader = await createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync, Permission.KoboSync] });
     userId = reader.userId;
     web = reader.accessToken;
     iphone = (await loginForToken(ctx.app, reader.username, reader.password))!;
@@ -463,9 +466,11 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
 
     expect(await putNarration(web, 40)).toBe('saved');
 
+    expect(await putNarration(web, 41)).toBe('saved');
+
     const { text } = await stored();
-    expect(text.percentage).toBe(80);
-    expect(Math.abs(text.narrationPercentage! - 40)).toBeLessThan(0.6);
+    expect(text).toMatchObject({ percentage: 80, cfi: null });
+    expect(Math.abs(text.narrationPercentage! - 41)).toBeLessThan(0.6);
   });
 
   describe('a book whose audio starts after its text and ends before it', () => {
@@ -594,6 +599,141 @@ describe('Position of a book from its reading sessions (e2e)', { timeout: 120_00
       expect(audio.percentage).toBe(0);
       expect(text.percentage).toBeCloseTo(shareOf(0), 0);
       expect(text.narrationPercentage).toBe(text.percentage);
+    });
+  });
+
+  describe('a Kobo that sends a percentage without an exact place, the read-along at 63', () => {
+    interface Kobo {
+      id: number;
+      token: string;
+    }
+    interface Bookmark {
+      LastModified: string;
+      ProgressPercent: number;
+      Location?: { Source: string; Type: string; Value: string };
+    }
+    let entitlementId = '';
+    let kobo!: Kobo;
+    let otherKobo!: Kobo;
+    let unsureKobo!: Kobo;
+
+    const asReader = async (method: 'POST' | 'PATCH', url: string, payload: Record<string, unknown>) => {
+      const response = await ctx.app.inject({ method, url: `/api/v1/${url}`, headers: authHeader(web), payload });
+      expect(response.statusCode, response.body).toBeLessThan(300);
+      return response;
+    };
+    const fromKobo = async (device: Kobo, method: 'GET' | 'PUT', path: string, payload?: Record<string, unknown>) => {
+      const response = await ctx.app.inject({ method, url: `/api/v1/kobo/${device.token}/v1/${path}`, ...(payload ? { payload } : {}) });
+      expect(response.statusCode, path).toBe(200);
+      return response;
+    };
+    const register = async (name: string) => (await asReader('POST', 'kobo/devices', { name })).json<Kobo>();
+
+    async function download(device: Kobo) {
+      await fromKobo(device, 'GET', `books/${entitlementId}/download`);
+      await vi.waitFor(async () => {
+        const delivery = await ctx.app.get(KoboDeliveryService).current(userId, device.id, epub.bookId);
+        expect(delivery?.state).toBe('transfer_observed');
+      }, 5000);
+    }
+
+    async function push(device: Kobo, percentage: number): Promise<Bookmark> {
+      const readAt = new Date().toISOString();
+      const bookmark = { LastModified: readAt, ProgressPercent: percentage };
+      await fromKobo(device, 'PUT', `library/${entitlementId}/state`, {
+        ReadingStates: [
+          { EntitlementId: entitlementId, LastModified: readAt, CurrentBookmark: bookmark, StatusInfo: { LastModified: readAt, Status: 'Reading' } },
+        ],
+      });
+      return bookmark;
+    }
+
+    const pull = async (device: Kobo) =>
+      (await fromKobo(device, 'GET', `library/${entitlementId}/state`)).json<{ CurrentBookmark: Bookmark }[]>()[0]!.CurrentBookmark;
+
+    /** Where the location sent to a Kobo stands in the text. */
+    async function shareAt(device: Kobo, { Location }: Bookmark) {
+      expect(Location).toMatchObject({ Type: 'KoboSpan' });
+      const place = await ctx.app
+        .get(KoboProgressBridgeService)
+        .koboBookmarkToCanonical(userId, epub.bookId, Location!.Source, Location!.Value, device.id);
+      expect(place).not.toBeNull();
+      return (await ctx.app.get(PositionConverterService).cfiToPercentage({ bookFileId: epub.bookFileId, cfi: place!.cfi }))!;
+    }
+
+    beforeAll(async () => {
+      await asReader('PATCH', 'kobo/settings', { twoWayProgressSync: true });
+      const collection = await asReader('POST', 'collections', { name: `Kobo ${randomUUID().slice(0, 8)}`, icon: 'book', syncToKobo: true });
+      await asReader('POST', `collections/${collection.json<{ id: number }>().id}/books`, { bookIds: [epub.bookId] });
+      kobo = await register('Kobo');
+      otherKobo = await register('Other Kobo');
+      unsureKobo = await register('Kobo with an unknown copy');
+      await fromKobo(kobo, 'GET', 'library/sync');
+      const [entitlement] = await ctx.db
+        .select({ id: schema.koboBookEntitlements.entitlementId })
+        .from(schema.koboBookEntitlements)
+        .where(and(eq(schema.koboBookEntitlements.userId, userId), eq(schema.koboBookEntitlements.bookId, epub.bookId)));
+      entitlementId = entitlement!.id;
+      await download(kobo);
+      await download(otherKobo);
+    }, 120_000);
+
+    beforeEach(async () => {
+      await ctx.db.delete(schema.koboKnownPositions).where(eq(schema.koboKnownPositions.userId, userId));
+      await ctx.db.delete(schema.koboDeviceReadingStates).where(eq(schema.koboDeviceReadingStates.userId, userId));
+      await ctx.db.delete(schema.koboReadingStates).where(eq(schema.koboReadingStates.userId, userId));
+      expect(await putNarration(web, 63)).toBe('saved');
+      expect((await stored()).text.percentage).toBeCloseTo(63, 0);
+    });
+
+    it.each([
+      ['ahead of', 80],
+      ['behind', 40],
+    ])('takes a place %s the read-along, keeps the narration, and sends every Kobo that place', async (_side, percentage) => {
+      const pushed = await push(kobo, percentage);
+
+      const { text, audio } = await stored();
+      expect(text).toMatchObject({ percentage, cfi: null, textWrittenBy: null, mediaOverlayFragment: 'OPS/ch1.xhtml#s63' });
+      expect(text.narrationPercentage).toBeCloseTo(63, 0);
+      expect(audio.percentage).toBeCloseTo(67.05, 0);
+
+      expect(await pull(kobo)).toEqual(pushed);
+      const sent = await pull(otherKobo);
+      expect(sent.ProgressPercent).toBe(percentage);
+      expect(Math.abs((await shareAt(otherKobo, sent)) - percentage)).toBeLessThan(1.1);
+    });
+
+    it('keeps a place ahead while the read-along goes on behind it', async () => {
+      const pushed = await push(kobo, 80);
+
+      expect(await putNarration(web, 64)).toBe('saved');
+      expect(await putNarration(iphone, 65)).toBe('saved');
+
+      const { text } = await stored();
+      expect(text).toMatchObject({ percentage: 80, cfi: null });
+      expect(text.narrationPercentage).toBeCloseTo(65, 0);
+      expect(await pull(kobo)).toEqual(pushed);
+    });
+
+    it('is sent to the sentence once the read-along goes on ahead of its place', async () => {
+      await push(kobo, 40);
+
+      expect(await putNarration(web, 64)).toBe('saved');
+
+      const { text } = await stored();
+      expect(text.percentage).toBeCloseTo(64, 0);
+      const sent = await pull(kobo);
+      expect(sent.ProgressPercent).toBeCloseTo(text.percentage, 3);
+      expect(Math.abs((await shareAt(kobo, sent)) - 64)).toBeLessThan(1.1);
+    });
+
+    it('may move the book forward but not back when nobody knows which copy it holds', async () => {
+      await push(unsureKobo, 40);
+      expect((await stored()).text.percentage).toBeCloseTo(63, 0);
+      expect((await pull(unsureKobo)).ProgressPercent).toBeCloseTo(63, 0);
+
+      await push(unsureKobo, 80);
+      expect((await stored()).text).toMatchObject({ percentage: 80, cfi: null });
     });
   });
 });

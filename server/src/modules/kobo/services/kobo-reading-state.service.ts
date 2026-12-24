@@ -526,13 +526,16 @@ export class KoboReadingStateService {
         ('deliveryId' in row && row.deliveryId !== delivery.id) ||
         this.extractPercent(this.asJsonObj(row.currentBookmark)) === 0),
     );
-    const refreshed = await this.refreshBookmarkFromHub(userId, bookId, row, deviceId, retainSavedProgress, delivery).catch((error: unknown) => {
-      const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.warn(
-        `[kobo.reading_state_refresh] [fail] userId=${userId} bookId=${bookId} errorClass=${err.constructor.name} error="${sanitizeLogValue(err.message)}" - hub bookmark refresh failed, serving stored bookmark`,
-      );
-      return null;
-    });
+    const ownBookmark = Boolean(delivery && 'deliveryId' in row && row.deliveryId === delivery.id);
+    const refreshed = await this.refreshBookmarkFromHub(userId, bookId, row, deviceId, retainSavedProgress, delivery, ownBookmark).catch(
+      (error: unknown) => {
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.logger.warn(
+          `[kobo.reading_state_refresh] [fail] userId=${userId} bookId=${bookId} errorClass=${err.constructor.name} error="${sanitizeLogValue(err.message)}" - hub bookmark refresh failed, serving stored bookmark`,
+        );
+        return null;
+      },
+    );
 
     if (initial && !refreshed) return null;
     if (initial && refreshed) {
@@ -594,6 +597,7 @@ export class KoboReadingStateService {
     deviceId?: number,
     retainSavedProgress = false,
     delivery?: KoboDeliveryRecord | null,
+    ownBookmark = false,
   ): Promise<{ bookmark: JsonObj; lastModifiedKobo: string } | null> {
     const bookmark = this.asJsonObj(state.currentBookmark);
     const settings = await this.settingsService.getSettings(userId);
@@ -610,17 +614,27 @@ export class KoboReadingStateService {
       progress.mediaOverlayFragment && progress.mediaOverlaySectionIndex !== null
         ? { fragment: progress.mediaOverlayFragment, sectionIndex: progress.mediaOverlaySectionIndex }
         : null;
+    // The sentence is the place of the text only while both stand at the same share of it. A Kobo can
+    // leave a percentage without a place and the narration behind: sent together, the narration won.
+    const narrationElsewhere =
+      !progress.cfi &&
+      narration !== null &&
+      progress.narrationPercentage != null &&
+      Math.abs(progress.narrationPercentage - progress.percentage) >= PROGRESS_EPSILON;
+    const samePercent = typeof bookmark?.ProgressPercent === 'number' && Math.abs(bookmark.ProgressPercent - progress.percentage) < PROGRESS_EPSILON;
+    if (narrationElsewhere && samePercent && ownBookmark) return null;
     const point = !settings.twoWayProgressSync
       ? null
       : progress.cfi
         ? await this.progressBridge.cfiToKoboBookmark(userId, bookId, progress.cfi, deviceId)
-        : narration
-          ? await this.progressBridge.narrationToKoboBookmark(userId, bookId, fileId, narration, deviceId)
-          : null;
+        : narrationElsewhere
+          ? await this.progressBridge.percentageToKoboBookmark(userId, bookId, fileId, progress.percentage, deviceId)
+          : narration
+            ? await this.progressBridge.narrationToKoboBookmark(userId, bookId, fileId, narration, deviceId)
+            : null;
 
     const existingLocation = this.asJsonObj(bookmark?.Location ?? null);
     const sameLocation = point && existingLocation?.Value === point.value && existingLocation?.Source === point.source;
-    const samePercent = typeof bookmark?.ProgressPercent === 'number' && Math.abs(bookmark.ProgressPercent - progress.percentage) < PROGRESS_EPSILON;
     if (samePercent && (!point || sameLocation)) {
       if (point) await this.rememberServedPoint(userId, bookId, fileId, deviceId, point, progress);
       return null;
@@ -630,7 +644,9 @@ export class KoboReadingStateService {
     // own last push, so a request-time stamp made every fetch newer than the bookmark the Kobo had
     // just taken, and a Kobo told to follow it fetched again and asked again, without end.
     const positionSetAt =
-      (progress.cfi ? progress.textUpdatedAt : narration ? progress.narrationUpdatedAt : null) ?? progress.updatedAt ?? new Date();
+      (progress.cfi || narrationElsewhere ? progress.textUpdatedAt : narration ? progress.narrationUpdatedAt : null) ??
+      progress.updatedAt ??
+      new Date();
     const stampedIso = advanceIsoTimestamp(
       positionSetAt,
       state.lastModifiedKobo,

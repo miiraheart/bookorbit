@@ -62,6 +62,26 @@ export class KoboProgressBridgeService {
     }
   }
 
+  /** Places a percentage nobody left a location for. Near, not exact, but not the start of the book. */
+  async percentageToKoboBookmark(
+    userId: number,
+    bookId: number,
+    bookFileId: number,
+    percentage: number,
+    deviceId?: number,
+  ): Promise<KoboBookmarkPoint | null> {
+    try {
+      const outcome = await this.positionConverter.percentageToPositions({ bookFileId, percentage });
+      if (outcome.status === 'failed' || !outcome.cfi) {
+        return this.logDegraded('percentage_to_bookmark', userId, bookId, outcome.reason ?? 'incomplete_outcome');
+      }
+      return await this.cfiToKoboBookmark(userId, bookId, outcome.cfi, deviceId);
+    } catch (error) {
+      this.logWarn('percentage_to_bookmark', userId, bookId, error);
+      return null;
+    }
+  }
+
   async koboBookmarkToCanonical(
     userId: number,
     bookId: number,

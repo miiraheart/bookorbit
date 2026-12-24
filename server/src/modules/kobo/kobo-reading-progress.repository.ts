@@ -31,6 +31,7 @@ export class KoboReadingProgressRepository {
     const [progress] = await this.db
       .select({
         percentage: schema.readingProgress.percentage,
+        narrationPercentage: schema.readingProgress.narrationPercentage,
         cfi: schema.readingProgress.cfi,
         koreaderProgress: schema.readingProgress.koreaderProgress,
         koboLocationSource: schema.readingProgress.koboLocationSource,

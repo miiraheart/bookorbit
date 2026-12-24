@@ -5,7 +5,7 @@ import { KoboProgressBridgeService } from './kobo-progress-bridge.service';
 describe('KoboProgressBridgeService', () => {
   const kepubContextService = { resolveForBook: vi.fn() };
   const koboSpanConverter = { koboBookmarkToPositions: vi.fn(), cfiPointToKoboBookmark: vi.fn() };
-  const positionConverter = { fragmentToPositions: vi.fn() };
+  const positionConverter = { fragmentToPositions: vi.fn(), percentageToPositions: vi.fn() };
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   const readyContext = { ok: true, file: { id: 55 }, settings: {}, ctx: { kepubPath: '/cache/book.kepub.epub' } };
@@ -63,6 +63,35 @@ describe('KoboProgressBridgeService', () => {
       positionConverter.fragmentToPositions.mockRejectedValue(new Error('chapter unreadable'));
 
       await expect(makeService().narrationToKoboBookmark(1, 44, 55, { fragment: 'x#y', sectionIndex: 0 })).resolves.toBeNull();
+    });
+  });
+
+  describe('percentageToKoboBookmark', () => {
+    it('finds the place of the percentage, then its Kobo span', async () => {
+      positionConverter.percentageToPositions.mockResolvedValue({ status: 'repaired', cfi: 'epubcfi(/6/20!/4/2/82/1:0)' });
+      kepubContextService.resolveForBook.mockResolvedValue(readyContext);
+      koboSpanConverter.cfiPointToKoboBookmark.mockResolvedValue({
+        status: 'exact',
+        spanId: 'kobo.43.3',
+        chapterFilename: 'OEBPS/xhtml/chapter6.xhtml',
+        contentSourceProgressPercent: 61.9,
+      });
+
+      await expect(makeService().percentageToKoboBookmark(1, 44, 55, 80, 7)).resolves.toEqual({
+        source: 'OEBPS/xhtml/chapter6.xhtml',
+        value: 'kobo.43.3',
+        contentSourceProgressPercent: 61.9,
+      });
+      expect(positionConverter.percentageToPositions).toHaveBeenCalledWith({ bookFileId: 55, percentage: 80 });
+    });
+
+    it('degrades to a percent when the place cannot be found or the conversion throws', async () => {
+      positionConverter.percentageToPositions.mockResolvedValueOnce({ status: 'failed', reason: 'spine_unavailable' });
+      await expect(makeService().percentageToKoboBookmark(1, 44, 55, 80)).resolves.toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('op=percentage_to_bookmark userId=1 bookId=44 reason=spine_unavailable'));
+
+      positionConverter.percentageToPositions.mockRejectedValueOnce(new Error('chapter unreadable'));
+      await expect(makeService().percentageToKoboBookmark(1, 44, 55, 80)).resolves.toBeNull();
     });
   });
 
