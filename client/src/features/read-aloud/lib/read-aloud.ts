@@ -59,9 +59,12 @@ export function coverageSummary(job: Pick<ReadAloudJob, 'report' | 'coverage'>):
  * Reasons that only an admin or a library change can clear. A button that can never work on this
  * book is noise on every visit, so the entry stays out of the toolbar entirely.
  */
-const HIDDEN_REASONS = new Set<ReadAloudEligibilityReason>(['worker_not_configured', 'single_file_library', 'no_audiobook'])
+const HIDDEN_REASONS = new Set<ReadAloudEligibilityReason>(['worker_not_configured', 'single_file_library', 'no_audiobook', 'library_view_only'])
 
-const REASON_KEYS: Record<Exclude<ReadAloudEligibilityReason, 'worker_not_configured' | 'single_file_library' | 'no_audiobook'>, string> = {
+const REASON_KEYS: Record<
+  Exclude<ReadAloudEligibilityReason, 'worker_not_configured' | 'single_file_library' | 'no_audiobook' | 'library_view_only'>,
+  string
+> = {
   worker_unavailable: 'book.detail.files.readAloud.reasons.worker_unavailable',
   worker_incompatible: 'book.detail.files.readAloud.reasons.worker_incompatible',
   book_missing: 'book.detail.files.readAloud.reasons.book_missing',

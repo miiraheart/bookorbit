@@ -3857,6 +3857,15 @@ export class BookService {
       const uniqueLibraryIds = [...new Set(rows.map((row) => row.libraryId))];
       await Promise.all(uniqueLibraryIds.map((libraryId) => this.libraryService.verifyAccess(user, libraryId)));
 
+      // Filtered only after the library check, so a book outside the user's libraries is refused the same way whether or not it matches their filters.
+      if (!this.isSuperuser(user) && user.contentFilters) {
+        const visibleBookIds = new Set((await this.bookRepo.findLibraryIdsByBookIds(uniqueBookIds, user.contentFilters)).map((row) => row.id));
+        const hiddenBookIds = uniqueBookIds.filter((id) => !visibleBookIds.has(id));
+        if (hiddenBookIds.length > 0) {
+          throw new BadRequestException(`Some selected books were not found: ${hiddenBookIds.join(', ')}`);
+        }
+      }
+
       const bookOrder = new Map(uniqueBookIds.map((id, index) => [id, index]));
       const fetchedFiles: ExportCandidateFile[] =
         scope === 'primary' ? await this.bookRepo.findPrimaryFilesByBookIds(uniqueBookIds) : await this.bookRepo.findAllFilesByBookIds(uniqueBookIds);

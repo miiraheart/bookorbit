@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { AUDIO_FORMAT_LIST, languageSubtagOf, READ_ALOUD_ACTIVE_JOB_STATUSES, READ_ALOUD_QUARTZNET_LANGUAGES } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -122,6 +122,16 @@ export class ReadAloudMatchIndexRepository {
         AND (f.has_audio OR f.epub_file_id IS NOT NULL)
     `);
     return result.rows;
+  }
+
+  /** Which of these few books this user may open in these libraries, content filters included. */
+  async visibleAmong(user: RequestUser, libraryIds: number[], bookIds: readonly number[]): Promise<Set<number>> {
+    if (libraryIds.length === 0 || bookIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ id: books.id })
+      .from(books)
+      .where(and(duplicateScopeWhere(this.db, libraryIds, user), inArray(books.id, [...new Set(bookIds)])));
+    return new Set(rows.map((row) => row.id));
   }
 
   /** Book ids this user may open in these libraries, content filters included. */

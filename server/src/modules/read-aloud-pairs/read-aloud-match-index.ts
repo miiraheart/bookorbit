@@ -226,6 +226,12 @@ export class ReadAlongMatchIndex {
     return new ReadAlongIndexView(corpus, new Set([...corpus.audio, ...corpus.ebooks].map((book) => book.bookId)));
   }
 
+  /** Which of these few books this user may open, without loading every book they can see. */
+  async visibleAmong(user: RequestUser, bookIds: readonly number[]): Promise<Set<number>> {
+    if (bookIds.length === 0) return new Set();
+    return this.repo.visibleAmong(user, await this.libraries.findAccessibleLibraryIds(user), bookIds);
+  }
+
   async forUser(user: RequestUser): Promise<ReadAlongIndexView> {
     const [corpus, libraryIds] = await Promise.all([this.corpus(), this.libraries.findAccessibleLibraryIds(user)]);
     return new ReadAlongIndexView(corpus, await this.repo.visibleBookIds(user, libraryIds));
