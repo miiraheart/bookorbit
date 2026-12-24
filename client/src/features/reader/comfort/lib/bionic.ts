@@ -63,10 +63,14 @@ export function bionicParts(text: string): { text: string; bold: boolean }[] {
   return parts
 }
 
+/** An element whose text the page never cuts into bold word starts (code, keyboard text, and so on). */
+export function keepsWordsWhole(el: Element): boolean {
+  return SKIPPED_TAGS.has(el.localName.toLowerCase()) || el.hasAttribute(INERT_ATTRIBUTE)
+}
+
 function isSkipped(node: Node): boolean {
   for (let el = node.parentElement; el; el = el.parentElement) {
-    const tag = el.localName.toLowerCase()
-    if (SKIPPED_TAGS.has(tag) || el.hasAttribute(INERT_ATTRIBUTE)) return true
+    if (keepsWordsWhole(el)) return true
   }
   return false
 }

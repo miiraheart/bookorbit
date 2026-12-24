@@ -1,3 +1,5 @@
+import { keepsWordsWhole } from './bionic'
+
 /** One narrated item of the chapter's overlay: its text target and the sentence it belongs to. */
 export interface NarratedItem {
   text: string
@@ -13,6 +15,8 @@ export interface LyricsToken {
   id: string | null
   italic: boolean
   bold: boolean
+  /** Text the page never cuts into bold word starts, so neither do the lyrics. */
+  wholeWords?: boolean
 }
 
 /** One sentence of the chapter: its narrated items and where its text lies in the document. */
@@ -170,7 +174,13 @@ function append(tokens: LyricsToken[], token: LyricsToken) {
   let text = token.text.replace(/\s+/g, ' ')
   if (!previous || previous.text.endsWith(' ')) text = text.replace(/^ /, '')
   if (!text) return
-  if (previous && previous.fragment === token.fragment && previous.italic === token.italic && previous.bold === token.bold) {
+  if (
+    previous &&
+    previous.fragment === token.fragment &&
+    previous.italic === token.italic &&
+    previous.bold === token.bold &&
+    !previous.wholeWords === !token.wholeWords
+  ) {
     previous.text += text
     return
   }
@@ -214,6 +224,7 @@ export function tokensOf(piece: SentencePiece, words: Map<string, string>): Lyri
       }
       if (ITALIC.has(name)) token.italic = true
       if (BOLD.has(name)) token.bold = true
+      if (keepsWordsWhole(el)) token.wholeWords = true
       if (el === stop) break
     }
     if (!skipped) append(tokens, token)

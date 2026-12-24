@@ -491,6 +491,26 @@ describe('lyrics view', () => {
     expect(bold.get('.lyrics-text').text()).toBe('Wonderful day')
   })
 
+  it('leaves code and keyboard text whole in the lyrics, as the page does', async () => {
+    const doc = new DOMParser().parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml"><body><p><span id="s0"><span id="s0-w0">Type</span> <code id="s0-w1">printf</code> <span id="s0-w2">here</span>.</span></p></body></html>`,
+      'application/xhtml+xml',
+    )
+    const items: NarratedItem[] = [0, 1, 2].map((w) => ({ text: `${HREF}#s0-w${w}`, sentence: `${HREF}#s0` }))
+    const chapter = buildLyricsChapter(0, HREF, doc, items)
+    const wrapper = mountLyrics(chapter, `${HREF}#s0-w0`)
+    try {
+      await wrapper.setProps({ bionic: true })
+      await flushPromises()
+      const heads = wrapper.findAll('b.bo-bionic').map((head) => head.text())
+      expect(heads).toContain('Ty')
+      expect(heads.join('')).not.toContain('pr')
+      expect(wrapper.text()).toContain('printf')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('passes bold word starts from the lyrics view down to every line, word by word lines too', async () => {
     const plain = mountLyrics(chapterOf(3), `${HREF}#s1-w0`)
     await flushPromises()
