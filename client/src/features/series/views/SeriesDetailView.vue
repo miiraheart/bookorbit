@@ -10,6 +10,7 @@ import EntityNotFound from '@/components/EntityNotFound.vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import { useBookNavigation } from '@/features/book/composables/useBookNavigation'
@@ -94,10 +95,12 @@ const {
   load: loadLeadBookPreview,
 } = useSeriesLeadBook(seriesId, libraryId)
 
+const { hasPermission } = usePermissions()
 const { hasLibraryPermission, hasPermissionInAnyLibrary } = useLibraryPermissions()
 function canEditBookMetadata(book: BookCard): boolean {
   return hasLibraryPermission('library_edit_metadata', book.libraryId, 'editor')
 }
+const canRequest = computed(() => hasPermission('book_request_access'))
 const canEditMetadata = computed(() => hasPermissionInAnyLibrary('library_edit_metadata', 'editor'))
 const numberingOpen = ref(false)
 
@@ -343,6 +346,10 @@ defineOptions({ name: 'SeriesDetailView' })
           :has-more="catalog.hasMore"
           :hidden="catalog.summary?.hidden ?? 0"
           :all="catalog.all"
+          :series-name="seriesInfo.name"
+          :can-request="canRequest"
+          :load-rest="catalog.loadRest"
+          @changed="catalog.reload"
           @load-more="catalog.loadMore"
           @show-all="catalog.showAll"
           @action="handleBookAction"

@@ -88,4 +88,14 @@ describe('useSeriesCatalog', () => {
     for (const id of [1, 2]) catalog.updateBook({ id, readStatus: { status: 'unread' } } as never)
     expect(catalog.slots.value).toMatchObject([{ read: false }, { read: true }])
   })
+
+  it('loads what is left of the list in one go', async () => {
+    for (const id of [1, 2, 3]) fetchSeriesCatalog.mockResolvedValueOnce(page([slot(id)], 3))
+    const catalog = useSeriesCatalog(ref(7))
+    await catalog.load()
+    await catalog.loadRest()
+    expect(catalog.slots.value).toHaveLength(3)
+    await catalog.loadRest()
+    expect(fetchSeriesCatalog).toHaveBeenCalledTimes(3)
+  })
 })

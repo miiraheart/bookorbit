@@ -20181,6 +20181,12 @@
       "showAll": "{count, plural, one {Show # more: box sets and other records} other {Show # more: box sets and other records}}",
       "showFewer": "Hide box sets and other records",
       "empty": "No books listed"
+    },
+    "request": {
+      "button": "Request",
+      "one": "Request {title}",
+      "all": "Request all missing",
+      "notYet": "Can't be requested yet"
     }
   }
 }

@@ -62,6 +62,11 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
     if (!loading.value && hasMore.value) await read(page + 1, page + 1)
   }
 
+  /** The whole list, for what acts on every book of it. */
+  async function loadRest(): Promise<void> {
+    if (hasMore.value) await read(page + 1, Number.MAX_SAFE_INTEGER)
+  }
+
   const showAll = (value: boolean) => read(0, 0, value)
 
   function updateBook(updated: BookCard) {
@@ -72,5 +77,5 @@ export function useSeriesCatalog(seriesId: Ref<number | null>) {
     })
   }
 
-  return { summary, slots, all, loading, failed, settled, hasMore, available, load, reload, loadMore, showAll, updateBook }
+  return { summary, slots, all, loading, failed, settled, hasMore, available, load, reload, loadMore, loadRest, showAll, updateBook }
 }

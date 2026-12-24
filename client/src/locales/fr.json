@@ -19505,6 +19505,12 @@
       "showAll": "{count, plural, one {Afficher # de plus : coffrets et autres fiches} other {Afficher # de plus : coffrets et autres fiches}}",
       "showFewer": "Masquer les coffrets et autres fiches",
       "empty": "Aucun livre listé"
+    },
+    "request": {
+      "button": "Demander",
+      "one": "Demander {title}",
+      "all": "Demander tous les manquants",
+      "notYet": "Pas encore possible à demander"
     }
   }
 }
