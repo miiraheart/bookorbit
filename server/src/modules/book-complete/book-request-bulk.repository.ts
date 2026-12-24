@@ -65,6 +65,16 @@ export class BookRequestBulkRepository {
     return new Map(rows.map((row) => [row.id, row.status]));
   }
 
+  /** Which of these requests the user made, as opposed to joined. */
+  async findOwnRequestIds(requestIds: number[], userId: number): Promise<Set<number>> {
+    if (requestIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ id: schema.bookRequests.id })
+      .from(schema.bookRequests)
+      .where(and(inArray(schema.bookRequests.id, requestIds), eq(schema.bookRequests.userId, userId)));
+    return new Set(rows.map((row) => row.id));
+  }
+
   async markRunning(itemId: number): Promise<void> {
     await this.db.update(bookRequestBulkItems).set({ status: 'running', updatedAt: new Date() }).where(eq(bookRequestBulkItems.id, itemId));
   }
