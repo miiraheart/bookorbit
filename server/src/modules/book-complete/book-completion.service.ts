@@ -9,7 +9,7 @@ import {
   OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
+import { READ_ALOUD_LANGUAGE_REQUIRED_ERROR, READ_ALOUD_QUARTZNET_LANGUAGES, type BookCompletion, type BookRequestStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -57,6 +57,8 @@ export interface CompletionStart {
   ebook: { requestId: number | null; bookId: number | null };
   audiobook: { requestId: number | null; bookId: number | null };
 }
+
+const READ_ALONG_LANGUAGES = new Set<string>(READ_ALOUD_QUARTZNET_LANGUAGES);
 
 /**
  * Follows each "complete" from its requests to a read-along. Every step reads the requests, the
@@ -211,7 +213,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       const pairIds = `completionId=${row.id} audiobookBookId=${step.audiobookBookId} ebookBookId=${step.ebookBookId} replacesEbookBookId=${replaces ?? 'none'}`;
       this.logger.log(`[book_completion.pair] [start] ${pairIds} - pairing for read-along`);
       try {
-        await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId }, user, {
+        await this.pairs.pair(step.audiobookBookId, { ebookBookId: step.ebookBookId, ebookFileId: epubFileId, ...snapshot.keptLanguage }, user, {
           expected: { ebookBookId: stored, pairedAt: snapshot.storedPairedAt },
         });
         await this.save(row, { ...ids, state: 'pairing', reason: step.note });
@@ -260,7 +262,14 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
   private async snapshot(
     row: CompletionRow,
     user: RequestUser | null,
-  ): Promise<CompletionSnapshot & { epubFileId: number | null; storedPairEbookBookId: number | null; storedPairedAt: string | null }> {
+  ): Promise<
+    CompletionSnapshot & {
+      epubFileId: number | null;
+      storedPairEbookBookId: number | null;
+      storedPairedAt: string | null;
+      keptLanguage: { language?: string };
+    }
+  > {
     const requestIds = [row.ebookRequestId, row.audiobookRequestId].filter((id): id is number => id !== null);
     const requests = await this.repository.findRequests(requestIds);
     const ebookRequest = row.ebookRequestId !== null ? (requests.get(row.ebookRequestId) ?? null) : null;
@@ -278,6 +287,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
     const pairedHere = both && ebookBookId !== audiobookBookId && pairedEbookBookId === ebookBookId;
     const pairedFileId = pairedHere ? await this.pairedEpubFileId(audiobookBookId, ebookBookId) : null;
     const epubFileId = pairedFileId ?? plainEpubFileId;
+    const pairFileLost = pairedHere && pairedFileId === null;
     const job =
       audiobookBookId !== null && epubFileId !== null ? await this.repository.findLatestJob(audiobookBookId, row.createdAt, epubFileId) : null;
     const readAlongMade = both && epubFileId !== null ? await this.builds.hasReadAlongFrom(audiobookBookId, epubFileId) : false;
@@ -288,7 +298,9 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       audiobookRequest,
       linked,
       pairedEbookBookId,
-      pairFileLost: pairedHere && pairedFileId === null,
+      pairFileLost,
+      // The same pair written anew keeps the language it had, perhaps chosen by hand.
+      keptLanguage: pairFileLost && pair?.language && READ_ALONG_LANGUAGES.has(pair.language) ? { language: pair.language } : {},
       pairedAt: pairedEbookBookId !== null && pair ? pairedAtOf(pair.pairedAt) : null,
       askedAt: row.createdAt,
       stoppedOnPairChange: row.state === 'attention' && row.reason === PAIR_CHANGED,

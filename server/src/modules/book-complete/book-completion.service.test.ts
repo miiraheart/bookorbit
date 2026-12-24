@@ -52,6 +52,7 @@ function setup(
     pairedAt?: string;
     /** The EPUB the stored pair reads once looked up, or null when that file cannot be found again. */
     pairedFile?: number | null;
+    pairedLanguage?: string;
   } = {},
 ) {
   const rows = new Map<number, CompletionRow>();
@@ -78,7 +79,11 @@ function setup(
   const auth = { findActingUser: vi.fn(() => (state.user === undefined ? USER : state.user)) };
   const pairs = { pair: vi.fn(() => ({})) };
   const pairStore = {
-    read: vi.fn(() => ({ pairs: state.paired ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK } } : {} })),
+    read: vi.fn(() => ({
+      pairs: state.paired
+        ? { '20': { ebookBookId: state.paired, pairedAt: state.pairedAt ?? BEFORE_ASK, language: state.pairedLanguage ?? null } }
+        : {},
+    })),
     resolvePairs: vi.fn(([audiobookBookId]: number[]) => {
       if (state.paired === undefined || state.paired === null) return [];
       const lost = state.pairedFile === null;
@@ -401,6 +406,30 @@ describe('BookCompletionService', () => {
     expect(builds.build).not.toHaveBeenCalled();
     expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, { expected: { ebookBookId: 99, pairedAt: AFTER_ASK } });
     expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: null });
+  });
+
+  it.each([
+    ['fr', { language: 'fr' }],
+    ['xx', {}],
+  ])('writes a lost pair again with its language when read-along can read it: %s', async (pairedLanguage, kept) => {
+    const { service, pairs, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 99,
+      mergedBooks: { 99: 10 },
+      pairedFile: null,
+      pairedLanguage,
+    });
+    rows.set(1, row({ state: 'pairing' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001, ...kept }, USER, expect.anything());
+  });
+
+  it('never carries the language of another ebook over to the one asked for', async () => {
+    const { service, pairs, rows } = setup({ requests: available, linked: true, paired: 99, pairedLanguage: 'fr' });
+    rows.set(1, row({ state: 'linking' }));
+    await service.advance(rows.get(1)!);
+    expect(pairs.pair).toHaveBeenCalledWith(20, { ebookBookId: 10, ebookFileId: 9001 }, USER, expect.anything());
   });
 
   it('reads the EPUB the pair names, not the first one of the ebook', async () => {
