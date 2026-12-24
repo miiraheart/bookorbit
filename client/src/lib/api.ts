@@ -26,17 +26,28 @@ const _authRecoveryListeners = new Set<() => void>()
  * only needs to know when the token stops being worth sending. Anything unparseable reports `null`,
  * which is treated as "expiry unknown" and leaves the 401 path in charge.
  */
-function readExpiry(token: string | null): number | null {
+function readClaims(token: string | null): { exp?: unknown; sub?: unknown } | null {
   const payload = token?.split('.')[1]
   if (!payload) return null
   try {
     const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
     const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
-    const exp: unknown = (JSON.parse(atob(padded)) as { exp?: unknown }).exp
-    return typeof exp === 'number' ? exp * 1000 : null
+    const claims: unknown = JSON.parse(atob(padded))
+    return typeof claims === 'object' && claims !== null ? (claims as { exp?: unknown; sub?: unknown }) : null
   } catch {
     return null
   }
+}
+
+function readExpiry(token: string | null): number | null {
+  const exp = readClaims(token)?.exp
+  return typeof exp === 'number' ? exp * 1000 : null
+}
+
+/** The account a token belongs to, or null when it does not say. */
+function readSubject(token: string | null): string | null {
+  const sub = readClaims(token)?.sub
+  return typeof sub === 'number' || typeof sub === 'string' ? String(sub) : null
 }
 
 export function setAccessToken(token: string | null): void {
@@ -181,6 +192,14 @@ async function attemptRefresh(): Promise<string> {
   const res = await rawFetch('/api/v1/auth/refresh', { method: 'POST' })
   if (!res.ok) throw isServerUnavailableStatus(res.status) ? new NetworkError(`refresh answered ${res.status}`) : new Error('refresh failed')
   const data: RefreshResponse = await res.json()
+  // Tabs share the refresh cookie: after another tab signs in as someone else, it renews that account.
+  // This tab still shows the account it signed in as, so it signs out rather than act as the other one.
+  const signedInAs = readSubject(_accessToken)
+  const renewedFor = readSubject(data.accessToken)
+  if (signedInAs !== null && renewedFor !== null && signedInAs !== renewedFor) {
+    _onAuthFailure?.()
+    throw new Error('The session now belongs to another account')
+  }
   const recovered = _sawAuthFailure
   setAccessToken(data.accessToken)
   if (recovered) {
