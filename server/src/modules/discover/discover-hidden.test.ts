@@ -160,6 +160,17 @@ describe('Hidden authors in any script', () => {
     expect(withoutHiddenEntry(saved, 'authors', saved.hiddenAuthors[0].key).hiddenAuthors).toEqual([]);
   });
 
+  it('never leaves half of a character at the end of a cut key', () => {
+    const name = '\uFB01a' + '\u{20000}'.repeat(149);
+    expect(name.length).toBe(300);
+    const key = authorKey(name);
+    expect(key.length).toBe(299);
+    expect(key.length).toBeLessThanOrEqual(300);
+    expect(key).not.toMatch(/[\uD800-\uDBFF]$/);
+    expect(authorKey(key)).toBe(key);
+    expect(hiddenBy(normalizePreferences({ hiddenAuthors: [{ key: 'old', label: name, hiddenAt: AT }] }))(item([name]))).toBe(true);
+  });
+
   it('keeps the newest of two stored spellings of one author last', () => {
     const LATER = '2026-12-18T10:00:00.000Z';
     const read = normalizePreferences({
