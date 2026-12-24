@@ -58,6 +58,8 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
   let held = false
+  /** Narration went on to another chapter during a press: it opens once the reader let go. */
+  let chapterWaits = false
   let settling: ReturnType<typeof setTimeout> | null = null
   let holdLimit: ReturnType<typeof setTimeout> | null = null
   let hostListeners: AbortController | null = null
@@ -101,11 +103,12 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     keepsPlace(sectionIndex) {
       if (!options.active()) return false
       if (paused.value) return true
-      return (
-        renderer()
-          ?.getContents?.()
-          .some((content) => content.index === sectionIndex) ?? false
-      )
+      const r = renderer()
+      if (!r) return false
+      if (r.getContents?.().some((content) => content.index === sectionIndex)) return true
+      if (!held && !settling) return false
+      chapterWaits = true
+      return true
     },
     follow(el, navigated) {
       // Null means the narrated item is in a chapter not laid out here: the old element is stale.
@@ -166,6 +169,9 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     for (const type of ['pointerup', 'pointercancel'] as const) {
       window.addEventListener(type, handleLetGo, { capture: true, signal: holdListeners.signal })
     }
+    // A release the page never got: the button is up on the next move, or the window lost the pointer.
+    window.addEventListener('pointermove', handleHeldMove, { capture: true, signal: holdListeners.signal })
+    window.addEventListener('blur', handleLetGo, { signal: holdListeners.signal })
     holdLimit = setTimeout(handleLetGo, HOLD_MAX_MS)
   }
 
@@ -177,22 +183,47 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     holdLimit = null
   }
 
+  function handleHeldMove(event: Event) {
+    if (!((event as MouseEvent).buttons & 1)) handleLetGo()
+  }
+
   function handleLetGo() {
     endHold()
+    waitForStill()
+  }
+
+  /** Waits until the view stood still for a whole wait: a scroll may run on after the release. */
+  function waitForStill() {
     if (settling) clearTimeout(settling)
-    settling = setTimeout(handleSettled, LET_GO_SETTLE_MS)
+    const position = view?.renderer?.start
+    settling = setTimeout(() => {
+      if (!paused.value && view?.renderer?.start !== position) waitForStill()
+      else void handleSettled()
+    }, LET_GO_SETTLE_MS)
   }
 
   /** The sentence narrated during the press is centred once a drag would have paused following. */
-  function handleSettled() {
+  async function handleSettled() {
     settling = null
-    if (!paused.value && options.active() && lastSentence?.isConnected && needsCentre(lastSentence)) centre(lastSentence, true)
+    const reopen = chapterWaits
+    chapterWaits = false
+    if (paused.value || !options.active()) return
+    if (!reopen) {
+      if (lastSentence?.isConnected && needsCentre(lastSentence)) centre(lastSentence, true)
+      return
+    }
+    const shown = view
+    const el = await options.reopenCurrent()
+    if (!el || view !== shown || paused.value || !options.active() || held || settling) return
+    lastSentence = el
+    centre(el, false)
   }
 
   function forgetHold() {
     endHold()
     if (settling) clearTimeout(settling)
     settling = null
+    chapterWaits = false
   }
 
   function install(next: FollowView | null) {
