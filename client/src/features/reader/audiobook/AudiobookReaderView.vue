@@ -186,8 +186,11 @@ function initQueue(startAssetId: string, startPosition: number) {
   stopQueueErrorWatch?.()
   stopQueueErrorWatch = watch(
     queue.loadError,
-    (message) => {
-      if (!message) return
+    (message, previous) => {
+      if (!message) {
+        if (previous && error.value === previous) error.value = null
+        return
+      }
       isPlaying.value = false
       if (!error.value) error.value = message
     },

@@ -5,15 +5,24 @@ const mocks = vi.hoisted(() => {
   const howls: MockHowl[] = []
   class MockHowl {
     readonly options: Record<string, unknown>
-    readonly handlers = new Map<string, () => void>()
+    handlers: { event: string; handler: () => void }[] = []
+    /** Howler 2.2.4 while `play()` waits for the browser: later calls are queued, and the queue never runs. */
+    slowStart = false
+    starting = false
+    sounding = false
+    lost: string[] = []
     stateValue = 'unloaded'
     position = 0
     loads = 0
     plays = 0
     unloaded = false
+    speed = 1
+    loudness = 1
 
     constructor(options: Record<string, unknown>) {
       this.options = options
+      this.speed = options.rate as number
+      this.loudness = options.volume as number
       howls.push(this)
     }
 
@@ -21,7 +30,7 @@ const mocks = vi.hoisted(() => {
       return this.stateValue
     }
     once(event: string, handler: () => void) {
-      this.handlers.set(event, handler)
+      this.handlers.push({ event, handler })
       return this
     }
     load() {
@@ -31,35 +40,68 @@ const mocks = vi.hoisted(() => {
     }
     emitLoad() {
       this.stateValue = 'loaded'
+      // Howler calls the handler added last first, and the one from the options last.
+      const waiting = this.handlers.filter(({ event }) => event === 'load').reverse()
+      this.handlers = this.handlers.filter(({ event }) => event !== 'load')
+      for (const { handler } of waiting) handler()
       ;(this.options.onload as () => void)()
-      this.handlers.get('load')?.()
+    }
+    emitStarted() {
+      this.starting = false
+      this.sounding = true
+      ;(this.options.onplay as () => void)()
+    }
+    emitRefused() {
+      this.starting = false
+      ;(this.options.onplayerror as (() => void) | undefined)?.()
+    }
+    playing() {
+      return this.starting || this.sounding
     }
     emitError() {
       ;(this.options.onloaderror as (id: number, code: number) => void)(1, 4)
     }
     play() {
       this.plays++
-      ;(this.options.onplay as () => void)()
+      if (this.slowStart) this.starting = true
+      else this.emitStarted()
       return 1
     }
     pause() {
+      if (this.starting) {
+        this.lost.push('pause')
+        return this
+      }
+      this.sounding = false
       ;(this.options.onpause as () => void)()
       return this
     }
     seek(position?: number) {
-      if (position !== undefined) this.position = position
+      if (position !== undefined && this.starting) this.lost.push('seek')
+      else if (position !== undefined) this.position = position
       return this.position
     }
     duration() {
       return 600
     }
-    rate() {
+    rate(value?: number) {
+      if (value === undefined) return this.speed
+      if (this.starting) this.lost.push('rate')
+      else this.speed = value
       return this
     }
-    volume() {
+    volume(value?: number) {
+      if (value === undefined) return this.loudness
+      if (this.starting) this.lost.push('volume')
+      else this.loudness = value
       return this
     }
     stop() {
+      if (this.starting) {
+        this.lost.push('stop')
+        return this
+      }
+      this.sounding = false
       ;(this.options.onstop as () => void)()
       return this
     }
@@ -212,6 +254,115 @@ describe('useAudioQueue media error recovery', () => {
 
     expect(queue.playRequested.value).toBe(false)
     expect(queue.isPlaying.value).toBe(false)
+  })
+
+  describe('while the browser has not started the sound yet', () => {
+    const next = { ...file, assetId: 'aud_next' }
+
+    function starting(files = [file]) {
+      const queue = useAudioQueue(7, files, vi.fn())
+      queue.goToAsset(file.assetId, 0)
+      const howl = mocks.howls[0]!
+      howl.emitLoad()
+      howl.slowStart = true
+      queue.play()
+      return { queue, howl }
+    }
+
+    it('silences a sound that was paused before it started', () => {
+      const { queue, howl } = starting()
+      queue.pause()
+      howl.emitStarted()
+
+      expect(howl.sounding).toBe(false)
+      expect(queue.isPlaying.value).toBe(false)
+      expect(howl.lost).toEqual([])
+    })
+
+    it('starts one sound for a play, pause and play again', () => {
+      const { queue, howl } = starting()
+      queue.pause()
+      queue.play()
+      queue.play()
+      howl.emitStarted()
+      queue.play()
+
+      expect(howl.plays).toBe(1)
+      expect(howl.sounding).toBe(true)
+      expect(queue.isPlaying.value).toBe(true)
+    })
+
+    it('silences the file left behind by a track change, and keeps the new one playing', () => {
+      const { queue, howl } = starting([file, next])
+      queue.nextFile()
+      queue.play()
+      const after = mocks.howls.find((candidate) => candidate !== howl)!
+      after.emitLoad()
+      expect(queue.isPlaying.value).toBe(true)
+      howl.emitStarted()
+
+      expect(howl.sounding).toBe(false)
+      expect(after.sounding).toBe(true)
+      expect(queue.isPlaying.value).toBe(true)
+      expect(howl.lost).toEqual([])
+    })
+
+    it('applies the place, speed and volume chosen meanwhile', () => {
+      const { queue, howl } = starting()
+      queue.seek(90)
+      queue.setSpeed(1.5)
+      queue.setVolume(0.4)
+      expect(queue.position()).toBe(90)
+      howl.emitStarted()
+
+      expect(howl).toMatchObject({ position: 90, speed: 1.5, loudness: 0.4, lost: [] })
+      expect(queue.position()).toBe(90)
+    })
+
+    it('drops the play request when the browser refuses, and starts from the same place on the next press', () => {
+      const { queue, howl } = starting()
+      queue.seek(90)
+      howl.emitRefused()
+      expect(queue.playRequested.value).toBe(false)
+      expect(queue.isPlaying.value).toBe(false)
+
+      // Howler takes a refused sound back to its start.
+      howl.position = 0
+      queue.play()
+      howl.emitStarted()
+      expect(howl.plays).toBe(2)
+      expect(howl.position).toBe(90)
+      expect(queue.isPlaying.value).toBe(true)
+    })
+  })
+
+  it('seeks before it starts when play was pressed while the file loads', () => {
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 120)
+    const howl = mocks.howls[0]!
+    howl.slowStart = true
+    queue.play()
+    expect(howl.plays).toBe(0)
+    howl.emitLoad()
+
+    expect(howl.plays).toBe(1)
+    expect(howl).toMatchObject({ position: 120, lost: [] })
+  })
+
+  it('loads a failed file again on the next press', async () => {
+    mocks.refresh.mockRejectedValue(new Error('refresh failed'))
+    const queue = useAudioQueue(7, [file], vi.fn())
+    queue.goToAsset(file.assetId, 120)
+    mocks.howls[0]!.emitError()
+    await flushPromises()
+    expect(queue.loadError.value).not.toBeNull()
+
+    queue.play()
+    expect(mocks.howls[0]!.unloaded).toBe(true)
+    expect(queue.loadError.value).toBeNull()
+    mocks.howls[1]!.emitLoad()
+    expect(mocks.howls[1]!).toMatchObject({ position: 120, plays: 1 })
+    expect(queue.isPlaying.value).toBe(true)
   })
 
   it('does not resume playback if the user pauses while credentials refresh', async () => {

@@ -454,6 +454,20 @@ describe('AudiobookReaderView', () => {
     expect(activeQueue!.play).toHaveBeenCalledTimes(2)
   })
 
+  it('takes the load failure off the screen once the file is loading again', async () => {
+    stubMediaSession()
+    serve(bookDetail())
+    const view = await mountView()
+    activeQueueLoadError!.value = 'Failed to load audio file'
+    await flushPromises()
+    expect(view.text()).toContain('Failed to load audio file')
+
+    activeQueueLoadError!.value = null
+    await flushPromises()
+    expect(view.text()).not.toContain('Failed to load audio file')
+    expect(view.text()).toContain('The Long Orbit')
+  })
+
   it('pauses from the lock screen while the file is still loading', async () => {
     stubMediaSession()
     serve(bookDetail())
