@@ -8,11 +8,14 @@ const chapters = [
 const url = (src: string) => `/api/v1/epub/7/media-overlay/file/${src}?fileId=9`
 const LARGE = 30 * 1024 * 1024
 
-function streamedBook(sizes: Record<string, number> = {}) {
+function streamedBook(
+  sizes: Record<string, number> = {},
+  book: { chapters: typeof chapters; loadText?: (src: string) => Promise<string | null> } = { chapters },
+) {
   const prepareMedia = vi.fn<() => Promise<void>>(async () => {})
   const recoverMedia = vi.fn<() => Promise<void>>(async () => {})
   const warmMedia = vi.fn<(src: string, signal: AbortSignal) => Promise<void>>(async () => {})
-  const made = makeBook(chapters, undefined, {
+  const made = makeBook(book.chapters, book.loadText, {
     getMediaUrl: url,
     prepareMedia,
     recoverMedia,
@@ -22,6 +25,7 @@ function streamedBook(sizes: Record<string, number> = {}) {
   return { ...made, prepareMedia, recoverMedia, warmMedia }
 }
 
+type Overlay = ReturnType<typeof streamedBook>['overlay']
 const audioLoads = (loadBlob: { mock: { calls: [string][] } }) => loadBlob.mock.calls.filter(([src]) => src.endsWith('.mp4'))
 const settle = async () => {
   for (let i = 0; i < 4; i++) await flush()
@@ -108,18 +112,22 @@ describe('foliate MediaOverlay engine: narration streamed by range', () => {
     expect(events.error.map((error) => error.code)).toEqual(['load'])
   })
 
-  it('ignores the play() rejection that comes with a failed stream', async () => {
-    const { overlay, events } = streamedBook()
+  it('ignores the play() rejection that comes with a failed stream, even when it lands before the error event', async () => {
+    const { overlay, events, recoverMedia } = streamedBook()
     await overlay.start(0)
     audio().loaded()
     audio().playTo(3)
     FakeAudio.refusePlay = 'NotSupportedError'
     overlay.pause()
     overlay.resume()
+    await flush()
+    expect(audio().plays).toBe(2)
     audio().fail()
     FakeAudio.refusePlay = null
     await settle()
     expect(events.error).toEqual([])
+    expect(events.state.at(-1)).not.toBe('paused')
+    expect(recoverMedia).toHaveBeenCalledTimes(1)
     expect(audio().src).toBe(url('OPS/a.mp4'))
   })
 
@@ -152,7 +160,7 @@ describe('foliate MediaOverlay engine: narration streamed by range', () => {
     expect(events.error.map((error) => error.code)).toEqual(['load'])
   })
 
-  it('treats a stream that waits for data too long as failed', async () => {
+  it('treats a stream whose data stopped coming for too long as failed', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { overlay, recoverMedia } = streamedBook()
     const started = overlay.start(0)
@@ -160,11 +168,161 @@ describe('foliate MediaOverlay engine: narration streamed by range', () => {
     await started
     audio().loaded()
     audio().playTo(2)
+    audio().dispatchEvent(new Event('progress'))
     audio().dispatchEvent(new Event('waiting'))
     await vi.advanceTimersByTimeAsync(7_000)
     expect(recoverMedia).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2_000)
     expect(recoverMedia).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits out a slow first byte instead of refreshing and downloading the file', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { overlay, recoverMedia, loadBlob } = streamedBook()
+    const started = overlay.start(0)
+    await vi.advanceTimersByTimeAsync(0)
+    await started
+    audio().dispatchEvent(new Event('waiting'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(recoverMedia).not.toHaveBeenCalled()
+    expect(audioLoads(loadBlob)).toEqual([])
+    expect(audio().src).toBe(url('OPS/a.mp4'))
+  })
+
+  it('keeps a slow link that still sends data, and treats it as failed only once the data stops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { overlay, recoverMedia } = streamedBook()
+    const started = overlay.start(0)
+    await vi.advanceTimersByTimeAsync(0)
+    await started
+    audio().loaded()
+    audio().dispatchEvent(new Event('waiting'))
+    for (let i = 0; i < 6; i++) {
+      audio().dispatchEvent(new Event('progress'))
+      await vi.advanceTimersByTimeAsync(5_000)
+    }
+    expect(recoverMedia).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(recoverMedia).toHaveBeenCalledTimes(1)
+  })
+
+  it('renews the sign-in before a streamed file asks for data again on Play', async () => {
+    let release!: () => void
+    const { overlay, prepareMedia } = streamedBook()
+    await overlay.start(0)
+    audio().loaded()
+    overlay.pause()
+    const plays = audio().plays
+    prepareMedia.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    expect(overlay.resume()).toBe(true)
+    await settle()
+    expect(prepareMedia).toHaveBeenCalledTimes(2)
+    expect(audio().plays).toBe(plays)
+    release()
+    await settle()
+    expect(audio().plays).toBe(plays + 1)
+  })
+
+  it('keeps the failed time for Play while the sign-in refresh of a failed stream is still on its way', async () => {
+    let release!: () => void
+    const { overlay, recoverMedia } = streamedBook()
+    recoverMedia.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5.2)
+    audio().fail()
+    await flush()
+    overlay.pause()
+    overlay.resume()
+    await settle()
+    release()
+    await settle()
+    expect(audio().src).toBe(url('OPS/a.mp4'))
+    audio().loaded()
+    expect(audio().currentTime).toBeCloseTo(5.2)
+  })
+
+  it('skips from the failed time while the sign-in refresh of a failed stream is still on its way', async () => {
+    let release!: () => void
+    const { overlay, recoverMedia } = streamedBook()
+    recoverMedia.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)))
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5.2)
+    audio().fail()
+    await flush()
+    await overlay.seekBy(1)
+    await settle()
+    release()
+    await settle()
+    audio().loaded()
+    expect(audio().currentTime).toBeCloseTo(6.2)
+  })
+
+  it.each([
+    {
+      move: 'a stop and a new start',
+      run: (overlay: Overlay) => {
+        overlay.stop()
+        return overlay.start(0)
+      },
+    },
+    { move: 'a tap', run: (overlay: Overlay) => overlay.start(0) },
+    { move: 'a skip', run: (overlay: Overlay) => overlay.seekBy(2) },
+  ])('counts a stream failure after $move as a first one again', async ({ run }) => {
+    const { overlay, recoverMedia, loadBlob } = streamedBook()
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(3)
+    audio().fail()
+    await settle()
+    expect(recoverMedia).toHaveBeenCalledTimes(1)
+    audio().loaded()
+    await run(overlay)
+    await settle()
+    audio().loaded()
+    audio().fail()
+    await settle()
+    expect(recoverMedia).toHaveBeenCalledTimes(2)
+    expect(audioLoads(loadBlob)).toEqual([])
+    expect(audio().src).toBe(url('OPS/a.mp4'))
+  })
+
+  it('counts a stream failure during a move as a first one: the move opens the file after a forced refresh', async () => {
+    const shared = [
+      { name: 'c1', smil: wordSmil('c1', 'big.mp4', [10, 10]) },
+      { name: 'c2', smil: wordSmil('c2', 'big.mp4', [10, 10], 10) },
+    ]
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const loadText = async (src: string) => {
+      if (src === 'OPS/c2.smil') await gate
+      return shared.find((chapter) => `OPS/${chapter.name}.smil` === src)?.smil ?? null
+    }
+    const { overlay, recoverMedia, loadBlob } = streamedBook({}, { chapters: shared, loadText })
+    await overlay.start(0)
+    audio().loaded()
+    audio().playTo(5)
+    const moving = overlay.start(1)
+    await flush()
+    audio().fail()
+    open()
+    await moving
+    await settle()
+    expect(recoverMedia).toHaveBeenCalledTimes(1)
+    expect(audioLoads(loadBlob)).toEqual([])
+    expect(audio().src).toBe(url('OPS/big.mp4'))
+  })
+
+  it('warms the next streamed file once, however many moves there are in the current one', async () => {
+    const { overlay, warmMedia } = streamedBook()
+    await overlay.start(0)
+    await settle()
+    overlay.next()
+    await settle()
+    overlay.next()
+    await settle()
+    expect(warmMedia.mock.calls.map(([src]) => src)).toEqual(['OPS/b.mp4'])
   })
 
   it('checks the sign-in when Play resumes a streamed file', async () => {

@@ -104,8 +104,9 @@ function stop() {
 
 const sleepTimer = useTtsSleepTimer(pause)
 
-// A streamed narration file is fetched with the session cookie while it plays and after a pause.
-keepMediaSignIn(isActive, () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }))
+// A streamed narration file is fetched with the session cookie while it plays (screen off too) and
+// after a pause while the page is on screen.
+keepMediaSignIn(isActive, () => getValidToken({ minValidityMs: MEDIA_SIGN_IN_MARGIN_MS }), isPlaying)
 
 // Another player taking the speakers pauses narration even while it is still loading, so a load
 // that finishes later cannot start it alongside that player.
