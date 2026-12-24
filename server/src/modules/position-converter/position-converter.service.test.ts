@@ -318,6 +318,15 @@ describe('PositionConverterService percentages', () => {
     await expect(place([picture], 90)).resolves.toEqual({ status: 'failed', reason: 'no_text', chapterIndex: 0 });
   });
 
+  it('takes the last letter before a picture page that ends the book', async () => {
+    const page = (body: string) => parseChapterDocument(`<html xmlns="http://www.w3.org/1999/xhtml"><head/><body>${body}</body></html>`);
+    const service = makeSizedService([100, 100], [page('<p><span>Ab.</span> </p>'), page('<img src="end.jpg"/>')]);
+
+    await expect(service.percentageToPositions({ bookFileId: 1, percentage: 100 })).resolves.toEqual(
+      expect.objectContaining({ chapterIndex: 0, cfi: 'epubcfi(/6/2!/4/2/2/1:2)', koreaderProgress: '/body/DocFragment[1]/body/p/span/text().2' }),
+    );
+  });
+
   it.each([NaN, -1, 100.5])('refuses %s, which is not a percentage', async (percentage) => {
     const service = makeSizedService([100], [SOURCE_CHAPTER]);
 
