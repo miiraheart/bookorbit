@@ -736,7 +736,15 @@ export const E2E_SUITES = Object.freeze({
     junitOutput: `${TEST_RESULTS_DIR}/overlap-repro-e2e-junit.xml`,
     prepareDedicatedDatabase: true,
     useDedicatedDatabase: true,
-    changedPaths: ["server/src/modules/scanner/**", "server/src/modules/library/**", "server/test/overlap-repro.e2e-spec.ts", ...SHARED_DB_AND_HELPER_PATHS],
+    changedPaths: [
+      "server/src/modules/scanner/**",
+      "server/src/modules/library/**",
+      "server/src/modules/series/**",
+      "server/src/modules/book/**",
+      "server/test/e2e/scanner/**",
+      "server/test/overlap-repro.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
   },
   "book-requests": {
     id: "book-requests",
