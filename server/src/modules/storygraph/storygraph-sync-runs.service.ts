@@ -73,13 +73,13 @@ export class StorygraphSyncRunsService implements OnModuleInit, OnModuleDestroy 
     this.notify(userId, true);
   }
 
-  async pausedUserIds(): Promise<number[]> {
-    return await this.runs.pausedUserIds();
+  async pausedRuns(): Promise<RunRef[]> {
+    return await this.runs.pausedRuns();
   }
 
   /** A paused run whose account can no longer sync (disconnected, permission taken away) ends instead of waiting forever. */
-  async cancelPaused(userId: number, errorCode: string): Promise<void> {
-    if (await this.runs.cancelPaused(userId, errorCode)) this.notify(userId, true);
+  async cancelPaused(run: RunRef, errorCode: string): Promise<void> {
+    if (await this.runs.cancelPaused(run.id, errorCode)) this.notify(run.userId, true);
   }
 
   /** Cancels a run no worker drives; returns the row as it now stands, or null when it no longer exists. */

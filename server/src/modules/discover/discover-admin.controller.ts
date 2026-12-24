@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
 import { Permission } from '@bookorbit/types';
 
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import type { RequestUser } from '../../common/types/request-user';
 import { DiscoverSourcesDto } from './dto/discover-tab-query.dto';
 import { DiscoverRefreshService } from './discover-refresh.service';
 import { DiscoverSourcesService } from './discover-sources.service';
@@ -19,8 +21,8 @@ export class DiscoverAdminController {
 
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
-  start() {
-    return this.refresh.start(true);
+  start(@CurrentUser() user: RequestUser) {
+    return this.refresh.start(true, user.id);
   }
 }
 
