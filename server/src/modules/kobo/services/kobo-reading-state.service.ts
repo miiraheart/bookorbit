@@ -219,7 +219,16 @@ export class KoboReadingStateService {
       bookmarkChanged &&
       locationSource !== null &&
       locationValue !== null &&
-      (await this.returnsKnownPosition(userId, bookId, sourceDeviceId, delivery, locationSource, locationValue, previousBookmark));
+      (await this.returnsKnownPosition(
+        userId,
+        bookId,
+        sourceDeviceId,
+        delivery,
+        locationSource,
+        locationValue,
+        previousBookmark,
+        (percentage) => mergedPercent !== null && mergedPercent >= finishedThreshold && percentage < finishedThreshold,
+      ));
     if (echoed) protectedRegression = true;
 
     if (!protectedRegression && bookmarkChanged && mergedPercent !== null) {
@@ -720,6 +729,7 @@ export class KoboReadingStateService {
     locationSource: string,
     locationValue: string,
     previousBookmark: JsonObj | null,
+    finishesFrom: (percentage: number) => boolean,
   ): Promise<boolean> {
     const known = await this.progressRepository.findKnownPosition(userId, deviceId, bookId);
     const sentAt = known?.locationSource === locationSource && known.locationValue === locationValue ? known.positionSetAt : null;
@@ -730,9 +740,10 @@ export class KoboReadingStateService {
     if (!sentAt && !pushedAt) return false;
     const fileId = await this.progressFileFor(bookId, delivery);
     const progress = fileId ? await this.progressRepository.findForFile(userId, fileId) : null;
-    // A place sent for a bare percentage is near, not exact: pushed back unmoved, it is no reading.
+    // A place sent for a bare percentage is near, not exact: pushed back unmoved, it is no reading,
+    // unless it finishes the book, which on the last sentence moves nothing.
     // Only that place: a Kobo's own page, landed without a location, is the very span it pushed.
-    if (sentAt && fileId && progress && !progress.cfi) {
+    if (sentAt && fileId && progress && !progress.cfi && !finishesFrom(progress.percentage)) {
       const near = await this.progressBridge.percentageToKoboBookmark(userId, bookId, fileId, progress.percentage, deviceId);
       if (near?.source === locationSource && near.value === locationValue) return true;
     }

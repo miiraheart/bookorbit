@@ -659,6 +659,24 @@ describe('KoboReadingStateService', () => {
       expect(bookService.syncAudioProgressForExternalEbookProgress).not.toHaveBeenCalled();
     });
 
+    // The near place can be the last sentence, where finishing the book moves the Kobo no further.
+    it('takes the end of the book from a Kobo that stands on the near place it was sent', async () => {
+      knownPositions.find.mockResolvedValue(sent);
+      const db = makeDbWithHub({ ...hubSetAt('2026-10-17T19:40:00.000Z'), percentage: 97, cfi: null }, 97);
+      progressBridge.percentageToKoboBookmark.mockResolvedValue({
+        source: sent.locationSource,
+        value: sent.locationValue,
+        contentSourceProgressPercent: null,
+      });
+      const finished = pushAt('kobo.1.1');
+      finished.CurrentBookmark.ProgressPercent = 100;
+
+      await makeService(db).upsertState(1, 44, finished, 1, 98, true, 77);
+
+      expect(db.insert).toHaveBeenCalledWith(schema.koboReadingStates);
+      expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(1, 44, 100, 1, 98, expect.anything());
+    });
+
     // Two-way sync off, or a place that does not convert: its own page lands without a cfi.
     it('takes the same page again from the Kobo that read it, when the text has no location', async () => {
       knownPositions.find.mockResolvedValue(sent);
