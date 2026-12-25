@@ -19510,7 +19510,6 @@
       "button": "Demander",
       "one": "Demander {title}",
       "all": "Demander tous les manquants",
-      "notYet": "Pas encore possible à demander",
       "notWhole": "La série entière n'a pas pu être lue. Réessayez.",
       "none": "Plus rien à demander dans cette série.",
       "firstOnly": "Les {count} premiers livres sont choisis : un envoi n'en contient pas plus."

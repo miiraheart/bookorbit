@@ -73,10 +73,9 @@ export interface SeriesSlotRequest {
 
 /**
  * Why a missing book has no Request button: `record`, a box set, another edition or an unnumbered
- * record; `position`, a place between two books, which a request cannot name yet; `held`, a copy in
- * the library that would hold the request back.
+ * record; `held`, a copy in the library that would hold the request back.
  */
-export type SeriesRequestBlock = { reason: "record" | "position" } | { reason: "held"; bookId: number; title: string };
+export type SeriesRequestBlock = { reason: "record" } | { reason: "held"; bookId: number; title: string };
 
 /** One place in the full series list. */
 export type SeriesSlot =

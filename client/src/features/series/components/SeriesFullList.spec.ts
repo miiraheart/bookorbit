@@ -152,19 +152,22 @@ describe('SeriesFullList', () => {
       expect(reader.find(ask).exists() || reader.find('[data-testid="series-request-all"]').exists()).toBe(false)
     })
 
-    it('says why a missing book has no button: a place between two books, or a copy that would hold it back', () => {
+    it('gives no button to a record or to a book a copy would hold back, and names the copy', () => {
       const list = render({
-        slots: [
-          missing(1, { blocked: { reason: 'position' } }),
-          missing(2, { blocked: { reason: 'held', bookId: 77, title: 'Almost it' } }),
-          missing(3, { blocked: { reason: 'record' } }),
-        ],
+        slots: [missing(2, { blocked: { reason: 'held', bookId: 77, title: 'Almost it' } }), missing(3, { blocked: { reason: 'record' } })],
       })
       expect(list.find(ask).exists()).toBe(false)
       const items = list.findAll('[data-testid="series-slot"]')
-      expect(items[0]!.text()).toContain("Can't be requested yet")
-      expect(items[1]!.find('a').text()).toBe('Almost it')
-      expect(items[2]!.text()).not.toContain('requested')
+      expect(items[0]!.find('a').text()).toBe('Almost it')
+      expect(items[1]!.find('a').exists()).toBe(false)
+    })
+
+    it('asks for a book between two others at the place written in the series', async () => {
+      const slot = missing(1) as Extract<SeriesSlot, { kind: 'missing' }>
+      const list = render({ slots: [{ ...slot, entry: { ...slot.entry, position: '3.10' } }] })
+      await list.find(ask).trigger('click')
+      await list.find('[data-testid="bulk-action-ebook"]').trigger('click')
+      expect(send.mock.calls[0]![1][0]!.seriesIndex).toBe('3.10')
     })
 
     it('shows the state of a request instead of the button, also on a book not out yet, with a way to one’s own', () => {
@@ -190,7 +193,7 @@ describe('SeriesFullList', () => {
           key: 'series-entry-3',
           title: 'The Dragon Reborn',
           seriesName: 'The Wheel of Time',
-          seriesIndex: 3,
+          seriesIndex: '3',
           authors: ['Robert Jordan'],
           providerKey: 'hardcover',
           providerId: 'slug-3',
@@ -206,7 +209,7 @@ describe('SeriesFullList', () => {
         slots: [missing(1), missing(2, { requests: [{ mediaKind: 'ebook', status: 'pending', requestId: 5 }] })],
         hasMore: true,
         loadRest: async () => {
-          await list.setProps({ slots: [missing(1), missing(3), missing(4, { blocked: { reason: 'position' } })], hasMore: false })
+          await list.setProps({ slots: [missing(1), missing(3), missing(4, { blocked: { reason: 'record' } })], hasMore: false })
           return true
         },
       })

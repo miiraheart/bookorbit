@@ -65,6 +65,5 @@ export class SeriesSlotRequestsService {
 }
 
 function blockOf(entry: SeriesCatalogEntryView): SeriesRequestBlock | null {
-  if (!isNumberedBook(entry)) return { reason: 'record' };
-  return /^\d+(?:\.0+)?$/.test(entry.position ?? '') ? null : { reason: 'position' };
+  return isNumberedBook(entry) ? null : { reason: 'record' };
 }

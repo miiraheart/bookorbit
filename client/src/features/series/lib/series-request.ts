@@ -22,7 +22,7 @@ export function seriesEntryPayload(entry: SeriesCatalogEntryView, seriesName: st
     seriesName,
     providerKey: AUTHOR_WORKS_PROVIDER_KEY,
     providerId: entry.slug ?? entry.providerBookId,
-    ...(entry.position ? { seriesIndex: Number(entry.position) } : {}),
+    ...(entry.position ? { seriesIndex: entry.position } : {}),
     ...(entry.authors.length > 0 ? { authors: entry.authors } : {}),
     ...(entry.isbn13 ? { isbn13: entry.isbn13 } : {}),
     ...(entry.coverUrl ? { coverUrl: entry.coverUrl } : {}),

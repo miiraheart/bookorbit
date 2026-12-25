@@ -130,7 +130,6 @@ function handleUpdate(updated: BookCard) {
     >
       <BookPlus class="size-4" aria-hidden="true" />{{ t('seriesCatalog.request.button') }}
     </Button>
-    <p v-else-if="blocked?.reason === 'position'" class="text-xs text-muted-foreground">{{ t('seriesCatalog.request.notYet') }}</p>
 
     <p v-if="candidates.length > 0" class="text-xs text-muted-foreground">
       {{ t('seriesCatalog.list.checkHint') }}

@@ -64,7 +64,7 @@ describe('SeriesSlotRequestsService', () => {
     ]);
   });
 
-  it('keeps places between two books, box sets and unnumbered records out of requests', async () => {
+  it('keeps box sets and unnumbered records out of requests, not a place between two books', async () => {
     const { service } = setup();
     const found = await service.forEntries(
       [
@@ -77,7 +77,7 @@ describe('SeriesSlotRequestsService', () => {
       reader(),
       [3],
     );
-    expect([1, 2, 3, 4, 5].map((id) => found.get(id)!.blocked?.reason)).toEqual(['position', 'record', 'record', undefined, undefined]);
+    expect([1, 2, 3, 4, 5].map((id) => found.get(id)!.blocked?.reason)).toEqual([undefined, 'record', 'record', undefined, undefined]);
   });
 
   it('asks nothing for a reader who may not request', async () => {
