@@ -15,6 +15,12 @@ const PATCHES: Patch[] = [
   { file: 'epub.js', marker: 'a tenth of a second of silence, played inside', anchors: ['let silentClipURL'] },
   { file: 'epub.js', marker: 'a word stays marked through a pause shorter than', anchors: ['const GAP_HOLD_SECONDS = 0.25'] },
   { file: 'epub.js', marker: 'the next chapter is played on without a seek', anchors: ['const CONTIGUOUS_SECONDS = 0.5'] },
+  {
+    file: 'epub.js',
+    marker: 'a file whose playback stops moving this close to its end',
+    anchors: ['const END_SLACK_SECONDS = 1', 'const END_STALL_MS = 1500'],
+  },
+  { file: 'epub.js', marker: 'how often the narration clock is checked without animation', anchors: ['const WATCH_MS = 500'] },
   { file: 'epub.js', marker: 'a SMIL or audio file that could not be read', anchors: ['class MediaOverlayLoadError extends Error {}'] },
   { file: 'epub.js', marker: '`<seq epub:type>` values that group a whole part', anchors: ['const STRUCTURAL_SEQ_TYPES ='] },
   { file: 'epub.js', marker: 'one audio element lives as long as the overlay', anchors: ['#source = null'] },
@@ -41,6 +47,21 @@ const PATCHES: Patch[] = [
   { file: 'epub.js', marker: '`gap` is true when narration only pauses between', anchors: ['#unhighlight(gap = false) {'] },
   { file: 'epub.js', marker: "called synchronously from the reader's tap", anchors: ['unlock() {'] },
   { file: 'epub.js', marker: 'one idempotent step of the narration clock', anchors: ['#tick() {'] },
+  {
+    file: 'epub.js',
+    marker: 'whether the audio has stood still for END_STALL_MS',
+    anchors: ['#stalledNearEnd(t, last) {', 'if (this.#stalledNearEnd(t, items.at(-1))) return void this.#advance()'],
+  },
+  {
+    file: 'epub.js',
+    marker: "whether the narration after this file's clips carries on in the same file",
+    anchors: ['#playsOnInSameFile() {', '!this.#playsOnInSameFile()', 'return item !== this.#nextSMILFailed'],
+  },
+  {
+    file: 'epub.js',
+    marker: 'a slow check as well, so a stop at the end is noticed',
+    anchors: ['this.#watch = setInterval(() => this.#tick(), WATCH_MS)', 'if (this.#watch !== null) clearInterval(this.#watch)'],
+  },
   { file: 'epub.js', marker: 'fetches the next audio file while this one plays', anchors: ['async #preloadNext() {'] },
   {
     file: 'epub.js',

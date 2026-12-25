@@ -463,6 +463,13 @@ const getSilentClipURL = () => {
 const GAP_HOLD_SECONDS = 0.25
 // BookOrbit: the next chapter is played on without a seek when it starts this close to where the file is.
 const CONTIGUOUS_SECONDS = 0.5
+// BookOrbit: a file whose playback stops moving this close to its end, for this long, has ended. Some
+// browsers stop short of a file's stated length (estimated lengths of variable bit rate audio, a stalled
+// audio sink) and never send 'ended', and narration would wait there for good.
+const END_SLACK_SECONDS = 1
+const END_STALL_MS = 1500
+// BookOrbit: how often the narration clock is checked without animation frames (page hidden).
+const WATCH_MS = 500
 
 // BookOrbit: a SMIL or audio file that could not be read (not one that was read and is empty).
 class MediaOverlayLoadError extends Error {}
@@ -488,6 +495,7 @@ class MediaOverlay extends EventTarget {
   #sourceURL = null
   #preload = null
   #nextSMIL = null
+  #nextSMILFailed = null
   #pendingSeek = null
   #unlocked = false
   #lit = false
@@ -510,6 +518,8 @@ class MediaOverlay extends EventTarget {
   // next skip goes on from it rather than from the start of its word. Any other move clears it.
   #aimed = null
   #frame = null
+  #watch = null
+  #progress = null
   #reported = null
   constructor(book, loadXML) {
     super()
@@ -729,11 +739,48 @@ class MediaOverlay extends EventTarget {
       this.#highlight()
     }
     const item = items[index]
+    if (this.#stalledNearEnd(t, items.at(-1))) return void this.#advance()
     if (!(t > item.end)) return
     if (index === items.length - 1) this.#advance()
     else if (t > item.end + GAP_HOLD_SECONDS) this.#unhighlight(true)
   }
+  // BookOrbit: whether the audio has stood still for END_STALL_MS within END_SLACK_SECONDS of the end of
+  // its file, or of its last clip when no later narration plays on from the same file. Any movement, a
+  // seek under way, or another file starts the wait again.
+  #stalledNearEnd(t, last) {
+    const now = performance.now()
+    const progress = this.#progress
+    if (!progress || progress.time !== t || progress.source !== this.#source || this.#audio.seeking) {
+      this.#progress = { time: t, at: now, source: this.#source }
+      return false
+    }
+    if (now - progress.at < END_STALL_MS) return false
+    const duration = this.#audio.duration
+    const nearFileEnd = Number.isFinite(duration) && duration - t <= END_SLACK_SECONDS
+    const nearLastClip = Number.isFinite(last?.end) && last.end - t <= END_SLACK_SECONDS && !this.#playsOnInSameFile()
+    return nearFileEnd || nearLastClip
+  }
+  // BookOrbit: whether the narration after this file's clips carries on in the same file (a file shared by
+  // chapters), where a stall near the last clip is a stall in the middle of the file. While the timing of
+  // the next chapter is still loading this cannot be told, and only the end of the file itself counts. When
+  // it could not be loaded, narration moves on, which asks for it again and says so if it fails again.
+  #playsOnInSameFile() {
+    const next = this.#entries[this.#audioIndex + 1]
+    if (next) return next.src === this.#source
+    for (const section of this.book.sections.slice(this.#sectionIndex + 1)) {
+      const item = section.mediaOverlay
+      if (!item) continue
+      const entries = item === this.#lastMediaOverlayItem ? this.#entries : item === this.#nextSMIL?.item ? this.#nextSMIL.entries : null
+      if (!entries) return item !== this.#nextSMILFailed
+      const first = entries.find(({ items }) => items.some(({ text }) => text.split('#')[0] === section.id))
+      if (first) return first.src === this.#source
+    }
+    return false
+  }
   #startFrames() {
+    // BookOrbit: a slow check as well, so a stop at the end is noticed on a hidden page, where neither
+    // animation frames nor 'timeupdate' (the audio stands still) drive the clock.
+    if (this.#watch === null && typeof setInterval === 'function') this.#watch = setInterval(() => this.#tick(), WATCH_MS)
     if (this.#frame !== null || typeof requestAnimationFrame !== 'function') return
     const step = () => {
       this.#frame = null
@@ -746,6 +793,9 @@ class MediaOverlay extends EventTarget {
   #stopFrames() {
     if (this.#frame !== null) cancelAnimationFrame(this.#frame)
     this.#frame = null
+    if (this.#watch !== null) clearInterval(this.#watch)
+    this.#watch = null
+    this.#progress = null
   }
   async #advance() {
     if (this.#advancing === this.#playbackId) return
@@ -830,6 +880,7 @@ class MediaOverlay extends EventTarget {
     }
     this.#preload = null
     this.#nextSMIL = null
+    this.#nextSMILFailed = null
   }
   #preloadBlob(src) {
     if (!src || src === this.#source || this.#preload?.src === src) return
@@ -849,9 +900,11 @@ class MediaOverlay extends EventTarget {
       const entries = await this.#parseSMIL(item)
       if (playbackId !== this.#playbackId || this.#state === 'stopped') return
       this.#nextSMIL = { item, entries }
+      this.#nextSMILFailed = null
       this.#preloadBlob(entries[0]?.src)
     } catch {
       this.#nextSMIL = null
+      if (playbackId === this.#playbackId) this.#nextSMILFailed = item
     }
   }
   // BookOrbit: one audio element for every file: the same file is only seeked (or, when the next
