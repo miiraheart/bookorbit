@@ -222,14 +222,15 @@ defineExpose({ reloadProgress: () => loadProgress(true) })
 
 // The stored reading position only moves when a reader or a synced device writes it, so a book
 // whose progress was only ever logged by hand has none. Sessions are the other observation of how
-// far the book got, combined the same way as the ebook and audio positions.
+// far the book got, for a book without a stored position. Where there is one it is what the book
+// opens at, so a session that ended further on must not hide it.
 const loggedProgress = computed(() => {
   const value = props.stats?.latestEndProgress
   if (value == null || !Number.isFinite(value)) return 0
   return Math.min(100, Math.max(0, value))
 })
 
-const currentProgress = computed(() => Math.max(readerProgress.value, loggedProgress.value))
+const currentProgress = computed(() => (readerProgress.value > 0 ? readerProgress.value : loggedProgress.value))
 
 const progressLabel = computed(() => {
   const value = currentProgress.value
