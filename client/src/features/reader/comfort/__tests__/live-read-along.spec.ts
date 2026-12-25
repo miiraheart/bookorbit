@@ -4,16 +4,22 @@ import { mount } from '@vue/test-utils'
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>() } }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: ref({ id: 1, settings: { syncReaderPreferences: true } }) }) }))
 
 import { useReaderSettings } from '../../shared/composables/useReaderSettings'
+import { SAVE_DELAY_MS, flushReaderSettingsSaves, resetReaderSettingsSavers } from '../../shared/lib/reader-settings-saver'
 import { useReaderState } from '../../epub/composables/useReaderState'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
 import { useReaderComfort } from '../composables/useReaderComfort'
 import { applyBionic } from '../lib/bionic'
 import { LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
+
+afterEach(async () => {
+  await flushReaderSettingsSaves()
+  resetReaderSettingsSavers()
+})
 
 function fakeOverlay(): FoliateMediaOverlay {
   return Object.assign(new EventTarget(), {
@@ -81,7 +87,7 @@ describe('read-along settings while narration plays', () => {
     vi.useRealTimers()
   })
 
-  it('applies a speed and a sleep timer chosen mid-narration, and saves both', () => {
+  it('applies a speed and a sleep timer chosen mid-narration, and saves both in one request', async () => {
     const { wrapper, comfort } = mountComfort()
     const mo = fakeOverlay()
     overlay.start(mo, () => undefined, { bookId: 1, bookFileId: 30, title: 'Book' } as never)
@@ -95,7 +101,8 @@ describe('read-along settings while narration plays', () => {
     comfort().updateComfort({ readAlongSleepMinutes: 0 })
     expect(overlay.sleepTimer.activeMinutes.value).toBeNull()
 
-    expect(defaultPatches()).toEqual([{ readAlongRate: 1.75 }, { readAlongSleepMinutes: 30 }, { readAlongSleepMinutes: 0 }])
+    await flushReaderSettingsSaves()
+    expect(defaultPatches()).toEqual([{ readAlongRate: 1.75, readAlongSleepMinutes: 0 }])
     wrapper.unmount()
   })
 
@@ -109,7 +116,7 @@ describe('read-along settings while narration plays', () => {
     await vi.advanceTimersByTimeAsync(100)
     overlay.increaseRate()
     expect(defaultPatches()).toEqual([])
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(1000 + SAVE_DELAY_MS)
     expect(defaultPatches()).toEqual([{ readAlongRate: 1.75 }])
     wrapper.unmount()
   })
