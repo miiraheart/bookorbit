@@ -487,15 +487,15 @@ export class ReadingSessionRepository {
 
   // Deliberately unscoped by the list filters: this feeds the book's progress ring, which
   // must not move when the reading log is filtered by date range or format.
-  async findLatestEndProgress(userId: number, bookId: number): Promise<number | null> {
+  async findLatestEnd(userId: number, bookId: number): Promise<{ endProgress: number | null; endedAt: Date; source: string | null } | null> {
     const [row] = await this.db
-      .select({ endProgress: readingSessions.endProgress })
+      .select({ endProgress: readingSessions.endProgress, endedAt: readingSessions.endedAt, source: readingSessions.source })
       .from(readingSessions)
       .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId), isNotNull(readingSessions.endProgress)))
       .orderBy(desc(readingSessions.startedAt), desc(readingSessions.id))
       .limit(1);
 
-    return row?.endProgress ?? null;
+    return row ?? null;
   }
 
   async listByBook(
@@ -534,7 +534,7 @@ export class ReadingSessionRepository {
     const orderExpr = sortDir === 'asc' ? asc(orderCol) : desc(orderCol);
     const offset = (page - 1) * pageSize;
 
-    const [rows, countRows, statsRows, summaryRows, sourceRows, latestEndProgress] = await Promise.all([
+    const [rows, countRows, statsRows, summaryRows, sourceRows, latestEnd] = await Promise.all([
       this.db
         .select({
           id: readingSessions.id,
@@ -598,7 +598,7 @@ export class ReadingSessionRepository {
         .where(whereClause)
         .groupBy(readingSessionStatsSource),
 
-      this.findLatestEndProgress(userId, bookId),
+      this.findLatestEnd(userId, bookId),
     ]);
 
     const total = countRows[0]?.total ?? 0;
@@ -668,7 +668,8 @@ export class ReadingSessionRepository {
       paceProgressDelta: statsRow?.paceProgressDelta ?? 0,
       paceDurationSeconds: statsRow?.paceDurationSeconds ?? 0,
       progressSummary,
-      latestEndProgress,
+      latestEndProgress: latestEnd?.endProgress ?? null,
+      latestEndLoggedByHandAt: latestEnd?.source === 'manual' ? latestEnd.endedAt.toISOString() : null,
       bySource,
       longestSessionSeconds,
       longestSessionAt,
