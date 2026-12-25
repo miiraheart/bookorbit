@@ -149,7 +149,7 @@ export function bookDetail(overrides: Partial<DiscoverBookDetail> = {}): Discove
       ],
     }),
     candidate: { provider: 'goodreads', providerId: '1001', title: 'Iron Flame', description: '<p>The <b>second</b> book.</p><script>alert(1)</script>', pageCount: 623, genres: ['Fantasy', 'Romance'] } as DiscoverBookDetail['candidate'],
-    detailStatus: 'fetched',
+    detailStatus: 'cached',
     authorId: 42,
     cards: [],
     ...overrides,

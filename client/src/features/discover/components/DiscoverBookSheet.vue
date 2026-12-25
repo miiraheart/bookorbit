@@ -13,6 +13,7 @@ import NextUpMenuItems from '@/features/next-up/components/NextUpMenuItems.vue'
 import GetCompleteButton from '@/features/bulk-request/components/GetCompleteButton.vue'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
 import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
+import { metadataProviderLabel } from '@/features/book/lib/metadata-refresh-feedback'
 import { formatNumber } from '@/i18n/formatters'
 import { queryLang } from '../composables/useDiscover'
 import { useDiscoverBook } from '../composables/useDiscoverBook'
@@ -40,7 +41,7 @@ const book = useDiscoverBook(
   () => props.goodreadsId,
   () => queryLang(route.query.lang),
 )
-const { item, candidate, cards, libraryCopy, owned, series, loading, failed, requestableKinds, requesting } = book
+const { item, candidate, detailStatus, cards, libraryCopy, owned, series, loading, lookingUp, failed, requestableKinds, requesting } = book
 const open = computed(() => props.goodreadsId !== null)
 const canGetComplete = useGetCompleteAccess()
 const { payloadFor } = useGoodreadsBulkPayloads()
@@ -55,9 +56,13 @@ const why = computed(() => {
 const authorTo = computed(() => (book.detail.value?.authorId ? { name: 'author-detail', params: { id: book.detail.value.authorId } } : null))
 const nextUpId = computed(() => (item.value ? heldBookId(item.value) : null))
 const notice = computed(() => {
-  const status = book.detail.value?.detailStatus
+  const status = detailStatus.value
   return status === 'rate-limited' ? dt('sheet.rateLimited') : status === 'unavailable' ? dt('sheet.unavailable') : null
 })
+/** Details from another source than Goodreads may be another edition's: say where they came from. */
+const sourceNote = computed(() =>
+  detailStatus.value === 'fallback' && candidate.value ? dt('sheet.fallback', { source: metadataProviderLabel(candidate.value.provider) }) : null,
+)
 
 watch(hiddenVersion, () => {
   if (open.value) emit('close')
@@ -116,12 +121,15 @@ function handleReload() {
             <GoodreadsDetailMain
               :row="item"
               :candidate="candidate"
-              :looking-up="loading"
+              :looking-up="loading || lookingUp"
               :cards="cards"
               :series-label="series"
               :author-to="authorTo"
               hide-reading
             />
+            <p v-if="sourceNote" class="text-xs text-muted-foreground" data-testid="discover-sheet-source">
+              {{ sourceNote }}
+            </p>
             <div
               v-if="notice"
               class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"

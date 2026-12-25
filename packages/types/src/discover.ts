@@ -301,14 +301,27 @@ export interface DiscoverListPage {
   cards: BookCard[];
 }
 
-/** Where the extra book details came from: stored, fetched now, or not available right now. */
-export type DiscoverDetailStatus = "cached" | "fetched" | "unavailable" | "rate-limited";
+/**
+ * Where a book's details stand. `pending`: the sheet shows the stored book and asks for them with a
+ * second call; `fallback`: Goodreads had none, these came from Google Books or Open Library.
+ */
+export type DiscoverDetailStatus = "cached" | "fetched" | "unavailable" | "rate-limited" | "pending" | "fallback";
+
+/** What the details call can answer: the lookup has run, so never `pending`. */
+export type DiscoverLookupStatus = Exclude<DiscoverDetailStatus, "pending">;
+
+/** The details call: what a lookup found for a book the sheet already shows. */
+export interface DiscoverBookDetails {
+  candidate: MetadataCandidate | null;
+  detailStatus: DiscoverLookupStatus;
+}
 
 /** Everything the in-app book sheet shows for a book that is not on the shelf. */
 export interface DiscoverBookDetail {
   item: DiscoverItem;
   candidate: MetadataCandidate | null;
-  detailStatus: DiscoverDetailStatus;
+  /** The book call answers at once: details kept less than 30 days, or `pending` for the details call. */
+  detailStatus: "cached" | "pending";
   /** The library author with the same name, for the author works panel. */
   authorId: number | null;
   cards: BookCard[];
