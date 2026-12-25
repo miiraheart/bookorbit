@@ -1250,6 +1250,60 @@ describe('BookRequestBulkService', () => {
       expect(sleeps).toContain(BULK_MIN_GAP_MS);
     });
 
+    it.each(['ebook', 'both'] as const)(
+      'keeps its own request when nothing else shows it any more, asking only for what is missing (%s)',
+      async (action) => {
+        const { service, start, repository, requests, items, searches } = setup({ searchMs: 1 });
+        service.kick = () => null;
+        await service.enqueue({ action, items: [book('A')] }, USER);
+        items[0]!.status = 'running';
+        searches.push({ requestId: 500, title: 'A ebook', start: -1, end: -1, bulkItemId: 1 });
+        const statuses = repository.findRequestStatuses.getMockImplementation()!;
+        repository.findRequestStatuses.mockImplementation((ids) => {
+          const found = statuses(ids);
+          if (found.has(500)) found.set(500, 'available');
+          return found;
+        });
+        await start().kick();
+
+        expect(requests.submitPair).not.toHaveBeenCalled();
+        expect(requests.submit.mock.calls.map(([dto]) => dto.mediaKind)).toEqual(action === 'both' ? ['audiobook'] : []);
+        expect(items[0]!.halves[0]).toMatchObject({ mediaKind: 'ebook', outcome: 'requested', requestId: 500 });
+        expect(items[0]!.halves.every((half) => half.outcome === 'requested')).toBe(true);
+      },
+    );
+
+    it('leaves no outage clock behind once the database answers and only set aside books are left', async () => {
+      const { service, repository, requests, items, batches } = setup({ searchMs: 1 });
+      service.kick = () => null;
+      await service.enqueue({ action: 'ebook', items: [book('A')] }, USER);
+      delete (service as { kick?: unknown }).kick;
+      batches.get(1)!.outageSince = new Date(-BULK_OUTAGE_LIMIT_MS - 1);
+      requests.submit.mockImplementation(() => {
+        throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+      });
+      repository.finishItem.mockImplementation(() => {
+        throw new Error('invalid row');
+      });
+      const nextItem = repository.nextItem.getMockImplementation()!;
+      let emptied = false;
+      repository.nextItem.mockImplementation((aside) => {
+        const next = nextItem(aside);
+        if (!next) {
+          emptied = true;
+          service.onModuleDestroy();
+        }
+        return next;
+      });
+      await service.kick();
+      await vi.waitFor(() => expect(emptied).toBe(true));
+      await vi.waitFor(() => expect(service.kick()).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(items[0]!.status).toBe('running');
+      expect(repository.findOutageSince()).toBeNull();
+    });
+
     it('follows a request made again by hand, not its own cancelled one', async () => {
       const { service, start, repository, requests, items, searches } = setup({
         searchMs: 1,

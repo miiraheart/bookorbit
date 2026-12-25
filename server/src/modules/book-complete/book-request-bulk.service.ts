@@ -195,7 +195,7 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     while (!this.stopped) {
       const next = await this.repository.nextItem([...this.aside]);
       if (!next) {
-        this.outageSince = null;
+        await this.endOutage();
         const retry = this.aside.size > 0;
         this.aside.clear();
         return retry;
@@ -419,7 +419,10 @@ export class BookRequestBulkService implements OnApplicationBootstrap, OnModuleD
     const halves = new Map<BookRequestMediaKind, BulkRequestHalfResult>();
     kinds.forEach((kind, index) => {
       const skip = skipFromAvailability(kind, availability[index]);
-      if (skip) halves.set(kind, skip);
+      // The item's own request may be out of sight of the check, once its book is in a library the requester cannot read.
+      const own = live.find((before) => before.mediaKind === kind && before.outcome === 'requested');
+      const known = skip ?? own;
+      if (known) halves.set(kind, known);
     });
 
     const wanted = kinds.filter((kind) => !halves.has(kind));
