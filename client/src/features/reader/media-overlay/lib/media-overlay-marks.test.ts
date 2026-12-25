@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 // @ts-expect-error public Foliate asset has no TypeScript declarations.
 import { MediaOverlayMarks } from '../../../../../public/assets/foliate/view.js'
@@ -54,6 +54,17 @@ describe('MediaOverlayMarks', () => {
     marks.mark(marks.begin(), doc.getElementById('p2')!, null)
 
     expect(marked(doc)).toEqual([`p2:bo-read-along-sentence ${ACTIVE}`])
+  })
+
+  it('keeps to the sentence the book tags when it is also handed a group of words', () => {
+    const doc = chapter()
+    const marks = new MediaOverlayMarks(ACTIVE)
+    const group = [doc.getElementById('s0-w0')!, doc.getElementById('s0-w1')!]
+
+    marks.mark(marks.begin(), group[0], doc.getElementById('s0'), group)
+
+    expect(marked(doc)).toEqual(['s0:bo-read-along-sentence', `s0-w0:${ACTIVE} bo-read-along-word`])
+    expect(doc.querySelector('[data-bo-sentence-group]')).toBeNull()
   })
 
   it('clears the previous word and sentence on every mark', () => {
@@ -119,5 +130,32 @@ describe('MediaOverlayMarks', () => {
     marks.clear()
     expect(marked(doc)).toEqual([])
     expect(doc.documentElement.classList.contains('playing')).toBe(false)
+  })
+
+  it('marks every word of a printed sentence as the sentence when the book tags no sentences, and the spoken one as the word', () => {
+    const doc = new DOMParser().parseFromString(
+      `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head><body><p>` +
+        `<span id="w0">You</span> <span id="w1">barely</span>. <span id="w2">Then</span>.</p></body></html>`,
+      'application/xhtml+xml',
+    )
+    const marks = new MediaOverlayMarks(ACTIVE)
+    const first = [doc.getElementById('w0')!, doc.getElementById('w1')!]
+    const printed = { words: first, show: vi.fn<() => void>(), hide: vi.fn<() => void>() }
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, printed)
+    marks.mark(marks.begin(), doc.getElementById('w1')!, null, printed)
+    expect(marked(doc)).toEqual(['w0:bo-read-along-sentence', `w1:bo-read-along-sentence ${ACTIVE} bo-read-along-word`])
+    expect(first.map((el) => el.getAttribute('data-bo-sentence-group'))).toEqual(['w0', 'w0'])
+
+    marks.mark(marks.begin(), doc.getElementById('w2')!, null, { ...printed, words: [doc.getElementById('w2')!] })
+    // Painted once for its two words, and taken off with them.
+    expect(printed.show).toHaveBeenCalledTimes(1)
+    expect(printed.hide).toHaveBeenCalledTimes(1)
+    // A one-word sentence is marked like a sentence-level item: one element, no group.
+    expect(marked(doc)).toEqual([`w2:bo-read-along-sentence ${ACTIVE}`])
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
+    marks.mark(marks.begin(), doc.getElementById('w0')!, null, printed)
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(2)
+    marks.clear()
+    expect(doc.querySelectorAll('[data-bo-sentence-group]')).toHaveLength(0)
   })
 })

@@ -1033,6 +1033,7 @@ const {
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
 const readerComfort = useReaderComfort({
+  narratedChapter: () => getMediaOverlay()?.narratedChapter() ?? null,
   bookSettings,
   readerState,
   mediaOverlay,

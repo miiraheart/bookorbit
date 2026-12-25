@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
 import { followOffset, sameLine } from '../lib/follow'
-import { READ_ALONG_SENTENCE_CLASS } from '../lib/narration-highlight'
+import { READ_ALONG_SENTENCE_CLASS, SENTENCE_GROUP_ATTRIBUTE } from '../lib/narration-highlight'
 
 /** The parts of foliate's paginator the follower drives. */
 export interface FollowRenderer {
@@ -51,9 +51,18 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   const paused = ref(false)
   let view: FollowView | null = null
   let lastSentence: Element | null = null
-  let centred: { doc: Document; sentence: Element | null; top: number } | null = null
+  let centred: { doc: Document; sentence: Element | string | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
   const listened = new WeakSet<EventTarget>()
+
+  /**
+   * The sentence a narrated element belongs to: its group, when the book tags no sentences and the
+   * marker lit the printed sentence word by word, else the sentence element around it.
+   */
+  function sentenceOf(el: Element): Element | string | null {
+    const grouped = el.closest(`[${SENTENCE_GROUP_ATTRIBUTE}]`)
+    return grouped ? grouped.getAttribute(SENTENCE_GROUP_ATTRIBUTE) : el.closest(`.${READ_ALONG_SENTENCE_CLASS}`)
+  }
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
   function renderer(): FollowRenderer | null {
@@ -73,7 +82,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     const r = renderer()
     if (!r?.scrollToOffset || !el.isConnected) return
     const rect = el.getBoundingClientRect()
-    centred = { doc: el.ownerDocument, sentence: el.closest(`.${READ_ALONG_SENTENCE_CLASS}`), top: rect.top }
+    centred = { doc: el.ownerDocument, sentence: sentenceOf(el), top: rect.top }
     const top = chapterTop(el, r) + rect.top
     const offset = followOffset({ top, height: rect.height, viewport: r.size ?? 0, content: r.viewSize ?? 0 }, options.position())
     const animated = smooth && !(options.reducedMotion ?? prefersReducedMotion)()
@@ -84,7 +93,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   /** A word on the line already held in place needs no scroll; a new sentence or line does. */
   function needsCentre(el: Element): boolean {
     if (!centred || centred.doc !== el.ownerDocument) return true
-    if (el.closest(`.${READ_ALONG_SENTENCE_CLASS}`) !== centred.sentence) return true
+    if (sentenceOf(el) !== centred.sentence) return true
     return !sameLine(el.getBoundingClientRect().top, centred.top)
   }
 

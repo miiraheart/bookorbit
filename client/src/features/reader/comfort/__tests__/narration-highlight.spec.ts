@@ -116,6 +116,63 @@ describe('narration highlight', () => {
     expect(bg('next')).toBe(CLEAR)
   })
 
+  it('lights every word of a sentence the book does not tag in the sentence unit, the spoken one too', () => {
+    const grouped = `<p><span id="g0" class="bo-read-along-sentence" data-bo-sentence-group="g0">You</span> <span id="g1" class="${ACTIVE} bo-read-along-sentence bo-read-along-word" data-bo-sentence-group="g0">barely</span> <span id="g2" class="bo-read-along-sentence" data-bo-sentence-group="g0">knew</span>. <span id="next">Then</span></p>`
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
+    expect(lit('g0')).toBe(true)
+    expect(lit('g1')).toBe(true)
+    expect(bg('g1')).toBe(bg('g0'))
+    expect(lit('g2')).toBe(true)
+    expect(bg('next')).toBe(CLEAR)
+  })
+
+  it('lights the words of a sentence the book does not tag softly around the spoken one in the sentence and word unit', () => {
+    const grouped = `<p><span id="g0" class="bo-read-along-sentence" data-bo-sentence-group="g0">You</span> <span id="g1" class="${ACTIVE} bo-read-along-sentence bo-read-along-word" data-bo-sentence-group="g0">barely</span>. <span id="next">Then</span></p>`
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence-word' })
+    expect(lit('g0')).toBe(true)
+    expect(lit('g1')).toBe(true)
+    expect(bg('g1')).not.toBe(bg('g0'))
+    expect(bg('next')).toBe(CLEAR)
+  })
+
+  it.each(['filled', 'underline', 'outline'] as const)('lights no word on its own while the sentence is painted in one piece, %s', (style) => {
+    const word = (id: string, spoken = '') =>
+      `<span id="${id}" class="bo-read-along-sentence ${spoken}" data-bo-sentence-group="g0" data-bo-sentence-painted="">word</span>`
+    const grouped = `<p>${word('g0')} ${word('g1', `${ACTIVE} bo-read-along-word`)}.</p>`
+    const drawn = (id: string) => {
+      const { backgroundColor, outlineStyle, textDecorationLine, borderBlockEndStyle } = getComputedStyle(document.getElementById(id)!)
+      return [backgroundColor, outlineStyle, textDecorationLine, borderBlockEndStyle].filter((value) => value && value !== 'none' && value !== CLEAR)
+    }
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence', readAlongHighlightStyle: style })
+    expect(drawn('g1')).toEqual([])
+    expect(drawn('g0')).toEqual([])
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence-word', readAlongHighlightStyle: 'filled' })
+    expect(lit('g0')).toBe(false)
+    expect(lit('g1')).toBe(true)
+  })
+
+  it('paints the sentence as strongly as a sentence the book tags, softly around a spoken word', () => {
+    const cssIn = (unit: ReadAlongHighlightUnit) =>
+      comfortCss({
+        comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightUnit: unit },
+        activeClass: ACTIVE,
+        themeHighlight: null,
+        page: pageOf('cream', false),
+      })
+    const alphaIn = (unit: ReadAlongHighlightUnit, selector: string) => declaredAlpha(cssIn(unit), selector)
+    const painted = '::highlight(bo-read-along-sentence)'
+    expect(alphaIn('sentence', painted)).toBe(alphaIn('sentence', `.${ACTIVE}:not(.bo-read-along-word)`))
+    expect(alphaIn('sentence-word', painted)).toBe(alphaIn('sentence-word', `.bo-read-along-sentence:not(.${ACTIVE})`))
+    expect(alphaIn('sentence', painted)).toBeGreaterThan(alphaIn('sentence-word', painted))
+    expect(cssIn('word')).not.toContain(painted)
+  })
+
+  it('keeps every word of a printed sentence bold in the bold style, where only the punctuation is painted', () => {
+    const grouped = `<p><span id="g0" class="bo-read-along-sentence">You</span> <span id="g1" class="${ACTIVE} bo-read-along-sentence bo-read-along-word">know</span>.</p>`
+    render(grouped, pageOf('cream', false), { readAlongHighlightUnit: 'sentence', readAlongHighlightStyle: 'bold' })
+    expect(['g0', 'g1'].map((id) => getComputedStyle(document.getElementById(id)!).fontWeight)).toEqual(['700', '700'])
+  })
+
   it('lights only the sentence in the sentence unit, never the word on its own', () => {
     render(WORD_BOOK, pageOf('cream', false), { readAlongHighlightUnit: 'sentence' })
     expect(lit('s')).toBe(true)

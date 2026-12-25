@@ -29,6 +29,23 @@ describe('the narrated chapter the engine gives the lyrics view', () => {
     expect(await chapter.loadDocument()).toBe(doc)
     overlay.stop()
   })
+
+  it('hands out the same items while the chapter stays, so work done on them can be kept', async () => {
+    const { book, overlay } = makeBook([
+      { name: 'c1', smil: wordSmil('c1', 'a.mp4', [2]) },
+      { name: 'c2', smil: wordSmil('c2', 'b.mp4', [2]) },
+    ])
+    for (const section of book.sections) section.createDocument = vi.fn<() => Promise<Document>>(async () => document)
+    await overlay.start(0)
+    const first = overlay.narratedChapter().items
+    expect(overlay.narratedChapter().items).toBe(first)
+    expect(Object.isFrozen(first)).toBe(true)
+
+    await overlay.start(1)
+    await flush()
+    expect(overlay.narratedChapter().items).not.toBe(first)
+    overlay.stop()
+  })
 })
 
 describe('a tap on a lyrics line, through the session a tap uses', () => {

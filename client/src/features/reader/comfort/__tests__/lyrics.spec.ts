@@ -13,6 +13,7 @@ import {
   mutedLyricsColor,
   type NarratedItem,
 } from '../lib/lyrics'
+import { sentenceGroupHook, sentenceGroupsIn } from '../lib/lyrics-sentences'
 
 const HREF = 'OPS/ch.xhtml'
 
@@ -39,6 +40,82 @@ function wordItems(sentence: string, count: number): NarratedItem[] {
 }
 
 const STORYTELLER_ITEMS = [...wordItems('CH-s3', 4), ...wordItems('CH-s4', 4), ...wordItems('CH-s5', 2)]
+
+describe('sentences of a book narrated word by word that tags none', () => {
+  it('groups the narrated words of each printed sentence, for the highlight to light together', () => {
+    const doc = chapterDoc(`<p><span id="a">You</span> <span id="b">barely</span>. <span id="c">Then</span> <span id="d">go</span>.</p>`)
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    const groups = sentenceGroupsIn(doc, items)
+    expect(groups.get(doc.getElementById('b')!)?.map((el) => el.id)).toEqual(['a', 'b'])
+    expect(groups.get(doc.getElementById('c')!)?.map((el) => el.id)).toEqual(['c', 'd'])
+  })
+
+  it('answers the page for the chapter being narrated only, and works the groups out once per page', () => {
+    const doc = chapterDoc(`<p><span id="a">You</span> <span id="b">barely</span>.</p>`)
+    const items = ['a', 'b'].map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    const narrated = vi.fn<() => { sectionIndex: number; items: typeof items } | null>(() => ({ sectionIndex: 4, items }))
+    const hook = sentenceGroupHook(narrated)
+    expect(hook(doc.getElementById('a')!, 4)?.map((el) => el.id)).toEqual(['a', 'b'])
+    expect(hook(doc.getElementById('b')!, 4)).toBe(hook(doc.getElementById('a')!, 4))
+    expect(hook(doc.getElementById('a')!, 5)).toBeNull()
+    narrated.mockReturnValue(null)
+    expect(hook(doc.getElementById('a')!, 4)).toBeNull()
+  })
+
+  it('works the groups out again for a chapter narrated anew and for another page document', () => {
+    const body = `<p><span id="a">You</span> <span id="b">barely</span> <span id="c">know</span>.</p>`
+    const doc = chapterDoc(body)
+    const itemsOf = (ids: string[]) => ids.map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    let items = itemsOf(['a', 'b'])
+    const hook = sentenceGroupHook(() => ({ sectionIndex: 4, items }))
+    expect(hook(doc.getElementById('a')!, 4)?.map((el) => el.id)).toEqual(['a', 'b'])
+    items = itemsOf(['a', 'b', 'c'])
+    expect(hook(doc.getElementById('a')!, 4)?.map((el) => el.id)).toEqual(['a', 'b', 'c'])
+    const other = chapterDoc(body)
+    const group = hook(other.getElementById('a')!, 4)!
+    expect(group.map((el) => el.id)).toEqual(['a', 'b', 'c'])
+    expect(group.every((el) => el.ownerDocument === other)).toBe(true)
+  })
+
+  it('keeps a printed sentence of more than 60 words whole, though the lyrics cut it into lines', () => {
+    const ids = Array.from({ length: 90 }, (_, w) => `w${w}`)
+    const doc = chapterDoc(`<p>${ids.map((id) => `<span id="${id}">word</span>`).join(' ')}.</p>`)
+    const items = ids.map((id) => ({ text: `${HREF}#${id}`, sentence: null }))
+    expect(sentenceGroupsIn(doc, items).get(doc.getElementById('w0')!)).toHaveLength(90)
+    expect(buildLyricsChapter(0, HREF, doc, items).lines).toHaveLength(2)
+  })
+
+  it('groups by printed sentence when the overlay names a whole paragraph as the sentence', () => {
+    const doc = chapterDoc(`<p id="p"><span id="a">You</span> <span id="b">know</span>. <span id="c">Then</span> <span id="d">go</span>.</p>`)
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ text: `${HREF}#${id}`, sentence: `${HREF}#p` }))
+    expect(
+      sentenceGroupsIn(doc, items)
+        .get(doc.getElementById('d')!)
+        ?.map((el) => el.id),
+    ).toEqual(['c', 'd'])
+  })
+
+  it('groups the words a partly tagged chapter leaves untagged, such as its heading', () => {
+    const doc = chapterDoc(
+      `<h1><span id="a">Part</span> <span id="b">one</span></h1><p><span id="s1"><span id="c">You</span> <span id="d">know</span>.</span></p>`,
+    )
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ text: `${HREF}#${id}`, sentence: 'ab'.includes(id) ? null : `${HREF}#s1` }))
+    expect(
+      sentenceGroupsIn(doc, items)
+        .get(doc.getElementById('a')!)
+        ?.map((el) => el.id),
+    ).toEqual(['a', 'b'])
+  })
+
+  it('names no group in a book narrated sentence by sentence', () => {
+    const doc = chapterDoc(`<p><span id="s1">A whole sentence narrated at once.</span> <span id="s2">Another one here.</span></p>`)
+    const groups = sentenceGroupsIn(doc, [
+      { text: `${HREF}#s1`, sentence: null },
+      { text: `${HREF}#s2`, sentence: null },
+    ])
+    expect(groups.get(doc.getElementById('s1')!)).toBeUndefined()
+  })
+})
 
 describe('lyrics lines from a book narrated word by word', () => {
   const chapter = buildLyricsChapter(7, HREF, STORYTELLER, STORYTELLER_ITEMS)

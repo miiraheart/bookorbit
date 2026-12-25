@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
  * here instead of silently in the reader. A new patch is added to this list in the same change.
  */
 type Patch = { file: FoliateFile; marker: string; anchors: string[] }
-type FoliateFile = 'epub.js' | 'epubcfi.js' | 'paginator.js' | 'view.js'
+type FoliateFile = 'epub.js' | 'epubcfi.js' | 'overlayer.js' | 'paginator.js' | 'view.js'
 
 const PATCHES: Patch[] = [
   { file: 'epub.js', marker: 'the length of each overlay (`media:duration`', anchors: ['for (const [ref, els] of refines) {'] },
@@ -56,7 +56,8 @@ const PATCHES: Patch[] = [
   { file: 'epub.js', marker: 'puts narration at a place, paused, without loading', anchors: ['async cue(sectionIndex, filter = () => true) {'] },
   { file: 'epub.js', marker: 'a start that found no place leaves the session', anchors: ['#keepPlace() {'] },
   { file: 'epub.js', marker: 'false when there is nothing to play yet', anchors: ['resume() {'] },
-  { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {'] },
+  { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {', '#narratedItems() {'] },
+  { file: 'epub.js', marker: 'the narrated items handed out for the current', anchors: ['#narrated = null'] },
   { file: 'epub.js', marker: 'where narration is, for time left: the position', anchors: ['#clock() {'] },
   { file: 'epub.js', marker: 'previous and next step by sentence when the', anchors: ['#sentenceStart(audioIndex, itemIndex) {'] },
   {
@@ -112,6 +113,23 @@ const PATCHES: Patch[] = [
     ],
   },
   {
+    file: 'overlayer.js',
+    marker: 'the narrated sentence is drawn here too, and is nothing to click on',
+    anchors: ['if (obj.options?.decorative) continue'],
+  },
+  {
+    file: 'view.js',
+    marker: 'a sentence the book does not tag is the group of words',
+    anchors: ["static groupAttribute = 'data-bo-sentence-group'", 'mark(generation, el, sentenceEl, printed = null) {'],
+  },
+  {
+    file: 'view.js',
+    marker: 'words narrated one by one in a book that tags no sentences',
+    anchors: [
+      'const printed = INLINE_SENTENCE_ELEMENTS.has(sentenceEl?.localName) ? null : (this.mediaOverlaySentenceOf?.(el, resolved.index) ?? null)',
+    ],
+  },
+  {
     file: 'view.js',
     marker: 'marking goes through MediaOverlayMarks',
     anchors: ['const marks = new MediaOverlayMarks(activeClass, playbackActiveClass)', 'marks.miss(generation)'],
@@ -154,7 +172,7 @@ const UPSTREAM_CONTRACT: { file: FoliateFile; line: string; usedBy: string }[] =
 ]
 
 const FOLIATE = `${resolve(__dirname, '../../../../../public/assets/foliate')}/`
-const FILES: FoliateFile[] = ['epub.js', 'epubcfi.js', 'paginator.js', 'view.js']
+const FILES: FoliateFile[] = ['epub.js', 'epubcfi.js', 'overlayer.js', 'paginator.js', 'view.js']
 const source = Object.fromEntries(FILES.map((file) => [file, readFileSync(`${FOLIATE}${file}`, 'utf8').split('\n')])) as Record<FoliateFile, string[]>
 const MAX_LINES_TO_CODE = 12
 

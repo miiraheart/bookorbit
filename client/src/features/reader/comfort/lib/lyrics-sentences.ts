@@ -121,9 +121,9 @@ function bySentenceSeq(doc: Document, located: Located[]): SentencePiece[] {
 
 /**
  * Words narrated one by one with no sentence `<seq>`: a sentence ends where its printed text does
- * (the punctuation sits in the word or right after it), at the end of a block, or after 60 words.
+ * (the punctuation sits in the word or right after it), at the end of a block, or after `maxWords`.
  */
-function byPrintedPunctuation(located: Located[]): SentencePiece[] {
+function byPrintedPunctuation(located: Located[], maxWords: number): SentencePiece[] {
   const pieces: SentencePiece[] = []
   let current: Located[] = []
   let head = located[0] ? textBefore(located[0].el, blockOf(located[0].el)!) : ''
@@ -136,7 +136,7 @@ function byPrintedPunctuation(located: Located[]): SentencePiece[] {
     let cut: number | null = null
     if (!sameBlock) cut = gap.length
     else if (WORD_ENDS_SENTENCE.test(entry.el.textContent?.trim() ?? '')) cut = CLOSING.exec(gap)![0].length
-    else cut = GAP_ENDS_SENTENCE.exec(gap)?.[0].length ?? (current.length >= MAX_WORDS_PER_LINE ? 0 : null)
+    else cut = GAP_ENDS_SENTENCE.exec(gap)?.[0].length ?? (current.length >= maxWords ? 0 : null)
     if (cut === null) return
     pieces.push({
       items: current.map((part) => part.item),
@@ -151,8 +151,11 @@ function byPrintedPunctuation(located: Located[]): SentencePiece[] {
   return pieces
 }
 
-/** The chapter's sentences, in narration order, whatever the overlay granularity. */
-export function sentencePieces(doc: Document, items: NarratedItem[]): SentencePiece[] {
+/**
+ * The chapter's sentences, in narration order, whatever the overlay granularity. A sentence that is
+ * only known by its punctuation is cut after `maxWords`, the length of a lyrics line.
+ */
+export function sentencePieces(doc: Document, items: NarratedItem[], maxWords = MAX_WORDS_PER_LINE): SentencePiece[] {
   const located = items.flatMap((item) => {
     const id = fragmentId(item.text)
     const el = id ? doc.getElementById(id) : null
@@ -161,8 +164,47 @@ export function sentencePieces(doc: Document, items: NarratedItem[]): SentencePi
   if (located.length === 0) return []
   if (located.some((entry) => entry.item.sentence)) return bySentenceSeq(doc, located)
   const words = located.reduce((sum, entry) => sum + (entry.el.textContent?.trim().split(/\s+/).length ?? 0), 0)
-  if (words / located.length <= WORD_LEVEL_AVERAGE) return byPrintedPunctuation(located)
+  if (words / located.length <= WORD_LEVEL_AVERAGE) return byPrintedPunctuation(located, maxWords)
   return located.map((entry) => ({ items: [entry.item], sentenceId: null, range: contentsOf(entry.el), head: '', tail: '' }))
+}
+
+/**
+ * For a chapter narrated word by word: each narrated word's printed sentence, as the words that make it
+ * up, so the highlight can light the sentence and not one word. The overlay's own sentences are left
+ * out of it: the page asks only for a word whose sentence has no element of its own (none named, or a
+ * whole paragraph). Empty for a chapter narrated sentence by sentence.
+ */
+export function sentenceGroupsIn(doc: Document, items: NarratedItem[]): Map<Element, Element[]> {
+  const groups = new Map<Element, Element[]>()
+  const untagged = items.map(({ text }) => ({ text, sentence: null }))
+  for (const piece of sentencePieces(doc, untagged, Infinity)) {
+    const words = piece.items.flatMap((item) => {
+      const id = fragmentId(item.text)
+      const el = id ? doc.getElementById(id) : null
+      return el ? [el] : []
+    })
+    if (words.length < 2) continue
+    for (const word of words) groups.set(word, words)
+  }
+  return groups
+}
+
+/**
+ * What the page asks for each narrated word whose sentence has no element of its own (view.js
+ * `mediaOverlaySentenceOf`): the words of its printed sentence, worked out once per page document.
+ */
+export function sentenceGroupHook(narrated: () => { sectionIndex: number; items: NarratedItem[] } | null) {
+  const cache = new WeakMap<Document, { items: NarratedItem[]; groups: Map<Element, Element[]> }>()
+  return (el: Element, sectionIndex: number): Element[] | null => {
+    const chapter = narrated()
+    if (!chapter || chapter.sectionIndex !== sectionIndex) return null
+    let entry = cache.get(el.ownerDocument)
+    if (!entry || entry.items !== chapter.items) {
+      entry = { items: chapter.items, groups: sentenceGroupsIn(el.ownerDocument, chapter.items) }
+      cache.set(el.ownerDocument, entry)
+    }
+    return entry.groups.get(el) ?? null
+  }
 }
 
 function append(tokens: LyricsToken[], token: LyricsToken) {
