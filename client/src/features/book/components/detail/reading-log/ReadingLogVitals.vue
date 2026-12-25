@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Clock, Minus, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
-import type { BookDetail, BookReadingSessionStats, ReadStatus, UserBookStatus } from '@bookorbit/types'
+import type { AudiobookPlaybackState, BookDetail, BookReadingSessionStats, ReadStatus, UserBookStatus } from '@bookorbit/types'
 import { isAudioFormat, READ_STATUSES } from '@bookorbit/types'
 import { bookFormatEntries, formatKeyName } from '@/features/book/lib/book-formats'
 import { api } from '@/lib/api'
@@ -179,12 +179,16 @@ function handleFinishedCancel() {
   cancelDateEdit('finishedAt')
 }
 
-const readerProgress = ref(0)
+/** Null when the book has no stored position. */
+const stored = ref<{ percentage: number; updatedAt: string | null } | null>(null)
 const progressLoaded = ref(false)
 
 /** `silent` keeps the current figure on screen while it is reread, so the ring does not blank. */
 async function loadProgress(silent = false) {
-  if (!silent) progressLoaded.value = false
+  if (!silent) {
+    progressLoaded.value = false
+    stored.value = null
+  }
   const bookId = props.book.id
   const hasAudio = props.book.files.some((file) => file.format != null && isAudioFormat(file.format))
   try {
@@ -194,17 +198,23 @@ async function loadProgress(silent = false) {
     ])
     if (bookId !== props.book.id) return
 
-    let max = 0
-    for (const row of progressRows ?? []) {
-      if (Number.isFinite(row.percentage)) max = Math.max(max, row.percentage)
-    }
-    if (audioRes?.ok) {
-      const data = (await audioRes.json()) as { percentage?: number } | null
-      if (data && Number.isFinite(data.percentage)) max = Math.max(max, data.percentage!)
-    }
-    readerProgress.value = Math.min(100, Math.max(0, max))
-  } catch {
-    readerProgress.value = 0
+    const audio = audioRes?.ok ? ((await audioRes.json().catch(() => null)) as AudiobookPlaybackState | null) : null
+    if (bookId !== props.book.id) return
+    // The list has a row for every file; one that was never opened has no date.
+    const places = [...(progressRows ?? []), ...(audio ? [{ percentage: audio.percentage, updatedAt: audio.capturedAt }] : [])].filter(
+      (place) => place.updatedAt !== null && Number.isFinite(place.percentage),
+    )
+    const failed = progressRows === null || (hasAudio && !audioRes?.ok)
+    if (failed && (silent || places.length === 0)) return
+    stored.value = places.length
+      ? {
+          percentage: Math.min(100, Math.max(0, ...places.map((place) => place.percentage))),
+          updatedAt: places.reduce<string | null>(
+            (latest, { updatedAt }) => (updatedAt && (!latest || updatedAt > latest) ? updatedAt : latest),
+            null,
+          ),
+        }
+      : null
   } finally {
     progressLoaded.value = true
   }
@@ -220,16 +230,17 @@ watch(
 // accepted, so the tab asks for a reread rather than this card watching for it.
 defineExpose({ reloadProgress: () => loadProgress(true) })
 
-// The stored reading position only moves when a reader or a synced device writes it, so a book
-// whose progress was only ever logged by hand has none. Sessions are the other observation of how
-// far the book got, combined the same way as the ebook and audio positions.
+// The stored position is what the book opens at. Logging by hand leaves it alone, so the newest
+// session only stands in where there is no position, or where it was logged by hand after it.
 const loggedProgress = computed(() => {
   const value = props.stats?.latestEndProgress
-  if (value == null || !Number.isFinite(value)) return 0
-  return Math.min(100, Math.max(0, value))
+  if (value == null || !Number.isFinite(value)) return null
+  const loggedAt = props.stats?.latestEndLoggedByHandAt
+  const knowsMore = stored.value === null || (loggedAt != null && (stored.value.updatedAt === null || loggedAt > stored.value.updatedAt))
+  return knowsMore ? Math.min(100, Math.max(0, value)) : null
 })
 
-const currentProgress = computed(() => Math.max(readerProgress.value, loggedProgress.value))
+const currentProgress = computed(() => (progressLoaded.value ? (loggedProgress.value ?? stored.value?.percentage ?? 0) : 0))
 
 const progressLabel = computed(() => {
   const value = currentProgress.value

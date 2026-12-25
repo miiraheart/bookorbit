@@ -212,8 +212,7 @@ export class PositionConverterService {
 
     const last = Math.max(0, doc.index.collapsedCpLength - 1);
     const at = Math.min(Math.floor(fraction * doc.index.collapsedCpLength), last);
-    // The space between two sentences has no pointer, and on a Kobo it is a blank span of its own.
-    const cp = collapsedPointToXPointer(doc, chapterIndex, at) ? at : Math.min(at + 1, last);
+    const cp = this.letterAt(doc, chapterIndex, at);
     const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
     if (!cfi) return { status: 'failed', reason: 'cfi_generation_failed', chapterIndex };
     return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
@@ -266,6 +265,15 @@ export class PositionConverterService {
     return { status, fragment: best.fragment, chapterIndex: resolved.chapterIndex };
   }
 
+  /**
+   * The space between two sentences has no pointer, and on a Kobo it is a blank span of its own. The
+   * next letter stands in, or the one before where the section ends on a space.
+   */
+  private letterAt(doc: ChapterDocument, chapterIndex: number, at: number): number {
+    const last = doc.index.collapsedCpLength - 1;
+    return [at, at + 1, at - 1].find((near) => near >= 0 && near <= last && collapsedPointToXPointer(doc, chapterIndex, near)) ?? at;
+  }
+
   /** A cover or a picture page has no text to point at: the text after it starts there, or the text before it ends there. */
   private async nearestTextPositions(bookFileId: number, sizes: number[], from: number): Promise<FragmentToPositionsOutcome> {
     const after = sizes.map((_, index) => index).filter((index) => index > from && sizes[index]! > 0);
@@ -273,7 +281,7 @@ export class PositionConverterService {
     for (const chapterIndex of [...after.slice(0, NEAREST_TEXT_SECTIONS), ...before.reverse().slice(0, NEAREST_TEXT_SECTIONS)]) {
       const doc = await this.epubDom.getChapter(bookFileId, chapterIndex);
       if (!doc || doc.index.collapsedCpLength === 0) continue;
-      const cp = chapterIndex > from ? 0 : doc.index.collapsedCpLength - 1;
+      const cp = this.letterAt(doc, chapterIndex, chapterIndex > from ? 0 : doc.index.collapsedCpLength - 1);
       const cfi = collapsedPointToCfi(doc, chapterIndex, cp);
       if (cfi) return { status: 'repaired', cfi, koreaderProgress: collapsedPointToXPointer(doc, chapterIndex, cp), chapterIndex };
     }
