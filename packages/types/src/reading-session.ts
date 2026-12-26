@@ -60,6 +60,9 @@ export interface BookReadingSessionStats {
   // session has. This ignores the list filters, because it
   // feeds the book's progress ring rather than a summary of the filtered rows.
   latestEndProgress: number | null;
+  // When that session ended, if it was logged by hand. Logging by hand leaves the stored position
+  // alone, so only such a session can know more than it does.
+  latestEndLoggedByHandAt?: string | null;
   // Reading time/sessions split across the display buckets, ordered by
   // READING_SESSION_SOURCE_BUCKETS; only buckets with activity are included.
   bySource: BookReadingSourceSlice[];
