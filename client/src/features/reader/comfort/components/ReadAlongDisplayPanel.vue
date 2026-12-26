@@ -88,7 +88,7 @@ function setFlow(value: string) {
 
     <div>
       <p :class="labelClass">{{ ct('readAlong.title') }}</p>
-      <ReadAlongSettings :comfort="comfort" @update="controller.updateComfort" />
+      <ReadAlongSettings :comfort="comfort" :show-speed="false" @update="controller.updateComfort" />
     </div>
 
     <ComfortAidsSettings

@@ -603,7 +603,14 @@ function setFixedLayoutSpreadNone() {
     <div class="mb-6">
       <p class="settings-group-label">{{ ct('aids.title') }}</p>
       <div class="border border-border rounded-lg overflow-hidden bg-card px-4 py-3.5 md:px-5 md:py-4" data-testid="ebook-comfort-settings">
-        <ComfortAidsSettings :comfort="comfort" :look="effective" @update-comfort="updateComfort" @update-look="update" @preset="applyPreset" />
+        <ComfortAidsSettings
+          :comfort="comfort"
+          :look="effective"
+          :show-fonts="false"
+          @update-comfort="updateComfort"
+          @update-look="update"
+          @preset="applyPreset"
+        />
       </div>
     </div>
 

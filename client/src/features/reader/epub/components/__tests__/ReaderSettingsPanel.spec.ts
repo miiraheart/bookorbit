@@ -323,6 +323,27 @@ describe('ReaderSettingsPanel', () => {
     expect(wrapper.find('[data-testid="reader-comfort-settings"]').exists()).toBe(false)
   })
 
+  it('offers the easy-reading fonts and saves the picked one upright at its regular weight', async () => {
+    const wrapper = mountPanel({ comfort: { ...EPUB_COMFORT_DEFAULTS } })
+    const comfort = wrapper.get('[data-testid="reader-comfort-settings"]')
+
+    const lexend = comfort.findAll('button').find((button) => button.text() === 'Lexend')!
+    await lexend.trigger('click')
+
+    expect(wrapper.emitted('update')?.at(-1)?.[0]).toEqual({ fontFamily: expect.stringContaining('Lexend'), fontWeight: 400, fontStyle: 'normal' })
+  })
+
+  it('offers the read-along speed in a read-along book and saves it on the account comfort settings', async () => {
+    const wrapper = mountPanel({ comfort: { ...EPUB_COMFORT_DEFAULTS }, hasReadAlong: true })
+    const readAlong = wrapper.get('[data-testid="read-along-settings"]')
+
+    expect(readAlong.text()).toContain('Speed')
+    const slider = readAlong.get('input[type="range"]')
+    await slider.setValue('1.5')
+
+    expect(wrapper.emitted('updateComfort')?.at(-1)?.[0]).toEqual({ readAlongRate: 1.5 })
+  })
+
   it('hides fixed-layout spread controls for reflowable books', () => {
     const wrapper = mountPanel()
 

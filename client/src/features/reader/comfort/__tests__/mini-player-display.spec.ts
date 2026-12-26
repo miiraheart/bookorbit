@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type EpubComfortSettings } from '@bookorbit/types'
+import { COMFORT_FONTS, EPUB_COMFORT_DEFAULTS, EPUB_READER_DEFAULTS, type EpubComfortSettings } from '@bookorbit/types'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
@@ -57,10 +57,19 @@ describe('read-along mini player display settings', () => {
     const panel = wrapper.get('[data-testid="read-along-display-panel"]')
     expect(panel.text()).toContain('Two pages')
     expect(panel.text()).toContain('Use scrolled view while reading along')
+    expect(panel.text()).toContain('Easy-reading fonts')
+    expect(panel.text()).not.toContain('Speed')
 
     const twoPages = panel.findAll('button').find((button) => button.text() === 'Two pages')!
     await twoPages.trigger('click')
     expect(updateLook).toHaveBeenLastCalledWith({ maxColumnCount: 2 })
+
+    const font = COMFORT_FONTS[0]!
+    await panel
+      .findAll('button')
+      .find((button) => button.text() === font.label)!
+      .trigger('click')
+    expect(updateLook).toHaveBeenLastCalledWith({ fontFamily: font.stack, fontWeight: 400, fontStyle: 'normal' })
 
     const unit = panel.get('[data-testid="read-along-highlight-unit"]')
     expect(unit.get('[aria-pressed="true"]').text()).toBe('Sentence and word')
