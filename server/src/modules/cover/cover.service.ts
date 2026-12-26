@@ -3,8 +3,9 @@ import { CoverSearchResult, type CoverMedium } from '@bookorbit/types';
 import type { BookCoverSource } from '../book-cover-store/book-cover-store.repository';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { ResponseTooLargeError, readBoundedBytes } from '../../common/utils/bounded-response';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { ensureSafeRemoteHost } from '../../common/utils/ssrf.utils';
+import { requestRemoteImage } from '../../common/utils/remote-image';
 import { BookReadService } from '../book/book-read.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-lock.service';
@@ -21,8 +22,6 @@ import {
   ITUNES_PROVIDER_KEY,
 } from './providers/cover-provider';
 
-const SAFE_REMOTE_PROTOCOLS = new Set(['http:', 'https:']);
-const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 const ITUNES_INTERLEAVE_LIMIT = 5;
 
 @Injectable()
@@ -229,121 +228,35 @@ export class CoverService {
   }
 
   private async fetchRemoteImage(rawUrl: string): Promise<{ buffer: Buffer; contentType: string }> {
-    const parsedUrl = await this.parseRemoteImageUrl(rawUrl);
-    return this.fetchRemoteImageWithRedirects(parsedUrl);
-  }
-
-  private async parseRemoteImageUrl(rawUrl: string): Promise<URL> {
-    const candidate = rawUrl.trim();
-    if (!candidate) throw new BadRequestException('Invalid URL');
-
-    let parsedUrl: URL;
     try {
-      parsedUrl = new URL(candidate);
-    } catch {
-      throw new BadRequestException('Invalid URL');
-    }
-
-    if (!SAFE_REMOTE_PROTOCOLS.has(parsedUrl.protocol)) {
-      throw new BadRequestException('URL must use http or https');
-    }
-
-    await ensureSafeRemoteHost(parsedUrl.hostname);
-    return parsedUrl;
-  }
-
-  private async fetchRemoteImageWithRedirects(url: URL, redirectCount = 0): Promise<{ buffer: Buffer; contentType: string }> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), COVER_PROXY_TIMEOUT_MS);
-
-    try {
-      // codeql[js/request-forgery] - URL is validated by ensureSafeRemoteHost before reaching this method
-      const response = await fetch(url.toString(), {
-        signal: controller.signal,
-        redirect: 'manual',
-        headers: {
-          'User-Agent': COVER_PROXY_USER_AGENT,
-          Accept: 'image/*',
-        },
+      const response = await requestRemoteImage(rawUrl, {
+        timeoutMs: COVER_PROXY_TIMEOUT_MS,
+        maxRedirects: COVER_PROXY_MAX_REDIRECTS,
+        headers: { 'User-Agent': COVER_PROXY_USER_AGENT, Accept: 'image/*' },
       });
-
-      if (this.isRedirectStatus(response.status)) {
-        if (redirectCount >= COVER_PROXY_MAX_REDIRECTS) {
-          throw new BadRequestException('Too many image redirects');
-        }
-
-        const location = response.headers.get('location');
-        if (!location) throw new BadRequestException('Image redirect is missing location');
-
-        const redirectUrl = await this.resolveRedirectUrl(url, location);
-        return this.fetchRemoteImageWithRedirects(redirectUrl, redirectCount + 1);
-      }
-
       if (!response.ok) throw new BadRequestException(`Failed to fetch image: HTTP ${response.status}`);
 
-      const contentType = this.extractImageContentType(response);
-      const buffer = await this.readImageBuffer(response);
-      return { buffer, contentType };
+      const contentType = await this.extractImageContentType(response);
+      if (!response.body) throw new BadRequestException('Empty response body');
+      return { buffer: await readBoundedBytes(response, COVER_PROXY_MAX_IMAGE_BYTES), contentType };
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof ResponseTooLargeError) throw new BadRequestException('Image exceeds 20 MB limit');
+      if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
         throw new BadRequestException('Image request timed out');
       }
       throw new BadRequestException('Failed to fetch image from URL');
-    } finally {
-      clearTimeout(timeout);
     }
   }
 
-  private async resolveRedirectUrl(currentUrl: URL, location: string): Promise<URL> {
-    let redirectUrl: URL;
-    try {
-      redirectUrl = new URL(location, currentUrl);
-    } catch {
-      throw new BadRequestException('Image redirect URL is invalid');
-    }
-
-    if (!SAFE_REMOTE_PROTOCOLS.has(redirectUrl.protocol)) {
-      throw new BadRequestException('URL must use http or https');
-    }
-
-    await ensureSafeRemoteHost(redirectUrl.hostname);
-    return redirectUrl;
-  }
-
-  private extractImageContentType(response: Response): string {
+  private async extractImageContentType(response: Response): Promise<string> {
     const headerValue = response.headers.get('content-type') ?? '';
     const contentType = headerValue.split(';')[0]?.trim().toLowerCase();
     if (!contentType?.startsWith('image/')) {
+      await response.body?.cancel();
       throw new BadRequestException('URL does not point to an image');
     }
     return contentType;
-  }
-
-  private async readImageBuffer(response: Response): Promise<Buffer> {
-    if (!response.body) throw new BadRequestException('Empty response body');
-
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let totalBytes = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-
-      totalBytes += value.byteLength;
-      if (totalBytes > COVER_PROXY_MAX_IMAGE_BYTES) {
-        throw new BadRequestException('Image exceeds 20 MB limit');
-      }
-      chunks.push(value);
-    }
-
-    return Buffer.concat(chunks);
-  }
-
-  private isRedirectStatus(status: number): boolean {
-    return REDIRECT_STATUS_CODES.has(status);
   }
 }
 

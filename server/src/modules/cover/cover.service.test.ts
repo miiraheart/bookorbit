@@ -12,6 +12,11 @@ import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 vi.mock('dns/promises', () => ({
   lookup: vi.fn(),
 }));
+/** Downloads pin the checked address, which goes through undici's fetch; point it at the stub of each test. */
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+}));
 
 function makeResult(url: string, previewUrl: string): CoverSearchResult {
   return {
@@ -257,6 +262,15 @@ describe('CoverService', () => {
           }),
         }),
       );
+    });
+
+    it('connects only to the address that was checked', async () => {
+      const service = createProxyService();
+      fetchMock.mockResolvedValueOnce(makeImageResponse(Buffer.from('bytes')));
+
+      await service.proxyImage('https://covers.example.com/cover.jpg');
+
+      expect(fetchMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dispatcher: expect.anything() }));
     });
 
     it('rejects invalid URLs before requesting remote data', async () => {

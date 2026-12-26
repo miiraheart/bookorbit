@@ -1,10 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { lookup } from 'dns/promises';
+import { ResponseTooLargeError, readBoundedBytes } from '../../common/utils/bounded-response';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { TooManyRedirectsException, requestRemoteImage } from '../../common/utils/remote-image';
 import { access, copyFile, mkdir, readdir, rm, stat, unlink, writeFile } from 'fs/promises';
 import { constants as fsConstants } from 'fs';
-import { isIP } from 'net';
 import { join } from 'path';
 
 import { generateThumbnail, imageExt } from '../metadata/lib/cover';
@@ -51,10 +51,7 @@ export class AuthorImageStorageService {
   }
 
   async saveFromUrl(authorId: number, rawUrl: string): Promise<boolean> {
-    const url = await this.normalizeUrl(rawUrl);
-    if (!url) return false;
-
-    const bytes = await this.fetchImageFromUrl(url);
+    const bytes = await this.fetchImageFromUrl(rawUrl);
     if (!bytes || bytes.length === 0) return false;
 
     await this.persistImage(authorId, bytes);
@@ -191,73 +188,17 @@ export class AuthorImageStorageService {
     }
   }
 
-  private async normalizeUrl(rawUrl: string): Promise<string | null> {
+  private async fetchImageFromUrl(rawUrl: string): Promise<Buffer | null> {
     const trimmed = rawUrl.trim();
-    if (!trimmed) return null;
-
-    const candidate = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
-
-    let parsed: URL;
     try {
-      parsed = new URL(candidate);
-    } catch {
-      return null;
-    }
-
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null;
-    }
-
-    if (!(await this.isSafeRemoteHost(parsed.hostname))) {
-      return null;
-    }
-
-    return parsed.toString();
-  }
-
-  private async isSafeRemoteHost(hostname: string): Promise<boolean> {
-    const normalizedHost = hostname.trim().toLowerCase();
-    if (!normalizedHost) return false;
-    if (normalizedHost === 'localhost' || normalizedHost.endsWith('.localhost') || normalizedHost.endsWith('.local')) {
-      return false;
-    }
-
-    if (isIP(normalizedHost) > 0) {
-      return !isPrivateOrLocalAddress(normalizedHost);
-    }
-
-    try {
-      const resolved = await lookup(normalizedHost, { all: true, verbatim: true });
-      if (resolved.length === 0) return false;
-      return resolved.every((entry) => !isPrivateOrLocalAddress(entry.address));
-    } catch {
-      return false;
-    }
-  }
-
-  private async fetchImageFromUrl(url: string, redirectCount = 0): Promise<Buffer | null> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-    try {
-      const res = await fetch(url, {
-        signal: controller.signal,
-        redirect: 'manual',
+      const res = await requestRemoteImage(trimmed.startsWith('//') ? `https:${trimmed}` : trimmed, {
+        timeoutMs: FETCH_TIMEOUT_MS,
+        maxRedirects: MAX_REDIRECTS,
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; BookOrbit/1.0; +https://bookorbit.app)',
           Accept: 'image/*',
         },
       });
-      if (isRedirectStatus(res.status)) {
-        if (redirectCount >= MAX_REDIRECTS) {
-          throw new AuthorImageStorageError('Too many image redirects', { transient: false });
-        }
-        const location = res.headers.get('location');
-        if (!location) return null;
-        const nextUrl = await this.resolveRedirectUrl(url, location);
-        if (!nextUrl) return null;
-        return this.fetchImageFromUrl(nextUrl, redirectCount + 1);
-      }
       if (res.status === 429 || res.status >= 500) {
         throw new AuthorImageStorageError(`Image fetch failed with status ${res.status}`, {
           transient: true,
@@ -268,85 +209,19 @@ export class AuthorImageStorageService {
       if (!res.ok) return null;
 
       const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-      if (!contentType.startsWith('image/')) return null;
-      if (!res.body) return null;
-
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-
-      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        total += chunk.length;
-        if (total > MAX_IMAGE_BYTES) return null;
-        chunks.push(chunk);
+      if (!contentType.startsWith('image/')) {
+        await res.body?.cancel();
+        return null;
       }
-
-      return Buffer.concat(chunks);
+      return await readBoundedBytes(res, MAX_IMAGE_BYTES);
     } catch (error) {
-      if (error instanceof AuthorImageStorageError) {
-        throw error;
-      }
+      if (error instanceof AuthorImageStorageError) throw error;
+      if (error instanceof TooManyRedirectsException) throw new AuthorImageStorageError(error.message, { transient: false });
+      if (error instanceof BadRequestException || error instanceof ResponseTooLargeError) return null;
       const message = error instanceof Error ? error.message : String(error);
       throw new AuthorImageStorageError(`Image fetch failed: ${message}`, { transient: true });
-    } finally {
-      clearTimeout(timeout);
     }
   }
-
-  private async resolveRedirectUrl(currentUrl: string, location: string): Promise<string | null> {
-    let resolved: URL;
-    try {
-      resolved = new URL(location, currentUrl);
-    } catch {
-      return null;
-    }
-    return this.normalizeUrl(resolved.toString());
-  }
-}
-
-function isPrivateOrLocalAddress(address: string): boolean {
-  const normalized = address.toLowerCase();
-  const mappedV4Prefix = '::ffff:';
-  const maybeV4 = normalized.startsWith(mappedV4Prefix) ? normalized.slice(mappedV4Prefix.length) : normalized;
-  const family = isIP(maybeV4);
-
-  if (family === 4) {
-    return isPrivateOrLocalV4(maybeV4);
-  }
-
-  if (family === 6) {
-    return (
-      maybeV4 === '::1' ||
-      maybeV4 === '::' ||
-      maybeV4.startsWith('fc') ||
-      maybeV4.startsWith('fd') ||
-      maybeV4.startsWith('fe8') ||
-      maybeV4.startsWith('fe9') ||
-      maybeV4.startsWith('fea') ||
-      maybeV4.startsWith('feb')
-    );
-  }
-
-  return true;
-}
-
-function isPrivateOrLocalV4(address: string): boolean {
-  const octets = address.split('.').map((part) => Number.parseInt(part, 10));
-  if (octets.length !== 4 || octets.some((value) => !Number.isFinite(value) || value < 0 || value > 255)) {
-    return true;
-  }
-
-  const [a, b] = octets;
-  if (a === 10 || a === 127) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 0) return true;
-
-  return false;
-}
-
-function isRedirectStatus(status: number): boolean {
-  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
 function parseRetryAfterMs(value: string | null): number | null {

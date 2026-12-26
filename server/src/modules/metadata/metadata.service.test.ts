@@ -3,6 +3,14 @@ vi.mock('fs/promises', () => ({
   stat: vi.fn(),
 }));
 
+vi.mock('dns/promises', () => ({
+  lookup: vi.fn(() => Promise.resolve([{ address: '93.184.216.34', family: 4 }])),
+}));
+/** Downloads pin the checked address, which goes through undici's fetch; point it at the stub of each test. */
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+}));
 vi.mock('./lib/cbz-metadata', () => ({
   extractCbzMetadata: vi.fn(),
   extractCbrMetadata: vi.fn(),
@@ -221,6 +229,7 @@ describe('MetadataService', () => {
       };
       embedder?: { embedBook: ReturnType<typeof vi.fn> } | null;
       seriesExpectedCount?: { record: ReturnType<typeof vi.fn> };
+      metadataSources?: { active: () => unknown[] };
       coverStore?: {
         mediaFor?: ReturnType<typeof vi.fn>;
         chooseWriteMedium?: ReturnType<typeof vi.fn>;
@@ -248,6 +257,7 @@ describe('MetadataService', () => {
       undefined,
       undefined,
       overrides?.seriesExpectedCount as never,
+      overrides?.metadataSources as never,
     );
   }
 
@@ -832,6 +842,33 @@ describe('MetadataService', () => {
         saveExtracted: vi.fn().mockResolvedValue(true),
       };
     }
+
+    it('moves past a cover on a private address without requesting it', async () => {
+      const coverStore = makeStore(false);
+      const service = makeService(makeDb().db, undefined, { coverStore });
+      const portrait = await image(400, 600);
+      const fetchMock = serve({ 'http://10.0.0.5/cover.jpg': portrait, 'https://img.example/portrait.jpg': portrait });
+
+      await expect(
+        service.downloadAndSaveCover([{ url: 'http://10.0.0.5/cover.jpg' }, { url: 'https://img.example/portrait.jpg' }], 9, 'ebook'),
+      ).resolves.toBe(true);
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['https://img.example/portrait.jpg']);
+    });
+
+    it('reads a private cover from a metadata source that may use private addresses', async () => {
+      const source = (baseUrl: string, allowPrivateAddress: boolean) => ({ target: { baseUrl, allowPrivateAddress } });
+      const portrait = await image(400, 600);
+      serve({ 'http://10.0.0.5:8080/cover.jpg': portrait, 'http://10.0.0.6/cover.jpg': portrait });
+      const service = makeService(makeDb().db, undefined, {
+        coverStore: makeStore(false),
+        metadataSources: { active: () => [source('http://10.0.0.5:8080/api', true), source('http://10.0.0.6', false)] },
+      });
+
+      await expect(service.downloadAndSaveCover([{ url: 'http://10.0.0.5:8080/cover.jpg' }], 9, 'ebook')).resolves.toBe(true);
+      await expect(service.downloadAndSaveCover([{ url: 'http://10.0.0.6/cover.jpg' }], 9, 'ebook')).resolves.toBe(false);
+      await expect(service.downloadAndSaveCover([{ url: 'http://10.0.0.5:9000/cover.jpg' }], 9, 'ebook')).resolves.toBe(false);
+    });
 
     it('moves past a thumbnail and a wrong-shape image to the first cover that fits the slot', async () => {
       const coverStore = makeStore(true);

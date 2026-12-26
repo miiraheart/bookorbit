@@ -15,6 +15,11 @@ vi.mock('../metadata/lib/cover', () => ({
 vi.mock('dns/promises', () => ({
   lookup: vi.fn(),
 }));
+/** Downloads pin the checked address, which goes through undici's fetch; point it at the stub of each test. */
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+}));
 
 describe('AuthorImageStorageService', () => {
   let booksPath: string;
@@ -47,6 +52,13 @@ describe('AuthorImageStorageService', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('rejects shared network addresses', async () => {
+    global.fetch = vi.fn();
+
+    await expect(service.saveFromUrl(1, 'http://100.64.0.1/image.jpg')).resolves.toBe(false);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('rejects direct private IP URLs', async () => {
     global.fetch = vi.fn();
 
@@ -67,10 +79,12 @@ describe('AuthorImageStorageService', () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-      body: (async function* () {
-        await Promise.resolve();
-        yield Buffer.from('image-bytes');
-      })(),
+      body: ReadableStream.from(
+        (async function* () {
+          await Promise.resolve();
+          yield Buffer.from('image-bytes');
+        })(),
+      ),
     } as never);
 
     const authorDir = join(booksPath, 'authors', '42');
@@ -99,10 +113,12 @@ describe('AuthorImageStorageService', () => {
         status: 200,
         ok: true,
         headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-        body: (async function* () {
-          await Promise.resolve();
-          yield Buffer.from('redirected-image');
-        })(),
+        body: ReadableStream.from(
+          (async function* () {
+            await Promise.resolve();
+            yield Buffer.from('redirected-image');
+          })(),
+        ),
       } as never);
 
     await expect(service.saveFromUrl(7, 'https://cdn.example.com/author.jpg')).resolves.toBe(true);
@@ -153,10 +169,12 @@ describe('AuthorImageStorageService', () => {
       status: 200,
       ok: true,
       headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-      body: (async function* () {
-        await Promise.resolve();
-        yield Buffer.from('protocol-relative-image');
-      })(),
+      body: ReadableStream.from(
+        (async function* () {
+          await Promise.resolve();
+          yield Buffer.from('protocol-relative-image');
+        })(),
+      ),
     } as never);
 
     await expect(service.saveFromUrl(3, '//cdn.example.com/a.jpg')).resolves.toBe(true);
@@ -174,10 +192,12 @@ describe('AuthorImageStorageService', () => {
         status: 200,
         ok: true,
         headers: { get: vi.fn().mockReturnValue('application/json') },
-        body: (async function* () {
-          await Promise.resolve();
-          yield Buffer.from('{}');
-        })(),
+        body: ReadableStream.from(
+          (async function* () {
+            await Promise.resolve();
+            yield Buffer.from('{}');
+          })(),
+        ),
       } as never)
       .mockResolvedValueOnce({
         status: 200,
@@ -202,11 +222,13 @@ describe('AuthorImageStorageService', () => {
       status: 200,
       ok: true,
       headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-      body: (async function* () {
-        await Promise.resolve();
-        yield Buffer.alloc(11 * 1024 * 1024, 1);
-        yield Buffer.alloc(11 * 1024 * 1024, 1);
-      })(),
+      body: ReadableStream.from(
+        (async function* () {
+          await Promise.resolve();
+          yield Buffer.alloc(11 * 1024 * 1024, 1);
+          yield Buffer.alloc(11 * 1024 * 1024, 1);
+        })(),
+      ),
     } as never);
 
     await expect(service.saveFromUrl(12, 'https://cdn.example.com/large.jpg')).resolves.toBe(false);
@@ -292,10 +314,12 @@ describe('AuthorImageStorageService', () => {
       status: 200,
       ok: true,
       headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-      body: (async function* () {
-        await Promise.resolve();
-        yield Buffer.from('image');
-      })(),
+      body: ReadableStream.from(
+        (async function* () {
+          await Promise.resolve();
+          yield Buffer.from('image');
+        })(),
+      ),
     } as never);
     vi.mocked(imageExt).mockImplementationOnce(() => {
       throw new Error('unrecognized image');
@@ -368,10 +392,12 @@ describe('AuthorImageStorageService', () => {
       status: 200,
       ok: true,
       headers: { get: vi.fn().mockReturnValue('image/jpeg') },
-      body: (async function* () {
-        await Promise.resolve();
-        yield Buffer.from('new-image');
-      })(),
+      body: ReadableStream.from(
+        (async function* () {
+          await Promise.resolve();
+          yield Buffer.from('new-image');
+        })(),
+      ),
     } as never);
 
     await expect(service.saveFromUrl(60, 'https://cdn.example.com/image.jpg')).resolves.toBe(true);

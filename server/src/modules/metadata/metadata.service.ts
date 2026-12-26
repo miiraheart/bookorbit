@@ -2,7 +2,7 @@ import { type RegexMetadataFields, seriesUnitClass } from '@bookorbit/types';
 import { decideRegexFields, mergeRegexMetadata, type RegexDecisionOptions, silentPathKeepsVolume } from './regex/merge-regex-metadata';
 import type { FiledSeriesVolume } from './regex/regex-metadata.service';
 import { stat } from 'fs/promises';
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -13,6 +13,8 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { isFileDerivedChapterSource } from '../../common/utils/audiobook-chapters.utils';
+import { ResponseTooLargeError, readBoundedBytes } from '../../common/utils/bounded-response';
+import { requestRemoteImage } from '../../common/utils/remote-image';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { inNameOrder } from '../../common/utils/insert-lock-order.utils';
 import { isKnownPlaceholderCover } from '../../common/utils/placeholder-cover.utils';
@@ -32,6 +34,7 @@ import { AudiobookChaptersService } from '../audiobook-chapters/audiobook-chapte
 import { BookEmbedderService } from '../embedding/book-embedder.service';
 import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-lock.service';
 import { ComicMetadataRepository } from './comic-metadata.repository';
+import { MetadataHttpProviderCatalog } from '../metadata-http-provider/metadata-http-provider.catalog';
 import { MetadataScoreService } from '../metadata-score/metadata-score.service';
 import { NarratorService } from '../narrator/narrator.service';
 import { authors, bookAuthors, bookGenres, bookMetadata, bookTags, genres, tags } from '../../db/schema';
@@ -65,6 +68,7 @@ const MAX_PUBLISHED_YEAR = 2200;
 const MAX_COVER_DOWNLOADS = 3;
 const MAX_COVER_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
+const MAX_COVER_REDIRECTS = 5;
 const AUDIO_DURATION_PROBE_CONCURRENCY = 4;
 
 /** A fetched cover and how the provider's stated shape fits the slot it is meant for. */
@@ -114,6 +118,7 @@ export class MetadataService {
     @Optional() private readonly seriesIdentity?: SeriesIdentityService,
     @Optional() private readonly seriesMemberships?: SeriesMembershipService,
     @Optional() private readonly seriesExpectedCount?: SeriesExpectedCountService,
+    @Optional() private readonly metadataSources?: MetadataHttpProviderCatalog,
   ) {}
 
   // ── Public API ───────────────────────────────────────────────────────────────
@@ -467,32 +472,26 @@ export class MetadataService {
   }
 
   private async fetchCoverBytes(url: string): Promise<Buffer | null> {
-    let parsed: URL;
     try {
-      parsed = new URL(url);
-    } catch {
-      return null;
+      const response = await requestRemoteImage(url, {
+        timeoutMs: COVER_DOWNLOAD_TIMEOUT_MS,
+        maxRedirects: MAX_COVER_REDIRECTS,
+        headers: { 'User-Agent': 'BookOrbit', Accept: 'image/*' },
+        mayBePrivate: (address) => this.isFromPrivateMetadataSource(address),
+      });
+      if (!response.ok) return null;
+      const bytes = await readBoundedBytes(response, MAX_COVER_DOWNLOAD_BYTES);
+      return bytes.length > 0 ? bytes : null;
+    } catch (error) {
+      if (error instanceof BadRequestException || error instanceof ResponseTooLargeError) return null;
+      throw error;
     }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    const res = await fetch(parsed, { signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS) });
-    if (!res.ok || !res.body) return null;
-    const declared = Number(res.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > MAX_COVER_DOWNLOAD_BYTES) return null;
+  }
 
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_COVER_DOWNLOAD_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-    return total > 0 ? Buffer.concat(chunks) : null;
+  private isFromPrivateMetadataSource(url: string): boolean {
+    if (!URL.canParse(url)) return false;
+    const { origin } = new URL(url);
+    return (this.metadataSources?.active() ?? []).some(({ target }) => target.allowPrivateAddress && new URL(target.baseUrl).origin === origin);
   }
 
   private async measureCoverFit(bytes: Buffer, medium: CoverMedium): Promise<'fits' | 'wrong_shape' | 'unusable'> {
