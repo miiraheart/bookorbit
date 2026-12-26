@@ -63,7 +63,7 @@ useScrollRestoreOnActivate(mainRef)
 const { setBookContext } = useBookNavigation()
 const { coverUrl } = useCoverVersions()
 
-const { portraitCoverSize, gridGap } = useDisplaySettings()
+const { portraitCoverSize, portraitGridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 
 const bulkSelection = useBulkSelection()
@@ -182,7 +182,6 @@ const hiddenLeadGenres = computed(() => {
 })
 const SERIES_SQUARE_COVER_SCALE = 1.25
 const GROUP_BY_MEDIA_STORAGE_KEY = 'bookorbit:series-detail:group-by-media'
-const seriesBooksCoverSize = computed(() => Math.max(125, portraitCoverSize.value - 20))
 const leadMetaItems = computed(() => {
   if (!leadBook.value) return []
   const items: string[] = []
@@ -790,8 +789,8 @@ defineOptions({ name: 'SeriesDetailView' })
                 </div>
                 <VirtualBookGrid
                   :books="group.books"
-                  :cover-size="seriesBooksCoverSize"
-                  :grid-gap="gridGap"
+                  :cover-size="portraitCoverSize"
+                  :grid-gap="portraitGridGap"
                   :virtualized="false"
                   :media-kind="group.mediaKind"
                   :selection-mode="bulkSelection.selecting.value"
@@ -806,8 +805,8 @@ defineOptions({ name: 'SeriesDetailView' })
             <VirtualBookGrid
               v-else
               :books="books"
-              :cover-size="seriesBooksCoverSize"
-              :grid-gap="gridGap"
+              :cover-size="portraitCoverSize"
+              :grid-gap="portraitGridGap"
               :virtualized="false"
               :selection-mode="bulkSelection.selecting.value"
               :is-selected="isBulkSelected"

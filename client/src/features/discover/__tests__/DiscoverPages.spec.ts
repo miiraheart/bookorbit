@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { DiscoverListPage, DiscoverShelfGrid } from '@bookorbit/types'
 import { ApiError } from '@/lib/api-json'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { renderAt } from './discoverHarness'
 import { bookDetail, discoverItem } from './fixtures'
 
@@ -31,6 +32,8 @@ vi.mock('@/features/next-up/composables/useNextUp', () => ({
 
 import DiscoverListView from '../views/DiscoverListView.vue'
 import DiscoverShelfView from '../views/DiscoverShelfView.vue'
+
+const { portraitCoverSize } = useDisplaySettings()
 
 function listPage(count: number, overrides: Partial<DiscoverListPage> = {}): DiscoverListPage {
   return {
@@ -67,6 +70,10 @@ describe('Discover list page', () => {
     const items = wrapper.findAll('[data-testid="discover-list-item"]')
     expect(items).toHaveLength(3)
     expect(items[0].text()).toContain('1,000 votes')
+    // Cards take the cover size setting, like every other book grid, and never stretch to fill the row.
+    expect(wrapper.get('[data-testid="discover-list-grid"]').attributes('style')).toContain(
+      `repeat(auto-fill, min(100%, ${portraitCoverSize.value}px))`,
+    )
     await wrapper.find('[data-testid="discover-list-more"]').trigger('click')
     await flushPromises()
     expect(mocks.loadMore).toHaveBeenCalledWith('50', 'all')
@@ -123,6 +130,9 @@ describe('Discover See all page', () => {
     expect(mocks.fetchShelf).toHaveBeenCalledWith('top-week', 'fantasy', 'fr', 'rank')
     expect(wrapper.find('h1').text()).toBe('Top 10 this week')
     expect(wrapper.findAll('[data-testid="discover-grid-item"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="discover-shelf-grid"]').attributes('style')).toContain(
+      `repeat(auto-fill, min(100%, ${portraitCoverSize.value}px))`,
+    )
     expect(wrapper.find('[data-testid="discover-shelf-back"]').attributes('href')).toBe('/discover?tab=fantasy&lang=fr')
     await wrapper.find('[data-testid="discover-sort-rating"]').trigger('click')
     await flushPromises()

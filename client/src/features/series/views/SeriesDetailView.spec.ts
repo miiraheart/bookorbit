@@ -72,7 +72,7 @@ vi.mock('@/features/book/composables/useCoverVersions', () => ({
 vi.mock('@/composables/useDisplaySettings', () => ({
   useDisplaySettings: () => ({
     portraitCoverSize: ref(160),
-    gridGap: ref(16),
+    portraitGridGap: ref(18),
     bookCoverDisplayMode: ref('blurred-fit'),
     gridCardPrimaryLabel: ref('hidden'),
     gridCardSecondaryLabel: ref('hidden'),
@@ -176,6 +176,8 @@ function makeSeriesInfo(overrides: Partial<SeriesDetail> = {}): SeriesDetail {
 const VirtualBookGridStub = defineComponent({
   name: 'VirtualBookGrid',
   props: {
+    coverSize: { type: Number, default: null },
+    gridGap: { type: Number, default: null },
     books: {
       type: Array as PropType<BookCard[]>,
       required: true,
@@ -325,6 +327,14 @@ describe('SeriesDetailView', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('sizes the book cards by the cover size setting, as the other book grids do', async () => {
+    const wrapper = mountView()
+    await nextTick()
+    const grid = wrapper.findComponent({ name: 'VirtualBookGrid' })
+    expect(grid.props('coverSize')).toBe(160)
+    expect(grid.props('gridGap')).toBe(18)
   })
 
   it('renders book grids without depending on global view mode', async () => {
