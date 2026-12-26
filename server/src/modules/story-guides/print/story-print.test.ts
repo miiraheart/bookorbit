@@ -77,8 +77,9 @@ describe('readStoryPrint', () => {
       Object.assign(new EventEmitter(), { terminate: vi.fn(() => Promise.resolve(0)), postMessage: vi.fn(), ref: vi.fn(), unref: vi.fn() });
     const alone = (fake: ReturnType<typeof worker>) => new TextWorkerPool<StoryPrintWorkerData, StoryPrintAnswer>(() => fake as never);
     const dying = worker();
+    // The pool listens before it hands over the task, so an exit fired by the task is always heard.
+    dying.postMessage.mockImplementation(() => dying.emit('exit', 1));
     const died = readStoryPrint(file('epub'), {}, { workers: alone(dying) });
-    setTimeout(() => dying.emit('exit', 1), 5);
     await expect(died).rejects.toMatchObject({ reason: 'unreadable', message: 'the text worker exited with code 1' });
     const slow = worker();
     await expect(readStoryPrint(file('epub'), {}, { timeoutMs: 5, workers: alone(slow) })).rejects.toMatchObject({
