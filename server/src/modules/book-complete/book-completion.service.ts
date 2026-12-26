@@ -352,7 +352,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
       const ebook = half(row.ebookRequestId, row.ebookBookId);
       const audiobook = half(row.audiobookRequestId, row.audiobookBookId);
       const pairedEbook = audiobook.bookId !== null ? (store.pairs[String(audiobook.bookId)]?.ebookBookId ?? null) : null;
-      const jobStatus = row.readAlongJobId ? (jobs.get(row.readAlongJobId) ?? null) : null;
+      const job = row.readAlongJobId ? (jobs.get(row.readAlongJobId) ?? null) : null;
       return {
         id: row.id,
         title: row.title,
@@ -360,7 +360,7 @@ export class BookCompletionService implements OnApplicationBootstrap, OnModuleDe
         ebook,
         audiobook,
         paired: ebook.bookId !== null && (ebook.bookId === audiobook.bookId || pairedEbook === ebook.bookId),
-        readAlong: readAlongProgress(row.state, jobStatus),
+        readAlong: readAlongProgress(row.state, job),
         readAlongJobId: row.readAlongJobId,
         reason: row.reason,
         updatedAt: row.updatedAt.toISOString(),

@@ -494,7 +494,7 @@ export class ReadAloudService {
     const user = row.requestedByUserId == null ? null : await this.users.findByIdWithPermissions(row.requestedByUserId);
     if (!user || !user.active) throw new ReadAloudJobError('source_missing', 'The requesting account is no longer active');
     if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryGenerateReadAloud)) {
-      throw new ReadAloudJobError('source_missing', 'The requesting account no longer has read-aloud permission');
+      throw new ReadAloudJobError('requester_not_permitted', 'The requesting account no longer has read-aloud permission');
     }
     if (user.permissions.includes(Permission.DemoRestricted)) {
       throw new ReadAloudJobError('source_missing', 'The requesting account is now a demo account');

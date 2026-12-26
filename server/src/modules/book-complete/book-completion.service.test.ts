@@ -41,7 +41,7 @@ function setup(
     requests?: Record<number, RequestSnapshot>;
     linked?: boolean;
     paired?: number | null;
-    job?: { id: string; status: string } | null;
+    job?: { id: string; status: string; errorCode: string | null } | null;
     user?: RequestUser | null;
     visible?: number[];
   } = {},
@@ -62,7 +62,9 @@ function setup(
     areLinked: vi.fn(() => state.linked ?? false),
     findPlainEpubFileId: vi.fn(() => 9001 as number | null),
     findLatestJob: vi.fn(() => state.job ?? null),
-    findJobStatuses: vi.fn((ids: string[]) => new Map(ids.map((id) => [id, state.job?.status ?? 'queued']))),
+    findJobStatuses: vi.fn(
+      (ids: string[]) => new Map(ids.map((id) => [id, { status: state.job?.status ?? 'queued', errorCode: state.job?.errorCode ?? null }])),
+    ),
     findOpen: vi.fn(() => [...rows.values()]),
     expireStale: vi.fn(() => [] as number[]),
     findRecent: vi.fn(() => [...rows.values()]),
@@ -118,21 +120,26 @@ describe('BookCompletionService', () => {
   });
 
   it('queues the read-along once paired and follows the job to ready', async () => {
-    const state = { requests: available, linked: true, paired: 10, job: null as { id: string; status: string } | null };
+    const state = { requests: available, linked: true, paired: 10, job: null as { id: string; status: string; errorCode: string | null } | null };
     const { service, builds, rows } = setup(state);
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(builds.build).toHaveBeenCalledWith({ audiobookBookId: 20, ebookBookId: 10, ebookFileId: 9001 }, USER);
     expect(rows.get(1)).toMatchObject({ state: 'building', readAlongJobId: 'job-1' });
 
-    state.job = { id: 'job-1', status: 'completed' };
+    state.job = { id: 'job-1', status: 'completed', errorCode: null };
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });
     expect(builds.build).toHaveBeenCalledTimes(1);
   });
 
   it('follows only a job made from the requested EPUB, never one another build made from a different file', async () => {
-    const { service, repository, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' } });
+    const { service, repository, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 10,
+      job: { id: 'job-1', status: 'completed', errorCode: null },
+    });
     rows.set(1, row({ state: 'pairing' }));
     await service.advance(rows.get(1)!);
     expect(repository.findLatestJob).toHaveBeenCalledWith(20, NOW, 9001);
@@ -215,7 +222,7 @@ describe('BookCompletionService', () => {
   });
 
   it('shows each half, the pair and the read-along on the progress line', async () => {
-    const { service, rows } = setup({ requests: available, paired: 10, job: { id: 'job-1', status: 'processing' } });
+    const { service, rows } = setup({ requests: available, paired: 10, job: { id: 'job-1', status: 'processing', errorCode: null } });
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     const [line] = await service.list(USER);
     expect(line).toMatchObject({
@@ -288,6 +295,40 @@ describe('BookCompletionService', () => {
       await service.advance(rows.get(1)!);
       expect(pairs.pair).not.toHaveBeenCalled();
       expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG' });
+    });
+
+    it('pauses, not fails, when the queued read-along is refused after the right was removed, and builds again once it is back', async () => {
+      const state = {
+        requests: available,
+        linked: true,
+        paired: 10,
+        job: null as { id: string; status: string; errorCode: string | null } | null,
+        user: USER as RequestUser | null,
+      };
+      const { service, builds, rows } = setup(state);
+      rows.set(1, row({ state: 'pairing' }));
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'building', readAlongJobId: 'job-1' });
+
+      state.user = REQUEST_ONLY;
+      state.job = { id: 'job-1', status: 'failed', errorCode: 'requester_not_permitted' };
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'NO_PERMISSION_READ_ALONG', readAlongJobId: 'job-1' });
+      expect((await service.list(USER))[0]).toMatchObject({ state: 'attention', readAlong: 'none' });
+
+      // A pass that saves another reason in between (the worker is down) must not lose the pause.
+      state.user = USER;
+      builds.build.mockImplementationOnce(() => {
+        throw new ServiceUnavailableException();
+      });
+      await service.advance(rows.get(1)!);
+      expect(rows.get(1)).toMatchObject({ state: 'pairing', reason: 'WORKER_UNAVAILABLE' });
+      expect((await service.list(USER))[0]).toMatchObject({ state: 'pairing', readAlong: 'none' });
+
+      builds.build.mockReturnValueOnce({ id: 'job-2' });
+      await service.advance(rows.get(1)!);
+      expect(builds.build).toHaveBeenCalledTimes(3);
+      expect(rows.get(1)).toMatchObject({ state: 'building', reason: null, readAlongJobId: 'job-2' });
     });
 
     it('carries on once the right is granted, without waiting out the retry clock', async () => {
@@ -422,7 +463,13 @@ describe('BookCompletionService', () => {
   });
 
   it('still follows and settles the job already running while the requester cannot sign in', async () => {
-    const { service, rows } = setup({ requests: available, linked: true, paired: 10, job: { id: 'job-1', status: 'completed' }, user: null });
+    const { service, rows } = setup({
+      requests: available,
+      linked: true,
+      paired: 10,
+      job: { id: 'job-1', status: 'completed', errorCode: null },
+      user: null,
+    });
     rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 20, readAlongJobId: 'job-1' }));
     await service.advance(rows.get(1)!);
     expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-1' });

@@ -366,6 +366,7 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         bookId: audio.bookId,
         requestedByUserId: owner,
         status: 'failed',
+        errorCode: 'requester_not_permitted',
         input: {
           epubFileId: ebook.fileIds[3]!,
           audioFileIds: [audio.fileIds[0]!],
@@ -377,7 +378,9 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
         },
       })
       .returning({ id: schema.readAloudJobs.id, createdAt: schema.readAloudJobs.createdAt });
-    expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]!)).toEqual({ id: old!.id, status: 'failed' });
+    const refused = { status: 'failed', errorCode: 'requester_not_permitted' };
+    expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]!)).toEqual({ id: old!.id, ...refused });
+    expect(await completions.findJobStatuses([old!.id])).toEqual(new Map([[old!.id, refused]]));
     expect(await completions.findLatestJob(audio.bookId, new Date(old!.createdAt.getTime() + 1000), ebook.fileIds[3]!)).toBeNull();
     expect(await completions.findLatestJob(audio.bookId, old!.createdAt, ebook.fileIds[3]! + 100_000)).toBeNull();
   });

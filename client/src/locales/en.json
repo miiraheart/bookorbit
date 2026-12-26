@@ -9141,6 +9141,7 @@
               "worker_crashed": "The read-along worker stopped unexpectedly.",
               "library_not_mounted": "The read-along worker can't reach this library's folder. Check that the folder is shared with the worker and mounted.",
               "source_missing": "A selected file is no longer available.",
+              "requester_not_permitted": "The account that asked for this read-along no longer has the right to make read-alongs.",
               "source_changed": "A selected file changed after the job started.",
               "invalid_source": "The selected EPUB or audiobook couldn't be read.",
               "unsupported_language": "The speech model doesn't support the selected language.",
