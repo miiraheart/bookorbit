@@ -30,6 +30,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
     narrates: vi.fn<() => Promise<boolean>>(async () => true),
     cue: vi.fn<() => Promise<boolean>>(async () => true),
+    place: vi.fn<() => null>(() => null),
   })
 }
 
@@ -41,12 +42,13 @@ function defaultPatches(): Record<string, unknown>[] {
 
 function mountComfort(contents: { index: number; doc: Document }[] = []) {
   let api!: ReturnType<typeof useReaderComfort>
+  const readerState = useReaderState()
   const wrapper = mount(
     defineComponent({
       setup() {
         api = useReaderComfort({
           bookSettings: useReaderSettings(30, 'epub'),
-          readerState: useReaderState(),
+          readerState,
           mediaOverlay: useMediaOverlay(),
           shouldApplyStyles: ref(true),
           isFixedLayout: ref(false),
@@ -63,7 +65,7 @@ function mountComfort(contents: { index: number; doc: Document }[] = []) {
       },
     }),
   )
-  return { wrapper, comfort: () => api }
+  return { wrapper, comfort: () => api, readerState }
 }
 
 describe('read-along settings while narration plays', () => {
@@ -79,6 +81,23 @@ describe('read-along settings while narration plays', () => {
   afterEach(() => {
     overlay.stop()
     vi.useRealTimers()
+  })
+
+  it('says the layout is overridden only while read-along really changes a paged layout', () => {
+    const { wrapper, comfort, readerState } = mountComfort()
+    readerState.setFlow('paginated')
+    expect(comfort().flowForced.value).toBe(false)
+    overlay.start(fakeOverlay(), () => undefined, { bookId: 1, bookFileId: 30, title: 'Book' } as never)
+    expect(comfort().flowForced.value).toBe(true)
+    expect(comfort().rendererFlow.value).toBe('scrolled')
+    readerState.setFlow('scrolled')
+    expect(comfort().flowForced.value).toBe(false)
+    expect(comfort().rendererFlow.value).toBe('scrolled')
+    comfort().updateComfort({ readAlongScrolledView: false })
+    readerState.setFlow('paginated')
+    expect(comfort().flowForced.value).toBe(false)
+    expect(comfort().rendererFlow.value).toBe('paginated')
+    wrapper.unmount()
   })
 
   it('applies a speed and a sleep timer chosen mid-narration, and saves both', () => {

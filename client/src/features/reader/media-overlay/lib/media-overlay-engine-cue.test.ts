@@ -22,6 +22,15 @@ describe('foliate MediaOverlay engine: cueing a place without playing', () => {
     expect(events.state).toEqual(['paused'])
   })
 
+  it('says where the cued place stands before anything loads', async () => {
+    const { overlay, loadBlob } = book()
+    expect(overlay.place()).toBeNull()
+    await overlay.cue(0, (item: { text: string }) => item.text.endsWith('#c1-s1-w0'))
+
+    expect(overlay.place()).toMatchObject({ sectionIndex: 0, position: 5, duration: expect.closeTo(9.9, 5) })
+    expect(loadBlob).not.toHaveBeenCalled()
+  })
+
   it('plays from the cued place on Play', async () => {
     const { overlay, events } = book()
     await overlay.cue(0, (item: { text: string }) => item.text.endsWith('#c1-s1-w0'))

@@ -1269,7 +1269,13 @@ class MediaOverlay extends EventTarget {
     const entries = this.#entries
     if (!this.#source || !entries?.length) return undefined
     if (this.#activeAudio?.src !== this.#source) return undefined
-    const segments = this.#segments(entries, this.#sectionIndex)
+    return this.place()
+  }
+  // BookOrbit: the same for the place held now, loaded or not: a book opened with narration paused
+  // shows its times before Play. Null when there is no place or the chapter's length is unknown.
+  place() {
+    if (!this.#entries?.length) return null
+    const segments = this.#segments(this.#entries, this.#sectionIndex)
     const duration = this.#total(segments)
     const position = this.#chapterPosition(segments)
     if (duration === null || position === null) return null

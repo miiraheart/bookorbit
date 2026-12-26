@@ -24,7 +24,14 @@ interface FoliateInputView {
   getBoundingClientRect?: () => DOMRect
   renderer?: {
     getAttribute?: (name: string) => string | null
+    scrollByWheel?: (e: WheelEvent) => void
   }
+}
+
+interface TapPoint {
+  clientX: number
+  clientY: number
+  tapId?: number
 }
 
 export function useFoliateInput(
@@ -276,6 +283,10 @@ export function useFoliateInput(
   function handleWindowMessage(e: MessageEvent) {
     if (e.origin !== window.location.origin) return
     if (e.data?.type !== 'foliate-click') return
+    handleTap(e.data)
+  }
+
+  function handleTap(point: TapPoint) {
     if (isTapNavigationSuppressed()) return
     const view = getViewEl()
     if (!view) return
@@ -286,7 +297,7 @@ export function useFoliateInput(
     const viewRect = view.getBoundingClientRect?.()
     if (!viewRect) return
 
-    const x = e.data.clientX - viewRect.left
+    const x = point.clientX - viewRect.left
     const width = viewRect.width
 
     const leftThreshold = width * LEFT_ZONE
@@ -311,15 +322,15 @@ export function useFoliateInput(
       if (Date.now() - lastClickTime < DOUBLE_CLICK_MS) return
       if (isNavigating) return
 
-      const text = pendingTextTap?.id === e.data.tapId ? pendingTextTap : null
+      const text = pendingTextTap?.id === point.tapId ? pendingTextTap : null
       pendingTextTap = null
       if (text && textTap) {
         void textTap.take(text.tap).then((took) => {
-          if (!took) runTapAction(e.data, currentZone)
+          if (!took) runTapAction(point, currentZone)
         })
         return
       }
-      runTapAction(e.data, currentZone)
+      runTapAction(point, currentZone)
     }, DOUBLE_CLICK_MS)
   }
 
@@ -403,6 +414,23 @@ export function useFoliateInput(
     }
   }
 
+  /**
+   * The strip of the book area beside the read-along player belongs to the page above it. Bound on the
+   * area itself: Safari on a touch screen sends no click to an element nothing listens on.
+   */
+  function handleTapBeside(e: MouseEvent) {
+    if (e.target !== e.currentTarget || Date.now() - lastTouchTime < 500) return
+    handleTap({ clientX: e.clientX, clientY: e.clientY })
+  }
+
+  function handleWheelBeside(e: WheelEvent) {
+    if (e.ctrlKey || e.target !== e.currentTarget) return
+    const view = getViewEl()
+    view?.renderer?.scrollByWheel?.(e)
+    // Read-along listens on the view for the reader's own scrolling, which pauses following.
+    if (view instanceof EventTarget) view.dispatchEvent(new WheelEvent('wheel', e))
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     const target = (e.composedPath?.()[0] || e.target) as HTMLElement | null
     if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return
@@ -447,5 +475,5 @@ export function useFoliateInput(
     document.removeEventListener('click', handleParentClick, true)
   }
 
-  return { attachIframeClicks, suppressNextTapNavigation, setTextTapHandler, cleanup }
+  return { attachIframeClicks, suppressNextTapNavigation, setTextTapHandler, handleTapBeside, handleWheelBeside, cleanup }
 }

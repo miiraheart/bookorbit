@@ -28,6 +28,21 @@ describe('useMediaOverlay: a session opened paused when the book opens', () => {
     releaseAudioFocusOwner('tts')
   })
 
+  it('shows the time at the cued place at once, with no empty rows until Play', async () => {
+    const mo = makeFakeMediaOverlay()
+    const player = useMediaOverlay()
+    mo.place.mockReturnValue({ sectionIndex: 3, position: 15, duration: 60, before: 0, after: 60, total: 120 })
+    await player.cue(mo, () => mo.cue(3), book)
+    expect(player.awaitingClock.value).toBe(false)
+    expect(player.timeLeft.value).toMatchObject({ chapterElapsed: 15, chapterProgress: 0.25 })
+
+    player.stop()
+    mo.place.mockReturnValue(null)
+    await player.cue(mo, () => mo.cue(3), book)
+    expect(player.awaitingClock.value).toBe(false)
+    expect(player.timeLeft.value).toBeNull()
+  })
+
   it('closes again when there is nothing to narrate from there', async () => {
     const mo = makeFakeMediaOverlay()
     mo.cue.mockResolvedValue(false)

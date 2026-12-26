@@ -117,7 +117,7 @@ describe('lyrics view', () => {
     const lyrics = readFileSync(resolve(__dirname, '../components/ReadAlongLyrics.vue'), 'utf8')
     const zOf = (source: string, marker: string) => Number(new RegExp(`z-\\[(\\d+)\\][^"]*"[^>]*${marker}`).exec(source)?.[1])
     expect(zOf(overlays, 'data-testid="back-to-narration"')).toBeGreaterThan(zOf(lyrics, 'data-testid="read-along-lyrics"'))
-    const areaTag = /<div class="relative min-h-0 flex-1"[^>]*>/.exec(view)!
+    const areaTag = /<div\s+class="relative min-h-0 flex-1"[^>]*>/.exec(view)!
     const between = view.slice(areaTag.index, view.indexOf('<ReaderComfortOverlays'))
     const opened = (between.match(/<div\b[^>]*>/g) ?? []).filter((tag) => !tag.endsWith('/>')).length
     expect(opened - (between.match(/<\/div>/g) ?? []).length).toBe(1)
@@ -556,6 +556,7 @@ function fakeOverlay(): FoliateMediaOverlay {
     seekBy: vi.fn<(seconds: number) => Promise<void>>(async () => {}),
     narrates: vi.fn<() => Promise<boolean>>(async () => true),
     cue: vi.fn<() => Promise<boolean>>(async () => true),
+    place: vi.fn<() => null>(() => null),
   })
 }
 
@@ -576,6 +577,7 @@ describe('lyrics controls on a fixed layout book', () => {
       updateLook: vi.fn<() => void>(),
       updateComfort: vi.fn<() => void>(),
       applyPreset: vi.fn<() => void>(),
+      flowForced: computed(() => false),
     })
   }
 

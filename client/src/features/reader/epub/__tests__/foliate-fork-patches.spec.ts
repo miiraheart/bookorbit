@@ -93,6 +93,7 @@ const PATCHES: Patch[] = [
   },
   { file: 'epub.js', marker: 'the chapter being narrated, read-only, for the', anchors: ['narratedChapter() {'] },
   { file: 'epub.js', marker: 'where narration is, for time left: the position', anchors: ['#clock() {'] },
+  { file: 'epub.js', marker: 'the same for the place held now, loaded or not', anchors: ['place() {'] },
   { file: 'epub.js', marker: 'previous and next step by sentence when the', anchors: ['#sentenceStart(audioIndex, itemIndex) {'] },
   {
     file: 'epub.js',
@@ -135,6 +136,11 @@ const PATCHES: Patch[] = [
     file: 'paginator.js',
     marker: 'read-along holds the narrated sentence at a chosen height',
     anchors: ['scrollToOffset(offset, smooth = false) {', "this.#afterScroll('follow')"],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'a wheel beside the page scrolls it as one over it does',
+    anchors: ['scrollByWheel({ deltaX, deltaY, deltaMode }) {', 'this.#container.scrollBy(deltaX * unit, deltaY * unit)'],
   },
   {
     file: 'view.js',

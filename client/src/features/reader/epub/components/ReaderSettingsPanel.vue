@@ -58,6 +58,7 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 
 const { t } = useI18n()
 const { ct } = useComfortI18n()
+const flowForcedId = useId()
 
 const props = defineProps<{
   state: ReaderState
@@ -69,6 +70,8 @@ const props = defineProps<{
   comfort?: EpubComfortSettings
   /** Only books with narration show the read-along section. */
   hasReadAlong?: boolean
+  /** Read-along shows the book scrolled, so the flow chosen here applies once it stops. */
+  flowForced?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -656,8 +659,12 @@ const stepperButtonClass =
             :options="flowOptions"
             :model-value="state.flow"
             :aria-label="t('reader.settings.readingFlow')"
+            :aria-describedby="flowForced ? flowForcedId : undefined"
             @update:model-value="setFlow"
           />
+          <p v-if="flowForced" :id="flowForcedId" data-layout-forced class="mt-2 text-xs text-muted-foreground">
+            {{ ct('readAlong.layoutForced', { switch: ct('readAlong.scrolledView') }) }}
+          </p>
         </div>
 
         <div v-if="comfort" class="border-b border-border px-4 py-3.5" data-testid="reader-comfort-settings">
@@ -681,7 +688,12 @@ const stepperButtonClass =
         <div class="space-y-4 px-4 pb-4">
           <div class="flex items-center justify-between gap-3">
             <span class="text-[13px] font-medium text-foreground">{{ t('reader.settings.columns') }}</span>
-            <div class="flex items-center gap-2">
+            <div
+              class="flex items-center gap-2"
+              role="group"
+              :aria-label="t('reader.settings.columns')"
+              :aria-describedby="flowForced ? flowForcedId : undefined"
+            >
               <button
                 type="button"
                 class="flex size-8 items-center justify-center rounded-lg border border-border text-lg font-light text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"

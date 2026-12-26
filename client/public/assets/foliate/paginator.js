@@ -820,6 +820,12 @@ export class Paginator extends HTMLElement {
     }
     return true
   }
+  // BookOrbit: a wheel beside the page scrolls it as one over it does. A paged view ignores both.
+  scrollByWheel({ deltaX, deltaY, deltaMode }) {
+    if (!this.scrolled) return
+    const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? this.size : 1
+    this.#container.scrollBy(deltaX * unit, deltaY * unit)
+  }
   scrollBy(dx, dy) {
     const delta = this.#vertical ? dy : dx
     const element = this.#container
