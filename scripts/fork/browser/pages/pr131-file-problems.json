@@ -1,0 +1,10 @@
+{
+  "name": "pr131-file-problems",
+  "note": "Screen queue row BO-fork-epub-not-zip (bead gsjv). Book ids on a copy of live data: 2501 (a PDF named .epub), 206 (a MOBI named .epub), 3342 (a cut-off EPUB), 6498 (a healthy EPUB, no badge).",
+  "pages": [
+    { "name": "files-pdf-named-epub", "path": "/book/2501?tab=files", "waitFor": ".files-tab .border-destructive\\/40.text-destructive[title]" },
+    { "name": "files-mobi-named-epub", "path": "/book/206?tab=files", "waitFor": ".files-tab .border-destructive\\/40.text-destructive[title]" },
+    { "name": "files-cut-off-epub", "path": "/book/3342?tab=files", "waitFor": ".files-tab .border-destructive\\/40.text-destructive[title]" },
+    { "name": "files-healthy-epub", "path": "/book/6498?tab=files", "waitFor": ".files-tab .row-name", "absent": ".files-tab .border-destructive\\/40.text-destructive[title]" }
+  ]
+}
