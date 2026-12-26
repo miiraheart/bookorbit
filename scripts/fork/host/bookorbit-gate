@@ -45,6 +45,16 @@ TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
+# The checks run in the reviewed gate image of the live branch: Node 24 with ffmpeg, poppler and djvulibre. It is
+# named by the hash of its Dockerfile, so a change to the file builds a new image and an unchanged one is reused.
+GATE_DOCKERFILE="$LOGS/$SHA.gate-image.Dockerfile"
+if git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate-image/Dockerfile" > "$GATE_DOCKERFILE" 2> /dev/null; then
+  GATE_IMAGE="bookorbit-gate-runner:$(sha256sum "$GATE_DOCKERFILE" | cut -c1-16)"
+  docker image inspect "$GATE_IMAGE" > /dev/null 2>&1 || docker build --quiet -t "$GATE_IMAGE" - < "$GATE_DOCKERFILE" > /dev/null \
+    || { echo "cannot build the gate image from $LIVE_BRANCH"; exit 2; }
+else
+  GATE_IMAGE=node:24
+fi
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
 # image is the one the live database runs, pinned, so a gate never pulls a moved tag. Names are per commit, so the
 # leftovers of a killed run of the same commit are removed before this one starts.
@@ -139,16 +149,17 @@ ready=0
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1 && { ready=1; break; }; sleep 2; done
 [ "$ready" = 1 ] || { docker logs --tail 20 "$DB"; echo "[FAIL] the throwaway database did not come up in 2 minutes"; exit 1; }
 docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
-  -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
+  -e FORK_GATE_RUNNER=server -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
-  -w "$1" node:24 bash scripts/fork/gate.sh 4
+  -w "$1" "$GATE_IMAGE" bash scripts/fork/gate.sh 4
 '
-export DB NET DB_LIST DB_IMAGE
+export DB NET DB_LIST DB_IMAGE GATE_IMAGE
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
+  echo "note: checks run in $GATE_IMAGE"
   setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
   slot=$!
   wait "$slot"

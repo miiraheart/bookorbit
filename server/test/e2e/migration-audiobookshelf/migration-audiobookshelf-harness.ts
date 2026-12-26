@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import type { Permission } from '@bookorbit/types';
 import * as schema from '../../../src/db/schema';
 import { closeE2EContext, createE2EContext, type Db, type E2EContext, waitForCondition } from '../app-harness';
+import { reclaimOwnership } from '../docker-ownership';
 
 const DEFAULT_ABS_IMAGE = 'ghcr.io/advplyr/audiobookshelf:2.36.0';
 const ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -100,6 +101,7 @@ export async function createMigrationAudiobookshelfE2EContext(
       base ? closeE2EContext(base) : Promise.resolve(),
       audiobookshelf ? stopAudiobookshelfContainer(audiobookshelf, true) : Promise.resolve(),
     ]);
+    await reclaimOwnership(audiobookshelfImage(), fixtureRoot).catch(() => undefined);
     await rm(fixtureRoot, { recursive: true, force: true }).catch(() => undefined);
     restoreEnv(envSnapshot);
     throw error;
@@ -108,9 +110,10 @@ export async function createMigrationAudiobookshelfE2EContext(
 
 export async function closeMigrationAudiobookshelfE2EContext(ctx: MigrationAudiobookshelfE2EContext, captureLogs = false): Promise<void> {
   const results = await Promise.allSettled([closeE2EContext(ctx), stopAudiobookshelfContainer(ctx.audiobookshelf, captureLogs)]);
+  const reclaimResult = await Promise.allSettled([reclaimOwnership(ctx.audiobookshelf.image, ctx.fixtureRoot)]);
   const fixtureResult = await Promise.allSettled([rm(ctx.fixtureRoot, { recursive: true, force: true })]);
   restoreEnv(ctx.envSnapshot);
-  const failed = [...results, ...fixtureResult].find((result): result is PromiseRejectedResult => result.status === 'rejected');
+  const failed = [...results, ...reclaimResult, ...fixtureResult].find((result): result is PromiseRejectedResult => result.status === 'rejected');
   if (failed) throw failed.reason;
 }
 
@@ -277,7 +280,7 @@ async function startAudiobookshelfContainer(paths: {
 }): Promise<AudiobookshelfService> {
   await runCommand('docker', ['version', '--format', '{{.Server.Version}}']);
   const containerName = `bookorbit-migration-audiobookshelf-${randomUUID()}`;
-  const image = process.env.ABS_E2E_IMAGE || DEFAULT_ABS_IMAGE;
+  const image = audiobookshelfImage();
   await runCommand('docker', [
     'run',
     '--rm',
@@ -325,6 +328,10 @@ async function startAudiobookshelfContainer(paths: {
     await runCommand('docker', ['rm', '-f', containerName], true);
     throw error;
   }
+}
+
+function audiobookshelfImage(): string {
+  return process.env.ABS_E2E_IMAGE || DEFAULT_ABS_IMAGE;
 }
 
 async function stopAudiobookshelfContainer(service: AudiobookshelfService, captureLogs: boolean): Promise<void> {

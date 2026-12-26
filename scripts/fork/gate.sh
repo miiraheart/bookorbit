@@ -3,6 +3,8 @@
 # Run inside a Node 24 environment with dependencies installed, as an ordinary user, with name resolution:
 # some tests check file permissions and resolve host names. FORK_GATE_OUT names the folder for the step logs.
 # FORK_GATE_SKIP and FORK_GATE_WAIVABLE are set by the server runner only (bookorbit-gate); see the server tests step.
+# FORK_GATE_RUNNER names the runner: server (set by bookorbit-gate) or pull-request (the default). It only decides which
+# "*server" entries of known-database-failures.txt apply: those files are not run on the server runner.
 # FORK_GATE_PART picks what runs: all (the default, and what the server runner runs), checks (every step but the
 # database cases) or database (the two builds and the database cases). The pull request runner runs checks and
 # database as two jobs side by side and passes only when both did.
@@ -11,6 +13,8 @@ set -u
 cd "$(dirname "$0")/../.."
 WORKERS="${1:-4}"
 PART="${FORK_GATE_PART:-all}"
+RUNNER="${FORK_GATE_RUNNER:-pull-request}"
+case "$RUNNER" in server | pull-request) ;; *) echo "FORK_GATE_RUNNER=$RUNNER: use server or pull-request"; exit 2 ;; esac
 case "$PART" in all | checks | database) ;; *) echo "FORK_GATE_PART=$PART: use all, checks or database"; exit 2 ;; esac
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 export BO_TEST_MAX_WORKERS="$WORKERS"
@@ -131,6 +135,7 @@ database_cases() {
   for f in $(cd server && find test -name '*.e2e-spec.ts' | sort); do
     name=$(echo "${f#test/}" | sed 's/\.e2e-spec\.ts$//; s#/#_#g')
     entry=$(listed "$f" "*" "$list")
+    [ -n "$entry" ] || [ "$RUNNER" != server ] || entry=$(listed "$f" "*server" "$list")
     if [ -n "$entry" ]; then echo "[NOT RUN] $f ($entry)"; continue; fi
     files=$((files + 1))
     database_copy restore > "$dir/$name.prepare.log" 2>&1 || { echo "[FAIL] $f: the database could not be restored from the template"; tail -5 "$dir/$name.prepare.log"; ok=0; continue; }
@@ -163,7 +168,7 @@ database_cases() {
       entry=$(listed "$f" "$t" "$list")
       if [ -n "$entry" ]; then echo "[LISTED] $f > $t ($entry)"; else echo "[FAIL] $f > $t"; ok=0; fi
     done < "$dir/$name.failed"
-    F="$f" awk -F'\t' '$1 == ENVIRON["F"] && $2 != "*" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
+    F="$f" awk -F'\t' '$1 == ENVIRON["F"] && $2 != "*" && $2 != "*server" {print $2 "\t" $3 ": " $4}' "$list" | while IFS=$'\t' read -r t why; do
       if ! grep -qxF -e "$t" "$dir/$name.titles"; then
         echo "[FAIL] $f > $t is listed ($why) but the file has no such test any more: update the entry"
         echo stale >> "$dir/stale"

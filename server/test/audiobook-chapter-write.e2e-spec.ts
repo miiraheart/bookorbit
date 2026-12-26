@@ -1,7 +1,20 @@
+// The app finds its tools on PATH unless told otherwise, and the audio extractor reads them as it loads. This points it
+// at the same binaries the fixtures are made with, ahead of every import below, so the suite does not depend on what the
+// machine has installed.
+const { FFMPEG, FFPROBE } = vi.hoisted(() => {
+  const requireFromHere = process.getBuiltinModule('node:module').createRequire(__filename);
+  const paths = {
+    FFMPEG: (requireFromHere('@ffmpeg-installer/ffmpeg') as { path: string }).path,
+    FFPROBE: (requireFromHere('@ffprobe-installer/ffprobe') as { path: string }).path,
+  };
+  process.env.FFMPEG_PATH = paths.FFMPEG;
+  process.env.FFPROBE_PATH = paths.FFPROBE;
+  return paths;
+});
+
 import { execFile as execFileCallback } from 'child_process';
 import { randomUUID } from 'crypto';
 import { mkdir, stat, writeFile } from 'fs/promises';
-import { createRequire } from 'module';
 import { dirname, join } from 'path';
 import { promisify } from 'util';
 
@@ -27,9 +40,6 @@ import {
 } from './e2e/authorization-matrix/authorization-matrix-harness';
 
 const execFile = promisify(execFileCallback);
-const requireInstaller = createRequire(__filename);
-const FFMPEG = (requireInstaller('@ffmpeg-installer/ffmpeg') as { path: string }).path;
-const FFPROBE = (requireInstaller('@ffprobe-installer/ffprobe') as { path: string }).path;
 
 interface ProbedChapter {
   title: string;
@@ -127,10 +137,6 @@ describe('Writing audiobook chapters into the audio files (e2e)', { timeout: 120
   }
 
   beforeAll(async () => {
-    // The app finds its tools on PATH unless told otherwise; point it at the same binaries the
-    // fixtures are made with so the suite does not depend on what the machine has installed.
-    process.env.FFMPEG_PATH = FFMPEG;
-    process.env.FFPROBE_PATH = FFPROBE;
     ctx = await createAuthorizationMatrixE2EContext();
     library = await createLibraryWithFolder(ctx, { name: `chapter-write-${randomUUID()}` });
     await setWriteBack(true);

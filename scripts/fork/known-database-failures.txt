@@ -1,21 +1,15 @@
 # Database cases (server/test/*.e2e-spec.ts) the gate does not run, or tests in them that may fail. Tab separated:
-# file, then "*" (the file is not run) or the failing test as "describe > test", then the bead, then the reason.
+# file, then "*" (the file is not run), "*server" (the file is not run on the server runner, which gives the judged code
+# no Docker; the pull request runner, on a throwaway machine, runs and judges it) or the failing test as
+# "describe > test", then the bead, then the reason.
 # Every entry is printed every run, a listed test that passed with its reason. A test that passes sometimes says so,
 # with its measured rate, and stays listed until it passes every run.
 # The server runner reads this list from the live branch, so a change here counts once it is merged.
 test/achievement-reset.e2e-spec.ts	Achievement reset (e2e) > counts reading done after the cutoff through the live path, and never notified about any of it	bookorbit-fork-dcx	upstream race, test and achievement code unchanged since v3.12.0: reads the unlock notification before it is written; passes sometimes: failed 1 of 5 full step runs, 0 of 20 runs alone
-test/audiobook-chapter-write.e2e-spec.ts	Writing audiobook chapters into the audio files (e2e) > splits the chapters across a multi-file book and reads back the same book	bookorbit-fork-6xu	needs ffmpeg and ffprobe, which the gate container lacks
-test/audiobook-chapter-write.e2e-spec.ts	Writing audiobook chapters into the audio files (e2e) > replaces the chapters of an M4B that already has some and keeps the rest of the file	bookorbit-fork-6xu	needs ffmpeg and ffprobe, which the gate container lacks
-test/audiobook-chapter-write.e2e-spec.ts	Writing audiobook chapters into the audio files (e2e) > roundtrips fractional file durations and a chapter that continues from zero using verified provenance	bookorbit-fork-6xu	needs ffmpeg and ffprobe, which the gate container lacks
-test/audiobook-chapter-write.e2e-spec.ts	Writing audiobook chapters into the audio files (e2e) > retains the text following an interior carriage return when writing chapters	bookorbit-fork-6xu	needs ffmpeg and ffprobe, which the gate container lacks
-test/audiobook-chapter-write.e2e-spec.ts	Writing audiobook chapters into the audio files (e2e) > runs a recoverable chapter job once for a repeated revision request and exposes progress	bookorbit-fork-6xu	needs ffmpeg and ffprobe, which the gate container lacks
-test/book-dock-ingest-finalize.e2e-spec.ts	Book Dock ingest + finalize (e2e) > ingests pdf uploads and persists extracted cover files	bookorbit-fork-6xu	extracts the cover with pdftoppm, which the gate container lacks
-test/djvu-reader.e2e-spec.ts	*	bookorbit-fork-6xu	needs djvulibre, which the gate container lacks
 test/mergerfs-inode.e2e-spec.ts	*	bookorbit-fork-y4cw	skips itself unless MERGERFS_TEST_ROOT names a MergerFS mount, which no gate runner has, so it would run no test
-test/metadata-write.e2e-spec.ts	Metadata write operations (e2e) > multi-file write-back > writes an audiobook beside its ebook only once the library opts in	bookorbit-fork-6xu	writes an audiobook with ffmpeg, which the gate container lacks
-test/migration-audiobookshelf.e2e-spec.ts	*	bookorbit-fork-1rm	starts containers of its own: the gate gives judged code no docker
-test/migration-booklore.e2e-spec.ts	*	bookorbit-fork-1rm	starts containers of its own: the gate gives judged code no docker
-test/migration-calibre-web-automated.e2e-spec.ts	*	bookorbit-fork-1rm	starts containers of its own: the gate gives judged code no docker
+test/migration-audiobookshelf.e2e-spec.ts	*server	bookorbit-fork-1rm	starts containers of its own: the server runner gives judged code no Docker; the pull request runner runs it
+test/migration-booklore.e2e-spec.ts	*server	bookorbit-fork-1rm	starts containers of its own: the server runner gives judged code no Docker; the pull request runner runs it
+test/migration-calibre-web-automated.e2e-spec.ts	*server	bookorbit-fork-1rm	starts containers of its own: the server runner gives judged code no Docker; the pull request runner runs it
 test/scanner-file-operations.e2e-spec.ts	Scanner file operations (e2e) > structural scenarios > watcher-delete-and-recreate-folder-with-new-file	bookorbit-fork-34k	upstream: fails on v3.12.0 too (5 of 5 runs alone); passes sometimes: failed 8 of 10 runs alone here; the unit gate excludes this file too
 test/scanner-scenarios.e2e-spec.ts	Scanner structures (e2e) > organizationMode=book_per_folder > book-per-folder-audiobook-multipart-folder	bookorbit-fork-34k	upstream: fails on v3.12.0 too, 5 of 5 runs alone; failed 10 of 10 runs alone here; the unit gate excludes this file too
 test/scanner-scenarios.e2e-spec.ts	Scanner structures (e2e) > organizationMode=book_per_folder > book-per-folder-disc-folder-flattening	bookorbit-fork-34k	upstream: fails on v3.12.0 too, 5 of 5 runs alone; failed 10 of 10 runs alone here; the unit gate excludes this file too

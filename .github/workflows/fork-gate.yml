@@ -79,6 +79,14 @@ jobs:
         with:
           node-version: "24"
 
+      # The command line tools the server calls, the same packages as in the server runner's gate image
+      # (scripts/fork/gate-image/Dockerfile): the PDF cover and DjVu cases need theirs, the audiobook cases bring their own.
+      - name: Install ffmpeg, poppler and djvulibre
+        shell: bash
+        run: |
+          sudo apt-get update || echo "::warning::apt-get update failed for a package source"
+          sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils djvulibre-bin
+
       - name: Run the gate database cases
         shell: bash
         env:
