@@ -66,6 +66,87 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+/** A fixed layout spread: the left page (section 6) loads first, the right page (section 7) last. */
+async function setupSpread() {
+  const composable = useFoliateTts()
+  const left = makeChapterDoc(['Left one.', 'Left two.'])
+  const right = makeChapterDoc(['Right one.', 'Right two.', 'Right three.'])
+  const leftOverlayer = makeOverlayer()
+  const rightOverlayer = makeOverlayer()
+  const div = document.createElement('div')
+  const getContents = vi.fn<() => unknown[]>(() => [
+    { index: 6, doc: left, overlayer: leftOverlayer },
+    { index: 7, doc: right, overlayer: rightOverlayer },
+  ])
+  const view = Object.assign(div, {
+    renderer: { getContents, scrollToAnchor: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) },
+    resolveCFI: vi.fn<() => undefined>(() => undefined),
+  })
+  composable.setFoliateSource(left, view as unknown as HTMLElement)
+  composable.setFoliateSource(right, view as unknown as HTMLElement)
+  await vi.waitFor(() => expect(composable.foliateReady.value).toBe(true))
+  return { composable, left, right, leftOverlayer, rightOverlayer, view }
+}
+
+describe('a fixed layout spread', () => {
+  it("finds a selection's paragraph on either page", async () => {
+    const { composable, left, right } = await setupSpread()
+    expect(composable.getBlockIndexForRange(rangeInParagraph(left, 1))).toBe(1)
+    expect(composable.getBlockIndexForRange(rangeInParagraph(right, 2))).toBe(2)
+  })
+
+  it('follows the section being read on either page, and not one off screen', async () => {
+    const { composable, left, leftOverlayer, rightOverlayer } = await setupSpread()
+
+    expect(composable.showsSection(6)).toBe(true)
+    expect(composable.showsSection(7)).toBe(true)
+    expect(composable.showsSection(8)).toBe(false)
+
+    expect(composable.followSection(6)).toBe(true)
+    expect(composable.highlightBlock(1, false)).toBe(true)
+    expect(leftOverlayer.add).toHaveBeenCalledWith(expect.any(String), expect.anything(), expect.any(Function), expect.any(Object))
+    expect(rightOverlayer.add).not.toHaveBeenCalled()
+    expect(composable.blockStart(1)?.ownerDocument).toBe(left)
+
+    expect(composable.followSection(7)).toBe(true)
+    expect(composable.highlightBlock(2, false)).toBe(true)
+    expect(rightOverlayer.add).toHaveBeenCalledTimes(1)
+
+    expect(composable.followSection(8)).toBe(false)
+  })
+
+  it('counts only the page a phone held upright displays', async () => {
+    const { composable, left, rightOverlayer } = await setupSpread()
+    Object.defineProperty(left, 'defaultView', { value: { frameElement: { parentElement: { style: { display: 'none' } } } } })
+
+    expect(composable.showsSection(6)).toBe(false)
+    expect(composable.followSection(6)).toBe(false)
+    expect(composable.getBlockIndexForRange(rangeInParagraph(left, 1))).toBe(-1)
+    expect(composable.showsSection(7)).toBe(true)
+    expect(composable.showResumeHighlightFromBlock(6, 1, 6)).toBe(false)
+    expect(rightOverlayer.add).not.toHaveBeenCalled()
+  })
+
+  it('marks a saved read aloud position on the page it belongs to', async () => {
+    const { composable, leftOverlayer, rightOverlayer } = await setupSpread()
+
+    expect(composable.showResumeHighlightFromBlock(6, 1, 6)).toBe(true)
+    expect((leftOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Left two.')
+    expect(rightOverlayer.add).not.toHaveBeenCalled()
+
+    expect(composable.showResumeHighlightFromBlock(7, 2, 6)).toBe(true)
+    expect((rightOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Right three.')
+  })
+
+  it('marks a saved location on the left page, which is not the last one loaded', async () => {
+    const { composable, view, leftOverlayer } = await setupSpread()
+    view.resolveCFI.mockReturnValue({ index: 6, anchor: (doc: Document) => rangeInParagraph(doc, 1) } as never)
+
+    expect(composable.showResumeHighlightFromCfi('epubcfi(/6/14!/4/2)')).toBe(true)
+    expect((leftOverlayer.add.mock.calls[0]![1] as Range).toString().trim()).toBe('Left two.')
+  })
+})
+
 // ─── getServerTextBlocks ────────────────────────────────────────────────────
 
 describe('getServerTextBlocks', () => {

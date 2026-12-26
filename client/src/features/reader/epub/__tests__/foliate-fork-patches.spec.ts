@@ -8,9 +8,14 @@ import { describe, expect, it } from 'vitest'
  * here instead of silently in the reader. A new patch is added to this list in the same change.
  */
 type Patch = { file: FoliateFile; marker: string; anchors: string[] }
-type FoliateFile = 'epub.js' | 'epubcfi.js' | 'paginator.js' | 'view.js'
+type FoliateFile = 'epub.js' | 'epubcfi.js' | 'fixed-layout.js' | 'paginator.js' | 'view.js'
 
 const PATCHES: Patch[] = [
+  {
+    file: 'fixed-layout.js',
+    marker: 'going to the other page of the open spread',
+    anchors: ['if (side) this.#side = side', 'return this.#reportLocation(reason)'],
+  },
   { file: 'epub.js', marker: 'the length of each overlay (`media:duration`', anchors: ['for (const [ref, els] of refines) {'] },
   { file: 'epub.js', marker: 'a tenth of a second of silence, played inside', anchors: ['let silentClipURL'] },
   { file: 'epub.js', marker: 'a word stays marked through a pause shorter than', anchors: ['const GAP_HOLD_SECONDS = 0.25'] },
@@ -190,7 +195,7 @@ const UPSTREAM_CONTRACT: { file: FoliateFile; line: string; usedBy: string }[] =
 ]
 
 const FOLIATE = `${resolve(__dirname, '../../../../../public/assets/foliate')}/`
-const FILES: FoliateFile[] = ['epub.js', 'epubcfi.js', 'paginator.js', 'view.js']
+const FILES: FoliateFile[] = ['epub.js', 'epubcfi.js', 'fixed-layout.js', 'paginator.js', 'view.js']
 const source = Object.fromEntries(FILES.map((file) => [file, readFileSync(`${FOLIATE}${file}`, 'utf8').split('\n')])) as Record<FoliateFile, string[]>
 const MAX_LINES_TO_CODE = 12
 
