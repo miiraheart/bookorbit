@@ -103,6 +103,7 @@ function handleCopies() {
         :selected="selected"
         :allow-move-to-library="true"
         @action="handleAction"
+        @update:book="handleUpdate"
         @select="handleSelect"
       />
     </div>
