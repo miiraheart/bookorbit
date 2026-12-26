@@ -72,11 +72,19 @@ CONFIG='{"services":{"bookorbit":{"image":"bookorbit-custom:3.12.0","networks":{
   "volumes":[{"type":"bind","source":"/srv/app/secrets/db-pass","target":"/run/secrets/db-pass"},{"type":"bind","source":"/srv/app/data","target":"/data"}],
   "environment":{"POSTGRES_USER":"book","POSTGRES_PASSWORD":"pa$$word","POSTGRES_HOST":"bookorbit-db","POSTGRES_DB":null,"JWT_SECRET":"not-for-the-probe","DATABASE_URL_FILE":"/run/secrets/db-url"}}},
   "networks":{"default":{"name":"bookorbit_internal"},"t2_proxy":{"name":"t2_proxy","external":true}}}'
-check "probe: image" "$(probe_image <<< "$CONFIG")" "bookorbit-custom:3.12.0"
-check "probe: the service networks and only its secret files" "$(probe_args <<< "$CONFIG" | paste -sd' ' -)" \
-  "--network bookorbit_internal --network t2_proxy -v /srv/app/secrets/db-pass:/run/secrets/db-pass:ro"
-check "probe: database settings only, doubled \$ undone, unset left out" "$(probe_env <<< "$CONFIG" | sort | paste -sd' ' -)" \
-  "DATABASE_URL_FILE=/run/secrets/db-url POSTGRES_HOST=bookorbit-db POSTGRES_PASSWORD=pa\$word POSTGRES_USER=book"
+# The deploy host and the GitHub gate have jq, so there a missing jq fails; the server gate's Node container has none,
+# and says so.
+if command -v jq > /dev/null; then
+  check "probe: image" "$(probe_image <<< "$CONFIG")" "bookorbit-custom:3.12.0"
+  check "probe: the service networks and only its secret files" "$(probe_args <<< "$CONFIG" | paste -sd' ' -)" \
+    "--network bookorbit_internal --network t2_proxy -v /srv/app/secrets/db-pass:/run/secrets/db-pass:ro"
+  check "probe: database settings only, doubled \$ undone, unset left out" "$(probe_env <<< "$CONFIG" | sort | paste -sd' ' -)" \
+    "DATABASE_URL_FILE=/run/secrets/db-url POSTGRES_HOST=bookorbit-db POSTGRES_PASSWORD=pa\$word POSTGRES_USER=book"
+elif [ -n "${GITHUB_ACTIONS:-}" ]; then
+  check "probe: jq is installed on the GitHub gate" missing installed
+else
+  echo "skip probe checks: jq is not installed here"
+fi
 
 echo "result failures=$failures"
 [ "$failures" = 0 ]

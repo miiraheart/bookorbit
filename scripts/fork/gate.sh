@@ -31,6 +31,7 @@ step() {
 step "shared types build"      packages/types npx tsc -p tsconfig.json
 step "plugin api build"        packages/plugin-api npx tsc -p tsconfig.json
 if [ "$PART" != database ]; then
+step "deploy command"          . bash scripts/fork/test-bookorbit-deploy.sh
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
