@@ -18,6 +18,16 @@ export interface CompletionSnapshot {
   linked: boolean;
   /** The ebook the audiobook is paired with for read-along, if any. */
   pairedEbookBookId: number | null;
+  /** That pair is with this ebook, but the EPUB it names cannot be found again: it is written anew before a build. */
+  pairFileLost: boolean;
+  /** When that pair was made, if known. */
+  pairedAt: Date | null;
+  /** When this "complete" was asked for. */
+  askedAt: Date;
+  /** It stopped last time because the pair was changed after the ask: only this ebook paired again carries it on. */
+  stoppedOnPairChange: boolean;
+  /** A pair is stored for the audiobook, but its ebook is no longer on the shelf. */
+  storedPairGone: boolean;
   /** The newest read-along job for the audiobook started since this "complete" was asked for, if any. */
   job: { id: string; status: string } | null;
   /** A read-along the audiobook already has, made from the ebook's EPUB. */
@@ -38,7 +48,7 @@ export interface CompletionSnapshot {
 export type CompletionStep =
   | { kind: 'wait'; state: BookCompletionState; ebookBookId: number | null; audiobookBookId: number | null }
   | { kind: 'link'; ebookBookId: number; audiobookBookId: number }
-  | { kind: 'pair'; ebookBookId: number; audiobookBookId: number; note: string | null }
+  | { kind: 'pair'; ebookBookId: number; audiobookBookId: number; replacesEbookBookId: number | null; note: string | null }
   | { kind: 'build'; ebookBookId: number; audiobookBookId: number; note: string | null }
   | { kind: 'settle'; state: BookCompletionState; reason: string | null; jobId: string | null };
 
@@ -53,6 +63,12 @@ export const LINK_SKIPPED_NO_PERMISSION: LinkSkip = 'LINK_SKIPPED_NO_PERMISSION'
 export const LINK_SKIPPED_NO_ACCESS: LinkSkip = 'LINK_SKIPPED_NO_ACCESS';
 /** The requester lost the right to pair books or build read-alongs after asking: nothing more is done until it comes back. */
 export const NO_PERMISSION_READ_ALONG = 'NO_PERMISSION_READ_ALONG';
+/**
+ * The audiobook was paired with another ebook after this "complete" was asked for, by a person or
+ * another "complete" (an earlier ask whose books landed first counts too): that newer pair is kept, and this one stops until the pair is changed back.
+ * A row stopped this way after its month of being followed is not looked at again.
+ */
+export const PAIR_CHANGED = 'PAIR_CHANGED';
 
 function landed(bookId: number | null, request: RequestSnapshot | null): number | null {
   if (bookId !== null) return bookId;
@@ -61,8 +77,11 @@ function landed(bookId: number | null, request: RequestSnapshot | null): number 
 
 /**
  * The next thing to do for one "complete": wait for the requests, wait for import pairing to link
- * the editions (it does the linking; this never links on its own), pair them, queue the
- * read-along, follow the job. Pure, so every transition is tested without a database.
+ * editions that arrived through a request (this links only two books that were both on the shelf
+ * before anything was asked, when the requester may), pair them, queue the read-along, follow
+ * the job. A pair the audiobook already had with another ebook when this was asked for is
+ * replaced; one made after is newer and kept. Pure, so every transition is tested without a
+ * database.
  */
 export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep {
   for (const request of [snapshot.ebookRequest, snapshot.audiobookRequest]) {
@@ -78,11 +97,27 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
   // The missing format landed beside the other one in the same book: nothing to link or pair.
   if (ebookBookId === audiobookBookId) return followBuild(snapshot, ebookBookId, audiobookBookId, null);
 
+  // Checked before anything is linked, so books are not linked for an audiobook already paired anew.
+  // Once stopped, a pair removed since is a choice too: only this ebook paired again carries it on.
+  // A newer pair whose ebook has left the shelf is no choice to keep, so the stop lifts.
+  if (snapshot.stoppedOnPairChange && snapshot.pairedEbookBookId !== ebookBookId && !snapshot.storedPairGone) {
+    return { kind: 'settle', state: 'attention', reason: PAIR_CHANGED, jobId: null };
+  }
+  const replacesEbookBookId = snapshot.pairedEbookBookId !== null && snapshot.pairedEbookBookId !== ebookBookId ? snapshot.pairedEbookBookId : null;
+  if (replacesEbookBookId !== null && pairedSinceAsked(snapshot)) {
+    return { kind: 'settle', state: 'attention', reason: PAIR_CHANGED, jobId: null };
+  }
+
+  const shelfOnly = !snapshot.ebookRequest && !snapshot.audiobookRequest;
+  // Already paired with each other: linking was only ever a step towards that, so editions an editor
+  // has since unlinked are never linked again, nor waited on.
+  if (!snapshot.linked && snapshot.pairedEbookBookId === ebookBookId) {
+    return followBuild(snapshot, ebookBookId, audiobookBookId, shelfOnly ? snapshot.linkSkip : null);
+  }
+
   let note: string | null = null;
-  if (!snapshot.linked && !snapshot.ebookRequest && !snapshot.audiobookRequest) {
-    if (!snapshot.mayReadAlong && snapshot.pairedEbookBookId !== ebookBookId) {
-      return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
-    }
+  if (!snapshot.linked && shelfOnly) {
+    if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
     // Both were on the shelf before anything was asked, so no import will link them: this does,
     // when the requester may. Pairing never needs a link, so without that right it goes on unlinked.
     if (snapshot.linkSkip === null) return { kind: 'link', ebookBookId, audiobookBookId };
@@ -97,9 +132,14 @@ export function nextCompletionStep(snapshot: CompletionSnapshot): CompletionStep
 
   if (snapshot.pairedEbookBookId !== ebookBookId) {
     if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
-    return { kind: 'pair', ebookBookId, audiobookBookId, note };
+    return { kind: 'pair', ebookBookId, audiobookBookId, replacesEbookBookId, note };
   }
   return followBuild(snapshot, ebookBookId, audiobookBookId, note);
+}
+
+/** A pair whose date cannot be read is taken as older than the ask, so it is replaced as before. */
+function pairedSinceAsked(snapshot: CompletionSnapshot): boolean {
+  return snapshot.pairedAt !== null && snapshot.pairedAt.getTime() >= snapshot.askedAt.getTime();
 }
 
 /**
@@ -111,6 +151,7 @@ function followBuild(snapshot: CompletionSnapshot, ebookBookId: number, audioboo
   if (!job) {
     if (snapshot.readAlongMade) return { kind: 'settle', state: 'ready', reason: note, jobId: null };
     if (!snapshot.mayReadAlong) return { kind: 'settle', state: 'attention', reason: NO_PERMISSION_READ_ALONG, jobId: null };
+    if (snapshot.pairFileLost) return { kind: 'pair', ebookBookId, audiobookBookId, replacesEbookBookId: null, note };
     return { kind: 'build', ebookBookId, audiobookBookId, note };
   }
   switch (job.status) {

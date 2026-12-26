@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, gte, inArray, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_ACTIVE_JOB_STATUSES } from '@bookorbit/types';
 
@@ -40,7 +41,8 @@ export class BookCompletionRepository {
    * Every "complete" not yet ready, from the last month. One that stopped is looked at again too:
    * a request retried, or editions a person linked by hand, carry it on from where it stopped.
    * Older ones not yet finished are still followed while their read-along job runs, waits for
-   * review or ended well, the same rule `expireStale` spares them by.
+   * review or ended well, the same rule `expireStale` spares them by. Newest ask first, so when two
+   * ask for one audiobook in the same pass the later one pairs and the earlier one stops. Across passes the first to pair wins.
    */
   findOpen(): Promise<CompletionRow[]> {
     return this.db
@@ -54,7 +56,8 @@ export class BookCompletionRepository {
             and(notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]), jobFollowed()),
           ),
         ),
-      );
+      )
+      .orderBy(desc(bookCompletions.createdAt), desc(bookCompletions.id));
   }
 
   /**
@@ -92,21 +95,33 @@ export class BookCompletionRepository {
       .limit(limit);
   }
 
-  /** A user's "complete" still under way on any of these requests or books, so asking twice tracks it once. */
-  async findOpenMatching(userId: number, halves: { requestIds: number[]; bookIds: number[] }): Promise<CompletionRow | null> {
-    const matches = [
-      ...(halves.requestIds.length
-        ? [inArray(bookCompletions.ebookRequestId, halves.requestIds), inArray(bookCompletions.audiobookRequestId, halves.requestIds)]
-        : []),
-      ...(halves.bookIds.length
-        ? [inArray(bookCompletions.ebookBookId, halves.bookIds), inArray(bookCompletions.audiobookBookId, halves.bookIds)]
-        : []),
-    ];
-    if (matches.length === 0) return null;
+  /**
+   * A user's "complete" still under way for this same pair, so asking twice tracks it once. Each half
+   * the new ask names must agree with the row's half (same request or same book, or one side not
+   * known yet), and at least one half must match: a row that shares one book with another pair is
+   * not this one.
+   */
+  async findOpenMatching(userId: number, halves: { ebook: CompletionHalfIds; audiobook: CompletionHalfIds }): Promise<CompletionRow | null> {
+    const ebook = halfMatch(bookCompletions.ebookRequestId, landedBook(bookCompletions.ebookBookId, bookCompletions.ebookRequestId), halves.ebook);
+    const audiobook = halfMatch(
+      bookCompletions.audiobookRequestId,
+      landedBook(bookCompletions.audiobookBookId, bookCompletions.audiobookRequestId),
+      halves.audiobook,
+    );
+    const anySame = [ebook.same, audiobook.same].filter((condition): condition is SQL => condition !== undefined);
+    if (anySame.length === 0) return null;
     const [row] = await this.db
       .select()
       .from(bookCompletions)
-      .where(and(eq(bookCompletions.userId, userId), or(...matches), notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES])))
+      .where(
+        and(
+          eq(bookCompletions.userId, userId),
+          or(...anySame),
+          ebook.compatible,
+          audiobook.compatible,
+          notInArray(bookCompletions.state, [...BOOK_COMPLETION_TERMINAL_STATES]),
+        ),
+      )
       .orderBy(desc(bookCompletions.id))
       .limit(1);
     return row ?? null;
@@ -189,4 +204,30 @@ export class BookCompletionRepository {
       .where(inArray(schema.readAloudJobs.id, jobIds));
     return new Map(rows.map((row) => [row.id, row.status]));
   }
+}
+
+export interface CompletionHalfIds {
+  requestId: number | null;
+  bookId: number | null;
+}
+
+/** The half's book: the row's own, else the book its request landed as, before the row has taken it. */
+function landedBook(bookColumn: AnyPgColumn, requestColumn: AnyPgColumn): SQL {
+  return sql`coalesce(${bookColumn}, (select r.matched_book_id from book_requests r where r.id = ${requestColumn} and r.status = 'available'))`;
+}
+
+/**
+ * For one half: whether the row's half is this one, and whether it could be: this one, or, for an ask
+ * that names a book only, a half whose book is not known yet because its request is still under way.
+ * A half left with neither (a request or book deleted since) or whose request ended matches nothing.
+ */
+function halfMatch(requestColumn: AnyPgColumn, book: SQL, half: CompletionHalfIds): { same?: SQL; compatible?: SQL } {
+  const same = or(
+    half.requestId !== null ? eq(requestColumn, half.requestId) : undefined,
+    half.bookId !== null ? sql`${book} = ${half.bookId}` : undefined,
+  );
+  if (!same) return {};
+  if (half.requestId !== null) return { same, compatible: same };
+  const underWay = sql`exists (select 1 from book_requests r where r.id = ${requestColumn} and r.status not in ('failed', 'cancelled', 'rejected'))`;
+  return { same, compatible: or(same, and(sql`${book} is null`, underWay)) };
 }

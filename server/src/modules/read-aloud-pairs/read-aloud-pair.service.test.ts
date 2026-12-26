@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
 import { buildReadAlongCorpus, ReadAlongIndexView } from './read-aloud-match-index';
 import type { ReadAlongBookFile, ReadAlongOutputFile } from './read-aloud-match-index.repository';
@@ -98,6 +98,43 @@ describe('ReadAloudPairService.pair', () => {
     await expect(service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'xx' }, EDITOR)).rejects.toBeInstanceOf(BadRequestException);
     const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728, language: 'fr-FR' }, EDITOR);
     expect(result.pair.language).toBe('fr');
+  });
+
+  it('refuses and writes nothing when the pair is no longer the one the caller read', async () => {
+    const { service, pairs, builds } = setup({ pairs: { '2238': circeEntry } });
+    await expect(
+      service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expected: { ebookBookId: null, pairedAt: null } }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(pairs.state.writes).toBe(0);
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2712);
+    expect(builds.buildIfAutomatic).not.toHaveBeenCalled();
+
+    await expect(
+      service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, {
+        expected: { ebookBookId: 2712, pairedAt: '2026-12-01T00:00:00.000Z' },
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2712);
+
+    await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR, { expected: { ebookBookId: 2712, pairedAt: circeEntry.pairedAt } });
+    expect(pairs.state.store.pairs['2238']!.ebookBookId).toBe(2614);
+  });
+
+  it('dates the pair when it is written, not when it started waiting for the lock', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T10:00:00.000Z'), toFake: ['Date'] });
+    try {
+      const { service, pairs } = setup();
+      const update = pairs.repo.update;
+      pairs.repo.update = (apply) => {
+        vi.setSystemTime(new Date('2026-12-01T10:05:00.000Z'));
+        return update(apply);
+      };
+      const result = await service.pair(2238, { ebookBookId: 2614, ebookFileId: 11728 }, EDITOR);
+      expect(pairs.state.store.pairs['2238']!.pairedAt).toBe('2026-12-01T10:05:00.000Z');
+      expect(result.pair.pairedAt).toBe('2026-12-01T10:05:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('on change with dismissPrevious, dismisses the old ebook in the same write', async () => {

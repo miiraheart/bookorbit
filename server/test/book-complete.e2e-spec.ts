@@ -217,6 +217,73 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
+  it('finds the open complete of the same pair only, never one of another pair that shares one book', async () => {
+    const owner = await user('match');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const otherAudiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const id = await completions.create({ userId: owner, title: 'Pair', ebookBookId: ebook, audiobookBookId: audiobook });
+    const halves = (ebookBookId: number | null, audiobookBookId: number | null) => ({
+      ebook: { requestId: null, bookId: ebookBookId },
+      audiobook: { requestId: null, bookId: audiobookBookId },
+    });
+
+    expect((await completions.findOpenMatching(owner, halves(ebook, audiobook)))?.id).toBe(id);
+    expect((await completions.findOpenMatching(owner, halves(ebook, null)))?.id).toBe(id);
+    expect(await completions.findOpenMatching(owner, halves(ebook, otherAudiobook))).toBeNull();
+    expect(await completions.findOpenMatching(owner, halves(audiobook, ebook))).toBeNull();
+  });
+
+  it('finds the open complete when one of its requests has landed but the row has not taken the book yet', async () => {
+    const owner = await user('landed');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const ebookRequest = await request(owner, 'ebook', 'available');
+    await db.update(schema.bookRequests).set({ matchedBookId: ebook }).where(eq(schema.bookRequests.id, ebookRequest));
+    const audiobookRequest = await request(owner, 'audiobook', 'searching');
+    const id = await completions.create({ userId: owner, title: 'Landed', ebookRequestId: ebookRequest, audiobookRequestId: audiobookRequest });
+
+    const again = { ebook: { requestId: null, bookId: ebook }, audiobook: { requestId: audiobookRequest, bookId: null } };
+    expect((await completions.findOpenMatching(owner, again))?.id).toBe(id);
+  });
+
+  it('keeps a half whose request is still under way open to its book, but never to another request', async () => {
+    const owner = await user('pending');
+    const shelf = await library();
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const ebookRequest = await request(owner, 'ebook', 'searching');
+    const audiobookRequest = await request(owner, 'audiobook', 'downloading');
+    const otherAudiobookRequest = await request(owner, 'audiobook', 'searching');
+    const id = await completions.create({ userId: owner, title: 'Pending', ebookRequestId: ebookRequest, audiobookRequestId: audiobookRequest });
+    const ask = (audiobookHalf: { requestId: number | null; bookId: number | null }) => ({
+      ebook: { requestId: ebookRequest, bookId: null },
+      audiobook: audiobookHalf,
+    });
+
+    expect((await completions.findOpenMatching(owner, ask({ requestId: audiobookRequest, bookId: null })))?.id).toBe(id);
+    expect((await completions.findOpenMatching(owner, ask({ requestId: null, bookId: audiobook })))?.id).toBe(id);
+    expect(await completions.findOpenMatching(owner, ask({ requestId: otherAudiobookRequest, bookId: null }))).toBeNull();
+  });
+
+  it('never lets a half whose request ended, or a half left with nothing, take a new ask', async () => {
+    const owner = await user('dead-half');
+    const shelf = await library();
+    const ebook = (await book(shelf, [{ format: 'epub' }])).bookId;
+    const audiobook = (await book(shelf, [{ format: 'm4b' }])).bookId;
+    const failed = await request(owner, 'audiobook', 'failed');
+    await completions.create({ userId: owner, title: 'Failed half', ebookBookId: ebook, audiobookRequestId: failed });
+    await completions.create({ userId: owner, title: 'Empty half', audiobookBookId: audiobook });
+    const other = await request(owner, 'ebook', 'searching');
+
+    expect(
+      await completions.findOpenMatching(owner, { ebook: { requestId: null, bookId: ebook }, audiobook: { requestId: null, bookId: audiobook } }),
+    ).toBeNull();
+    expect(
+      await completions.findOpenMatching(owner, { ebook: { requestId: other, bookId: null }, audiobook: { requestId: null, bookId: audiobook } }),
+    ).toBeNull();
+  });
+
   it('gives up on a complete still under way after a month, and only on that one', async () => {
     const owner = await user('expire');
     const monthAgo = new Date(Date.now() - 31 * 24 * 60 * 60_000);
@@ -455,6 +522,122 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     made.now = args.now;
     return made;
   }
+
+  it('replaces a pair the audiobook had with another ebook before it was asked, and keeps one made after', async () => {
+    const owner = await user('re-pair');
+    const where = await library();
+    const ebook = await book(where, [{ format: 'epub' }]);
+    const audio = await book(where, [{ format: 'm4b' }]);
+    const other = await book(where, [{ format: 'epub' }]);
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const pairWith = (ebookBookId: number, pairedAt: Date) =>
+      pairs.update((store) => {
+        store.pairs[String(audio.bookId)] = {
+          ebookBookId,
+          ebookFileId: other.fileIds[0]!,
+          fileHash: 'old',
+          pairedAt: pairedAt.toISOString(),
+          pairedBy: owner,
+          source: 'manual',
+          language: 'en',
+        };
+      });
+    await pairWith(other.bookId, new Date('2026-01-01T00:00:00Z'));
+    const paired: number[] = [];
+    const service = completionService({
+      owner,
+      actor: requester(owner, [Permission.BookRequestAccess, Permission.LibraryGenerateReadAloud]),
+      ebook,
+      audio,
+      pairs,
+      paired,
+      linked: [],
+      now: () => new Date(),
+    });
+
+    try {
+      const id = await service.start({
+        userId: owner,
+        title: 'Circe',
+        ebook: { requestId: null, bookId: ebook.bookId },
+        audiobook: { requestId: null, bookId: audio.bookId },
+      });
+      expect(paired).toEqual([audio.bookId]);
+      expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: ebook.bookId });
+      expect(await completions.findById(id)).toMatchObject({ state: 'pairing' });
+
+      await pairWith(other.bookId, new Date(Date.now() + 60_000));
+      await service.advance((await completions.findById(id))!);
+      expect(paired).toEqual([audio.bookId]);
+      expect((await pairs.read()).pairs[String(audio.bookId)]).toMatchObject({ ebookBookId: other.bookId });
+      expect(await completions.findById(id)).toMatchObject({ state: 'attention', reason: 'PAIR_CHANGED' });
+    } finally {
+      await pairs.update((store) => {
+        delete store.pairs[String(audio.bookId)];
+      });
+    }
+  });
+
+  it('finds where the ebook of a stored pair is now: itself, the book it was merged into, or nowhere', async () => {
+    const where = await library();
+    const target = await book(where, [{ format: 'epub' }]);
+    const merged = await book(where, [{ format: 'epub' }]);
+    const gone = await book(where, [{ format: 'epub' }]);
+    const pairs = new ReadAloudPairsRepository(db as never);
+    expect(await pairs.currentBookId(merged.bookId)).toBe(merged.bookId);
+
+    await db.delete(schema.books).where(inArray(schema.books.id, [merged.bookId, gone.bookId]));
+    await db
+      .insert(schema.bookMerges)
+      .values({ sourceBookId: merged.bookId, targetBookId: target.bookId, libraryId: where.libraryId, snapshot: {} as never });
+    expect(await pairs.currentBookId(merged.bookId)).toBe(target.bookId);
+    expect(await pairs.currentBookId(gone.bookId)).toBeNull();
+  });
+
+  it('leaves the stored pairs as they were when a pair write is refused inside its lock', async () => {
+    const pairs = new ReadAloudPairsRepository(db as never);
+    const key = String(2_000_000_000 + Math.floor(Math.random() * 100_000_000));
+    const entry = {
+      ebookBookId: 1,
+      ebookFileId: 1,
+      fileHash: 'kept',
+      pairedAt: '2026-12-01T00:00:00.000Z',
+      pairedBy: 1,
+      source: 'manual' as const,
+      language: 'en',
+    };
+    await pairs.update((store) => {
+      store.pairs[key] = entry;
+    });
+    try {
+      await expect(
+        pairs.update((store) => {
+          store.pairs[key] = { ...entry, ebookBookId: 2, fileHash: 'overwritten' };
+          throw new Error('paired again in the meantime');
+        }),
+      ).rejects.toThrow('paired again in the meantime');
+      expect((await pairs.read()).pairs[key]).toMatchObject({ ebookBookId: 1, fileHash: 'kept' });
+    } finally {
+      await pairs.update((store) => {
+        delete store.pairs[key];
+      });
+    }
+  });
+
+  it('lists the newest ask first, so a later complete pairs before an earlier one in the same pass', async () => {
+    const owner = await user('order');
+    const insert = (createdAt: Date) =>
+      db
+        .insert(schema.bookCompletions)
+        .values({ userId: owner, title: 'Order', state: 'pairing', createdAt })
+        .returning({ id: schema.bookCompletions.id })
+        .then(([row]) => row!.id);
+    const earlier = await insert(new Date(Date.now() - 60_000));
+    const later = await insert(new Date(Date.now() - 30_000));
+    const ids = (await completions.findOpen()).map((row) => row.id);
+    expect(ids.indexOf(later)).toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(later)).toBeLessThan(ids.indexOf(earlier));
+  });
 
   it('pairs two shelf books without linking them for a requester who may not link, and says so', async () => {
     const owner = await user('no-link');

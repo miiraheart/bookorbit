@@ -219,6 +219,15 @@ export class ReadAloudPairsRepository {
     return fates;
   }
 
+  /** Where the book of a stored pair is now: itself, the book it was merged into, or null once it has left the shelf. */
+  async currentBookId(bookId: number): Promise<number | null> {
+    const fates = await this.findFates([bookId], this.db);
+    const fate = fates.get(bookId);
+    if (fate?.exists) return bookId;
+    const target = fate?.mergedInto ?? null;
+    return target !== null && fates.get(target)?.exists ? target : null;
+  }
+
   /**
    * Checks every stored pair against `book_files`. A pair whose file is gone or changed is moved to
    * the file with the same hash (a rescan or merge gives the file a new id); one that cannot be

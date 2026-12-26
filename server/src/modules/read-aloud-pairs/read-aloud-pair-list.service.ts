@@ -142,7 +142,7 @@ export class ReadAloudPairListService {
       let count = 0;
       for (const { audioId, entry } of entries) {
         if (store.pairs[String(audioId)] || dismissedFor(store, audioId).includes(entry.ebookBookId)) continue;
-        setReadAlongPair(store, audioId, entry);
+        setReadAlongPair(store, audioId, { ...entry, pairedAt: new Date().toISOString() });
         count += 1;
       }
       return count;
