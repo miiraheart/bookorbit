@@ -6,6 +6,7 @@ import { BookPlus, Download, ExternalLink, Eye, Headphones, Info, ListChecks, Mo
 import { BOOK_REQUEST_MEDIA_KINDS, type BookRequestMediaKind, type GoodreadsShelfRow } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import BulkResultSheet from '@/features/bulk-request/components/BulkResultSheet.vue'
+import BulkRequestConfirm from '@/features/bulk-request/components/BulkRequestConfirm.vue'
 import { useBulkRequestRun } from '@/features/bulk-request/composables/useBulkRequestRun'
 import { useGetCompleteAccess } from '@/features/bulk-request/composables/useGetCompleteAccess'
 import { useGoodreadsBulkPayloads } from '@/features/bulk-request/composables/useGoodreadsBulkPayloads'
@@ -71,6 +72,13 @@ function handleInfo() {
 function handleToggle() {
   emit('toggle')
 }
+function handleConfirmSend() {
+  completeRun.confirm()
+}
+
+function handleCancelSend() {
+  completeRun.cancel()
+}
 </script>
 
 <template>
@@ -135,4 +143,5 @@ function handleToggle() {
     </DropdownMenuContent>
   </DropdownMenu>
   <BulkResultSheet v-if="completeRun.batch.value" :batch="completeRun.batch.value" :open="completeRun.open.value" @close="completeRun.close" />
+  <BulkRequestConfirm :confirmation="completeRun.confirming.value" @confirm="handleConfirmSend" @cancel="handleCancelSend" />
 </template>

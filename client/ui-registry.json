@@ -359,6 +359,7 @@
     "src/features/book/components/table/BookTableTextCell.vue",
     "src/features/bulk-request/components/BookCompletionPanel.vue",
     "src/features/bulk-request/components/BulkRequestBar.vue",
+    "src/features/bulk-request/components/BulkRequestConfirm.vue",
     "src/features/bulk-request/components/BulkRequestDock.vue",
     "src/features/bulk-request/components/BulkResultSheet.vue",
     "src/features/bulk-request/components/BulkSelectToggle.vue",

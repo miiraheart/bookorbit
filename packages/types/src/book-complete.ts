@@ -48,6 +48,30 @@ export interface BulkRequestItemPayload {
   destinations?: Partial<Record<BookRequestMediaKind, BulkRequestDestination>>;
 }
 
+/** A format of one picked book already on the shelf: it is not asked for, and "complete" links the book with it. */
+export interface BulkRequestPreviewCopy {
+  key: string;
+  title: string;
+  mediaKind: BookRequestMediaKind;
+  bookId: number;
+  /** False when the copy only may be this book (same title and author), so a person should look. */
+  certain: boolean;
+}
+
+/** What a bulk request would do, read before anything is sent, for the confirm dialog. */
+export interface BulkRequestPreview {
+  books: number;
+  formats: BookRequestMediaKind[];
+  /** The account's requests skip approval, so they go straight to search and download. */
+  autoApproved: boolean;
+  /** Formats that would be asked for. */
+  toRequest: number;
+  /** Formats somebody already asked for: not asked again, and not joined. */
+  alreadyAsked: number;
+  /** Formats already on the shelf (`certain`), or that may be (not `certain`): neither is asked for, and a "complete" links only a certain copy. */
+  onShelf: BulkRequestPreviewCopy[];
+}
+
 export interface CreateBulkRequestPayload {
   action: BulkRequestAction;
   items: BulkRequestItemPayload[];
