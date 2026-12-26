@@ -1,0 +1,1434 @@
+{
+  "why": "Raw colours and one-off spacing and radius per file when the check came in, made by raw-style-baseline.mjs. A count only goes down; validate-styles.mjs fails on any other.",
+  "files": {
+    "assets/main.css": {
+      "colour #000": 4,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 120)/0.08)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 180)/0.08)": 2,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 180)/0.12)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 240)/0.08)": 1,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 270)/0.08)": 2,
+      "colour oklch(0.7 0.15 calc(var(--tint-h) + 90)/0.08)": 2,
+      "colour oklch(0.7 0.15 var(--tint-h)/0.08)": 3,
+      "colour oklch(0.7 0.15 var(--tint-h)/0.12)": 1,
+      "colour rgba(0,0,255,0.03)": 1,
+      "colour rgba(0,255,0,0.03)": 1,
+      "colour rgba(255,0,0,0.03)": 1,
+      "colour rgba(255,255,255,0.1)": 3
+    },
+    "components/GlassPresetPicker.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "components/SelectionActionBar.vue": {
+      "colour rgba(0,0,0,0.35)": 1
+    },
+    "components/UserAvatar.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "components/browse-header/BrowseHeader.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[7px]": 1,
+      "spacing px-[7px]": 1
+    },
+    "components/browse-header/BrowseLibraryPicker.vue": {
+      "spacing pt-[7px]": 1
+    },
+    "components/browse-header/BrowsePanel.vue": {
+      "radius rounded-t-[18px]": 1,
+      "spacing pb-[max(14px,env(safe-area-inset-bottom))]": 1
+    },
+    "components/browse-header/BrowseSearchField.vue": {
+      "radius rounded-[5px]": 1,
+      "spacing gap-[3px]": 1,
+      "spacing ps-[7px]": 1
+    },
+    "components/browse-header/BrowseTitleSwitcher.vue": {
+      "radius rounded-[7px]": 1
+    },
+    "components/browse-header/browse-header.ts": {
+      "radius rounded-[7px]": 1,
+      "radius rounded-[9px]": 1
+    },
+    "components/page-header/PageTitleRow.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[9px]": 1
+    },
+    "components/sidebar/SidebarAppearanceMenu.vue": {
+      "spacing pb-[max(0.75rem,env(safe-area-inset-bottom))]": 1
+    },
+    "components/sidebar/SidebarCustomizeBar.vue": {
+      "spacing py-[7px]": 1
+    },
+    "components/sidebar/SidebarCustomizer.vue": {
+      "spacing pb-[9px]": 1,
+      "spacing px-[7px]": 1
+    },
+    "components/sidebar/SidebarDock.vue": {
+      "spacing py-[7px]": 1
+    },
+    "components/ui/sidebar/SidebarInset.vue": {
+      "spacing pl-[calc(var(--sidebar-width-icon)+var(--shell-gap)+2px)]": 1
+    },
+    "components/ui/tooltip/TooltipContent.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/achievements/components/AchievementBookCover.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/achievements/components/AchievementDetailSheet.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/achievements/components/AchievementHintNote.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[3px]": 2
+    },
+    "features/achievements/components/AchievementMedal.vue": {
+      "colour #fff": 3
+    },
+    "features/achievements/components/AchievementShowcase.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[14px]": 1
+    },
+    "features/admin/components/UserPermissionsSection.vue": {
+      "radius rounded-[7px]": 1
+    },
+    "features/ai/AiAdminSettings.vue": {
+      "spacing mb-[22px]": 1
+    },
+    "features/ai/components/AiMeter.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/ai/components/AiSlotRow.vue": {
+      "spacing gap-[5px]": 1,
+      "spacing mt-[5px]": 1
+    },
+    "features/ai/lib/ai-settings-ui.ts": {
+      "spacing gap-[5px]": 2,
+      "spacing gap-[7px]": 1,
+      "spacing px-[7px]": 2,
+      "spacing py-[7px]": 1
+    },
+    "features/annotations/components/import/ImportBookField.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/annotations/components/import/ImportFileStep.vue": {
+      "radius rounded-[10px]": 2,
+      "spacing px-[18px]": 1
+    },
+    "features/annotations/components/import/ImportHighlightsDialog.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-t-[18px]": 1,
+      "spacing gap-x-[18px]": 1,
+      "spacing px-[18px]": 2
+    },
+    "features/annotations/components/import/ImportReviewStep.vue": {
+      "radius rounded-[7px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing px-[11px]": 1,
+      "spacing px-[18px]": 2,
+      "spacing px-[9px]": 1
+    },
+    "features/annotations/components/import/ImportReviewTable.vue": {
+      "radius rounded-[3px]": 1,
+      "spacing gap-[11px]": 1,
+      "spacing gap-[9px]": 2,
+      "spacing pe-[9px]": 1,
+      "spacing ps-[11px]": 2,
+      "spacing ps-[5px]": 2,
+      "spacing px-[18px]": 2
+    },
+    "features/annotations/components/import/ImportStatusPill.vue": {
+      "spacing px-[9px]": 1
+    },
+    "features/annotations/components/shared/AnnotationEntry.vue": {
+      "spacing my-[3px]": 1
+    },
+    "features/audit/components/AuditEventSheet.vue": {
+      "spacing mt-[5px]": 1,
+      "spacing py-[5px]": 1,
+      "spacing py-[7px]": 1,
+      "spacing py-[9px]": 10
+    },
+    "features/audit/components/AuditLedgerTable.vue": {
+      "spacing py-[7px]": 1
+    },
+    "features/audit/components/AuditPersonLabel.vue": {
+      "radius rounded-[4px]": 1
+    },
+    "features/audit/components/AuditSignInTable.vue": {
+      "spacing py-[7px]": 1
+    },
+    "features/auth/ForgotPasswordPage.vue": {
+      "spacing gap-[1.125rem]": 1,
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/LoginPage.vue": {
+      "radius rounded-[3px]": 1,
+      "spacing gap-[1.125rem]": 1,
+      "spacing mt-[1.125rem]": 1,
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/MagicLinkLoginView.vue": {
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/OidcCallbackPage.vue": {
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/RegisterPage.vue": {
+      "spacing gap-[1.125rem]": 2,
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/ResetPasswordPage.vue": {
+      "spacing gap-[1.125rem]": 1,
+      "spacing mt-[1.375rem]": 1
+    },
+    "features/auth/SetupPage.vue": {
+      "spacing gap-[1.125rem]": 2
+    },
+    "features/auth/components/AuthAlert.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/auth/components/AuthEndpaperPicker.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/auth/components/AuthField.vue": {
+      "spacing -mt-[0.3125rem]": 1,
+      "spacing gap-[0.3125rem]": 1
+    },
+    "features/auth/components/AuthPlate.vue": {
+      "colour color-mix(in oklch,black 14%,transparent)": 1,
+      "colour color-mix(in oklch,black 45%,transparent)": 1,
+      "radius rounded-[3px]": 1,
+      "spacing mb-[1.625rem]": 1,
+      "spacing pb-[1.875rem]": 1,
+      "spacing pt-[2.125rem]": 1,
+      "spacing pt-[4.25rem]": 1
+    },
+    "features/auth/components/AuthSubmit.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/auth/lib/endpapers.ts": {
+      "colour #000": 5
+    },
+    "features/author/components/AuthorIndexRow.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/author/components/AuthorPortrait.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/author/components/AuthorTile.vue": {
+      "radius rounded-[10px]": 3,
+      "spacing p-[16%]": 1
+    },
+    "features/author/views/AuthorsView.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/book-dock/components/BookDockAttention.vue": {
+      "radius rounded-[7px]": 2
+    },
+    "features/book-dock/components/BookDockFacts.vue": {
+      "radius rounded-[10px]": 2,
+      "spacing ps-[7px]": 2
+    },
+    "features/book-dock/components/BookDockFileRow.vue": {
+      "radius rounded-[10px]": 1,
+      "spacing gap-[3px]": 2,
+      "spacing pl-[3.4rem]": 1
+    },
+    "features/book-dock/components/BookDockFileSheet.vue": {
+      "colour color-mix(in oklch,var(--primary) 65%,oklch(0.7 0.25 280))": 1,
+      "colour oklch(0.7 0.25 280)": 1
+    },
+    "features/book-dock/components/BookDockSwitcher.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[7px]": 2
+    },
+    "features/book-dock/components/LibraryDockEditSheet.vue": {
+      "colour rgb(0 0 0/0.08)": 1
+    },
+    "features/book-requests/components/ReleasePickerPanel.vue": {
+      "radius rounded-[4px]": 2,
+      "radius rounded-[calc(var(--radius)+2px)]": 2,
+      "spacing gap-[3px]": 1,
+      "spacing px-[7px]": 1
+    },
+    "features/book-requests/components/RequestBulkDock.vue": {
+      "spacing pb-[max(0.75rem,env(safe-area-inset-bottom))]": 1
+    },
+    "features/book-requests/components/RequestDetailPanel.vue": {
+      "colour oklch(0 0 0/0.22)": 1,
+      "radius rounded-[4px]": 1,
+      "radius rounded-[calc(var(--radius)+4px)]": 1,
+      "spacing gap-[3px]": 1,
+      "spacing mt-[3px]": 1
+    },
+    "features/book-requests/components/RequestReviewPanel.vue": {
+      "spacing gap-[3px]": 1
+    },
+    "features/book-requests/components/RequestSearchPanel.vue": {
+      "colour color-mix(in srgb,${color} 40%,transparent)": 1,
+      "colour color-mix(in srgb,${color} 7%,transparent)": 1,
+      "radius rounded-[2px]": 1,
+      "spacing p-[3px]": 2
+    },
+    "features/book-requests/components/RequestSeedPanel.vue": {
+      "spacing gap-[5px]": 1
+    },
+    "features/book-requests/components/RequestStatusCard.vue": {
+      "radius rounded-[1px]": 1,
+      "radius rounded-[inherit]": 2,
+      "spacing mt-[3px]": 1,
+      "spacing mt-[5px]": 1,
+      "spacing pe-[5px]": 1,
+      "spacing py-[5px]": 1
+    },
+    "features/book-requests/components/RequestUploadSection.vue": {
+      "radius rounded-[5px]": 1,
+      "spacing gap-[9px]": 2,
+      "spacing ms-[26px]": 1,
+      "spacing mt-[3px]": 1,
+      "spacing mt-[7px]": 1,
+      "spacing px-[5px]": 1,
+      "spacing py-[7px]": 1
+    },
+    "features/book-requests/releaseScoreColor.ts": {
+      "colour color-mix(in oklab,${color} 10%,transparent)": 1,
+      "colour color-mix(in oklab,${color} 45%,transparent)": 1,
+      "colour color-mix(in oklab,var(--success) ${(clamped - 50) * 2}%,var(--warning))": 1,
+      "colour color-mix(in oklab,var(--warning) ${clamped * 2}%,var(--destructive))": 1
+    },
+    "features/book/components/BookCardFormatBadges.vue": {
+      "radius rounded-[1px]": 1,
+      "spacing gap-[3px]": 2,
+      "spacing px-[3px]": 1
+    },
+    "features/book/components/BookCardFormatStripes.vue": {
+      "colour rgb(0 0 0/0.25)": 1,
+      "colour rgb(0 0 0/0.5)": 1,
+      "radius rounded-[1px]": 1,
+      "spacing -my-[3px]": 1,
+      "spacing gap-[0.4em]": 1,
+      "spacing gap-x-[clamp(6px,4cqi,10px)]": 1,
+      "spacing py-[3px]": 1
+    },
+    "features/book/components/BookCardHoverPanel.vue": {
+      "colour rgb(0 0 0/0)": 1,
+      "colour rgb(0 0 0/0.14)": 1,
+      "colour rgb(0 0 0/0.45)": 1,
+      "colour rgb(0 0 0/0.5)": 1,
+      "colour rgb(0 0 0/0.84)": 1,
+      "colour rgb(0 0 0/0.92)": 1,
+      "spacing gap-x-[0.42em]": 1,
+      "spacing mb-[clamp(4px,3.2cqi,8px)]": 1,
+      "spacing mt-[clamp(6px,4.5cqi,11px)]": 1,
+      "spacing ps-[0.3em]": 1,
+      "spacing px-[clamp(5px,3.6cqi,10px)]": 1
+    },
+    "features/book/components/BookCoverArtwork.vue": {
+      "radius rounded-[inherit]": 2
+    },
+    "features/book/components/BookCoverCard.vue": {
+      "colour #059669": 1,
+      "colour #65a30d": 1,
+      "colour #ca8a04": 1,
+      "colour #dc2626": 1,
+      "colour #ea580c": 1,
+      "colour rgba(255,255,255,0.25)": 1,
+      "radius rounded-[inherit]": 1,
+      "spacing gap-[3px]": 2,
+      "spacing p-[clamp(6px,5cqi,12px)]": 1
+    },
+    "features/book/components/BookQuickView.vue": {
+      "colour color-mix(in srgb,${color} 40%,transparent)": 1,
+      "colour color-mix(in srgb,${color} 7%,transparent)": 1,
+      "radius rounded-[2px]": 1
+    },
+    "features/book/components/CollapsedSeriesCard.vue": {
+      "colour rgba(15,23,42,0.22)": 1,
+      "colour rgba(15,23,42,0.28)": 1,
+      "colour rgba(15,23,42,0.58)": 1,
+      "colour rgba(15,23,42,0.7)": 1,
+      "colour rgba(15,23,42,0.72)": 1,
+      "radius rounded-[inherit]": 1
+    },
+    "features/book/components/CoverFill.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/book/components/DeleteBookDialog.vue": {
+      "spacing px-[11px]": 2,
+      "spacing py-[9px]": 2
+    },
+    "features/book/components/GridShapePicker.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/book/components/VirtualBookTable.vue": {
+      "colour color-mix(in oklch,oklch(0.696 0.17 162.48) 20%,transparent)": 1,
+      "colour color-mix(in oklch,oklch(0.696 0.17 162.48) 8%,transparent)": 1,
+      "colour oklch(0.696 0.17 162.48)": 2
+    },
+    "features/book/components/detail/BookDetailHeader.vue": {
+      "spacing pl-[max(0.75rem,env(safe-area-inset-left))]": 1,
+      "spacing pr-[max(0.75rem,env(safe-area-inset-right))]": 1
+    },
+    "features/book/components/detail/chapters/ChapterCutCard.vue": {
+      "spacing gap-[3px]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing ps-[7px]": 1
+    },
+    "features/book/components/detail/chapters/ChapterListCard.vue": {
+      "radius rounded-[10px]": 2,
+      "radius rounded-[3px]": 1,
+      "spacing ps-[9px]": 2,
+      "spacing px-[18px]": 1
+    },
+    "features/book/components/detail/chapters/ChapterListenBand.vue": {
+      "spacing gap-[18px]": 1,
+      "spacing gap-[3px]": 1
+    },
+    "features/book/components/detail/chapters/ChapterTimeline.vue": {
+      "radius rounded-[2px]": 1,
+      "radius rounded-[3px]": 1,
+      "spacing mt-[7px]": 1
+    },
+    "features/book/components/detail/chapters/ChapterWaveformStrip.vue": {
+      "spacing mt-[3px]": 1
+    },
+    "features/book/components/detail/details/BookReadingActivityCard.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[2px]": 2,
+      "spacing mt-[3px]": 2
+    },
+    "features/book/components/detail/files/FileDetailCard.vue": {
+      "colour color-mix(in oklch,${formatColorVar(track.formatKey)} 22%,transparent)": 1
+    },
+    "features/book/components/detail/files/FileFormatGlyph.vue": {
+      "colour color-mix(in oklch,${color} 22%,transparent)": 1,
+      "spacing gap-[0.2em]": 1,
+      "spacing pb-[4px]": 1,
+      "spacing pb-[9px]": 1
+    },
+    "features/book/components/detail/files/WriteBackCard.vue": {
+      "colour color-mix(in oklch,${formatColorVar(entry.format)} 16%,transparent)": 1,
+      "colour color-mix(in oklch,${formatColorVar(format)} 16%,transparent)": 1
+    },
+    "features/book/components/detail/reading-log/ReadingLogBand.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/book/components/detail/reading-log/ReadingLogLedger.vue": {
+      "colour color-mix(in oklch,${color} 12%,transparent)": 1,
+      "colour color-mix(in oklch,${color} 45%,transparent)": 1
+    },
+    "features/book/components/detail/tabs/DetailsTab.vue": {
+      "colour color-mix(in srgb,${color} 40%,transparent)": 1,
+      "colour color-mix(in srgb,${color} 7%,transparent)": 1,
+      "radius rounded-[2px]": 2,
+      "spacing py-[6px]": 13
+    },
+    "features/book/components/detail/tabs/EditMetadataTab.vue": {
+      "colour color-mix(in oklch,var(--primary) 65%,oklch(0.7 0.25 280))": 1,
+      "colour oklch(0.2 0.04 75)": 1,
+      "colour oklch(0.7 0.25 280)": 1,
+      "colour oklch(0.72 0.18 55)": 1,
+      "colour oklch(0.72 0.18 55/0.35)": 1,
+      "colour oklch(0.72 0.18 55/0.5)": 1,
+      "colour oklch(0.75 0.16 75)": 1
+    },
+    "features/book/components/detail/tabs/FilesTab.vue": {
+      "colour oklch(0 0 0/45%)": 1
+    },
+    "features/book/components/detail/tabs/MetadataSearchDrawer.vue": {
+      "radius rounded-[4px]": 1,
+      "spacing ps-[1.125rem]": 1
+    },
+    "features/book/components/link/EditionStrip.vue": {
+      "colour #000": 2,
+      "spacing px-[5px]": 1
+    },
+    "features/book/components/link/EditionsTable.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[3px]": 1,
+      "radius rounded-[inherit]": 1,
+      "radius rounded-e-[3px]": 1,
+      "spacing gap-[3px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchCompare.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchFieldRow.vue": {
+      "radius rounded-[10px]": 2,
+      "spacing py-[7px]": 4
+    },
+    "features/book/components/metadata-match/MetadataMatchFooter.vue": {
+      "spacing mt-[3px]": 1,
+      "spacing ps-[1.125rem]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchQuery.vue": {
+      "radius rounded-[10px]": 1,
+      "spacing gap-[7px]": 2,
+      "spacing pt-[3px]": 1,
+      "spacing py-[5px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchRail.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchResultRow.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchTier.vue": {
+      "radius rounded-[1px]": 1
+    },
+    "features/book/components/metadata-match/MetadataMatchValue.vue": {
+      "radius rounded-[3px]": 2,
+      "spacing px-[7px]": 1
+    },
+    "features/book/components/sort-filter/FieldListbox.vue": {
+      "radius rounded-[2px]": 1,
+      "radius rounded-[calc(var(--radius)-3px)]": 1,
+      "radius rounded-[calc(var(--radius)-4px)]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing px-[9px]": 1,
+      "spacing py-[18px]": 1
+    },
+    "features/book/components/sort-filter/FilterBuilderRow.vue": {
+      "radius rounded-[5px]": 4,
+      "radius rounded-[calc(var(--radius)-4px)]": 1,
+      "spacing px-[7px]": 4,
+      "spacing py-[3px]": 1
+    },
+    "features/book/components/sort-filter/FilterListValues.vue": {
+      "radius rounded-[4px]": 1,
+      "radius rounded-[calc(var(--radius)-3px)]": 1,
+      "radius rounded-[calc(var(--radius)-4px)]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing px-[9px]": 1
+    },
+    "features/book/components/sort-filter/FilterRuleEditor.vue": {
+      "spacing gap-[7px]": 1
+    },
+    "features/book/components/sort-filter/SortOrderSegment.vue": {
+      "radius rounded-[7px]": 1,
+      "radius rounded-[9px]": 1
+    },
+    "features/book/components/sort-filter/SortPanel.vue": {
+      "radius rounded-[calc(var(--radius)-3px)]": 1,
+      "radius rounded-[calc(var(--radius)-4px)]": 3,
+      "spacing gap-[7px]": 1,
+      "spacing gap-[9px]": 1
+    },
+    "features/book/components/sort-filter/filter-styles.ts": {
+      "radius rounded-[calc(var(--radius)-3px)]": 2,
+      "radius rounded-[calc(var(--radius)-4px)]": 3,
+      "spacing gap-[5px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing px-[9px]": 1
+    },
+    "features/book/components/table/BookTableHeader.vue": {
+      "colour rgba(0,0,0,0.12)": 1
+    },
+    "features/book/composables/useTableCellHelpers.ts": {
+      "colour color-mix(in oklch,color-mix(in oklch,oklch(0.769 0.188 70.08) 5%,var(--background)) 92%,var(--primary))": 1,
+      "colour color-mix(in oklch,oklch(0.769 0.188 70.08) 5%,var(--background))": 2,
+      "colour oklch(0.769 0.188 70.08)": 2
+    },
+    "features/book/lib/book-cover.ts": {
+      "colour oklch(${accentL.toFixed(3)} ${Math.max(0.02,baseC - (tone === 'pastel' ? 0.02 : 0.08)).toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(${baseL.toFixed(3)} ${baseC.toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(${toL.toFixed(3)} ${baseC.toFixed(3)} ${Math.round(hue)})": 1,
+      "colour oklch(0.9 ${tone === 'pastel' ? '0.012' : '0.020'} ${Math.round(hue)})": 1,
+      "colour oklch(0.99 0.01 ${Math.round(hue)})": 1
+    },
+    "features/book/lib/cover-fill-artwork.ts": {
+      "colour rgba(0,0,0,0.15)": 1
+    },
+    "features/book/lib/format-colors.ts": {
+      "colour #06b6d4": 1,
+      "colour #0d9488": 1,
+      "colour #0ea5e9": 1,
+      "colour #0f766e": 1,
+      "colour #10b981": 1,
+      "colour #14b8a6": 1,
+      "colour #16a34a": 1,
+      "colour #22c55e": 1,
+      "colour #3b82f6": 1,
+      "colour #6366f1": 1,
+      "colour #64748b": 1,
+      "colour #6b7280": 1,
+      "colour #78716c": 1,
+      "colour #84cc16": 1,
+      "colour #8b5cf6": 1,
+      "colour #c026d3": 1,
+      "colour #dc2626": 1,
+      "colour #eab308": 2,
+      "colour #ec4899": 1,
+      "colour #f59e0b": 1,
+      "colour #f97316": 1,
+      "colour color-mix(in oklch,${tone} var(--format-chip-border),transparent)": 1,
+      "colour color-mix(in oklch,${tone} var(--format-chip-fill),transparent)": 1,
+      "colour oklch(from ${color} var(--format-chip-fill-l,l) c h)": 1
+    },
+    "features/book/lib/placeholder/palette.ts": {
+      "colour oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hue(h)})": 1
+    },
+    "features/book/lib/placeholder/styles/clothbound.ts": {
+      "colour #000": 7,
+      "colour #fff": 4,
+      "colour oklch(0.69 0.1 74)": 1,
+      "colour oklch(0.74 0.11 78)": 1,
+      "colour oklch(0.9 0.075 92)": 1,
+      "colour oklch(0.91 0.07 95)": 1
+    },
+    "features/book/lib/placeholder/styles/marbled.ts": {
+      "colour #000": 1
+    },
+    "features/book/lib/placeholder/styles/vista.ts": {
+      "colour #fff": 1
+    },
+    "features/command-palette/components/CommandPalette.vue": {
+      "radius rounded-[2px]": 4
+    },
+    "features/dashboard/components/widgets/ReadingRhythmWidget.vue": {
+      "spacing gap-[3px]": 2
+    },
+    "features/discover/components/DiscoverCard.vue": {
+      "radius rounded-[2.5cqi]": 1,
+      "spacing p-[3cqi]": 1
+    },
+    "features/discover/components/DiscoverScroller.vue": {
+      "colour #000": 1
+    },
+    "features/discover/components/DiscoverSpotlightRow.vue": {
+      "colour #000": 1
+    },
+    "features/discover/components/DiscoverToolbar.vue": {
+      "colour #000": 1
+    },
+    "features/email/components/EmailAttentionBand.vue": {
+      "radius rounded-[7px]": 2,
+      "spacing gap-[5px]": 1,
+      "spacing px-[9px]": 3
+    },
+    "features/email/components/EmailDeliveryRow.vue": {
+      "radius rounded-[3px]": 2,
+      "radius rounded-[5px]": 1,
+      "radius rounded-[6px]": 1,
+      "spacing gap-[5px]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing py-[9px]": 1
+    },
+    "features/email/components/EmailDeliveryStatus.vue": {
+      "spacing gap-[5px]": 1
+    },
+    "features/email/components/EmailGroupEditor.vue": {
+      "radius rounded-[4px]": 1,
+      "spacing gap-x-[11px]": 1,
+      "spacing py-[7px]": 1
+    },
+    "features/email/components/EmailHistoryTab.vue": {
+      "radius rounded-[5px]": 1,
+      "radius rounded-[6px]": 1,
+      "radius rounded-[7px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing p-[3px]": 1,
+      "spacing px-[5px]": 1,
+      "spacing px-[9px]": 1
+    },
+    "features/email/components/EmailRecipientEditor.vue": {
+      "radius rounded-[3px]": 2,
+      "radius rounded-[5px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing mt-[3px]": 1,
+      "spacing ps-[7px]": 1,
+      "spacing px-[11px]": 1,
+      "spacing py-[9px]": 1
+    },
+    "features/email/components/EmailRecipientRow.vue": {
+      "radius rounded-[2px]": 1,
+      "radius rounded-[5px]": 1,
+      "spacing gap-[7px]": 1,
+      "spacing mt-[3px]": 1
+    },
+    "features/email/components/EmailRecipientsTab.vue": {
+      "radius rounded-[7px]": 4,
+      "spacing -space-x-[3px]": 1,
+      "spacing gap-[5px]": 3,
+      "spacing gap-[9px]": 1,
+      "spacing mt-[3px]": 1,
+      "spacing ps-[7px]": 1,
+      "spacing px-[9px]": 7
+    },
+    "features/email/components/EmailSegmented.vue": {
+      "radius rounded-[6px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing p-[3px]": 1,
+      "spacing px-[11px]": 2
+    },
+    "features/email/components/EmailServerRow.vue": {
+      "radius rounded-[7px]": 1,
+      "spacing gap-[5px]": 2,
+      "spacing ms-[50px]": 1,
+      "spacing mt-[3px]": 3,
+      "spacing px-[9px]": 2
+    },
+    "features/email/components/EmailServersTab.vue": {
+      "radius rounded-[7px]": 2,
+      "spacing gap-[5px]": 2,
+      "spacing px-[9px]": 4
+    },
+    "features/email/components/EmailStarButton.vue": {
+      "radius rounded-[7px]": 1
+    },
+    "features/email/components/EmailTemplateEditor.vue": {
+      "radius rounded-[5px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing gap-[9px]": 1
+    },
+    "features/email/components/EmailTemplatesTab.vue": {
+      "radius rounded-[7px]": 1,
+      "spacing gap-[5px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing mt-[3px]": 1,
+      "spacing px-[9px]": 2
+    },
+    "features/email/components/EmailTile.vue": {
+      "colour color-mix(in oklch,${props.color} 13%,transparent)": 1
+    },
+    "features/email/components/EmailTokenField.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/email/components/EmailTokenText.vue": {
+      "radius rounded-[4px]": 1,
+      "spacing px-[3px]": 1
+    },
+    "features/email/components/SendBookDialog.vue": {
+      "radius rounded-[10px]": 2,
+      "radius rounded-[3px]": 2,
+      "radius rounded-[4px]": 1,
+      "radius rounded-[7px]": 2,
+      "radius rounded-[8px]": 5,
+      "radius rounded-[9px]": 1,
+      "spacing -space-x-[3px]": 1,
+      "spacing gap-[7px]": 2,
+      "spacing gap-x-[11px]": 2,
+      "spacing px-[5px]": 1,
+      "spacing px-[9px]": 2,
+      "spacing py-[7px]": 1,
+      "spacing py-[9px]": 1
+    },
+    "features/goodreads/components/GoodreadsRemoteCard.vue": {
+      "radius rounded-[2.5cqi]": 1,
+      "radius rounded-[inherit]": 1,
+      "spacing p-[3cqi]": 1
+    },
+    "features/goodreads/components/detail/GoodreadsDetailRail.vue": {
+      "spacing py-[6px]": 2
+    },
+    "features/jobs/components/JobTableRow.vue": {
+      "radius rounded-[3px]": 2,
+      "spacing gap-[7px]": 1
+    },
+    "features/jobs/views/JobsActivityView.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/library/components/ExcludedLibrariesPicker.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[6px]": 1,
+      "radius rounded-[7px]": 1,
+      "spacing pb-[5px]": 2,
+      "spacing pt-[7px]": 1,
+      "spacing px-[9px]": 4
+    },
+    "features/library/components/LibraryCreatorDetails.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/library/components/LibraryCreatorMetadata.vue": {
+      "colour color-mix(in oklch,${color} 13%,transparent)": 1
+    },
+    "features/library/components/LibraryCreatorScanner.vue": {
+      "colour color-mix(in oklch,${color} 13%,transparent)": 1,
+      "radius rounded-[2px]": 1
+    },
+    "features/library/components/folder-picker/FolderFormatLegend.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/library/components/folder-picker/FolderPickerNewFolderRow.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/library/components/folder-picker/FolderPickerTotals.vue": {
+      "radius rounded-[5px]": 1,
+      "spacing my-[3px]": 1
+    },
+    "features/library/components/folder-picker/FolderPickerTree.vue": {
+      "colour rgb(0 0 0/0.5)": 1
+    },
+    "features/library/components/folder-picker/FolderPickerTreeRow.vue": {
+      "radius rounded-[2px]": 1,
+      "radius rounded-[5px]": 2
+    },
+    "features/library/components/folder-picker/PickerKbd.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/migration/components/MigrationStepper.vue": {
+      "spacing ml-[1.375rem]": 1
+    },
+    "features/read-along-pairs/components/ReadAlongChip.vue": {
+      "colour color-mix(in oklch,${color.value} 14%,transparent)": 1,
+      "colour color-mix(in oklch,${color.value} 34%,transparent)": 1
+    },
+    "features/read-aloud/components/ReadAloudDialog.vue": {
+      "spacing pb-[calc(1rem+env(safe-area-inset-bottom))]": 1
+    },
+    "features/reader/audiobook/AudiobookReaderView.vue": {
+      "colour rgba(0,0,0,0.4)": 2,
+      "colour rgba(0,0,0,0.5)": 1,
+      "colour rgba(0,0,0,0.6)": 1,
+      "colour rgba(255,255,255,0.25)": 2,
+      "colour rgba(255,255,255,0.5)": 1,
+      "colour rgba(255,255,255,0.7)": 1
+    },
+    "features/reader/cbz/composables/useCbzSettings.ts": {
+      "colour #0a0a0a": 1,
+      "colour #525659": 1,
+      "colour #e8e8e8": 1
+    },
+    "features/reader/comfort/components/CustomThemeEditor.vue": {
+      "colour #1f5f8b": 1,
+      "colour #2a2622": 1,
+      "colour #f6f1e7": 1,
+      "colour #ffd54f": 1
+    },
+    "features/reader/comfort/components/HighlightColorPicker.vue": {
+      "colour #ffd54f": 1
+    },
+    "features/reader/comfort/components/ReadAlongLyrics.vue": {
+      "spacing pt-[0.45em]": 1,
+      "spacing pt-[1.1em]": 1
+    },
+    "features/reader/comfort/components/ReaderComfortOverlays.vue": {
+      "colour color-mix(in srgb,${props.pageBg} 72%,transparent)": 1
+    },
+    "features/reader/comfort/lib/contrast.ts": {
+      "colour #1a2b3c": 1,
+      "colour rgba(${r},${g},${b},${cssAlpha(alpha)})": 1,
+      "colour rgba(color: string,alpha: number)": 1
+    },
+    "features/reader/comfort/lib/narration-highlight.ts": {
+      "colour #4fc3f7": 1,
+      "colour #81d4fa": 1,
+      "colour #a5d6a7": 1,
+      "colour #ce93d8": 1,
+      "colour #f48fb1": 1,
+      "colour #ffab91": 1,
+      "colour #ffd54f": 1,
+      "colour rgba(color,soft)": 1,
+      "colour rgba(color,strongOnSoft)": 1,
+      "colour rgba(color,total)": 1
+    },
+    "features/reader/epub/components/SelectionPopup.vue": {
+      "colour #facc15": 1
+    },
+    "features/reader/epub/composables/useFoliate.ts": {
+      "colour #facc15": 1
+    },
+    "features/reader/epub/composables/useFoliateAnnotations.ts": {
+      "colour #facc15": 1,
+      "colour #ffffff": 1
+    },
+    "features/reader/epub/composables/useReaderAnnotationActions.ts": {
+      "colour #facc15": 1
+    },
+    "features/reader/epub/composables/useReaderState.ts": {
+      "colour #ffffff": 1,
+      "colour color-mix(in hsl,${mode.fg},${mode.bg} ${dark ? '75%' : '85%'})": 1,
+      "colour rgba(128,128,128,0.3)": 2
+    },
+    "features/reader/epub/constants/themes.ts": {
+      "colour #000000": 3,
+      "colour #002b36": 1,
+      "colour #0066cc": 2,
+      "colour #00838f": 1,
+      "colour #008b8b": 1,
+      "colour #076678": 1,
+      "colour #0a4d4d": 1,
+      "colour #177b4d": 1,
+      "colour #1c2633": 1,
+      "colour #1d4f91": 1,
+      "colour #1f1a16": 2,
+      "colour #1f2d3d": 1,
+      "colour #1f4f86": 1,
+      "colour #222222": 2,
+      "colour #232c16": 1,
+      "colour #262d48": 1,
+      "colour #263238": 1,
+      "colour #268bd2": 2,
+      "colour #282828": 1,
+      "colour #282e47": 1,
+      "colour #2a241d": 1,
+      "colour #2b2918": 1,
+      "colour #2b2b2b": 1,
+      "colour #2d53e5": 1,
+      "colour #2e2e2e": 1,
+      "colour #2e3440": 2,
+      "colour #2f1f25": 1,
+      "colour #33301f": 1,
+      "colour #333627": 1,
+      "colour #342e25": 1,
+      "colour #3a252d": 1,
+      "colour #3a3150": 1,
+      "colour #3b3127": 1,
+      "colour #3c3836": 1,
+      "colour #444444": 1,
+      "colour #4488cc": 1,
+      "colour #462f32": 1,
+      "colour #48d1cc": 1,
+      "colour #4a148c": 1,
+      "colour #4dd0e1": 1,
+      "colour #4e1609": 1,
+      "colour #586e75": 1,
+      "colour #5a4a00": 1,
+      "colour #5b4636": 1,
+      "colour #5e81ac": 1,
+      "colour #77bbee": 2,
+      "colour #7a4b14": 1,
+      "colour #7b1fa2": 1,
+      "colour #83a598": 1,
+      "colour #88c0d0": 1,
+      "colour #88ccee": 1,
+      "colour #8ab8ee": 1,
+      "colour #93a1a1": 1,
+      "colour #9cc2f0": 1,
+      "colour #a6d608": 1,
+      "colour #b2dfdb": 1,
+      "colour #b39ddb": 1,
+      "colour #babee1": 1,
+      "colour #c6c6c6": 1,
+      "colour #c7b6dd": 1,
+      "colour #cedef5": 1,
+      "colour #d6e4f2": 1,
+      "colour #d7dbbd": 1,
+      "colour #d8deba": 1,
+      "colour #d8dee9": 1,
+      "colour #dcdcdc": 1,
+      "colour #dd0031": 1,
+      "colour #de3838": 1,
+      "colour #e0b56e": 1,
+      "colour #e0e0e0": 2,
+      "colour #e0f7fa": 1,
+      "colour #e2cf6a": 1,
+      "colour #e5c4c8": 1,
+      "colour #e6f0fa": 1,
+      "colour #e8a868": 2,
+      "colour #eadfc8": 1,
+      "colour #ebdbb2": 1,
+      "colour #ece6b8": 1,
+      "colour #ececec": 1,
+      "colour #eceff4": 1,
+      "colour #f0d1d5": 1,
+      "colour #f0d9b5": 2,
+      "colour #f1e8d0": 1,
+      "colour #f3dbe2": 1,
+      "colour #f3e5f5": 1,
+      "colour #f8f1e3": 1,
+      "colour #fbf1c7": 1,
+      "colour #fbf6d1": 1,
+      "colour #fdf1f4": 1,
+      "colour #fdf6e3": 1,
+      "colour #ff5a86": 1,
+      "colour #ff646e": 2,
+      "colour #ffd595": 1,
+      "colour #ffffff": 3
+    },
+    "features/reader/media-overlay/lib/media-overlay-highlight.ts": {
+      "colour rgba(79,195,247,0.3)": 1
+    },
+    "features/reader/pdf-v4/composables/usePdfHighlights.ts": {
+      "colour #facc15": 1
+    },
+    "features/reading-history/components/HistoryCoverTile.vue": {
+      "colour color-mix(in oklch,var(--pill-info) 78%,black)": 1,
+      "colour color-mix(in oklch,var(--pill-warning) 78%,black)": 1
+    },
+    "features/reading-history/components/HistoryList.vue": {
+      "spacing -mb-[34px]": 1
+    },
+    "features/reading-history/components/HistoryRail.vue": {
+      "radius rounded-[2px]": 4,
+      "radius rounded-t-[3px]": 3,
+      "spacing gap-[3px]": 2
+    },
+    "features/reading-history/components/HistoryReadRow.vue": {
+      "spacing gap-[3px]": 2
+    },
+    "features/reading-history/components/HistoryViewSwitch.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/reading-history/lib/share-poster.ts": {
+      "colour #101417": 1,
+      "colour #13181b": 1,
+      "colour #f2f5f6": 1,
+      "colour #f8f8f5": 1,
+      "colour #ffd36b": 1,
+      "colour #ffffff": 1,
+      "colour rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})": 1,
+      "colour rgba(${r},${g},${b},${alpha})": 1,
+      "colour rgba(0,0,0,0)": 1,
+      "colour rgba(0,0,0,0.35)": 1,
+      "colour rgba(0,0,0,0.66)": 1,
+      "colour rgba(0,0,0,0.82)": 1,
+      "colour rgba(19,24,27,0.07)": 1,
+      "colour rgba(19,24,27,0.16)": 1,
+      "colour rgba(19,24,27,0.68)": 1,
+      "colour rgba(242,245,246,0.18)": 1,
+      "colour rgba(242,245,246,0.72)": 1,
+      "colour rgba(255,255,255,0.08)": 1
+    },
+    "features/reading-history/views/ReadingSessionsView.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/series/components/SeriesGridCard.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/series/components/SeriesIndexRow.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/series/components/SeriesLibraryChip.vue": {
+      "colour oklch(0.62 0.15 ${hue})": 1
+    },
+    "features/series/components/SeriesStatusTabs.vue": {
+      "colour #000": 1
+    },
+    "features/series/components/SeriesVolumeLegend.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/series/components/SeriesVolumeTrack.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/series/composables/useCoverStack.ts": {
+      "colour rgba(15,23,42,0.22)": 1,
+      "colour rgba(15,23,42,0.28)": 1,
+      "colour rgba(15,23,42,0.58)": 1,
+      "colour rgba(15,23,42,0.72)": 1
+    },
+    "features/series/lib/cover-stack-layout.ts": {
+      "colour rgb(15 23 42/0.22)": 1,
+      "colour rgb(15 23 42/0.28)": 1,
+      "colour rgb(15 23 42/0.58)": 1,
+      "colour rgb(15 23 42/0.72)": 1
+    },
+    "features/series/views/SeriesDetailView.vue": {
+      "colour rgba(0,0,0,0.3)": 1,
+      "colour rgba(0,0,0,0.4)": 1,
+      "colour rgba(15,23,42,0.7)": 1,
+      "radius rounded-[14px]": 1
+    },
+    "features/settings/AppearanceLibraryVisibilitySettings.vue": {
+      "radius rounded-[6px]": 1,
+      "radius rounded-[7px]": 2,
+      "radius rounded-[8px]": 1,
+      "spacing gap-[11px]": 1,
+      "spacing gap-[3px]": 2,
+      "spacing pb-[7px]": 1,
+      "spacing pt-[9px]": 1,
+      "spacing px-[11px]": 1,
+      "spacing px-[7px]": 1,
+      "spacing px-[9px]": 1
+    },
+    "features/settings/DownloadClientsPanel.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/settings/KoboSettings.vue": {
+      "radius rounded-[4px]": 2
+    },
+    "features/settings/KoreaderSettings.vue": {
+      "spacing ps-[18px]": 1
+    },
+    "features/settings/RequestIndexersPanel.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/settings/components/RequestSourceRow.vue": {
+      "radius rounded-[inherit]": 1
+    },
+    "features/settings/components/SettingsTabs.vue": {
+      "spacing ms-[7px]": 1
+    },
+    "features/settings/components/SettingsToggleField.vue": {
+      "spacing ps-[2.875rem]": 1
+    },
+    "features/settings/file-naming/components/NamingRuleRail.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/settings/file-naming/components/PatternInput.vue": {
+      "spacing ps-[2.875rem]": 1
+    },
+    "features/settings/file-naming/components/PatternRecipeMenu.vue": {
+      "spacing ps-[1.375rem]": 1
+    },
+    "features/settings/fonts/components/FontFamilyRow.vue": {
+      "spacing py-[17px]": 1
+    },
+    "features/settings/fonts/components/FontLedgerHeader.vue": {
+      "spacing pe-[21px]": 1,
+      "spacing ps-[25px]": 1
+    },
+    "features/settings/fonts/components/FontStyleGrid.vue": {
+      "radius rounded-[2.5px]": 1,
+      "spacing gap-[3px]": 1
+    },
+    "features/settings/libraries/components/LibraryFormatBar.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/settings/libraries/components/LibraryLedgerList.vue": {
+      "spacing pe-[21px]": 1,
+      "spacing ps-[15px]": 1
+    },
+    "features/settings/libraries/components/LibraryLedgerRow.vue": {
+      "spacing py-[15px]": 1
+    },
+    "features/settings/metadata-auto-fetch/components/AutoFetchConditionColumns.vue": {
+      "radius rounded-[3px]": 2,
+      "spacing pb-[22px]": 1,
+      "spacing pt-[18px]": 1
+    },
+    "features/settings/metadata-auto-fetch/components/AutoFetchFieldChips.vue": {
+      "spacing mb-[7px]": 1,
+      "spacing pe-[9px]": 2,
+      "spacing ps-[7px]": 1
+    },
+    "features/settings/metadata-auto-fetch/components/AutoFetchPreviewList.vue": {
+      "radius rounded-[3px]": 1,
+      "radius rounded-[5px]": 1,
+      "spacing mt-[5px]": 1
+    },
+    "features/settings/metadata-auto-fetch/components/AutoFetchQueueBand.vue": {
+      "radius rounded-[9px]": 1,
+      "spacing mt-[5px]": 1,
+      "spacing mt-[7px]": 1
+    },
+    "features/settings/metadata-auto-fetch/components/AutoFetchScoreHistogram.vue": {
+      "radius rounded-[4px]": 1,
+      "radius rounded-[5px]": 1,
+      "radius rounded-t-[2px]": 1
+    },
+    "features/settings/metadata-preferences/components/CustomFieldAppearance.vue": {
+      "radius rounded-[5px]": 3
+    },
+    "features/settings/metadata-preferences/components/CustomFieldEditorSheet.vue": {
+      "radius rounded-[5px]": 3
+    },
+    "features/settings/metadata-preferences/components/CustomFieldEmptyState.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/settings/metadata-preferences/components/CustomFieldRosterTable.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/settings/metadata-preferences/components/CustomFieldTypePicker.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/settings/metadata-preferences/components/ExternalProvidersPanel.vue": {
+      "spacing ps-[2.875rem]": 1
+    },
+    "features/settings/metadata-preferences/components/ProviderChipList.vue": {
+      "colour color-mix(in oklch,var(--primary) 55%,white)": 1
+    },
+    "features/settings/metadata-preferences/components/ProviderRow.vue": {
+      "spacing pl-[2.875rem]": 1,
+      "spacing pl-[4.125rem]": 1
+    },
+    "features/settings/metadata-preferences/lib/custom-field-types.ts": {
+      "colour color-mix(in oklch,${color} ${fill}%,transparent)": 1,
+      "colour color-mix(in oklch,${color} ${ring}%,transparent)": 1
+    },
+    "features/settings/metadata-score/components/ScoreCompositionBar.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/settings/metadata-score/components/ScoreThresholdRail.vue": {
+      "spacing gap-[3px]": 1
+    },
+    "features/setup-overview/components/FlowCard.vue": {
+      "colour color-mix(in oklch,${hue} 14%,transparent)": 1,
+      "colour color-mix(in oklch,${hue} 20%,transparent)": 1,
+      "colour color-mix(in oklch,${hue} 28%,var(--border))": 1,
+      "colour color-mix(in oklch,${hue} 7%,transparent)": 1
+    },
+    "features/setup-overview/components/FlowFan.vue": {
+      "colour color-mix(in oklch,${LANDED HUE} 16%,var(--card))": 1
+    },
+    "features/setup-overview/components/FlowTrack.vue": {
+      "colour color-mix(in oklch,${node.hue} 17%,var(--card))": 2
+    },
+    "features/setup-overview/components/SystemMap.vue": {
+      "colour color-mix(in oklch,${LANDED HUE} 14%,transparent)": 1,
+      "colour color-mix(in oklch,${LANDED HUE} 15%,var(--card))": 1,
+      "colour color-mix(in oklch,${LANDED HUE} 20%,transparent)": 1,
+      "colour color-mix(in oklch,${LANDED HUE} 8%,transparent)": 1,
+      "colour color-mix(in oklch,${hue} 12%,transparent)": 1,
+      "colour color-mix(in oklch,${hue} 5%,transparent)": 1
+    },
+    "features/setup-overview/views/SetupOverviewView.vue": {
+      "radius rounded-[14px]": 1
+    },
+    "features/smart-scope/components/SmartScopeEditorPanel.vue": {
+      "radius rounded-[calc(var(--radius)-2px)]": 1
+    },
+    "features/statistics/components/ChartCard.vue": {
+      "colour color-mix(in oklch,${color} 15%,transparent)": 1
+    },
+    "features/statistics/components/StatisticsSummaryCard.vue": {
+      "colour color-mix(in oklch,${color} 15%,transparent)": 1
+    },
+    "features/statistics/components/library/AcquisitionLagScatterChart.vue": {
+      "colour #22c55e": 1,
+      "colour #eab308": 1,
+      "colour #ef4444": 1,
+      "colour #f97316": 1
+    },
+    "features/statistics/components/library/GenreDistributionChart.vue": {
+      "colour #fff": 1
+    },
+    "features/statistics/components/library/LargestBooksChart.vue": {
+      "colour rgba(150,150,150,0.2)": 1
+    },
+    "features/statistics/components/library/LibraryIntegrityGaugeChart.vue": {
+      "colour #22c55e": 2,
+      "colour #3b82f6": 2,
+      "colour #eab308": 2,
+      "colour #ef4444": 2,
+      "colour #f97316": 2
+    },
+    "features/statistics/components/library/MetadataFreshnessGaugeChart.vue": {
+      "colour #22c55e": 2,
+      "colour #3b82f6": 2,
+      "colour #eab308": 2,
+      "colour #ef4444": 2,
+      "colour #f97316": 2
+    },
+    "features/statistics/components/library/MetadataScoreDistributionChart.vue": {
+      "colour rgba(128,128,128,0.12)": 1
+    },
+    "features/statistics/components/library/PublicationYearTimelineChart.vue": {
+      "colour #fff": 1,
+      "colour rgba(128,128,128,0.07)": 1,
+      "colour rgba(128,128,128,0.15)": 1
+    },
+    "features/statistics/components/library/TopAuthorsChart.vue": {
+      "colour #6b7280": 1,
+      "colour rgba(${r},${g},${b},${alpha})": 1
+    },
+    "features/statistics/components/library/TopSeriesChart.vue": {
+      "colour #6b7280": 1,
+      "colour rgba(${r},${g},${b},${alpha})": 1,
+      "colour rgba(150,150,150,0.2)": 1
+    },
+    "features/statistics/components/user/GenreReadingTimeTreemapChart.vue": {
+      "colour #fff": 1
+    },
+    "features/statistics/components/user/ProgressFunnelChart.vue": {
+      "colour rgba(255,255,255,0.12)": 1
+    },
+    "features/statistics/components/user/ReadingClockChart.vue": {
+      "colour rgba(128,128,128,0.2)": 1,
+      "colour rgba(180,180,180,0.9)": 2
+    },
+    "features/statistics/components/user/ReadingSessionTimelineChart.vue": {
+      "colour rgba(16,185,129,0.25)": 1,
+      "colour rgba(16,185,129,0.95)": 1,
+      "colour rgba(244,63,94,0.25)": 1,
+      "colour rgba(244,63,94,0.9)": 1,
+      "colour rgba(255,255,255,0.2)": 1,
+      "colour rgba(255,255,255,0.9)": 1
+    },
+    "features/statistics/components/user/SessionArchetypesChart.vue": {
+      "colour #06b6d4": 1,
+      "colour #22c55e": 1,
+      "colour #3b82f6": 1,
+      "colour #a855f7": 1,
+      "colour #eab308": 1,
+      "colour #ec4899": 1,
+      "colour #f97316": 1
+    },
+    "features/story-guide/components/StoryGuideCard.vue": {
+      "radius rounded-[10px]": 1
+    },
+    "features/story-guide/components/imports/ImportedGuideBookPicker.vue": {
+      "radius rounded-[3px]": 1,
+      "spacing px-[18px]": 1
+    },
+    "features/story-guide/components/imports/ImportedGuideRow.vue": {
+      "radius rounded-[3px]": 2,
+      "spacing ps-[34px]": 1
+    },
+    "features/story-guide/components/imports/ImportedGuidesProgress.vue": {
+      "spacing py-[11px]": 1
+    },
+    "features/story-guide/components/imports/ImportedGuidesQueue.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/story-guide/components/sharing/StoryGuideBulkExportDialog.vue": {
+      "radius rounded-[10px]": 3,
+      "spacing px-[18px]": 2
+    },
+    "features/story-guide/components/sharing/StoryGuideCompare.vue": {
+      "radius rounded-[10px]": 1,
+      "radius rounded-[7px]": 1,
+      "radius rounded-[9px]": 1,
+      "spacing gap-[5px]": 1,
+      "spacing gap-[9px]": 1,
+      "spacing gap-x-[9px]": 1,
+      "spacing ps-[18px]": 1,
+      "spacing px-[13px]": 1,
+      "spacing px-[18px]": 5,
+      "spacing px-[7px]": 1,
+      "spacing py-[11px]": 1,
+      "spacing py-[3px]": 1,
+      "spacing py-[7px]": 2
+    },
+    "features/story-guide/components/sharing/StoryGuideDialog.vue": {
+      "radius rounded-t-[18px]": 1,
+      "spacing px-[18px]": 1
+    },
+    "features/story-guide/components/sharing/StoryGuideExportDialog.vue": {
+      "radius rounded-[10px]": 3,
+      "spacing px-[18px]": 2
+    },
+    "features/story-guide/components/sharing/StoryGuideImportDialog.vue": {
+      "radius rounded-[10px]": 2,
+      "spacing gap-[11px]": 2,
+      "spacing gap-[13px]": 1,
+      "spacing mt-[11px]": 1,
+      "spacing mt-[3px]": 1,
+      "spacing pb-[18px]": 2,
+      "spacing px-[13px]": 2,
+      "spacing px-[18px]": 3,
+      "spacing py-[15px]": 1
+    },
+    "features/story-guide/components/sharing/StoryGuideImportFile.vue": {
+      "spacing pb-[18px]": 1,
+      "spacing px-[18px]": 1
+    },
+    "features/story-guide/components/sharing/StoryGuideImportFit.vue": {
+      "radius rounded-[5px]": 1,
+      "spacing gap-[3px]": 1,
+      "spacing gap-[7px]": 2,
+      "spacing gap-x-[18px]": 1,
+      "spacing pb-[18px]": 1,
+      "spacing px-[18px]": 2
+    },
+    "features/story-guide/views/ImportedGuidesView.vue": {
+      "radius rounded-[3px]": 1,
+      "spacing py-[11px]": 1
+    },
+    "features/taxonomy/components/TaxonomyHighlight.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/taxonomy/components/TaxonomyIndexRow.vue": {
+      "radius rounded-[2px]": 1,
+      "spacing -ms-[11px]": 1,
+      "spacing mt-[5px]": 1
+    },
+    "features/taxonomy/components/TaxonomySimilarStrip.vue": {
+      "spacing pt-[7px]": 1,
+      "spacing px-[9px]": 1
+    },
+    "features/taxonomy/components/TaxonomyTitleSwitcher.vue": {
+      "radius rounded-[7px]": 1
+    },
+    "features/taxonomy/views/TaxonomyIndexView.vue": {
+      "radius rounded-[2px]": 1
+    },
+    "features/taxonomy/views/TaxonomyView.vue": {
+      "radius rounded-[4px]": 1,
+      "spacing gap-[3px]": 1,
+      "spacing pt-[7px]": 1
+    },
+    "features/tools/book-duplicates/components/DuplicateConfidenceChip.vue": {
+      "colour color-mix(in oklch,${color.value} 14%,transparent)": 1,
+      "colour color-mix(in oklch,${color.value} 34%,transparent)": 1
+    },
+    "features/tools/book-duplicates/components/DuplicateFieldValue.vue": {
+      "colour color-mix(in oklch,${color} 13%,transparent)": 1,
+      "radius rounded-[5px]": 1
+    },
+    "features/tools/book-duplicates/components/DuplicateLedgerRow.vue": {
+      "colour color-mix(in oklch,${color} 13%,transparent)": 1,
+      "colour oklch(0 0 0/0.25)": 1,
+      "radius rounded-[3px]": 1,
+      "radius rounded-[5px]": 1
+    },
+    "features/tools/book-duplicates/components/DuplicatePathDiff.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/tools/bulk-rename/components/BulkRenameDetail.vue": {
+      "radius rounded-[3px]": 1
+    },
+    "features/tools/bulk-rename/components/BulkRenameRail.vue": {
+      "radius rounded-[5px]": 1
+    },
+    "features/tools/bulk-rename/components/PathDiffLine.vue": {
+      "radius rounded-[3px]": 2
+    },
+    "features/tools/bulk-rename/components/SegmentDiff.vue": {
+      "radius rounded-[3px]": 2
+    },
+    "features/tools/bulk-rename/components/SelectionCheckbox.vue": {
+      "radius rounded-[4px]": 1
+    },
+    "features/tools/entity-manager/components/DuplicateClusterList.vue": {
+      "colour color-mix(in oklch,${color} 14%,transparent)": 1
+    },
+    "features/tools/entity-manager/components/DuplicateCompare.vue": {
+      "colour color-mix(in oklch,${color} 14%,transparent)": 2
+    },
+    "features/tts/composables/useFoliateTts.ts": {
+      "colour #4fc3f7": 1
+    },
+    "lib/css-color.ts": {
+      "colour oklch(L C H [/A])": 1,
+      "colour rgba(${r},${g},${b},${oklch.alpha})": 1,
+      "colour rgba(${r},${g},${b},${parseAlpha(alphaRaw)})": 1
+    },
+    "lib/heatmap-palette.ts": {
+      "colour #000000": 1,
+      "colour color-mix(in srgb,${color} ${pct}%,transparent)": 1,
+      "colour rgb(${clampChannel(color.r)},${clampChannel(color.g)},${clampChannel(color.b)})": 1,
+      "colour rgb(100,116,139)": 1,
+      "colour rgb(15,23,42)": 1,
+      "colour rgb(163,172,189)": 1,
+      "colour rgb(226,232,240)": 1,
+      "colour rgb(241,245,249)": 1,
+      "colour rgb(255,255,255)": 1,
+      "colour rgb(30,41,59)": 1,
+      "colour rgb(52,64,84)": 1,
+      "colour rgba(${clampChannel(color.r)},${clampChannel(color.g)},${clampChannel(color.b)},${alpha})": 1
+    },
+    "lib/metadata-score-color.ts": {
+      "colour color-mix(in oklch,var(${upper.token}) ${weight.toFixed(2)}%,var(${lower.token}))": 1
+    },
+    "lib/provider-colors.ts": {
+      "colour #00d8d1": 1,
+      "colour #34a853": 1,
+      "colour #3e7fff": 1,
+      "colour #49a4ff": 1,
+      "colour #62b9b6": 1,
+      "colour #7772ff": 1,
+      "colour #8b5cf6": 1,
+      "colour #a78cff": 1,
+      "colour #e23434": 1,
+      "colour #f47373": 1,
+      "colour #ff4f5d": 1,
+      "colour #ff5add": 1,
+      "colour #ff8a00": 1,
+      "colour #ff9900": 1,
+      "colour #ffdb0f": 1,
+      "colour color-mix(in srgb,${color} ${bgPct}%,transparent)": 1,
+      "colour color-mix(in srgb,${color} ${outlinePct}%,transparent)": 1
+    },
+    "lib/theme-accent-meta.ts": {
+      "colour oklch(${darkL} ${darkC} ${definition.hue})": 1,
+      "colour oklch(${lightL} ${lightC} ${definition.hue})": 1,
+      "colour oklch(0.985 0 0)": 1
+    }
+  }
+}
