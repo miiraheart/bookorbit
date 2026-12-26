@@ -9,7 +9,15 @@ import type { BookMergeField, BookMergeSourceOutcome } from '@bookorbit/types';
 import { FileLockService, bookOperationLockKey } from '../../common/services/file-lock.service';
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { buildSuppressionPaths, isInsideRoot, moveFile, moveFileBack, pathExists, removeEmptyDirs } from '../../common/utils/file-move.utils';
+import {
+  buildSuppressionPaths,
+  FileDestinationExistsError,
+  isInsideRoot,
+  moveFile,
+  moveFileBack,
+  pathExists,
+  removeEmptyDirs,
+} from '../../common/utils/file-move.utils';
 import type { BookMergeJobMove } from '../../db/schema';
 import { BookConsolidationService, type ConsolidateResult, type FileRowUpdate } from '../book-consolidation/book-consolidation.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
@@ -275,7 +283,16 @@ export class BookMergeExecutor {
       journal.push(entry);
       await this.repository.setMoves(jobId, journal);
 
-      const outcome = await moveFile(move.from, move.to, move.kind === 'move' ? onCopyProgress : undefined);
+      const outcome = await moveFile(move.from, move.to, move.kind === 'move' ? onCopyProgress : undefined).catch(async (error: unknown) => {
+        // With the source still there, a failed move left nothing of ours at the target, and rollback
+        // removes whatever sits at a started move's target: by then that can be someone else's file.
+        if (await pathExists(move.from)) {
+          journal.pop();
+          await this.repository.setMoves(jobId, journal);
+        }
+        if (!(error instanceof FileDestinationExistsError)) throw error;
+        throw new BookMergeStepError('PATH_CONFLICT', `The destination path is taken: ${move.to}`);
+      });
       if (move.kind === 'move') onMoved(outcome.stat.sizeBytes);
       entry.phase = 'done';
       entry.movedSize = outcome.stat.sizeBytes;

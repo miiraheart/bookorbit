@@ -8,6 +8,7 @@ import { buildSingleBookCandidate } from '../scanner/lib/walk';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import { waitForDirectoryStability } from '../../common/utils/fs-stability.utils';
 import { isBackgroundWork } from '../../common/provider-pace/pace-lane';
+import { UploadDestinationExistsError } from '../upload/upload-storage.service';
 
 vi.mock('fs/promises', () => ({
   mkdir: vi.fn().mockResolvedValue(undefined),
@@ -222,7 +223,7 @@ describe('BookDockIngestService', () => {
       expect(storage.cleanup).toHaveBeenCalledWith('/books/book-dock/book.epub');
     });
 
-    it('cleans both tempPath and destPath when moveToPath fails', async () => {
+    it('cleans only its own temp file when the move fails', async () => {
       const { service, validator, storage } = makeService();
 
       validator.sanitizeFilename.mockReturnValue('book.epub');
@@ -232,9 +233,21 @@ describe('BookDockIngestService', () => {
 
       await expect(service.ingestUpload('raw.epub', new Readable({ read() {} }))).rejects.toThrow('move failed');
 
-      expect(storage.cleanup).toHaveBeenCalledTimes(2);
-      expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin');
-      expect(storage.cleanup).toHaveBeenCalledWith('/books/book-dock/book.epub');
+      expect(storage.cleanup).toHaveBeenCalledExactlyOnceWith('/tmp/upload.bin');
+    });
+
+    it('takes another name when a second upload claims the first one, and deletes nothing', async () => {
+      const { service, validator, storage, repo } = makeService();
+      validator.sanitizeFilename.mockReturnValue('book.epub');
+      mockedStat.mockRejectedValueOnce(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })).mockResolvedValueOnce({} as never);
+      storage.streamToTemp.mockResolvedValue({ tempPath: '/tmp/upload.bin', sizeBytes: 1024 });
+      storage.moveToPath.mockRejectedValueOnce(new UploadDestinationExistsError('taken')).mockResolvedValueOnce(undefined);
+      repo.create.mockResolvedValue({ id: 7 });
+
+      await expect(service.ingestUpload('raw.epub', new Readable({ read() {} }))).resolves.toBe(7);
+
+      expect(storage.moveToPath).toHaveBeenLastCalledWith('/tmp/upload.bin', expect.stringMatching(/\/book-\d+-\w+\.epub$/));
+      expect(storage.cleanup).not.toHaveBeenCalled();
     });
 
     it('appends a unique suffix when the destination filename already exists', async () => {

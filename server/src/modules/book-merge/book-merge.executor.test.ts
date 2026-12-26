@@ -340,6 +340,27 @@ describe('BookMergeExecutor.run', () => {
     expect(repository.setMoves).not.toHaveBeenCalled();
   });
 
+  it('keeps a file that takes the target path after the check, and leaves nothing for the rollback to remove', async () => {
+    const from = join(libraryRoot, 'Frank Herbert', 'Dune Copy', 'Dune.mobi');
+    const to = join(targetFolder, 'Dune.mobi');
+    await writeBook(from, 'mobi bytes');
+    const move = await plannedMove(20, 2, from, to);
+    const plan = planOf([stepOf(2, [move])]);
+    const { executor, repository } = createExecutor();
+    const journalled: number[] = [];
+    repository.setMoves.mockImplementation(async (_jobId, journal) => {
+      journalled.push(journal.length);
+      if (journalled.length === 1) await writeBook(to, 'someone else');
+    });
+
+    const result = await executor.run(jobOf(plan), plan, vi.fn());
+
+    expect(result).toMatchObject({ errorCode: 'PATH_CONFLICT', rolledBack: true, failed: false });
+    expect(journalled).toEqual([1, 0]);
+    expect(await readFile(to, 'utf8')).toBe('someone else');
+    expect(await readFile(from, 'utf8')).toBe('mobi bytes');
+  });
+
   it('moves every completed file of a step back, newest first, when the commit fails', async () => {
     const firstFolder = join(libraryRoot, 'Frank Herbert', 'Dune Copy');
     const secondFolder = join(libraryRoot, 'Frank Herbert', 'Dune Extras');

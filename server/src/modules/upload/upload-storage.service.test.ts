@@ -1,7 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PayloadTooLargeException, RequestTimeoutException } from '@nestjs/common';
 import { createReadStream, type WriteStream } from 'fs';
-import { copyFile, link, mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, symlink, unlink, writeFile } from 'fs/promises';
+import { copyFile, link, mkdir, mkdtemp, open, readFile, readdir, rm, stat, symlink, unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { PassThrough, Readable, Writable } from 'stream';
 import { randomUUID } from 'crypto';
@@ -18,7 +18,6 @@ vi.mock('fs/promises', async (importOriginal) => {
     copyFile: vi.fn(actual.copyFile),
     link: vi.fn(actual.link),
     open: vi.fn(actual.open),
-    rename: vi.fn(actual.rename),
     stat: vi.fn(actual.stat),
     unlink: vi.fn(actual.unlink),
   };
@@ -72,7 +71,7 @@ describe('UploadStorageService', () => {
   });
 
   function crossDeviceMove() {
-    vi.mocked(rename).mockRejectedValueOnce(ioError('EXDEV'));
+    vi.mocked(link).mockRejectedValueOnce(ioError('EXDEV'));
     return service.moveToPath(source, destination);
   }
 
@@ -93,7 +92,6 @@ describe('UploadStorageService', () => {
       expect(placed.ino).toBe(original.ino);
       expect(original.nlink).toBe(2);
       expect(await readFile(source)).toEqual(payload);
-      expect(rename).not.toHaveBeenCalled();
     });
 
     it.each(['EXDEV', 'EPERM', 'ENOTSUP', 'EMLINK'])(
@@ -181,18 +179,18 @@ describe('UploadStorageService', () => {
     expect(result.sizeBytes).toBe(payload.length * 4);
   });
 
-  it('uses rename directly on the same filesystem, without opening a staging file', async () => {
+  it('moves directly on the same filesystem, without opening a staging file', async () => {
     await service.moveToPath(source, destination);
     expect(await readFile(destination)).toEqual(payload);
     await expect(stat(source)).rejects.toMatchObject({ code: 'ENOENT' });
-    expect(rename).toHaveBeenCalledExactlyOnceWith(source, destination);
+    expect(link).toHaveBeenCalledExactlyOnceWith(source, destination);
     expect(open).not.toHaveBeenCalled();
     expect(createReadStream).not.toHaveBeenCalled();
   });
 
-  it.each(['EACCES', 'EPERM', 'ENOENT', 'EIO'])('propagates %s from rename without attempting a copy', async (code) => {
+  it.each(['EACCES', 'ENOENT', 'EIO'])('propagates %s from the move without attempting a copy', async (code) => {
     const failure = ioError(code);
-    vi.mocked(rename).mockRejectedValueOnce(failure);
+    vi.mocked(link).mockRejectedValueOnce(failure);
     await expect(service.moveToPath(source, destination)).rejects.toBe(failure);
     expect(open).not.toHaveBeenCalled();
     await expectPreservedSource();
@@ -202,7 +200,7 @@ describe('UploadStorageService', () => {
   it('does not move or delete the source when the destination directory cannot be created', async () => {
     await writeFile(destinationDir, 'not a directory');
     await expect(service.moveToPath(source, destination)).rejects.toMatchObject({ code: 'EEXIST' });
-    expect(rename).not.toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
     await expectPreservedSource();
   });
 
@@ -214,8 +212,8 @@ describe('UploadStorageService', () => {
     expect(await readdir(destinationDir)).toEqual(['book.epub']);
     expect(copyFile).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledWith(expect.stringMatching(/\.bookorbit-upload-.*\.tmp$/), 'wx');
-    expect(unlink).toHaveBeenCalledExactlyOnceWith(source);
-    expect(vi.mocked(rename).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(unlink).mock.invocationCallOrder[0]);
+    expect(vi.mocked(unlink).mock.calls).toEqual([[expect.stringMatching(/\.bookorbit-upload-.*\.tmp$/)], [source]]);
+    expect(vi.mocked(link).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(unlink).mock.invocationCallOrder[0]);
   });
 
   it('keeps the final filename absent and the source intact until the stream has finished', async () => {
@@ -228,7 +226,7 @@ describe('UploadStorageService', () => {
       await expect(stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
       await expectPreservedSource();
       expect(await readdir(destinationDir)).toEqual([expect.stringMatching(/^\.bookorbit-upload-.*\.tmp$/)]);
-      expect(rename).toHaveBeenCalledOnce();
+      expect(link).toHaveBeenCalledOnce();
     } finally {
       input.end();
       await moving;
@@ -295,7 +293,7 @@ describe('UploadStorageService', () => {
     await expect(crossDeviceMove()).rejects.toBe(failure);
     await expectPreservedSource();
     await expectEmptyDestination();
-    expect(rename).toHaveBeenCalledOnce();
+    expect(link).toHaveBeenCalledOnce();
   });
 
   it('closes staging and preserves the source when opening the read stream throws', async () => {
@@ -328,32 +326,33 @@ describe('UploadStorageService', () => {
     expect(handle.fd).toBe(-1);
     await expectPreservedSource();
     await expectEmptyDestination();
-    expect(rename).toHaveBeenCalledOnce();
+    expect(link).toHaveBeenCalledOnce();
   });
 
   it('preserves an existing destination and source when final placement fails', async () => {
     await mkdir(destinationDir);
     await writeFile(destination, 'existing book');
     const failure = ioError('EACCES');
-    vi.mocked(rename).mockRejectedValueOnce(ioError('EXDEV')).mockRejectedValueOnce(failure);
+    vi.mocked(link).mockRejectedValueOnce(ioError('EXDEV')).mockRejectedValueOnce(failure);
     await expect(service.moveToPath(source, destination)).rejects.toBe(failure);
     expect(await readFile(destination, 'utf8')).toBe('existing book');
     expect(await readdir(destinationDir)).toEqual(['book.epub']);
     await expectPreservedSource();
   });
 
-  it('retains rename replacement semantics after a successful cross-device copy', async () => {
+  it('refuses a destination taken during a cross-device copy and keeps both files', async () => {
     await mkdir(destinationDir);
     await writeFile(destination, 'old content');
-    await crossDeviceMove();
-    expect(await readFile(destination)).toEqual(payload);
+    await expect(crossDeviceMove()).rejects.toThrow('Upload destination already exists');
+    expect(await readFile(destination, 'utf8')).toBe('old content');
     expect(await readdir(destinationDir)).toEqual(['book.epub']);
+    await expectPreservedSource();
   });
 
   it('preserves the primary error and logs a staging cleanup failure', async () => {
     const warn = vi.spyOn(service['logger'], 'warn').mockImplementation(() => {});
     const failure = ioError('EACCES');
-    vi.mocked(rename).mockRejectedValueOnce(ioError('EXDEV')).mockRejectedValueOnce(failure);
+    vi.mocked(link).mockRejectedValueOnce(ioError('EXDEV')).mockRejectedValueOnce(failure);
     vi.mocked(unlink).mockRejectedValueOnce(ioError('EBUSY'));
     await expect(service.moveToPath(source, destination)).rejects.toBe(failure);
     await expectPreservedSource();
@@ -362,7 +361,10 @@ describe('UploadStorageService', () => {
 
   it('keeps the completed destination and logs when source cleanup fails', async () => {
     const warn = vi.spyOn(service['logger'], 'warn').mockImplementation(() => {});
-    vi.mocked(unlink).mockRejectedValueOnce(ioError('EBUSY'));
+    vi.mocked(unlink).mockImplementation(async (path) => {
+      if (path === source) throw ioError('EBUSY');
+      return realFs.unlink(path);
+    });
     await crossDeviceMove();
     expect(await readFile(destination)).toEqual(payload);
     expect(await readFile(source)).toEqual(payload);
@@ -374,9 +376,9 @@ describe('UploadStorageService', () => {
     const otherSource = join(control.tempDir, 'other.epub');
     const otherDestination = join(destinationDir, 'other.epub');
     await writeFile(otherSource, 'another book');
-    vi.mocked(rename).mockImplementation(async (from, to) => {
+    vi.mocked(link).mockImplementation(async (from, to) => {
       if (from === source || from === otherSource) throw ioError('EXDEV');
-      return realFs.rename(from, to);
+      return realFs.link(from, to);
     });
     await Promise.all([service.moveToPath(source, destination), service.moveToPath(otherSource, otherDestination)]);
     expect(await readFile(destination)).toEqual(payload);

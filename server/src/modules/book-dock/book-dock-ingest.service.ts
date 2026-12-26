@@ -14,7 +14,7 @@ import { canonicalIsbn13, normalizeMetadataIsbn } from '../../common/text-match/
 import { foldTextForComparison, normalizeTitleText } from '../../common/text-match/title-match';
 import { waitForDirectoryStability } from '../../common/utils/fs-stability.utils';
 import { SUPPORTED_BOOK_FORMATS, UploadValidatorService } from '../upload/upload-validator.service';
-import { UploadStorageService } from '../upload/upload-storage.service';
+import { UploadDestinationExistsError, UploadStorageService } from '../upload/upload-storage.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { MetadataFetchPipeline } from '../metadata-fetch/metadata-fetch-pipeline';
 import { isExternalProviderIdKey } from '../metadata-fetch/provider-ids/provider-id.store';
@@ -35,6 +35,7 @@ import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { findLibrariesDir } from './library-dock-fs';
 import { LIBRARIES_DIR } from './library-dock-paths';
 
+const MAX_PLACEMENT_ATTEMPTS = 5;
 const METADATA_QUEUE_CONCURRENCY = 1;
 const METADATA_QUEUE_DRAIN_DELAY_MS = 250;
 const METADATA_QUEUE_INTER_BOOK_DELAY_MIN_MS = 500;
@@ -128,11 +129,7 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
 
     try {
       const directory = dock ? await this.uploadDockDirectory(dock.folderName) : this.bookDockPath;
-      const target = await this.resolveUniquePath(join(directory, filename));
-      writes.use(await this.paths.beginFileWrites([target]));
-      destPath = target;
-
-      await this.storage.moveToPath(tempPath, destPath);
+      destPath = await this.placeUpload(tempPath, join(directory, filename), writes);
 
       const arrival = await this.arrivalColumns(dock);
       const row = await this.repo.create({
@@ -588,6 +585,20 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
     using _paths = await this.paths.beginFileWrites([directory]);
     await mkdir(directory, { recursive: true });
     return directory;
+  }
+
+  /** Places the upload under its own name, or a free variant of it when another file has or takes that name. */
+  private async placeUpload(tempPath: string, desiredPath: string, writes: DisposableStack): Promise<string> {
+    for (let attempt = 1; ; attempt++) {
+      const target = await this.resolveUniquePath(desiredPath);
+      writes.use(await this.paths.beginFileWrites([target]));
+      try {
+        await this.storage.moveToPath(tempPath, target);
+        return target;
+      } catch (err) {
+        if (!(err instanceof UploadDestinationExistsError) || attempt === MAX_PLACEMENT_ATTEMPTS) throw err;
+      }
+    }
   }
 
   private async resolveUniquePath(desiredPath: string): Promise<string> {

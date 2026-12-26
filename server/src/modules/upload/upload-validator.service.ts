@@ -64,7 +64,7 @@ export class UploadValidatorService {
       .join('')
       .trim();
 
-    if (!sanitized) return 'upload';
+    if (!sanitized || sanitized === '.' || sanitized === '..') return 'upload';
 
     // Dotfile-like names (e.g. ".epub") have no extname() stem.
     if (sanitized.startsWith('.') && !sanitized.slice(1).includes('.')) {

@@ -422,15 +422,14 @@ describe('UploadService', () => {
     expect(storage.moveToPath).not.toHaveBeenCalled();
   });
 
-  it('cleans up both paths when move fails', async () => {
+  it('cleans up only its own temp file when the move fails', async () => {
     db.select
       .mockReturnValueOnce(selectChain([{ id: 1, allowedFormats: ['epub'], fileNamingPattern: null }]))
       .mockReturnValueOnce(selectChain([{ id: 2, libraryId: 1, path: '/library' }]));
     storage.moveToPath.mockRejectedValue(new Error('disk full'));
 
     await expect(service.upload(1, 2, 'raw.epub', {} as any, user)).rejects.toThrow('disk full');
-    expect(storage.cleanup).toHaveBeenCalledWith('/tmp/upload.bin');
-    expect(storage.cleanup).toHaveBeenCalledWith('/library/book/book.epub');
+    expect(storage.cleanup).toHaveBeenCalledExactlyOnceWith('/tmp/upload.bin');
   });
 
   it('cleans destination when DB write fails after move', async () => {

@@ -1,11 +1,12 @@
 import { Injectable, Logger, RequestTimeoutException } from '@nestjs/common';
-import { link, mkdir, open, rename, stat, unlink } from 'fs/promises';
+import { link, mkdir, open, stat, unlink } from 'fs/promises';
 import { createReadStream, createWriteStream } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { randomUUID } from 'crypto';
+import { FileDestinationExistsError, isCrossDeviceError, LINK_UNAVAILABLE_CODES, renameExclusive } from '../../common/utils/file-move.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
 import { AppSettingsService } from '../app-settings/app-settings.service';
@@ -19,9 +20,6 @@ export class UploadDestinationExistsError extends Error {}
 
 /** How `linkToPath` placed a file: sharing the source's bytes, or as a copy of them. */
 export type LinkedPlacement = 'linked' | 'copied';
-
-/** Errors that mean this filesystem pair cannot hard link, so a copy is the way to place the file. */
-const LINK_UNAVAILABLE_CODES = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EMLINK']);
 
 @Injectable()
 export class UploadStorageService {
@@ -88,20 +86,19 @@ export class UploadStorageService {
   /**
    * Moves the temp file to an already-resolved absolute destination path.
    * Creates parent directories as needed.
-   * Uses rename() and stages cross-device copies on the destination filesystem.
+   * Never replaces an existing destination, and stages cross-device copies beside it.
    */
   async moveToPath(tempPath: string, absolutePath: string): Promise<void> {
     await mkdir(dirname(absolutePath), { recursive: true });
 
     try {
-      await rename(tempPath, absolutePath);
+      await renameExclusive(tempPath, absolutePath);
     } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === 'EXDEV') {
+      if (isCrossDeviceError(err)) {
         await this.copyAcrossDevices(tempPath, absolutePath);
-      } else if (code === 'EEXIST') {
+      } else if (err instanceof FileDestinationExistsError) {
         throw new UploadDestinationExistsError('Upload destination already exists');
-      } else if (code === 'ENOSPC') {
+      } else if ((err as NodeJS.ErrnoException).code === 'ENOSPC') {
         throw uploadError.storageFull('The server does not have enough storage for this upload');
       } else {
         throw err;
@@ -143,10 +140,11 @@ export class UploadStorageService {
       // copyFile also copies permissions, which ACL-backed shares may forbid despite allowing writes.
       // Stage without a book extension so scanners cannot ingest a partially written file.
       await pipeline(createReadStream(sourcePath), stagingFile.createWriteStream());
-      await rename(stagingPath, destinationPath);
+      await renameExclusive(stagingPath, destinationPath);
     } catch (err) {
       await stagingFile.close().catch(() => {});
       await this.cleanup(stagingPath);
+      if (err instanceof FileDestinationExistsError) throw new UploadDestinationExistsError('Upload destination already exists');
       throw err;
     }
   }

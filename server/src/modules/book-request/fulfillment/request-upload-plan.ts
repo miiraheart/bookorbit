@@ -161,9 +161,9 @@ export function normalizeUploadPath(raw: string, sanitizeName: (name: string) =>
   const segments = raw
     .replace(/\\/g, '/')
     .split('/')
-    .filter((segment) => segment.length > 0 && segment !== '.');
+    .filter((segment) => segment.length > 0 && segment.trim() !== '.');
   if (segments.length === 0) throw new BadRequestException('A picked file has no name');
-  if (segments.some((segment) => segment === '..')) throw new BadRequestException(`"${raw}" leaves the folder it was picked from`);
+  if (segments.some((segment) => segment.trim() === '..')) throw new BadRequestException(`"${raw}" leaves the folder it was picked from`);
   return segments.map((segment) => (segment.startsWith('.') ? cleanHidden(segment) : sanitizeName(segment))).join('/');
 }
 

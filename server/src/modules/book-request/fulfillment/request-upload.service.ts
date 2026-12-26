@@ -17,11 +17,12 @@ import type {
 } from '@bookorbit/types';
 import { randomUUID } from 'crypto';
 import { copyFile, mkdir, rename, unlink } from 'fs/promises';
-import { basename, dirname, join, relative, resolve, sep } from 'path';
+import { basename, dirname, join, resolve } from 'path';
 
 import { HARD_MAX_UPLOAD_BYTES } from '../../../common/constants/upload.constants';
 import type { RequestUser } from '../../../common/types/request-user';
 import { isUniqueViolation } from '../../../common/utils/db-error.utils';
+import { isInsideRoot } from '../../../common/utils/file-move.utils';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { BookRequestDownloadRow, BookRequestRow, BookRequestUploadFileRow } from '../../../db/schema';
 import { AppSettingsService } from '../../app-settings/app-settings.service';
@@ -184,8 +185,7 @@ export class RequestUploadService extends RequestUploadReceiver implements OnMod
     if (!download.contentPath) throw uploadError.invalidTarget('This upload has nowhere to put its files');
 
     const destination = resolve(download.contentPath, ...file.path.split('/'));
-    const within = relative(resolve(download.contentPath), destination);
-    if (within === '' || within.startsWith('..') || within.split(sep).includes('..')) {
+    if (!isInsideRoot(this.storage.directoryFor(download.id), download.contentPath) || !isInsideRoot(download.contentPath, destination)) {
       throw uploadError.invalidTarget('This file would land outside its upload');
     }
     await mkdir(dirname(destination), { recursive: true });

@@ -162,8 +162,8 @@ export class UploadService {
           throw uploadError.destinationConflict(`A file named "${basename(absolutePath)}" already exists at the target location`);
         }
 
-        shouldCleanupDestination = true;
         await this.storage.moveToPath(tempPath, absolutePath);
+        shouldCleanupDestination = true;
 
         const persistedPath = (await resolveExistingPathSpelling(absolutePath, folder.path)) ?? absolutePath;
         const persistedBookFolderPath = bookFolderPath === absolutePath ? persistedPath : dirname(persistedPath);
@@ -252,9 +252,7 @@ export class UploadService {
       throw uploadError.empty();
     }
 
-    let destination: string | null = null;
     using activePaths = new DisposableStack();
-    let shouldCleanupDestination = false;
 
     try {
       await this.validator.validateContent(tempPath, format);
@@ -282,7 +280,7 @@ export class UploadService {
           throw uploadError.duplicate('This file is already attached to this book');
         }
 
-        destination = join(current.folderPath, filename);
+        const destination = join(current.folderPath, filename);
         activePaths.use(await this.paths.beginFileWrites([destination], [bookRow.libraryId]));
         await this.pathPolicy.assertWithinRoot(destination, current.libraryFolderPath);
         await this.pathPolicy.assertWithinRoot(destination, current.folderPath);
@@ -291,12 +289,9 @@ export class UploadService {
           throw uploadError.destinationConflict(`A file named "${filename}" already exists in this book's folder`);
         }
 
-        shouldCleanupDestination = true;
         await this.storage.moveToPath(tempPath, destination);
         // File is on disk. Do not delete it on any subsequent failure; the scanner
-        // will reconcile any orphan. This also prevents the catch block from deleting
-        // a file that a concurrent upload may have written to the same path.
-        shouldCleanupDestination = false;
+        // will reconcile any orphan.
 
         return this.registerBookFile({
           bookId,
@@ -324,10 +319,7 @@ export class UploadService {
       this.logger.warn(
         `[${event}] [fail] bookId=${bookId} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - add file to book failed`,
       );
-      await Promise.allSettled([
-        this.storage.cleanup(tempPath),
-        shouldCleanupDestination && destination ? this.storage.cleanup(destination) : Promise.resolve(),
-      ]);
+      await this.storage.cleanup(tempPath);
       throw err;
     }
   }

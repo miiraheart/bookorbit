@@ -61,6 +61,10 @@ describe('UploadValidatorService', () => {
   });
 
   describe('sanitizeFilename', () => {
+    it.each(['.', '..', ' . ', ' .. '])('never returns a name that means a folder: "%s"', (raw) => {
+      expect(service.sanitizeFilename(raw)).toBe('upload');
+    });
+
     it('replaces forbidden path and control characters', () => {
       expect(service.sanitizeFilename('a/b\\c:d*e?f"g<h>i|j\0.epub')).toBe('a_b_c_d_e_f_g_h_i_j_.epub');
     });

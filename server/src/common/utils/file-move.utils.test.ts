@@ -3,16 +3,16 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const renameMock = vi.hoisted(() => ({ crossDevice: false, failWith: null as NodeJS.ErrnoException | null }));
+const linkMock = vi.hoisted(() => ({ crossDevice: false, failWith: null as NodeJS.ErrnoException | null }));
 
 vi.mock('fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs/promises')>();
   return {
     ...actual,
-    rename: vi.fn(async (from: string, to: string) => {
-      if (renameMock.failWith) throw renameMock.failWith;
-      if (renameMock.crossDevice) throw Object.assign(new Error('cross-device link not permitted'), { code: 'EXDEV' });
-      return actual.rename(from, to);
+    link: vi.fn(async (from: string, to: string) => {
+      if (linkMock.failWith) throw linkMock.failWith;
+      if (linkMock.crossDevice) throw Object.assign(new Error('cross-device link not permitted'), { code: 'EXDEV' });
+      return actual.link(from, to);
     }),
   };
 });
@@ -24,8 +24,8 @@ describe('moveFile across devices', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'file-move-'));
-    renameMock.crossDevice = false;
-    renameMock.failWith = null;
+    linkMock.crossDevice = false;
+    linkMock.failWith = null;
   });
 
   afterEach(async () => {
@@ -44,8 +44,8 @@ describe('moveFile across devices', () => {
     await expect(stat(from)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('falls back to a verified copy when rename fails with EXDEV, then removes the source', async () => {
-    renameMock.crossDevice = true;
+  it('falls back to a verified copy when the file crosses devices, then removes the source', async () => {
+    linkMock.crossDevice = true;
     const from = join(dir, 'library-a', 'Author', 'Book', 'book.m4b');
     const to = join(dir, 'library-b', 'Author', 'Book', 'book.m4b');
     const bytes = Buffer.alloc(256 * 1024, 7);
@@ -63,7 +63,7 @@ describe('moveFile across devices', () => {
   });
 
   it('leaves the source and no partial copy when the cross-device copy cannot be written', async () => {
-    renameMock.crossDevice = true;
+    linkMock.crossDevice = true;
     const from = join(dir, 'library-a', 'book.epub');
     await writeFixture(from, 'keep me');
     // A directory where the copy's file should go makes the write fail.
@@ -76,8 +76,8 @@ describe('moveFile across devices', () => {
     expect((await stat(to)).isDirectory()).toBe(true);
   });
 
-  it('rethrows a rename failure that is not EXDEV without copying', async () => {
-    renameMock.failWith = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+  it('rethrows a move failure that is not EXDEV without copying', async () => {
+    linkMock.failWith = Object.assign(new Error('permission denied'), { code: 'EACCES' });
     const from = join(dir, 'a', 'book.epub');
     const to = join(dir, 'b', 'book.epub');
     await writeFixture(from, 'locked');
@@ -89,7 +89,7 @@ describe('moveFile across devices', () => {
   });
 
   it('moves a file back across devices for a rollback', async () => {
-    renameMock.crossDevice = true;
+    linkMock.crossDevice = true;
     const moved = join(dir, 'library-b', 'book.epub');
     const original = join(dir, 'library-a', 'book.epub');
     await writeFixture(moved, 'roll me back');

@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { Readable } from 'stream';
 
-// Cross-device behaviour cannot be provoked with a real temp directory, so rename is
+// Cross-device behaviour cannot be provoked with a real temp directory, so linking is
 // forced to report EXDEV, the destination read is corrupted on demand, and the source
 // can be appended to after its first chunk has been read.
 const control = vi.hoisted(() => ({ forceExdev: false, corruptReadPath: null as string | null, growDuringReadPath: null as string | null }));
@@ -14,12 +14,12 @@ vi.mock('fs/promises', async (importOriginal) => {
   return {
     ...actual,
     default: actual,
-    rename: async (from: Parameters<typeof actual.rename>[0], to: Parameters<typeof actual.rename>[1]) => {
+    link: async (from: string, to: string) => {
       if (control.forceExdev) {
         control.forceExdev = false;
         throw Object.assign(new Error('cross-device link not permitted'), { code: 'EXDEV' });
       }
-      return actual.rename(from, to);
+      return actual.link(from, to);
     },
   };
 });

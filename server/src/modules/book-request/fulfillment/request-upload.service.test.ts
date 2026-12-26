@@ -200,6 +200,24 @@ describe('RequestUploadService', () => {
     expect(arrived).toHaveBeenCalledWith(manifest.downloadId);
   });
 
+  it.each([' .. ', '.. ', ' ..', ' .. /nested'])('refuses a picked folder named "%s"', async (folder) => {
+    const escaping = album.map((file) => ({ ...file, path: `${folder}/${file.path.split('/').pop()}` }));
+
+    await expect(service.start(5, escaping, false, user)).rejects.toThrow('leaves the folder it was picked from');
+  });
+
+  it('refuses a file when the attempt points outside its own folder', async () => {
+    const manifest = await service.start(5, album, false, user);
+    downloads.set(manifest.downloadId, { ...downloads.get(manifest.downloadId), contentPath: root });
+    const staged = join(root, 'escape.upload');
+    await writeFile(staged, 'xxxx');
+
+    await expect(service.receive(manifest.files[0]!.id, staged, user)).rejects.toMatchObject({
+      response: { errorCode: UploadErrorCode.InvalidTarget },
+    });
+    expect(await readFile(staged, 'utf8')).toBe('xxxx');
+  });
+
   it('reports bytes as they arrive without ever reading as finished', async () => {
     const manifest = await service.start(5, album, false, user);
 

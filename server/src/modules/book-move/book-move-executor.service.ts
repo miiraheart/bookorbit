@@ -10,7 +10,7 @@ import { FileLockService, bookOperationLockKey } from '../file-write/file-lock.s
 import type { BookMovePlan, PlannedFileMove } from './book-move-planner.service';
 import type { BookFileMoveUpdate, MoveTargetLibrary } from './book-move.repository';
 import { BookMoveRepository } from './book-move.repository';
-import { buildSuppressionPaths, moveFile, moveFileBack, pathExists, removeEmptyDirs } from './book-move.utils';
+import { buildSuppressionPaths, FileDestinationExistsError, moveFile, moveFileBack, pathExists, removeEmptyDirs } from './book-move.utils';
 
 const MOVE_EVENT = 'book_move.book';
 
@@ -170,7 +170,7 @@ export class BookMoveExecutorService {
       );
 
       await this.rollback(completed, plan.bookId);
-      return { status: 'failed', reason: message };
+      return { status: error instanceof FileDestinationExistsError ? 'skipped' : 'failed', reason: message };
     } finally {
       this.selfWriteRegistry.end(suppressionPaths);
     }
