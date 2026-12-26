@@ -11,11 +11,12 @@ export const DISCOVER_OPTIONS = {
 
 /**
  * One request at a time, spaced out, capped per run; a bot challenge or a lasting throttle ends the whole pass.
- * The cap sits above the largest planned pass (a full admin pass with the French sources, about 210 requests while their books are new) and stops a runaway one.
+ * The cap sits above the largest planned pass (a full admin pass with the French sources and Google Books' 27 pages, about 215 requests
+ * while their books are new) and stops a runaway one. Goodreads alone stays at 200 a night (discover-budget.test.ts).
  */
 export const DISCOVER_POLITENESS = {
   spacingMs: 6_000,
-  maxRequestsPerRun: 220,
+  maxRequestsPerRun: 240,
   retryWaitsMs: [30_000, 60_000] as readonly number[],
   maxRetryAfterMs: 120_000,
   maxPageBytes: 5 * 1024 * 1024,

@@ -184,8 +184,6 @@ export class DiscoverRefreshService {
         await this.feed(fetcher, chartFeedKey(chart.country, chart.period), () => fetchChartFeed(fetcher, chart.country, chart.period), snapshotDate);
       }
       await french.apple(snapshotDate);
-      const googleKey = await this.sources.googleBooksKey();
-      if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
       for (const genre of TRENDING_GENRES)
         await this.feed(fetcher, trendingFeedKey(genre.slug), () => fetchTrendingFeed(fetcher, genre.slug, genre.tab), snapshotDate);
       for (const period of ['month', 'year'] as const)
@@ -196,6 +194,9 @@ export class DiscoverRefreshService {
         await french.wikiPrizes(fromYear);
       }
       await french.paris(new Map(feeds.map((feed) => [feed.feedKey, feed.lastSuccessAt])), deps.now(), full);
+      // After the prize winners and the Paris list, so they get their Goodreads lookups before Google Books' new releases take what is left.
+      const googleKey = await this.sources.googleBooksKey();
+      if (googleKey && this.rules.enabled(googleBooksFeedKey('fantasy'))) await french.googleBooks(googleKey, deps.now());
       await readTopLists(fetcher, this.listRun(fetcher));
       if (plan.awards === 'full' && this.rules.enabled(choiceIndexKey(0)))
         await readChoiceAwards(fetcher, new Date(deps.now()).getFullYear(), {
