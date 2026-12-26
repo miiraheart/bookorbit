@@ -32,6 +32,19 @@ jobs:
         with:
           node-version: "24"
 
+      # The ratchet baselines of the branch this pull request goes into: a judged baseline may only lose lines.
+      - name: Read the live branch's baselines
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref || 'audibox/3.12.0' }}
+        run: |
+          set -o pipefail
+          git fetch --quiet --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          mkdir -p "$RUNNER_TEMP/baselines"
+          if [ -n "$(git ls-tree -r --name-only "origin/$BASE_REF" scripts/fork/baselines)" ]; then
+            git archive "origin/$BASE_REF" scripts/fork/baselines | tar -x -C "$RUNNER_TEMP/baselines" --strip-components=3
+          fi
+
       - name: Run the gate checks
         shell: bash
         env:
@@ -41,6 +54,7 @@ jobs:
           # listed test and waives nothing.
           FORK_GATE_SKIP: ""
           FORK_GATE_WAIVABLE: ""
+          FORK_GATE_TRUSTED_BASELINES: ${{ runner.temp }}/baselines
         run: bash scripts/fork/gate.sh 4
 
       - name: Keep the step logs

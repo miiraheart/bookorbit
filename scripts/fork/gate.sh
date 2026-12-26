@@ -16,6 +16,8 @@ export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 export BO_TEST_MAX_WORKERS="$WORKERS"
 OUT="${FORK_GATE_OUT:-/tmp/fork-gate-$$}"
 mkdir -p "$OUT"
+# The server runner's plain node:24 container has no pnpm command: the jscpd step and the database cases need one.
+command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
 failed=0
 n=0
 step() {
@@ -25,7 +27,8 @@ step() {
   start=$(date +%s)
   prior_failed=$failed
   if (cd "$dir" && "$@") > "$log" 2>&1; then verdict=PASS; else verdict=FAIL; failed=1; fi
-  echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖' | tail -2 | tr '\n' ' ' | cut -c1-200)"
+  echo "[$verdict] $name ($(( $(date +%s) - start ))s): $(grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Tests |Test Files |error|Error|problems|warnings and|✖|^(knip|depcruise|jscpd): [0-9]+ findings|^ratchet: ' | tail -2 | tr '\n' ' ' | cut -c1-200)"
+  grep -E '^\[RATCHET\]' "$log"
   if [ "$verdict" = FAIL ]; then grep -vE '^[[:space:]]*$' "$log" | sed 's/\x1b\[[0-9;]*m//g' | tail -40; fi
 }
 step "shared types build"      packages/types npx tsc -p tsconfig.json
@@ -34,6 +37,20 @@ if [ "$PART" != database ]; then
 step "server lint"             server node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test}/**/*.ts"
 step "server types"            server npx tsc --noEmit -p tsconfig.build.json
 step "background work is a job" server npx vitest run --maxWorkers="$WORKERS" src/modules/architecture
+# Ratchets: today's findings are written down in scripts/fork/baselines, only a new one fails (ratchet.mjs).
+# knip exits 1 when it has findings and 2 or more when the analysis itself failed: only 0 and 1 reach the ratchet.
+step "unwired code (knip)"     . sh -c './node_modules/.bin/knip --no-suppressions --reporter json > "$1/knip.json" 2> "$1/knip.err"; c=$?
+  [ "$c" -le 1 ] || { echo "[FAIL] knip did not finish (exit $c)"; cat "$1/knip.err"; exit 1; }
+  node scripts/fork/ratchet.mjs knip "$1/knip.json"' _ "$OUT"
+# Its json reporter exits 0 whatever it finds, so any other exit is a crash. jscpd exits 0 with clones too; its folder
+# is emptied first so a report left by an earlier run is never read.
+step "feature boundaries (dependency-cruiser)" . sh -c 'npx depcruise client/src server/src --config .dependency-cruiser.cjs --output-type json > "$1/depcruise.json" 2> "$1/depcruise.err" \
+    || { echo "[FAIL] dependency-cruiser did not finish (exit $?)"; cat "$1/depcruise.err"; exit 1; }
+  node scripts/fork/ratchet.mjs depcruise "$1/depcruise.json"' _ "$OUT"
+step "copy-paste (jscpd)"      . sh -c 'rm -rf -- "$1/jscpd"; pnpm -s check:duplicates --output "$1/jscpd" > "$1/jscpd.out" 2>&1; c=$?
+  [ "$c" = 0 ] && [ -f "$1/jscpd/jscpd-report.json" ] || { echo "[FAIL] jscpd did not finish (exit $c) or wrote no report"; cat "$1/jscpd.out"; exit 1; }
+  node scripts/fork/ratchet.mjs jscpd "$1/jscpd/jscpd-report.json"' _ "$OUT"
+step "ratchet cases"           . bash scripts/fork/test-ratchet.sh
 # Only the server runner sets FORK_GATE_SKIP: the files of known-upstream-failures.txt in mode skip that its host
 # checked are byte for byte the upstream file in the judged commit, with the reviewed list mounted over this copy's.
 # Those files do not run here; the pull request runner still runs them. Each one is printed with its reason, every
@@ -120,7 +137,6 @@ database_cases() {
   local list="${FORK_GATE_DB_LIST:-scripts/fork/known-database-failures.txt}" dir="$OUT/database-cases" f name entry ok=1 files=0 total=0 failures=0
   rm -rf -- "${dir:?}"
   mkdir -p "$dir" "$dir/data"
-  command -v pnpm > /dev/null || { mkdir -p /tmp/gate-bin && corepack enable --install-directory /tmp/gate-bin && export PATH="/tmp/gate-bin:$PATH"; }
   export E2E_DATABASE_URL="$FORK_GATE_DB_URL" NODE_ENV=test CI=true JWT_SECRET=gate-e2e-secret-1234 JWT_EXPIRES_IN=15m \
     JWT_REFRESH_EXPIRES_IN=7d APP_URL=http://localhost:6263
   for f in $(awk -F'\t' '!/^#/ && NF {print $1}' "$list" | sort -u); do

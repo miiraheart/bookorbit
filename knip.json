@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["client/public/**", "server/vendor/**", "plugins/**"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.{mjs,js,ts}"]
+    },
+    "server": {
+      "entry": [
+        "src/**/*.worker.ts",
+        "src/modules/story-guides/text/text-worker-thread.ts",
+        "src/scripts/*.ts",
+        "test/**/*.e2e-spec.ts",
+        "vitest.config.e2e.ts"
+      ]
+    },
+    "packages/types": {
+      "entry": ["src/**/__tests__/*.spec.ts"]
+    },
+    "client": {
+      "entry": ["scripts/**/*.mjs"]
+    }
+  }
+}
