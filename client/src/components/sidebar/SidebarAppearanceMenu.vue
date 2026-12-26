@@ -5,6 +5,7 @@ import { Palette } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useSidebar } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import AccentPicker from '@/components/AccentPicker.vue'
 import BackgroundPicker from '@/components/BackgroundPicker.vue'
@@ -21,7 +22,7 @@ import { ACCENT_OPTIONS } from '@/lib/theme-accent-meta'
 import { GLOW_TEXTURES } from '@/lib/theme-styles'
 import { BACKGROUND_OPTIONS, RADIUS_OPTIONS, useThemeStore } from '@/stores/theme'
 
-defineProps<{
+const props = defineProps<{
   controlClass: HTMLAttributes['class']
   isMobile: boolean
   isRail: boolean
@@ -36,6 +37,7 @@ const showSurfaceBrightness = computed(() => themeStore.resolvedTheme === 'dark'
 
 // Swatches and pattern tiles carry no text, so each section names its current pick.
 const accentLabel = computed(() => {
+  if (themeStore.accent === 'custom') return t('settings.appearance.theme.accentColor.custom.label')
   const option = ACCENT_OPTIONS.find((candidate) => candidate.id === themeStore.accent)
   return option ? t(option.labelKey) : ''
 })
@@ -53,9 +55,18 @@ const radiusLabel = computed(() => {
 })
 
 const sheetOpen = ref(false)
+const popoverOpen = ref(false)
+const { setOpenMobile } = useSidebar()
 
 function openSheet() {
   sheetOpen.value = true
+}
+
+/** Going to Settings to edit her colour: nothing of the menu should stay over that page. */
+function handleAccentNavigate() {
+  popoverOpen.value = false
+  sheetOpen.value = false
+  if (props.isMobile) setOpenMobile(false)
 }
 </script>
 
@@ -70,7 +81,7 @@ function openSheet() {
   </Tooltip>
 
   <Tooltip v-else>
-    <Popover>
+    <Popover v-model:open="popoverOpen">
       <TooltipTrigger as-child>
         <PopoverTrigger as-child>
           <Button data-tour="appearance-picker" variant="ghost" size="icon" :class="controlClass" :aria-label="t('components.appHeader.appearance')">
@@ -97,7 +108,7 @@ function openSheet() {
               <span class="text-[13px] text-muted-foreground">{{ t('components.appHeader.accent') }}</span>
               <span class="truncate text-[13px] font-medium text-foreground">{{ accentLabel }}</span>
             </div>
-            <AccentPicker />
+            <AccentPicker edit-link @navigate="handleAccentNavigate" />
           </div>
           <div class="space-y-2">
             <span class="text-[13px] text-muted-foreground">{{ t('components.appHeader.style') }}</span>
@@ -165,7 +176,7 @@ function openSheet() {
             <h3 class="text-sm font-medium text-foreground">{{ t('components.appHeader.accent') }}</h3>
             <span class="truncate text-[13px] text-muted-foreground">{{ accentLabel }}</span>
           </div>
-          <AccentPicker touch />
+          <AccentPicker touch edit-link @navigate="handleAccentNavigate" />
         </section>
 
         <section class="space-y-3 rounded-lg border border-border bg-card p-3">

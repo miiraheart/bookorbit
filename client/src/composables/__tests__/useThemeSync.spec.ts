@@ -10,6 +10,7 @@ function createThemeStore() {
   return reactive({
     theme: 'dark' as ThemePreferences['theme'],
     accent: 'blue' as ThemePreferences['accent'],
+    customAccent: { h: 180, c: 0.1, l: 0.52 } as NonNullable<ThemePreferences['customAccent']>,
     radius: 'rounded' as ThemePreferences['radius'],
     background: 'vinyl' as ThemePreferences['background'],
     brightness: 35,
@@ -44,6 +45,10 @@ function createThemeStore() {
     },
     setAccent(nextAccent: ThemePreferences['accent']) {
       this.accent = nextAccent
+    },
+    setCustomAccent(value: NonNullable<ThemePreferences['customAccent']>) {
+      this.customAccent = value
+      this.accent = 'custom'
     },
     setRadius(nextRadius: ThemePreferences['radius']) {
       this.radius = nextRadius
@@ -133,6 +138,32 @@ describe('useThemeSync', () => {
     expect(themeStore.radius).toBe('pill')
     expect(themeStore.background).toBe('mesh')
     expect(themeStore.brightness).toBe(72)
+  })
+
+  it('loadFromServer applies the reader’s own accent with its colour', async () => {
+    apiMock.mockResolvedValueOnce(mockJsonResponse({ settings: { accent: 'custom', customAccent: { h: 300, c: 0.15, l: 0.5 } } }))
+    const { loadFromServer } = await import('../useThemeSync')
+    await loadFromServer()
+    expect(themeStore.accent).toBe('custom')
+    expect(themeStore.customAccent).toEqual({ h: 300, c: 0.15, l: 0.5 })
+  })
+
+  it.each([
+    ['without its colour', { accent: 'custom' }],
+    ['with a colour out of range', { accent: 'custom', customAccent: { h: 300, c: 0.15, l: 2 } }],
+  ])('loadFromServer keeps this device’s accent when the own accent comes %s', async (_label, settings) => {
+    apiMock.mockResolvedValueOnce(mockJsonResponse({ settings }))
+    const { loadFromServer } = await import('../useThemeSync')
+    await loadFromServer()
+    expect(themeStore.accent).toBe('blue')
+  })
+
+  it('loadFromServer keeps a synced own colour for later when a preset is chosen', async () => {
+    apiMock.mockResolvedValueOnce(mockJsonResponse({ settings: { accent: 'rose', customAccent: { h: 20, c: 0.12, l: 0.6 } } }))
+    const { loadFromServer } = await import('../useThemeSync')
+    await loadFromServer()
+    expect(themeStore.accent).toBe('rose')
+    expect(themeStore.customAccent).toEqual({ h: 20, c: 0.12, l: 0.6 })
   })
 
   it('loadFromServer applies surfaceOpacity within the supported range', async () => {
@@ -314,6 +345,7 @@ describe('useThemeSync', () => {
           settings: {
             theme: 'dark',
             accent: 'green',
+            customAccent: { h: 180, c: 0.1, l: 0.52 },
             radius: 'rounded',
             background: 'vinyl',
             brightness: 35,

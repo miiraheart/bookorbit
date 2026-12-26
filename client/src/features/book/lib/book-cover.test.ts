@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { bookCoverStyle, bookCoverPalette, titleFontSizeClass } from './book-cover'
 
 function extractHue(color: string): number {
@@ -150,6 +150,21 @@ describe('bookCoverPalette', () => {
 
   it('handles empty string seed without throwing', () => {
     expect(() => bookCoverPalette('')).not.toThrow()
+  })
+})
+
+describe('placeholder covers with the reader’s own accent', () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--custom-light-primary')
+  })
+
+  it('takes a soft own colour as pastel and a strong one as vivid, as the presets do', () => {
+    const vivid = bookCoverPalette('seed-tone-compare', { themeHue: 142, accent: 'blue', isDark: false })
+    const pastel = bookCoverPalette('seed-tone-compare', { themeHue: 142, accent: 'mint', isDark: false })
+    document.documentElement.style.setProperty('--custom-light-primary', 'oklch(0.7 0.1 142)')
+    expect(bookCoverPalette('seed-tone-compare', { themeHue: 142, accent: 'custom', isDark: false })).toEqual(pastel)
+    document.documentElement.style.setProperty('--custom-light-primary', 'oklch(0.5 0.2 142)')
+    expect(bookCoverPalette('seed-tone-compare', { themeHue: 142, accent: 'custom', isDark: false })).toEqual(vivid)
   })
 })
 

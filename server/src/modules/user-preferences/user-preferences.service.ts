@@ -1,5 +1,6 @@
 import {
-  ACCENT_IDS,
+  ACCENT_CHOICE_IDS,
+  CUSTOM_ACCENT_LIMITS,
   ANNOTATION_COLOR_NAME_MAX_ENTRIES,
   ANNOTATION_COLOR_NAME_MAX_LENGTH,
   ANNOTATION_COLOR_NAME_PREFERENCES_DEFAULTS,
@@ -65,7 +66,15 @@ import { UserPreferencesRepository } from './user-preferences.repository';
 const THEME_PREFERENCES_SCHEMA = z
   .object({
     theme: z.enum(THEME_IDS),
-    accent: z.enum(ACCENT_IDS),
+    accent: z.enum(ACCENT_CHOICE_IDS),
+    customAccent: z
+      .object({
+        h: z.number().min(CUSTOM_ACCENT_LIMITS.h.min).max(CUSTOM_ACCENT_LIMITS.h.max),
+        c: z.number().min(CUSTOM_ACCENT_LIMITS.c.min).max(CUSTOM_ACCENT_LIMITS.c.max),
+        l: z.number().min(CUSTOM_ACCENT_LIMITS.l.min).max(CUSTOM_ACCENT_LIMITS.l.max),
+      })
+      .strict()
+      .optional(),
     radius: z.enum(RADIUS_IDS),
     background: z.enum(BACKGROUND_IDS),
     brightness: z.number().int().min(0).max(100),
@@ -82,7 +91,11 @@ const THEME_PREFERENCES_SCHEMA = z
     reduceTransparency: z.boolean().optional(),
     wallpaperVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   })
-  .strict();
+  .strict()
+  .refine((prefs) => prefs.accent !== 'custom' || prefs.customAccent !== undefined, {
+    message: 'A custom accent needs its colour in customAccent',
+    path: ['customAccent'],
+  });
 
 const DISPLAY_PREFERENCES_SCHEMA = z
   .object({

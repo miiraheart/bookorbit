@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { runInThisContext } from 'node:vm'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { DEFAULT_GLOW_TEXTURE, DEFAULT_STYLE, DEFAULT_SURFACE_PALETTE, DEFAULT_WALLPAPER, GLOW_REACH_DEFAULT, WALLPAPER_IDS } from '@bookorbit/types'
 import { GLASS_RANGES, GLASS_SLIDERS } from '@/lib/glass-settings'
 import { DEFAULT_ACCENT } from '@/lib/theme-accent-meta'
@@ -78,6 +79,52 @@ describe('theme-init', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.classList.contains('accent-blue')).toBe(true)
     expect(document.documentElement.classList.contains('radius-rounded')).toBe(true)
+  })
+
+  it('paints the reader’s own accent before the app loads exactly as the store does', async () => {
+    setActivePinia(createPinia())
+    const store = useThemeStore()
+    store.setCustomAccent({ h: 300, c: 0.15, l: 0.5 })
+    const names = ['--custom-h', '--custom-light-primary', '--custom-light-ink', '--custom-dark-primary', '--custom-dark-ink']
+    const fromStore = names.map((name) => document.documentElement.style.getPropertyValue(name))
+    expect(fromStore.every(Boolean)).toBe(true)
+    expect(document.documentElement.classList.contains('accent-custom')).toBe(true)
+    await nextTick()
+
+    document.documentElement.className = ''
+    document.documentElement.removeAttribute('style')
+    runThemeInit(false)
+    expect(document.documentElement.classList.contains('accent-custom')).toBe(true)
+    expect(names.map((name) => document.documentElement.style.getPropertyValue(name))).toEqual(fromStore)
+  })
+
+  it('keeps surfaces neutral for a grey-ish own accent, before and after the app loads', async () => {
+    setActivePinia(createPinia())
+    useThemeStore().setCustomAccent({ h: 40, c: 0.01, l: 0.5 })
+    expect(document.documentElement.classList.contains('accent-custom-neutral')).toBe(true)
+    await nextTick()
+    document.documentElement.className = ''
+    runThemeInit(false)
+    expect(document.documentElement.classList.contains('accent-custom-neutral')).toBe(true)
+  })
+
+  it('falls back to the default accent when the own accent was never worked out on this device', () => {
+    localStorage.setItem('accent', JSON.stringify('custom'))
+    runThemeInit(false)
+    expect(document.documentElement.classList.contains(`accent-${DEFAULT_ACCENT}`)).toBe(true)
+    expect(document.documentElement.classList.contains('accent-custom')).toBe(false)
+  })
+
+  it('tells charts and the browser bar to refresh when only the own colour changes', () => {
+    setActivePinia(createPinia())
+    const store = useThemeStore()
+    store.setCustomAccent({ h: 300, c: 0.15, l: 0.5 })
+    const before = store.appearanceKey
+    store.setCustomAccent({ h: 120, c: 0.15, l: 0.5 })
+    expect(store.appearanceKey).not.toBe(before)
+    store.setAccent('teal')
+    expect(document.documentElement.classList.contains('accent-custom')).toBe(false)
+    expect(document.documentElement.classList.contains('accent-teal')).toBe(true)
   })
 
   it('paints the same defaults the theme store starts from', () => {
@@ -241,7 +288,11 @@ describe('style scope paths', () => {
 
     const ranges = /GLASS_RANGES = (\{[^\n]*\})\n/.exec(themeInitSource)?.[1]
     const parsed = JSON.parse(ranges!.replace(/(\w+):/g, '"$1":')) as Record<string, number[]>
-    expect(parsed).toEqual(Object.fromEntries(GLASS_SLIDERS.map((slider) => [slider, [GLASS_RANGES[slider].min, GLASS_RANGES[slider].max, GLASS_RANGES[slider].fallback]])))
+    expect(parsed).toEqual(
+      Object.fromEntries(
+        GLASS_SLIDERS.map((slider) => [slider, [GLASS_RANGES[slider].min, GLASS_RANGES[slider].max, GLASS_RANGES[slider].fallback]]),
+      ),
+    )
   })
 
   it('mirrors the standalone prefixes of the app', () => {
