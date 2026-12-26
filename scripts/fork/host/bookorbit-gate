@@ -18,7 +18,7 @@ FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
 STORE="$FORK_HOME/pnpm-store"
-LIVE_BRANCH=audibox/3.12.0
+. "$FORK_HOME/live-branch.sh" || { echo "no $FORK_HOME/live-branch.sh: install it from scripts/fork/host"; exit 2; }
 TRUSTED="origin/$LIVE_BRANCH"
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
@@ -43,6 +43,14 @@ flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
+# The live-branch check comes from live too, like gate.sh: a branch cut before it existed is still judged by it,
+# and it still fails such a branch where that branch writes the live branch out, until live is merged in.
+CHECK_SH="$LOGS/$SHA.check-live-branch.sh"
+if ! git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/check-live-branch.sh" > "$CHECK_SH" 2> /dev/null; then
+  # Only a live gate.sh that does not run the check may go without it: the judged commit's own copy never stands in.
+  ! grep -q check-live-branch.sh "$GATE_SH" || { echo "cannot read check-live-branch.sh of $LIVE_BRANCH"; exit 2; }
+  CHECK_SH=""
+fi
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
@@ -116,7 +124,8 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 
 # Runs in one heavy slot: the install, then the checks. $1 copy, $2 step logs, $3 store, $4 container name,
 # $5 user, $6 waivable files, $7 reviewed gate.sh, $8 install log, $9 skipped files, $10 reviewed list of upstream
-# failures, mounted over the copy's own so gate.sh checks and prints the reviewed entries. The install log is written
+# failures, mounted over the copy's own so gate.sh checks and prints the reviewed entries; $11 the reviewed
+# live-branch check, mounted the same way, or empty while live has none. The install log is written
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
 # it is read here.
 IN_SLOT='
@@ -141,15 +150,16 @@ for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit 
 docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
   -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
+  ${11:+-v "${11}:$1/scripts/fork/check-live-branch.sh:ro"} \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
 export DB NET DB_LIST DB_IMAGE
 {
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
-  echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
+  echo "note: gate.sh, the live-branch check and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
+  setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" "$CHECK_SH" &
   slot=$!
   wait "$slot"
   code=$?

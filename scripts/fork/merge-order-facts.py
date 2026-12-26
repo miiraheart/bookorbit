@@ -309,9 +309,17 @@ def collect(prs, live, live_branch, port):
             "pairs": pairs, "unmeasured_pairs": unmeasured, "vs_port": vs_port, "shares": shares}
 
 
+def named_live_branch():
+    names = os.path.join(os.path.dirname(os.path.abspath(__file__)), "host", "live-branch.sh")
+    r = subprocess.run(["bash", "-c", '. "$1" && printf %s "$LIVE_BRANCH"', "_", names], capture_output=True, text=True)
+    if r.returncode or not r.stdout:
+        raise RuntimeError(f"cannot read LIVE_BRANCH from {names}: {r.stderr}")
+    return r.stdout
+
+
 def main():
     out = sys.argv[1]
-    live_branch = sys.argv[2] if len(sys.argv) > 2 else "audibox/3.12.0"
+    live_branch = sys.argv[2] if len(sys.argv) > 2 else named_live_branch()
     port = sys.argv[3] if len(sys.argv) > 3 else "38"
     live = f"origin/{live_branch}"
     prs = fetch_prs(os.environ.get("BOOKORBIT_FORK_REPO", "miiraheart/bookorbit"), live_branch)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a BookOrbit image from one commit, only when the gate passed on that commit.
-# Usage: bookorbit-build <worktree path | commit> <tag, for example 3.12.0-gate1>
+# Usage: bookorbit-build <worktree path | commit> <tag, for example <live tag>-gate1>
 # The image is built from the commit as git stores it, never from a folder that can be edited while the
 # build waits. It carries that commit (label fork.commit), which bookorbit-deploy checks.
 set -u
@@ -9,7 +9,8 @@ TAG="${2:?image tag}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
 LOGS="$FORK_HOME/gate-logs"
-case "$TAG" in 3.12.0|latest|rollback-*) echo "that tag is reserved: build under another tag, bookorbit-deploy switches live"; exit 2;; esac
+. "$FORK_HOME/live-branch.sh" || { echo "no $FORK_HOME/live-branch.sh: install it from scripts/fork/host"; exit 2; }
+case "$TAG" in "$LIVE_TAG"|latest|rollback-*) echo "that tag is reserved: build under another tag, bookorbit-deploy switches live"; exit 2;; esac
 if [ -d "$ARG" ]; then
   W=$(cd "$ARG" && pwd)
   SHA=$(git -C "$W" rev-parse HEAD) || { echo "cannot read the commit of $W"; exit 2; }

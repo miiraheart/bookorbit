@@ -5,6 +5,7 @@ set -euo pipefail
 DEPLOY="$(cd "$(dirname "$0")" && pwd)/host/bookorbit-deploy"
 SCRATCH=$(cd "$(mktemp -d)" && pwd -P)
 export BOOKORBIT_FORK_HOME="$SCRATCH" BOOKORBIT_DEPLOY_FUNCTIONS_ONLY=1
+cp "$(dirname "$DEPLOY")/live-branch.sh" "$SCRATCH/"
 # shellcheck source=host/bookorbit-deploy
 . "$DEPLOY" test-tag
 set +e
@@ -68,11 +69,12 @@ mv "$WT" "$SCRATCH/folder-removed"
 check "worktree folder removed but not pruned: refused" "$(live_branch_movable)" "$LIVE_BRANCH is checked out in $WT, which cannot be read (a removed folder needs git worktree prune)"
 
 # A compose configuration as `docker compose config --format json` writes it: every $ of a value doubled.
-CONFIG='{"services":{"bookorbit":{"image":"bookorbit-custom:3.12.0","networks":{"default":null,"t2_proxy":null},
+CONFIG='{"services":{"bookorbit":{"image":"bookorbit-custom:LIVE_TAG","networks":{"default":null,"t2_proxy":null},
   "volumes":[{"type":"bind","source":"/srv/app/secrets/db-pass","target":"/run/secrets/db-pass"},{"type":"bind","source":"/srv/app/data","target":"/data"}],
   "environment":{"POSTGRES_USER":"book","POSTGRES_PASSWORD":"pa$$word","POSTGRES_HOST":"bookorbit-db","POSTGRES_DB":null,"JWT_SECRET":"not-for-the-probe","DATABASE_URL_FILE":"/run/secrets/db-url"}}},
   "networks":{"default":{"name":"bookorbit_internal"},"t2_proxy":{"name":"t2_proxy","external":true}}}'
-check "probe: image" "$(probe_image <<< "$CONFIG")" "bookorbit-custom:3.12.0"
+CONFIG="${CONFIG/LIVE_TAG/$LIVE_TAG}"
+check "probe: image" "$(probe_image <<< "$CONFIG")" "bookorbit-custom:$LIVE_TAG"
 check "probe: the service networks and only its secret files" "$(probe_args <<< "$CONFIG" | paste -sd' ' -)" \
   "--network bookorbit_internal --network t2_proxy -v /srv/app/secrets/db-pass:/run/secrets/db-pass:ro"
 check "probe: database settings only, doubled \$ undone, unset left out" "$(probe_env <<< "$CONFIG" | sort | paste -sd' ' -)" \
