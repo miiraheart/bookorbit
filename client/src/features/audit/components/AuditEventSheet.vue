@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMediaQuery } from '@vueuse/core'
 import { Braces, ChevronDown, Network, UserRound, X } from '@lucide/vue'
-import type { AuditLogEntry } from '@bookorbit/types'
+import { BULK_REQUEST_ACTIONS, type AuditLogEntry } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatBytes } from '@/lib/formatting'
@@ -74,7 +74,8 @@ watch(
 
 function factValue(key: AuditFactKey, value: string | number) {
   if (key === 'size') return formatBytes(Number(value))
-  if (key === 'download' || key === 'dockFile') return `#${value}`
+  if (key === 'download' || key === 'dockFile' || key === 'batch') return `#${value}`
+  if (key === 'bulkAction') return (BULK_REQUEST_ACTIONS as readonly string[]).includes(String(value)) ? t(`audit.facts.bulkActions.${value}`) : value
   if (key === 'sharingLevel') return ['private', 'summary', 'detailed'].includes(String(value)) ? t(`audit.facts.sharing.${value}`) : value
   return typeof value === 'number' ? formatNumber(value) : value
 }

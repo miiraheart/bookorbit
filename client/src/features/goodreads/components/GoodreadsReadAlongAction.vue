@@ -73,14 +73,21 @@ function handleChanged(): void {
   void loadPair()
 }
 
+function handleRetry(): void {
+  void loadPair()
+}
+
 function handleRegenerate(): void {
   if (createLink.value) void router.push(createLink.value)
 }
 </script>
 
 <template>
-  <p v-if="!canPair || state === 'failed'" class="text-xs text-muted-foreground" data-testid="goodreads-read-along-note">{{ gt('readAlongNote') }}</p>
-  <template v-else-if="state === 'ready'">
+  <div v-if="canPair && state === 'failed'" class="flex flex-wrap items-center gap-2" data-testid="goodreads-read-along-note">
+    <p class="text-xs text-muted-foreground">{{ gt('readAlongUnread') }}</p>
+    <Button size="sm" variant="outline" data-testid="goodreads-read-along-retry" @click="handleRetry">{{ t('common.retry') }}</Button>
+  </div>
+  <template v-else-if="canPair && state === 'ready'">
     <Button v-if="pair && createLink" as-child size="sm" variant="outline" class="self-start">
       <RouterLink :to="createLink" data-testid="goodreads-create-read-along"
         ><Sparkles class="size-3.5" aria-hidden="true" />{{ gt('createReadAlong') }}</RouterLink

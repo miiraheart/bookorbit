@@ -33,10 +33,10 @@ export class ReadAlongPairBuildService {
     private readonly files: ReadAloudMatchIndexRepository,
   ) {}
 
-  /** Whether the audiobook already has a read-along made from this EPUB. */
-  async hasReadAlongFrom(audiobookBookId: number, ebookFileId: number): Promise<boolean> {
+  /** Whether the audiobook already has a read-along made from this EPUB, or any read-along when none is named. */
+  async hasReadAlongFrom(audiobookBookId: number, ebookFileId: number | null): Promise<boolean> {
     const outputs = await this.files.findReadAlongOutputs([audiobookBookId]);
-    return outputs.some((output) => output.epubFileId === ebookFileId);
+    return outputs.some((output) => ebookFileId === null || output.epubFileId === ebookFileId);
   }
 
   async build(source: PairBuildSource, user: RequestUser): Promise<ReadAloudJob> {

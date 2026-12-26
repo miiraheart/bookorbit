@@ -6746,6 +6746,15 @@
       "size": "Taille",
       "download": "Télécharger",
       "dockFile": "Fichier Dock du livre",
+      "batch": "Lot",
+      "bulkAction": "Demande",
+      "books": "Livres",
+      "bulkActions": {
+        "ebook": "Livre numérique",
+        "audiobook": "Livre audio",
+        "both": "Livre numérique et livre audio",
+        "complete": "Complet, avec lecture synchronisée"
+      },
       "rejected": "Rejeté",
       "failed": "Echoué",
       "cleaned": "Nettoyé",

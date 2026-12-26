@@ -1,4 +1,4 @@
-import { BOOK_COMPLETION_TERMINAL_STATES, type BookCompletionState } from '@bookorbit/types';
+import { BOOK_COMPLETION_TERMINAL_STATES, READ_ALOUD_FOLLOWED_JOB_STATUSES, type BookCompletionState } from '@bookorbit/types';
 import { sql } from 'drizzle-orm';
 
 import type { ConsolidationTx as Tx } from './book-consolidation.repository';
@@ -10,7 +10,12 @@ interface CompletionRow {
   audiobook_book_id: number | null;
   state: BookCompletionState;
   updated_at: Date;
+  /** Its recorded job is on the kept book and still runs or ended well; a job on the merged-away book goes with it. */
+  follows_job: boolean;
 }
+
+/** A row already following its read-along job: the job, not a person, takes it on from here. */
+const FOLLOWING_A_JOB: readonly BookCompletionState[] = ['building', 'review'];
 
 const PROGRESS: readonly BookCompletionState[] = ['failed', 'attention', 'waiting', 'linking', 'pairing', 'building', 'review', 'ready'];
 
@@ -32,7 +37,8 @@ async function dropFor(tx: Tx, loserId: number, keeperId: number): Promise<void>
  * "Complete" rows and bulk items on a book merge. Each half that named the merged-away book names
  * the kept one. Two rows of a user that now track the same pair are one: the more advanced stays.
  * A row whose ebook and audiobook are now the same book gives way to (or replaces) another row
- * tracking that book; alone and unfinished, it asks a person, as there is nothing left to link.
+ * tracking that book; alone and unfinished, it asks a person, as there is nothing left to link,
+ * unless it already follows its read-along job.
  * Bulk items carry book ids in JSON only: those are rewritten.
  */
 export async function mergeBookCompletionRows(tx: Tx, targetBookId: number, sourceBookId: number): Promise<void> {
@@ -47,7 +53,14 @@ export async function mergeBookCompletionRows(tx: Tx, targetBookId: number, sour
   `);
 
   const result = await tx.execute(sql`
-    select c.id, c.user_id, c.ebook_book_id, c.audiobook_book_id, c.state, c.updated_at
+    select c.id, c.user_id, c.ebook_book_id, c.audiobook_book_id, c.state, c.updated_at,
+      exists (
+        select 1 from read_aloud_jobs j
+        where j.id::text = c.read_along_job_id and j.book_id = ${k} and j.status in (${sql.join(
+          READ_ALOUD_FOLLOWED_JOB_STATUSES.map((status) => sql`${status}`),
+          sql`, `,
+        )})
+      ) as follows_job
     from book_completions c
     where c.user_id in (select user_id from book_completions where ebook_book_id = ${k} or audiobook_book_id = ${k})
       and (c.ebook_book_id = ${k} or c.audiobook_book_id = ${k})
@@ -78,7 +91,7 @@ export async function mergeBookCompletionRows(tx: Tx, targetBookId: number, sour
       await dropFor(tx, keeper === best ? same.id : best.id, keeper.id);
       if (keeper === best) continue;
     }
-    if (!BOOK_COMPLETION_TERMINAL_STATES.includes(same.state)) {
+    if (!BOOK_COMPLETION_TERMINAL_STATES.includes(same.state) && !(FOLLOWING_A_JOB.includes(same.state) && same.follows_job)) {
       await tx.execute(sql`update book_completions set state = 'attention', reason = 'EDITIONS_MERGED', updated_at = now() where id = ${same.id}`);
     }
   }

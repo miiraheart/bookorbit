@@ -22,7 +22,11 @@ export class BookRequestBatchController {
   @Auditable({
     action: AuditAction.BookRequestCreate,
     resource: AuditResource.BookRequest,
-    getResourceId: (_req, body) => (body as { id?: number } | undefined)?.id,
+    // The batch is not a book request: its id goes in the details, so the record never points at an unrelated request.
+    getMeta: (_req, body) => {
+      const batch = body as { id?: number; action?: string; items?: unknown[] } | undefined;
+      return batch?.id === undefined ? undefined : { batchId: batch.id, action: batch.action, books: batch.items?.length ?? 0 };
+    },
     description: 'Queued a bulk book request',
   })
   create(@Body() dto: CreateBulkRequestDto, @CurrentUser() user: RequestUser) {

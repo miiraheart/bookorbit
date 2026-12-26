@@ -87,7 +87,7 @@ export const EN = {
   listen: 'Listen',
   peek: 'Peek',
   readAlong: 'Read along',
-  readAlongNote: 'Read-along needs the ebook and the audiobook in one book',
+  readAlongUnread: 'Could not check whether this audiobook is paired with an ebook.',
   pairEbook: 'Pair ebook',
   createReadAlong: 'Create read-along',
   readAlongStart: 'Download both for read-along',

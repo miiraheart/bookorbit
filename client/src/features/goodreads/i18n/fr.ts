@@ -85,7 +85,7 @@ export const FR: GoodreadsMessages = {
   listen: 'Écouter',
   peek: 'Aperçu',
   readAlong: 'Lecture synchronisée',
-  readAlongNote: 'La lecture synchronisée demande le livre numérique et le livre audio dans un même livre',
+  readAlongUnread: 'Impossible de vérifier si ce livre audio est associé à un livre numérique.',
   pairEbook: 'Associer le livre numérique',
   createReadAlong: 'Créer la lecture synchronisée',
   readAlongStart: 'Télécharger les deux pour la lecture synchronisée',

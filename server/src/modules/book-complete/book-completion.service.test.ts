@@ -262,6 +262,90 @@ describe('BookCompletionService', () => {
     expect(rows.get(1)!.state).toBe('ready');
   });
 
+  it('leaves editions merged into one book for a person to decide, however long ago that was', async () => {
+    const { service, builds, pairs, rows } = setup({ requests: available, linked: true });
+    const longAgo = new Date(NOW.getTime() - 7 * 60 * 60_000);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, updatedAt: longAgo }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(pairs.pair).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+  });
+
+  it('keeps merged editions waiting for a person through a lost account or a lost right', async () => {
+    const longAgo = new Date(NOW.getTime() - 7 * 60 * 60_000);
+    const merged = { state: 'attention' as const, reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, updatedAt: longAgo };
+    const gone = setup({ requests: available, linked: true, user: null });
+    gone.rows.set(1, row(merged));
+    await gone.service.advance(gone.rows.get(1)!);
+    expect(gone.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+
+    const noRight = setup({ requests: available, linked: true, user: REQUEST_ONLY });
+    noRight.rows.set(1, row(merged));
+    await noRight.service.advance(noRight.rows.get(1)!);
+    expect(noRight.rows.get(1)).toMatchObject({ state: 'attention', reason: 'EDITIONS_MERGED' });
+  });
+
+  it('says the recorded job failed when the plain EPUB found is another one, and builds nothing', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true, job: { id: 'job-4', status: 'failed' } });
+    repository.findLatestJob.mockReturnValue(null);
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-4' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'failed', readAlongJobId: 'job-4' });
+  });
+
+  it('is ready when a merged book holds a finished read-along whose job went with the merged-away book', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true });
+    repository.findLatestJob.mockReturnValue(null);
+    repository.findJobStatuses.mockReturnValue(new Map());
+    builds.hasReadAlongFrom.mockImplementation(((_book: number, epubFileId: number | null) => epubFileId === null) as never);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-gone' }));
+    await service.advance(rows.get(1)!);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'ready' });
+  });
+
+  it('takes a read-along made by hand from either EPUB of a merged book', async () => {
+    const { service, repository, rows } = setup({ requests: available, linked: true });
+    repository.findLatestJob.mockImplementation(((_book: number, _since: Date, epubFileId: number | null) =>
+      epubFileId === null ? { id: 'job-9', status: 'completed' } : null) as never);
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-9' });
+  });
+
+  it('follows the job a row recorded when the plain EPUB found is another one, and never builds a second read-along', async () => {
+    const { service, repository, builds, rows } = setup({ requests: available, linked: true, job: { id: 'job-4', status: 'completed' } });
+    repository.findLatestJob.mockReturnValue(null);
+    rows.set(1, row({ state: 'building', ebookBookId: 10, audiobookBookId: 10, readAlongJobId: 'job-4' }));
+    await service.advance(rows.get(1)!);
+    expect(repository.findJobStatuses).toHaveBeenCalledWith(['job-4']);
+    expect(builds.build).not.toHaveBeenCalled();
+    expect(rows.get(1)).toMatchObject({ state: 'ready', readAlongJobId: 'job-4' });
+  });
+
+  it('follows a merged book to building while a job for it runs, and says so when that job fails', async () => {
+    const running = setup({ requests: available, linked: true, job: { id: 'job-5', status: 'processing' } });
+    running.rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await running.service.advance(running.rows.get(1)!);
+    expect(running.builds.build).not.toHaveBeenCalled();
+    expect(running.rows.get(1)).toMatchObject({ state: 'building', readAlongJobId: 'job-5' });
+
+    const failed = setup({ requests: available, linked: true, job: { id: 'job-6', status: 'failed' } });
+    failed.rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await failed.service.advance(failed.rows.get(1)!);
+    expect(failed.builds.build).not.toHaveBeenCalled();
+    expect(failed.rows.get(1)).toMatchObject({ state: 'failed', reason: 'READ_ALONG_FAILED', readAlongJobId: 'job-6' });
+  });
+
+  it('still follows to ready a merged book whose read-along a person made by hand', async () => {
+    const { service, rows } = setup({ requests: available, linked: true, job: { id: 'job-9', status: 'completed' } });
+    rows.set(1, row({ state: 'attention', reason: 'EDITIONS_MERGED', ebookBookId: 10, audiobookBookId: 10 }));
+    await service.advance(rows.get(1)!);
+    expect(rows.get(1)).toMatchObject({ state: 'ready' });
+  });
+
   it('carries on at once when a person links editions import pairing refused', async () => {
     const { service, pairs, rows } = setup({ requests: available, linked: true });
     rows.set(1, row({ state: 'attention', reason: 'NOT_LINKED_LANGUAGE', updatedAt: NOW }));

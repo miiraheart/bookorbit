@@ -18,6 +18,7 @@ export const FR: typeof EN = {
   tooMany: '{max} livres au plus à la fois',
   failed: 'Impossible d’envoyer la demande groupée',
   completionsFailed: 'Impossible de charger l’avancement de vos livres complets',
+  completionsStale: 'Actualisation impossible, dernier avancement connu affiché',
   sheet: {
     title: {
       ebook: 'Demande des livres numériques',
@@ -96,7 +97,8 @@ export const FR: typeof EN = {
       REQUEST_CANCELLED: 'Une demande a été annulée.',
       REQUEST_REJECTED: 'Une demande a été refusée.',
       NOT_LINKED: 'Les deux éditions n’ont pas été reliées comme une même œuvre. Reliez-les depuis la page du livre.',
-      EDITIONS_MERGED: 'Le livre numérique et le livre audio ont été fusionnés en un seul livre : il n’y a plus rien à relier ni à associer.',
+      EDITIONS_MERGED:
+        'Le livre numérique et le livre audio ont été fusionnés en un seul livre. Créez sa lecture synchronisée depuis l’onglet Fichiers de ce livre.',
       NOT_LINKED_LANGUAGE: 'Non reliées : les éditions sont dans des langues différentes.',
       NOT_LINKED_EDITION: 'Non reliées : les éditions diffèrent (tome ou version abrégée).',
       NOT_LINKED_TITLE: 'Non reliées : les titres diffèrent.',
