@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { StoredBookRequestMediaKind } from '@bookorbit/types'
-import { requestMediaIcon } from '../requestMedia'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -9,17 +9,21 @@ const props = withDefaults(
     fallbackSources?: string[]
     sourceKey?: string
     mediaKind: StoredBookRequestMediaKind
+    /** Named on the placeholder when no cover loads. */
+    title?: string | null
+    /** The frame's shape, for a square inset of audiobook art. */
+    frameAspectRatio?: string
     /** Sizing lives with the caller, because a table thumbnail and a page header differ. */
     class?: string
-    iconSize?: number
   }>(),
-  { class: '', iconSize: 18 },
+  { title: null, frameAspectRatio: undefined, class: '' },
 )
 
 /**
  * Cover URLs come from metadata providers, so they point at hosts BookOrbit does not control and
  * fail routinely. A bare `v-if="coverUrl"` only covers the null case: a URL that is present but
- * dead renders as a transparent gap where the cover should be, which reads as a broken row.
+ * dead renders as a transparent gap where the cover should be, which reads as a broken row. Each
+ * failure moves to the next source, and the placeholder shows once none is left.
  */
 const failedIndex = ref(0)
 
@@ -48,8 +52,7 @@ watch(
   { immediate: true },
 )
 
-const showImage = computed(() => currentSrc.value !== null)
-const icon = computed(() => requestMediaIcon(props.mediaKind))
+const isAudio = computed(() => props.mediaKind === 'audiobook')
 
 function handleError() {
   failedIndex.value += 1
@@ -57,16 +60,20 @@ function handleError() {
 </script>
 
 <template>
-  <img
-    v-if="showImage"
-    :src="currentSrc ?? undefined"
-    alt=""
-    class="shrink-0 rounded-xs border border-border bg-muted object-cover"
-    :class="props.class"
-    loading="lazy"
-    @error="handleError"
-  />
-  <div v-else class="flex shrink-0 items-center justify-center rounded-xs border border-border bg-muted" :class="props.class" aria-hidden="true">
-    <component :is="icon" :size="iconSize" class="text-muted-foreground" />
-  </div>
+  <span class="block shrink-0 overflow-hidden rounded-xs border border-border bg-muted" :class="props.class" aria-hidden="true">
+    <!-- Positioning stays with the caller (an inset is absolute), so the cover's own frame sits inside. -->
+    <span class="relative block size-full">
+      <BookCoverArtwork
+        :src="currentSrc"
+        :has-cover="currentSrc !== null"
+        :title="title ?? ''"
+        :is-audio="isAudio"
+        :seed="sourceKey ?? title ?? mediaKind"
+        :frame-aspect-ratio="frameAspectRatio"
+        mode="fill-crop"
+        :spine="false"
+        @error="handleError"
+      />
+    </span>
+  </span>
 </template>

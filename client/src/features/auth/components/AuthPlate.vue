@@ -4,6 +4,7 @@ import PublicLegalNotices from '@/components/legal/PublicLegalNotices.vue'
 import { useEndpaper } from '../composables/useEndpaper'
 import AuthAppearanceToolbar from './AuthAppearanceToolbar.vue'
 import AuthEndpaper from './AuthEndpaper.vue'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 withDefaults(defineProps<{ heading: string; description?: string; wide?: boolean }>(), { description: undefined, wide: false })
 
@@ -35,7 +36,12 @@ const { endpaper } = useEndpaper()
             <span class="size-1.5 rotate-45 bg-primary" />
             <span class="h-px w-[3.375rem] bg-(--plate-rule)" />
           </p>
-          <h1 id="auth-plate-heading" class="font-serif text-base leading-[1.375rem] font-normal italic text-muted-foreground">{{ heading }}</h1>
+          <PageTitleRow
+            hero
+            id="auth-plate-heading"
+            class="font-serif text-base leading-[1.375rem] font-normal italic text-muted-foreground"
+            :title="heading"
+          />
           <p v-if="description" class="mt-1 text-[0.8125rem] leading-[1.125rem] text-muted-foreground">{{ description }}</p>
         </header>
 

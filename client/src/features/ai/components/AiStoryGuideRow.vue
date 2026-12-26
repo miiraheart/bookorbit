@@ -53,7 +53,7 @@ function handleDelete() {
   <tr class="border-t border-border transition-colors first:border-t-0 hover:bg-muted/40" data-testid="ai-story-guide-row" :data-key="item.key">
     <td class="w-[40%] max-w-0 py-1.5 ps-3 pe-3 align-middle max-lg:w-full">
       <div class="flex min-w-0 items-center gap-2.5">
-        <AiJobCover :src="item.image" class="h-9 w-6 rounded-xs" :icon-size="12" />
+        <AiJobCover :src="item.image" class="h-9 w-6 rounded-xs" />
         <div class="min-w-0 flex-1">
           <RouterLink
             v-if="bookUrl"

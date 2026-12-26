@@ -15,6 +15,7 @@ import {
   HoverCardRoot,
   HoverCardTrigger,
 } from 'reka-ui'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{
   title: string
@@ -65,7 +66,7 @@ function onCoverLoad(event: Event) {
           @click="openCurrent"
         >
           <BookOpen class="absolute size-4 text-muted-foreground" aria-hidden="true" />
-          <img :src="props.currentUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
+          <CoverCandidateImage :src="props.currentUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
         </button>
         <template v-if="props.proposedUrl">
           <ArrowRight class="size-2.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -77,7 +78,7 @@ function onCoverLoad(event: Event) {
             :aria-label="t('bookDock.fileList.newCoverAlt', { title: props.title })"
             @click="openProposed"
           >
-            <img :src="props.proposedUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
+            <CoverCandidateImage :src="props.proposedUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
             <span
               v-if="props.applied"
               class="absolute bottom-0 right-0 flex size-3.5 items-center justify-center rounded-full bg-emerald-500 text-white"
@@ -103,7 +104,7 @@ function onCoverLoad(event: Event) {
               @click="openCurrent"
             >
               <BookOpen class="absolute size-8 text-muted-foreground" aria-hidden="true" />
-              <img :src="props.currentUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
+              <CoverCandidateImage :src="props.currentUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
             </button>
             <span class="text-[11px] font-medium text-muted-foreground">{{ t('bookDock.fileList.colCurrent') }}</span>
           </div>
@@ -118,7 +119,7 @@ function onCoverLoad(event: Event) {
                 :aria-label="t('bookDock.fileList.newCoverAlt', { title: props.title })"
                 @click="openProposed"
               >
-                <img :src="props.proposedUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
+                <CoverCandidateImage :src="props.proposedUrl" alt="" class="size-full object-cover" @load="onCoverLoad" @error="onCoverError" />
               </button>
               <span
                 class="text-[11px] font-medium"
@@ -142,7 +143,12 @@ function onCoverLoad(event: Event) {
       >
         <DialogTitle class="sr-only">{{ lightbox?.label ?? t('bookDock.fileList.coverPreview') }}</DialogTitle>
         <DialogDescription class="sr-only">{{ t('bookDock.fileList.coverPreviewDescription') }}</DialogDescription>
-        <img v-if="lightbox" :src="lightbox.src" :alt="lightbox.label" class="max-h-[90vh] max-w-[90vw] rounded-md object-contain shadow-2xl" />
+        <CoverCandidateImage
+          v-if="lightbox"
+          :src="lightbox.src"
+          :alt="lightbox.label"
+          class="max-h-[90vh] max-w-[90vw] rounded-md object-contain shadow-2xl"
+        />
         <DialogClose
           class="absolute -right-3 -top-3 rounded-full border border-border bg-background p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           :aria-label="t('common.close')"

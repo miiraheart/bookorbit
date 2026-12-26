@@ -22,8 +22,13 @@ withDefaults(
     headingTestId?: string
     /** Let the inline slot take the row's free width, for filters that end in their own search field. */
     inlineGrow?: boolean
+    /**
+     * Only the heading, for a page whose title sits inside its own hero (a book, an author, a series)
+     * rather than in the row. The caller styles it; the page still has one home for its title.
+     */
+    hero?: boolean
   }>(),
-  { eyebrow: '', title: '', icon: null, fallbackIcon: undefined, headingTag: 'h1', headingTestId: undefined, inlineGrow: false },
+  { eyebrow: '', title: '', icon: null, fallbackIcon: undefined, headingTag: 'h1', headingTestId: undefined, inlineGrow: false, hero: false },
 )
 
 const slots = defineSlots<{
@@ -46,7 +51,10 @@ function handleSearch() {
 </script>
 
 <template>
-  <div class="flex min-h-11 items-center gap-3 max-sm:flex-wrap max-sm:gap-y-2 sm:gap-3.5" data-testid="page-title-row">
+  <component :is="headingTag" v-if="hero" :data-testid="headingTestId">
+    <slot name="title">{{ title }}</slot>
+  </component>
+  <div v-else class="flex min-h-11 items-center gap-3 max-sm:flex-wrap max-sm:gap-y-2 sm:gap-3.5" data-testid="page-title-row">
     <PageMenuButton class="-ms-1 size-9" />
     <span
       class="grid size-9 shrink-0 place-items-center rounded-[9px] border border-primary/30 bg-primary/12 text-primary max-md:hidden sm:size-11 sm:rounded-[10px]"

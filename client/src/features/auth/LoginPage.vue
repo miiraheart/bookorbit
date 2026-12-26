@@ -12,6 +12,7 @@ import AuthAlert from './components/AuthAlert.vue'
 import AuthField from './components/AuthField.vue'
 import AuthPlate from './components/AuthPlate.vue'
 import AuthSubmit from './components/AuthSubmit.vue'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const { t } = useI18n()
 const { login } = useAuth()
@@ -201,8 +202,9 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
           @click="handleOidcLogin(provider)"
         >
           <span class="grid size-[1.375rem] shrink-0 place-items-center rounded-md bg-foreground/8">
-            <img v-if="provider.iconUrl" :src="provider.iconUrl" alt="" class="size-4 object-contain" />
-            <KeyRound v-else :size="13" aria-hidden="true" />
+            <ProviderIcon :src="provider.iconUrl" class="size-4 object-contain">
+              <template #fallback><KeyRound :size="13" aria-hidden="true" /></template>
+            </ProviderIcon>
           </span>
           {{ oidcLoadingSlug === provider.slug ? t('auth.oidc.redirecting') : t('auth.oidc.signInWith', { provider: provider.displayName }) }}
         </button>

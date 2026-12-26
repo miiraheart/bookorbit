@@ -16,6 +16,7 @@ import { coverFieldMedium, coverTileState, otherMedium } from '../../../lib/cove
 import MetadataMatchWorkspace from '../../metadata-match/MetadataMatchWorkspace.vue'
 import MetadataMatchShortcuts from '../../metadata-match/MetadataMatchShortcuts.vue'
 import type { MetadataQuery } from '../../metadata-match/MetadataMatchQuery.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 const props = defineProps<{ book: BookDetail; lockedFields: BookMetadataLockField[] }>()
 const emit = defineEmits<{
@@ -200,7 +201,7 @@ function handleCancel() {
           class="w-7 shrink-0 overflow-hidden rounded-[4px] bg-muted ring-1 ring-border"
           :style="{ aspectRatio: mainCoverMedium === 'audio' ? '1/1' : '2/3' }"
         >
-          <img v-if="mainCoverUrl" :src="mainCoverUrl" alt="" class="size-full object-cover" />
+          <CoverCandidateImage v-if="mainCoverUrl" :src="mainCoverUrl" alt="" class="size-full object-cover" />
         </span>
         <div class="min-w-0 flex-1">
           <SheetTitle class="text-sm font-semibold">{{ t('book.detail.editMetadata.searchDrawer.searchTitle') }}</SheetTitle>

@@ -44,6 +44,7 @@ import { seriesPositionToken, seriesUnitCountsLabel, titleContainsPositionToken 
 import { seriesUnitProgress } from '../lib/series-summary'
 import type { SeriesBookSort, SortDirection } from '../types/series'
 import { useCoverStack, MAX_VISIBLE as MAX_STACK_VISIBLE } from '../composables/useCoverStack'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import {
   PORTRAIT_STACK_FRAME_ASPECT_RATIO,
   centeredBottomScaleTransform,
@@ -622,7 +623,7 @@ defineOptions({ name: 'SeriesDetailView' })
             <div class="min-w-0 flex-1 md:border-l md:border-border/60 md:pl-6">
               <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                 <div class="min-w-0">
-                  <h1 class="text-xl font-bold text-foreground">{{ seriesInfo.name }}</h1>
+                  <PageTitleRow hero class="text-xl font-bold text-foreground" :title="seriesInfo.name" />
                   <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                     <span data-testid="series-unit-count">{{ seriesCountLabel }}</span>
                     <span v-if="visibleSeriesAuthors.length > 0">

@@ -15,6 +15,7 @@ import { nextRovingIndex } from '@/lib/roving-index'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import CoverSearchDrawer from './CoverSearchDrawer.vue'
+import CoverCandidateImage from '@/features/book/components/CoverCandidateImage.vue'
 
 type TileKey = CoverMedium | 'none'
 type CoverLockField = ReturnType<typeof coverLockField>
@@ -314,7 +315,7 @@ onUnmounted(() => clearTimeout(debounceTimer))
               @click="selectTile(tile.key)"
               @keydown="handleTileKeydown"
             >
-              <img v-if="tile.hasImage" :src="tile.src" alt="" class="h-full w-full object-contain" @error="hideOnError" />
+              <CoverCandidateImage v-if="tile.hasImage" :src="tile.src" alt="" class="h-full w-full object-contain" @error="hideOnError" />
               <BookCoverPlaceholder v-else :title="book.title" :author-line="authorLine" :is-audio="tile.medium === 'audio'" :seed="coverSeed" />
             </button>
             <button
@@ -367,7 +368,7 @@ onUnmounted(() => clearTimeout(debounceTimer))
             :disabled="props.disabled"
             @click="openLightbox(tile.key)"
           >
-            <img :src="tile.src" :alt="book.title ?? ''" class="h-full w-full object-contain" @error="hideOnError" />
+            <CoverCandidateImage :src="tile.src" :alt="book.title ?? ''" class="h-full w-full object-contain" @error="hideOnError" />
           </button>
           <BookCoverPlaceholder v-else :title="book.title" :author-line="authorLine" :is-audio="tile.medium === 'audio'" :seed="coverSeed" />
           <button

@@ -88,11 +88,7 @@ function handleNote() {
     <td class="w-full max-w-0 border-t border-border pe-3.5 align-middle @max-4xl/jobs:pe-2.5">
       <div class="flex min-w-0 items-center gap-3">
         <span class="relative shrink-0">
-          <AiJobCover
-            :src="item.subject.image"
-            class="h-7 w-5 rounded-[3px] @max-4xl/jobs:h-9 @max-4xl/jobs:w-6 @max-4xl/jobs:rounded"
-            :icon-size="11"
-          />
+          <AiJobCover :src="item.subject.image" class="h-7 w-5 rounded-[3px] @max-4xl/jobs:h-9 @max-4xl/jobs:w-6 @max-4xl/jobs:rounded" />
           <span
             class="absolute -end-[5px] -bottom-1 grid size-4 place-items-center rounded-full border border-border bg-card text-foreground @4xl/jobs:hidden"
             aria-hidden="true"

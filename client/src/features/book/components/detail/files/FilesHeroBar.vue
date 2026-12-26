@@ -11,6 +11,7 @@ import { formatColorVar } from '@/features/book/lib/format-colors'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import type { FormatShare, SortDirection, SortKey } from '@/features/book/composables/useBookFileTree'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 
 const props = defineProps<{
   book: BookDetail
@@ -129,19 +130,12 @@ function handlePairEbook() {
 <template>
   <section class="flex shrink-0 flex-col rounded-xl border border-border bg-card">
     <div ref="heroRef" class="files-hero flex items-center gap-3.5 px-3.5 py-3" :data-stacked="stacked ? '1' : undefined">
-      <img
-        v-if="hasCover"
-        :src="coverSrc"
-        alt=""
-        class="hero-cover h-[4.125rem] w-11 shrink-0 rounded-md border border-border object-cover shadow-sm"
-        loading="lazy"
-        decoding="async"
-      />
       <span
-        v-else
-        class="hero-cover flex h-[4.125rem] w-11 shrink-0 items-center justify-center rounded-md border border-border bg-muted"
+        class="hero-cover relative block h-[4.125rem] w-11 shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm"
         aria-hidden="true"
-      />
+      >
+        <BookCoverArtwork :src="coverSrc" :has-cover="hasCover" :title="book.title" :seed="String(book.id)" mode="fill-crop" :spine="false" />
+      </span>
 
       <div class="hero-id min-w-0 flex-1">
         <h2 class="truncate text-base font-semibold leading-tight tracking-tight">{{ book.title ?? folderSegments.at(-1) }}</h2>

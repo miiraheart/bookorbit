@@ -1021,8 +1021,8 @@ async function handleFileAnyway() {
               :src="request.coverUrl"
               :fallback-sources="bookCoverSources"
               :media-kind="request.mediaKind"
+              :title="request.title"
               class="h-24 w-16 rounded-sm! shadow-[0_6px_16px_oklch(0_0_0/0.22)]"
-              :icon-size="22"
             />
 
             <div class="min-w-0 flex-1 pt-0.5">

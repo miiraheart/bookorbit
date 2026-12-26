@@ -2,6 +2,7 @@
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { House } from '@lucide/vue'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -20,7 +21,7 @@ function goHome() {
       404
     </p>
     <div class="space-y-1 animate-fade-up" style="animation-delay: 150ms">
-      <h1 class="text-xl font-semibold text-foreground">{{ t('views.notFound.title') }}</h1>
+      <PageTitleRow hero class="text-xl font-semibold text-foreground" :title="t('views.notFound.title')" />
       <p class="text-sm text-muted-foreground">{{ t('views.notFound.description') }}</p>
     </div>
     <button

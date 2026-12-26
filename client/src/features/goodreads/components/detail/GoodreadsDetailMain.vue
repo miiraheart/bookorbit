@@ -11,6 +11,7 @@ import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import { formatDate } from '@/i18n/formatters'
 import { GOODREADS_MESSAGE_ROOT, goodreadsShelfLabel } from '../../i18n'
 import { titleWithoutSeries } from '../../lib/related'
+import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 
 /** The centre column of a Goodreads book page, laid out like the library's Details tab. */
 const props = defineProps<{
@@ -48,14 +49,23 @@ function toggleDescription() {
     class="flex min-w-0 flex-col gap-2.5 @min-[46rem]/book-detail:col-start-2 @min-[46rem]/book-detail:row-start-1 @min-[46rem]/book-detail:self-start"
   >
     <div>
-      <h1 class="text-xl font-bold leading-tight @min-[46rem]/book-detail:text-2xl" data-testid="goodreads-detail-title">{{ title }}</h1>
+      <PageTitleRow
+        hero
+        class="text-xl font-bold leading-tight @min-[46rem]/book-detail:text-2xl"
+        data-testid="goodreads-detail-title"
+        :title="title"
+      />
       <p v-if="candidate?.subtitle" class="mt-1 text-base leading-snug text-muted-foreground">{{ candidate.subtitle }}</p>
       <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <p v-if="authors" class="text-sm">
           <span class="text-muted-foreground">{{ gt('detail.by') }}</span>
-          <RouterLink v-if="authorTo" :to="authorTo" class="ml-1 font-medium text-primary hover:underline" data-testid="goodreads-detail-author-link">{{
-            authors
-          }}</RouterLink>
+          <RouterLink
+            v-if="authorTo"
+            :to="authorTo"
+            class="ml-1 font-medium text-primary hover:underline"
+            data-testid="goodreads-detail-author-link"
+            >{{ authors }}</RouterLink
+          >
           <span v-else class="ml-1 font-medium text-foreground">{{ authors }}</span>
         </p>
         <template v-if="seriesLabel">
@@ -65,7 +75,12 @@ function toggleDescription() {
       </div>
       <div class="mt-2.5 flex flex-wrap items-center gap-2">
         <span v-if="row.rating" class="flex items-center gap-0.5" :aria-label="gt('rating', { rating: row.rating })">
-          <Star v-for="n in 5" :key="n" class="size-3.5" :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'" />
+          <Star
+            v-for="n in 5"
+            :key="n"
+            class="size-3.5"
+            :class="n <= (row.rating ?? 0) ? 'fill-current text-primary' : 'text-muted-foreground opacity-40'"
+          />
         </span>
         <span v-for="shelf in row.shelves" :key="shelf" class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium">{{
           goodreadsShelfLabel(shelf, t)

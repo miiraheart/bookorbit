@@ -68,6 +68,7 @@ import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggl
 import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
 import { BULK_REQUEST_MESSAGE_ROOT } from '@/features/bulk-request/i18n'
 import { candidatePayload, pickedDestination } from '@/features/bulk-request/lib/payload'
+import ProviderIcon from '@/components/ProviderIcon.vue'
 
 const emit = defineEmits<{ submitted: [] }>()
 
@@ -152,7 +153,6 @@ const targetFolderId = ref<number | null>(null)
 const audioTargetLibraryId = ref<number | null>(null)
 const audioTargetFolderId = ref<number | null>(null)
 const activeCoverUrls = ref<Record<string, string | null>>({})
-const failedProviderIcons = ref(new Set<MetadataProviderKey>())
 const expandedMetadataGroups = ref(new Set<string>())
 // An audiobook request shows audiobook art, so its covers follow the Audiobook cover rule.
 const requestCoverProviderOrder = computed(() => (mediaKind.value === 'audiobook' ? audioCoverProviderOrder.value : coverProviderOrder.value))
@@ -442,10 +442,6 @@ function providerSourceStyle(provider: MetadataProviderKey): Record<string, stri
     borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
     backgroundColor: `color-mix(in srgb, ${color} 7%, transparent)`,
   }
-}
-
-function handleProviderIconError(provider: MetadataProviderKey): void {
-  failedProviderIcons.value = new Set([...failedProviderIcons.value, provider])
 }
 
 function identifierSummary(group: CandidateGroup): string {
@@ -1375,7 +1371,6 @@ function mediaIconFor(kind: BookRequestMediaKind) {
           :audio-fallbacks="group.audioCoverUrls.slice(1)"
           :source-key="group.key"
           class="h-[74px] w-[50px]"
-          :icon-size="18"
           @source-change="handleCoverSourceChange"
         />
         <RequestCover
@@ -1424,15 +1419,11 @@ function mediaIconFor(kind: BookRequestMediaKind) {
                 :title="providerLabel(provider)"
                 aria-hidden="true"
               >
-                <img
-                  v-if="providerIconPathSafe(provider) && !failedProviderIcons.has(provider)"
-                  :src="providerIconPathSafe(provider) ?? undefined"
-                  alt=""
-                  class="size-3.5 rounded-[2px] object-contain"
-                  loading="lazy"
-                  @error="handleProviderIconError(provider)"
-                />
-                <span v-else class="text-[8px] font-bold leading-none text-foreground">{{ providerFallback(provider) }}</span>
+                <ProviderIcon :src="providerIconPathSafe(provider)" class="size-3.5 rounded-[2px] object-contain" loading="lazy">
+                  <template #fallback>
+                    <span class="text-[8px] font-bold leading-none text-foreground">{{ providerFallback(provider) }}</span>
+                  </template>
+                </ProviderIcon>
               </span>
             </span>
 
