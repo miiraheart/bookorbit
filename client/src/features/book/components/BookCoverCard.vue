@@ -13,7 +13,7 @@ import { readStatusLabel } from '../lib/read-status-label'
 import { hasBuiltInReadAlong } from '../lib/card-formats'
 import { useReadAlongBookStates } from '@/features/read-along-pairs/composables/useReadAlongBookStates'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
-import { computed, inject, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, inject, ref, watch, onDeactivated, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import {
   BookOpen,
@@ -424,12 +424,17 @@ function handleClickOutside(event: MouseEvent) {
   }
 }
 
+// Capture: a tap on another card's menu button stops its click from bubbling, and must still close this panel.
 onMounted(() => {
-  window.addEventListener('click', handleClickOutside)
+  window.addEventListener('click', handleClickOutside, true)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('click', handleClickOutside)
+  window.removeEventListener('click', handleClickOutside, true)
+})
+
+onDeactivated(() => {
+  showMobileOverlay.value = false
 })
 
 function openQuickView() {

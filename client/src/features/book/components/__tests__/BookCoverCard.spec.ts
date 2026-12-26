@@ -311,6 +311,44 @@ describe('BookCoverCard - present state', () => {
     expect(stripes.map((stripe) => stripe.text())).toEqual(['EPUB', 'PDF'])
   })
 
+  it('hides the panel a held touch revealed on a tap elsewhere, even one another card keeps to itself (its menu button)', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountCard(presentBook)
+    const overlay = () => wrapper.get('[data-testid="grid-card-hover-overlay"]')
+    const elsewhere = document.createElement('button')
+    elsewhere.addEventListener('click', (event) => event.stopPropagation())
+    document.body.appendChild(elsewhere)
+
+    await wrapper.get('.group').trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+    await vi.advanceTimersByTimeAsync(500)
+    await wrapper.get('.group').trigger('pointerup', { pointerType: 'touch' })
+    expect(overlay().classes()).toContain('opacity-100')
+    elsewhere.click()
+    await nextTick()
+
+    expect(overlay().classes()).toContain('pointer-events-none')
+    elsewhere.remove()
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('leaves a held format badge to its own tooltip', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountCard(presentBook)
+    const badge = wrapper.get('[data-testid="card-badge"]')
+    routerPushMock.mockClear()
+
+    await badge.trigger('pointerdown', { pointerType: 'touch', clientX: 10, clientY: 10 })
+    await vi.advanceTimersByTimeAsync(500)
+    await badge.trigger('pointerup', { pointerType: 'touch' })
+    await badge.trigger('click')
+
+    expect(wrapper.get('[data-testid="grid-card-hover-overlay"]').classes()).toContain('pointer-events-none')
+    expect(routerPushMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
   it('opens book details on a card click', async () => {
     const wrapper = mountCard(presentBook)
 
