@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OidcErrorCode } from '@bookorbit/types';
+import { OidcErrorCode, Permission } from '@bookorbit/types';
 import type { OidcAutoProvision, OidcClaimMapping } from '@bookorbit/types';
 
+import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { ensureSafeUrl, PrivateAddressException } from '../../common/utils/ssrf.utils';
 import { OidcProviderRepository } from './oidc-provider.repository';
@@ -184,6 +185,18 @@ export class OidcProviderService {
       throw new BadRequestException(`OIDC connection test failed: ${message}`);
     } finally {
       clearTimeout(timeout);
+    }
+  }
+
+  /** A provider gives rights to whoever signs in through it, so nobody may let it give more than they could give themselves. */
+  async assertCanGrant(actor: RequestUser, permissionNames: readonly string[], slug?: string): Promise<void> {
+    if (actor.isSuperuser || actor.permissions.includes(Permission.ManageUsers)) return;
+    const refused = permissionNames.filter((name) => !actor.permissions.includes(name as Permission));
+    if (refused.length === 0) return;
+    const provider = slug === undefined ? null : await this.findBySlugOrFail(slug);
+    const alreadyGiven = (provider?.autoProvision as OidcAutoProvision | undefined)?.defaultPermissionNames ?? [];
+    if (refused.some((name) => !alreadyGiven.includes(name))) {
+      throw new ForbiddenException('You can only let a sign-in provider give permissions you hold yourself');
     }
   }
 

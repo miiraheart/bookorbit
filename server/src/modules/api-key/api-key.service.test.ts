@@ -163,6 +163,13 @@ describe('ApiKeyService.create', () => {
     await expect(service.create(5, { name: 'one too many' })).rejects.toMatchObject({ response: { errorCode: 'API_KEY_LIMIT_REACHED' } });
   });
 
+  it('refuses a manager when the owner became an administrator before the key was stored', async () => {
+    const { service, repo } = setup();
+    repo.insert.mockResolvedValue({ status: 'owner_is_administrator' });
+    await expect(service.create(5, { name: 'late' }, user({ id: 9, isSuperuser: false }))).rejects.toBeInstanceOf(ForbiddenException);
+    expect(repo.insert.mock.calls[0][4]).toBe(false);
+  });
+
   it('records the administrator who issued a key for someone else', async () => {
     const { service, repo } = setup();
     await service.create(5, { name: 'issued' }, user({ id: 1, isSuperuser: true }));

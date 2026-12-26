@@ -502,6 +502,13 @@ describe('UserService', () => {
     await expect(service.deleteUser(2, reqUser({ isSuperuser: false }))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('deleteUser judges the acting request, so a key made without administrator access cannot delete an administrator', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: true, permissions: [] });
+
+    await expect(service.deleteUser(2, reqUser({ isSuperuser: false }))).rejects.toBeInstanceOf(ForbiddenException);
+    expect(userRepo.deleteManagedUser).not.toHaveBeenCalled();
+  });
+
   it('deleteUser blocks deleting the last superuser', async () => {
     userRepo.deleteManagedUser.mockResolvedValue('last_superuser');
 

@@ -16,9 +16,16 @@ import { UpdateOidcProviderDto } from './dto/update-oidc-provider.dto';
 import { CreateGroupMappingDto } from './dto/create-group-mapping.dto';
 import { UpdateGroupMappingDto } from './dto/update-group-mapping.dto';
 
+import { CLIENT_SECRET_MASK } from '../../common/constants/app-settings.constants';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { RequestUser } from '../../common/types/request-user';
 import { InteractiveOnly } from '../../common/decorators/api-key-policy.decorator';
 import { UpdateInvitationLifetimeDto } from './dto/update-invitation-lifetime.dto';
 import { UpdateStartingPermissionsDto } from './dto/update-starting-permissions.dto';
+
+function maskClientSecret<T extends { clientSecret: string | null }>(provider: T) {
+  return { ...provider, clientSecret: provider.clientSecret ? CLIENT_SECRET_MASK : '' };
+}
 
 @Controller('app-settings')
 @RequirePermission(Permission.ManageAppSettings)
@@ -110,6 +117,7 @@ export class AppSettingsController {
   }
 
   @Put('api-keys')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.OK)
   @Auditable({ action: AuditAction.AppSettingsUpdate, resource: AuditResource.AppSettings, description: 'Updated API key settings' })
   updateApiKeySettings(@Body() dto: UpdateApiKeySettingsDto) {
@@ -156,6 +164,7 @@ export class AppSettingsController {
   }
 
   @Put('default-library-access')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.OK)
   @RequirePermission(Permission.ManageUsers)
   @Auditable({
@@ -184,17 +193,17 @@ export class AppSettingsController {
   }
 
   @Get('oidc/providers')
-  listOidcProviders() {
-    return this.oidcProviderService.findAll();
+  async listOidcProviders() {
+    return (await this.oidcProviderService.findAll()).map(maskClientSecret);
   }
 
   @Get('oidc/providers/:slug')
   async getOidcProvider(@Param('slug') slug: string) {
-    const provider = await this.oidcProviderService.findBySlugOrFail(slug);
-    return { ...provider, clientSecret: provider.clientSecret ? '***' : '' };
+    return maskClientSecret(await this.oidcProviderService.findBySlugOrFail(slug));
   }
 
   @Post('oidc/providers')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.CREATED)
   @Auditable({
     action: AuditAction.AppSettingsUpdate,
@@ -204,21 +213,25 @@ export class AppSettingsController {
       return `Created OIDC provider '${typeof slug === 'string' ? slug : 'unknown'}'`;
     },
   })
-  createOidcProvider(@Body() dto: CreateOidcProviderDto) {
-    return this.oidcProviderService.create(dto);
+  async createOidcProvider(@Body() dto: CreateOidcProviderDto, @CurrentUser() user: RequestUser) {
+    await this.oidcProviderService.assertCanGrant(user, dto.autoProvision?.defaultPermissionNames ?? []);
+    return maskClientSecret(await this.oidcProviderService.create(dto));
   }
 
   @Put('oidc/providers/:slug')
+  @InteractiveOnly()
   @Auditable({
     action: AuditAction.AppSettingsUpdate,
     resource: AuditResource.AppSettings,
     description: (req) => `Updated OIDC provider '${req.params['slug']}'`,
   })
-  updateOidcProvider(@Param('slug') slug: string, @Body() dto: UpdateOidcProviderDto) {
-    return this.oidcProviderService.update(slug, dto);
+  async updateOidcProvider(@Param('slug') slug: string, @Body() dto: UpdateOidcProviderDto, @CurrentUser() user: RequestUser) {
+    await this.oidcProviderService.assertCanGrant(user, dto.autoProvision?.defaultPermissionNames ?? [], slug);
+    return maskClientSecret(await this.oidcProviderService.update(slug, dto));
   }
 
   @Delete('oidc/providers/:slug')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Auditable({
     action: AuditAction.AppSettingsUpdate,
@@ -230,6 +243,7 @@ export class AppSettingsController {
   }
 
   @Post('oidc/providers/:slug/test')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.OK)
   async testOidcProviderConnection(@Param('slug') slug: string, @Query('issuerUri') issuerUri?: string) {
     const uri = issuerUri || (await this.oidcProviderService.findBySlugOrFail(slug)).issuerUri;
@@ -237,6 +251,7 @@ export class AppSettingsController {
   }
 
   @Put('oidc/providers/reorder')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.OK)
   @Auditable({ action: AuditAction.AppSettingsUpdate, resource: AuditResource.AppSettings, description: 'Reordered OIDC providers' })
   reorderOidcProviders(@Body() body: { slugs: string[] }) {
@@ -251,18 +266,28 @@ export class AppSettingsController {
   }
 
   @Post('oidc/providers/:slug/group-mappings')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.CREATED)
-  createProviderGroupMapping(@Param('slug') slug: string, @Body() dto: CreateGroupMappingDto) {
+  async createProviderGroupMapping(@Param('slug') slug: string, @Body() dto: CreateGroupMappingDto, @CurrentUser() user: RequestUser) {
+    await this.oidcProviderService.assertCanGrant(user, [dto.permissionName]);
     return this.oidcProviderService.createGroupMapping(slug, dto.oidcGroupClaim, dto.permissionName);
   }
 
   @Put('oidc/providers/:slug/group-mappings/:id')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.OK)
-  updateProviderGroupMapping(@Param('slug') slug: string, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGroupMappingDto) {
+  async updateProviderGroupMapping(
+    @Param('slug') slug: string,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGroupMappingDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    await this.oidcProviderService.assertCanGrant(user, [dto.permissionName]);
     return this.oidcProviderService.updateGroupMapping(slug, id, dto.permissionName);
   }
 
   @Delete('oidc/providers/:slug/group-mappings/:id')
+  @InteractiveOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteProviderGroupMapping(@Param('slug') slug: string, @Param('id', ParseIntPipe) id: number) {
     return this.oidcProviderService.deleteGroupMapping(slug, id);

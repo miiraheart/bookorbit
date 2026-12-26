@@ -1,8 +1,12 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import type { RequestUser } from '../../common/types/request-user';
 import { AppSettingsController } from './app-settings.controller';
 import { AppSettingsService } from './app-settings.service';
 import { OidcProviderService } from './oidc-provider.service';
+
+const admin = { id: 1, isSuperuser: true, permissions: [] } as unknown as RequestUser;
 
 function makeService(): jest.Mocked<AppSettingsService> {
   return {
@@ -44,6 +48,7 @@ function makeOidcProviderService(): jest.Mocked<OidcProviderService> {
     createGroupMapping: vi.fn(),
     updateGroupMapping: vi.fn(),
     deleteGroupMapping: vi.fn(),
+    assertCanGrant: vi.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<OidcProviderService>;
 }
 
@@ -172,6 +177,39 @@ describe('AppSettingsController', () => {
       expect(result).toHaveLength(1);
       expect(result[0]).not.toHaveProperty('clientSecret');
       expect(result[0].clientId).toBe('bookorbit');
+    });
+
+    it('never answers with the client secret from the list, a creation or an update', async () => {
+      const provider = { slug: 'keycloak', clientSecret: 'stored-secret' };
+      oidcProviderService.findAll.mockResolvedValue([provider] as never);
+      oidcProviderService.create.mockResolvedValue(provider as never);
+      oidcProviderService.update.mockResolvedValue(provider as never);
+
+      const answers = [
+        await controller.listOidcProviders(),
+        await controller.createOidcProvider(provider as never, admin),
+        await controller.updateOidcProvider('keycloak', {} as never, admin),
+      ];
+      expect(answers).toEqual([
+        [{ slug: 'keycloak', clientSecret: '***' }],
+        { slug: 'keycloak', clientSecret: '***' },
+        { slug: 'keycloak', clientSecret: '***' },
+      ]);
+    });
+
+    it('stores nothing when the person may not give the rights', async () => {
+      oidcProviderService.assertCanGrant.mockRejectedValue(new ForbiddenException());
+      const provider = { autoProvision: { defaultPermissionNames: ['manage_users'] } } as never;
+      const mapping = { oidcGroupClaim: 'staff', permissionName: 'manage_users' } as never;
+
+      await expect(controller.createOidcProvider(provider, admin)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(controller.updateOidcProvider('keycloak', provider, admin)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(controller.createProviderGroupMapping('keycloak', mapping, admin)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(controller.updateProviderGroupMapping('keycloak', 3, mapping, admin)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(oidcProviderService.create).not.toHaveBeenCalled();
+      expect(oidcProviderService.update).not.toHaveBeenCalled();
+      expect(oidcProviderService.createGroupMapping).not.toHaveBeenCalled();
+      expect(oidcProviderService.updateGroupMapping).not.toHaveBeenCalled();
     });
 
     it('getOidcProvider masks clientSecret', async () => {

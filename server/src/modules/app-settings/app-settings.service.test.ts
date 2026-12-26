@@ -9,6 +9,8 @@ import {
   type MetadataScoreWeights,
 } from '@bookorbit/types';
 
+import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
+
 vi.mock('../../common/utils/ssrf.utils', () => ({
   ensureSafeUrl: vi.fn().mockImplementation((url: string) => Promise.resolve(new URL(url.replace(/\/$/, '')))),
   ensureSafeRemoteHost: vi.fn().mockResolvedValue(undefined),
@@ -92,6 +94,34 @@ describe('AppSettingsService', () => {
       repo.updateByKey.mockResolvedValue(setting as never);
       const result = await service.update('allow_registration', 'true');
       expect(result).toEqual(setting);
+    });
+
+    it.each(['metadata_provider_config', 'default_library_access', 'initial_setup_completed_at', 'series_units_backfilled_v2', 'oidc_config'])(
+      'answers %s as unknown, because another route or the server itself owns it',
+      async (key) => {
+        repo.updateByKey.mockResolvedValue({ key, value: 'changed' } as never);
+        await expect(service.update(key, 'changed')).rejects.toThrow(NotFoundException);
+        expect(repo.updateByKey).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts only the settings the general route owns', async () => {
+      repo.updateByKey.mockResolvedValue({ key: 'any', value: '30' } as never);
+      const accepted: string[] = [];
+      for (const key of Object.values(APP_SETTING_KEYS)) {
+        await service.update(key, '30').then(
+          () => accepted.push(key),
+          () => undefined,
+        );
+      }
+      expect(accepted.sort()).toEqual([
+        'allow_registration',
+        'audit_retention_days',
+        'max_upload_size_mb',
+        'metadata_score_weights',
+        'opds_enabled',
+        'update_check_enabled',
+      ]);
     });
 
     it('throws NotFoundException when key does not exist', async () => {

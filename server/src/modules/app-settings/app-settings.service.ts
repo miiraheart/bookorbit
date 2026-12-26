@@ -33,6 +33,7 @@ import {
   DEFAULT_LIBRARY_ACCESS_CONFIG,
   DEFAULT_OIDC_CONFIG,
   MAX_API_KEY_LIFETIME_CAP_DAYS,
+  GENERAL_SETTING_KEYS,
   MAX_AUDIT_RETENTION_DAYS,
   type OidcFullConfig,
 } from '../../common/constants/app-settings.constants';
@@ -121,6 +122,7 @@ export class AppSettingsService {
     if (key.startsWith(AI_MANAGED_SETTING_PREFIX)) {
       throw new BadRequestException(`Setting '${key}' is managed by the AI settings endpoints and cannot be written here`);
     }
+    if (!GENERAL_SETTING_KEYS.includes(key)) throw new NotFoundException(`Setting '${key}' not found`);
     if (key === APP_SETTING_KEYS.MAX_UPLOAD_SIZE_MB) {
       const parsed = parseInt(value, 10);
       if (isNaN(parsed) || parsed <= 0 || parsed > HARD_MAX_UPLOAD_SIZE_MB) {

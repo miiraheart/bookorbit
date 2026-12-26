@@ -322,6 +322,10 @@ export class UserService {
     if (id === requestingUser.id) {
       throw new ConflictException('You cannot delete your own account');
     }
+    // The repository judges the stored account; a key made without administrator access is less than its owner.
+    if (!requestingUser.isSuperuser && (await this.userRepo.findByIdWithPermissions(id))?.isSuperuser) {
+      throw new ForbiddenException('Only administrators can delete administrator accounts');
+    }
     const result = await this.userRepo.deleteManagedUser(requestingUser.id, id, () => this.announceDeletion(id));
     if (result === 'target_not_found') throw new NotFoundException('User not found');
     if (result === 'requester_not_superuser') throw new ForbiddenException('Only administrators can delete administrator accounts');

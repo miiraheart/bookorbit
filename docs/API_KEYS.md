@@ -55,7 +55,8 @@ Some routes are for a person at the keyboard and refuse every key with `403` and
 
 - creating, listing, renaming, regenerating, and revoking API keys, including an administrator's view of someone else's keys;
 - changing a password, listing or ending sessions, and editing one's own profile;
-- changing another person's permissions or superuser status, or resetting their password;
+- creating, editing, unlocking, and deleting another person's account, including its permissions, libraries, content restrictions, superuser status, and password;
+- changing the starting rights of new accounts, the API key settings, and the sign-in providers with their group mappings;
 - App Attest registration and every route that requires an App Attest assertion from the iOS or Android app (see [App attestation](APP_ATTESTATION.md));
 - the Jobs page's list and actions under `/api/v1/jobs`.
 

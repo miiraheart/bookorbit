@@ -1,4 +1,7 @@
-import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
+
+import { APP_SETTING_KEYS, GENERAL_SETTING_KEYS } from '../../common/constants/app-settings.constants';
 import { AppSettingsRepository } from './app-settings.repository';
 
 function makeDb() {
@@ -50,6 +53,16 @@ describe('AppSettingsRepository', () => {
       const result = await repo.listPublic();
       expect(result).toEqual(rows);
       expect(db.where).toHaveBeenCalled();
+    });
+  });
+
+  describe('listPublic keys', () => {
+    it('names the settings it returns, so a new secret setting stays out by itself', async () => {
+      db.orderBy.mockResolvedValue([]);
+      await repo.listPublic();
+      const { sql, params } = new PgDialect().sqlToQuery(db.where.mock.calls[0][0] as SQL);
+      expect(sql).toContain(' in ');
+      expect(params).toEqual([...GENERAL_SETTING_KEYS]);
     });
   });
 

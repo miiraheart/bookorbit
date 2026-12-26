@@ -40,6 +40,19 @@ export const APP_SETTING_KEYS = {
   API_KEYS_MAX_LIFETIME_DAYS: 'api_keys_max_lifetime_days',
 } as const;
 
+/** What the general settings route lists and writes. Every other key has a route of its own or belongs to the server. */
+export const GENERAL_SETTING_KEYS: readonly string[] = [
+  APP_SETTING_KEYS.ALLOW_REGISTRATION,
+  APP_SETTING_KEYS.OPDS_ENABLED,
+  APP_SETTING_KEYS.UPDATE_CHECK_ENABLED,
+  APP_SETTING_KEYS.MAX_UPLOAD_SIZE_MB,
+  APP_SETTING_KEYS.AUDIT_RETENTION_DAYS,
+  APP_SETTING_KEYS.METADATA_SCORE_WEIGHTS,
+];
+
+/** Shown in place of a stored client secret, and never accepted as one. */
+export const CLIENT_SECRET_MASK = '***';
+
 /** Written only through the API key settings endpoint, which validates them together. */
 export const API_KEY_MANAGED_SETTING_KEYS: readonly string[] = [APP_SETTING_KEYS.API_KEYS_ENABLED, APP_SETTING_KEYS.API_KEYS_MAX_LIFETIME_DAYS];
 

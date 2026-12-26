@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OidcErrorCode } from '@bookorbit/types';
+import { OidcErrorCode, Permission } from '@bookorbit/types';
+
+import type { RequestUser } from '../../common/types/request-user';
 
 vi.mock('../../common/utils/ssrf.utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../common/utils/ssrf.utils')>();
@@ -275,6 +277,32 @@ describe('OidcProviderService', () => {
         statusCode: 400,
         message: 'OIDC connection test failed: fetch failed',
       });
+    });
+  });
+
+  describe('assertCanGrant', () => {
+    const actor = (overrides: Partial<RequestUser>) =>
+      ({ id: 9, isSuperuser: false, permissions: [Permission.ManageAppSettings], ...overrides }) as RequestUser;
+
+    it('refuses rights the person neither holds nor may give', async () => {
+      await expect(service.assertCanGrant(actor({}), [Permission.ManageUsers])).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each([
+      ['a right the person holds', actor({}), [Permission.ManageAppSettings]],
+      ['any right for someone who manages users', actor({ permissions: [Permission.ManageUsers] }), [Permission.ManageLibraries]],
+      ['any right for an administrator', actor({ isSuperuser: true, permissions: [] }), [Permission.ManageUsers]],
+      ['no right at all', actor({}), []],
+    ])('allows %s', async (_case, user, names) => {
+      await expect(service.assertCanGrant(user, names)).resolves.toBeUndefined();
+    });
+
+    it('lets a provider keep the starting rights it already gives, and refuses a new one', async () => {
+      repo.findBySlug.mockResolvedValue({ id: 1, slug: 'keycloak', autoProvision: { defaultPermissionNames: [Permission.KoboSync] } } as never);
+      await expect(service.assertCanGrant(actor({}), [Permission.KoboSync], 'keycloak')).resolves.toBeUndefined();
+      await expect(service.assertCanGrant(actor({}), [Permission.KoboSync, Permission.ManageUsers], 'keycloak')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
   });
 });

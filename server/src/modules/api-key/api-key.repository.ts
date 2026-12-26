@@ -57,7 +57,8 @@ export interface ApiKeyRecord {
 
 export type NewApiKey = Omit<typeof keys.$inferInsert, 'id' | 'createdAt' | 'revokedAt' | 'lastUsedAt' | 'lastUsedIp'>;
 
-export type InsertApiKeyResult = { status: 'created'; id: number } | { status: 'limit_reached' } | { status: 'replaced_missing' };
+export type InsertApiKeyResult =
+  { status: 'created'; id: number } | { status: 'limit_reached' } | { status: 'replaced_missing' } | { status: 'owner_is_administrator' };
 
 const LAST_USED_DEBOUNCE = sql`interval '1 minute'`;
 
@@ -71,11 +72,23 @@ export class ApiKeyRepository {
 
   /**
    * Inserts a key, optionally revoking the key it replaces, in one transaction. The owner's row is
-   * locked first so two concurrent creations cannot both slip under the active-key limit.
+   * locked first so two concurrent creations cannot both slip under the active-key limit, and so an
+   * issuer who is no administrator is refused when the owner has become one since the request began.
    */
-  async insert(row: NewApiKey, libraryIds: readonly number[] | null, maxActive: number, replacesId?: number): Promise<InsertApiKeyResult> {
+  async insert(
+    row: NewApiKey,
+    libraryIds: readonly number[] | null,
+    maxActive: number,
+    replacesId?: number,
+    ownerMayBeAdministrator = true,
+  ): Promise<InsertApiKeyResult> {
     return this.db.transaction(async (tx) => {
-      await tx.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, row.userId)).for('update');
+      const [owner] = await tx
+        .select({ isSuperuser: schema.users.isSuperuser })
+        .from(schema.users)
+        .where(eq(schema.users.id, row.userId))
+        .for('update');
+      if (owner?.isSuperuser && !ownerMayBeAdministrator) return { status: 'owner_is_administrator' as const };
 
       const [{ active }] = await tx
         .select({ active: sql<number>`count(*)::int` })

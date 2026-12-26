@@ -63,6 +63,8 @@ export function toApiKeySummary(record: ApiKeyRecord): ApiKeySummary {
   };
 }
 
+const ADMINISTRATOR_KEYS_REFUSAL = "Only administrators can manage an administrator's API keys";
+
 @Injectable()
 export class ApiKeyService {
   private readonly logger = new Logger(ApiKeyService.name);
@@ -90,7 +92,7 @@ export class ApiKeyService {
     const settings = await this.assertEnabled();
     const owner = await this.loadOwner(ownerId);
     const grant = await this.resolveGrant(owner, input, settings);
-    const created = await this.insert(owner.id, input.name.trim(), grant, issuedBy?.id ?? null);
+    const created = await this.insert(owner.id, input.name.trim(), grant, issuedBy?.id ?? null, undefined, issuedBy?.isSuperuser);
     this.logger.log(
       `[api-key.create] [end] userId=${owner.id} keyId=${created.key.id} issuedBy=${issuedBy?.id ?? 'self'} access=${grant.access} admin=${grant.admin} libraryLimited=${grant.libraryIds !== null} - API key created`,
     );
@@ -148,7 +150,7 @@ export class ApiKeyService {
     const target = await this.users.findByIdWithPermissions(targetUserId);
     if (!target) throw new NotFoundException('User not found');
     if (target.isSuperuser && !actor.isSuperuser) {
-      throw new ForbiddenException("Only administrators can manage an administrator's API keys");
+      throw new ForbiddenException(ADMINISTRATOR_KEYS_REFUSAL);
     }
     return target;
   }
@@ -225,7 +227,14 @@ export class ApiKeyService {
     return days === null ? null : new Date(Date.now() + days * DAY_MS);
   }
 
-  private async insert(ownerId: number, name: string, grant: ResolvedGrant, createdBy: number | null, replacesId?: number): Promise<CreatedApiKey> {
+  private async insert(
+    ownerId: number,
+    name: string,
+    grant: ResolvedGrant,
+    createdBy: number | null,
+    replacesId?: number,
+    ownerMayBeAdministrator = true,
+  ): Promise<CreatedApiKey> {
     const token = generateApiKeyToken();
     const row: NewApiKey = {
       userId: ownerId,
@@ -239,7 +248,8 @@ export class ApiKeyService {
       admin: grant.admin,
       expiresAt: grant.expiresAt,
     };
-    const result = await this.repo.insert(row, grant.libraryIds, API_KEY_MAX_ACTIVE_PER_USER, replacesId);
+    const result = await this.repo.insert(row, grant.libraryIds, API_KEY_MAX_ACTIVE_PER_USER, replacesId, ownerMayBeAdministrator);
+    if (result.status === 'owner_is_administrator') throw new ForbiddenException(ADMINISTRATOR_KEYS_REFUSAL);
     if (result.status === 'limit_reached') {
       throw new ConflictException({
         message: `A user can have at most ${API_KEY_MAX_ACTIVE_PER_USER} active API keys`,

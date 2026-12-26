@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength, NotEquals, ValidateNested } from 'class-validator';
+
+import { CLIENT_SECRET_MASK } from '../../../common/constants/app-settings.constants';
 
 export class ClaimMappingDto {
   @IsString()
@@ -62,6 +64,7 @@ export class CreateOidcProviderDto {
   @IsOptional()
   @IsString()
   @MaxLength(1024)
+  @NotEquals(CLIENT_SECRET_MASK)
   clientSecret?: string;
 
   @IsOptional()

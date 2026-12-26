@@ -8,6 +8,7 @@ import { UpdateBooleanSettingDto } from './update-boolean-setting.dto';
 import { UpdateDefaultLibraryAccessDto } from './update-default-library-access.dto';
 import { UpdateFilePatternDto } from './update-file-pattern.dto';
 import { UpdateOidcConfigDto } from './update-oidc-config.dto';
+import { UpdateOidcProviderDto } from './update-oidc-provider.dto';
 
 async function errorsFor<T extends object>(cls: new () => T, input: Record<string, unknown>) {
   return validate(plainToInstance(cls, input));
@@ -37,6 +38,11 @@ describe('App settings DTO validation', () => {
     expect((await errorsFor(UpdateDefaultLibraryAccessDto, { libraryIds: [1, 1] })).length).toBeGreaterThan(0);
     expect((await errorsFor(UpdateDefaultLibraryAccessDto, { libraryIds: [0] })).length).toBeGreaterThan(0);
     expect((await errorsFor(UpdateDefaultLibraryAccessDto, { libraryIds: ['x'] })).length).toBeGreaterThan(0);
+  });
+
+  it('refuses the shown mask as a new client secret', async () => {
+    expect(await errorsFor(UpdateOidcProviderDto, { clientSecret: 'a new secret' })).toHaveLength(0);
+    expect((await errorsFor(UpdateOidcProviderDto, { clientSecret: '***' })).length).toBeGreaterThan(0);
   });
 
   it('validates nested OIDC claimMapping and autoProvision fields', async () => {
