@@ -157,7 +157,38 @@ export function useReaderComfort(options: ReaderComfortOptions) {
     narrating: () => voice.leads(),
     narrated: (doc) => voice.current(doc),
     scrolled: () => rendererFlow.value === 'scrolled',
-    onTextChanged: options.redrawAnnotations,
+    onTextChanged: () => {
+      options.redrawAnnotations()
+      ;(options.foliateView.value as { redrawSearchResults?: () => void } | null)?.redrawSearchResults?.()
+    },
+    keepPlace: () => {
+      type PlaceView = {
+        lastLocation?: { cfi?: string } | null
+        getCFI?: (index: number, range: Range) => string
+        resolveNavigation?: (cfi: string) => { index?: number; anchor?: (doc: Document) => Range | null } | undefined
+      }
+      const view = options.foliateView.value as PlaceView | null
+      type PlaceRenderer = FoliateRenderer & { place?: Range | Element | null; reanchor?: (anchor: Range | Element) => Promise<void> }
+      const renderer = options.getRenderer() as PlaceRenderer | null
+      const reported = view?.lastLocation?.cfi
+      const shown = renderer?.getContents?.()[0]
+      // While another chapter loads, the renderer names that one but still holds the text and the place of the last.
+      const settled = !!reported && !!shown && view?.resolveNavigation?.(reported)?.index === shown.index
+      // The renderer's own place first: once an aid moved the text, the page can start before it, and
+      // taking the start of the page each time would lose up to a page with every switch.
+      const place = settled ? renderer?.place : null
+      // The aids replace text, never elements, and a saved location holds no place between two elements.
+      if (place && 'nodeType' in place) return () => void renderer?.reanchor?.(place)
+      const cfi = (place && shown && view?.getCFI?.(shown.index, place)) || reported
+      return () => {
+        if (!cfi || !renderer?.reanchor) return
+        const resolved = view?.resolveNavigation?.(cfi)
+        // Another chapter coming onto the screen: the place belongs to the one leaving.
+        const content = renderer.getContents?.().find((item) => item.index === resolved?.index)
+        const anchor = content?.doc ? resolved?.anchor?.(content.doc) : null
+        if (anchor) void renderer.reanchor(anchor)
+      }
+    },
   })
 
   const follow = useReadAlongFollow({

@@ -39,9 +39,71 @@ const animate = (a, b, duration, ease, render) =>
     requestAnimationFrame(step)
   })
 
+// BookOrbit: a place in a text node of one or two characters is shown by the letter it touches in the
+// same block: the one before it at the end of a word, else the one after it. Upstream shows the whole
+// parent there, which is the first line of the paragraph, and bold word starts make such nodes common:
+// each space is one.
+const LETTER = /[^\s\u00AD\u200B-\u200D\u2060\uFEFF]/
+const nearestLetter = (textNode, offset) => {
+  const doc = textNode.ownerDocument
+  const isInline = (el) => /^(inline|ruby|contents)/.test(doc.defaultView?.getComputedStyle(el).display ?? '')
+  const blockOf = (node) => {
+    let el = node.parentElement
+    while (el?.parentElement && isInline(el)) el = el.parentElement
+    return el
+  }
+  const block = blockOf(textNode)
+  if (!block) return null
+  const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION)
+  const letterIn = (node, start, end, last) => {
+    if (node.parentElement?.checkVisibility?.() === false) return null
+    const letters = Array.from({ length: end - start }, (_, i) => start + i).filter((i) => LETTER.test(node.data[i]))
+    const at = last ? letters.at(-1) : letters[0]
+    if (at === undefined) return null
+    const range = doc.createRange()
+    range.setStart(node, at)
+    range.setEnd(node, at + 1)
+    return range
+  }
+  const after = () => {
+    walker.currentNode = textNode
+    let letter = null
+    for (let node = textNode, start = offset; node && !letter; node = walker.nextNode(), start = 0) letter = letterIn(node, start, node.length, false)
+    return letter
+  }
+  const before = () => {
+    walker.currentNode = textNode
+    let letter = null
+    for (let node = textNode, end = offset; node && !letter; node = walker.previousNode(), end = node?.length) letter = letterIn(node, 0, end, true)
+    return letter
+  }
+  const characterBefore = () => {
+    if (offset > 0) return textNode.data[offset - 1]
+    walker.currentNode = textNode
+    const node = walker.previousNode()
+    if (!node || blockOf(node) !== block) return null
+    const between = doc.createRange()
+    between.setStartAfter(node)
+    between.setEndBefore(textNode)
+    return between.cloneContents().querySelector('br, hr, img, svg, video, object, iframe') ? null : node.data.at(-1)
+  }
+  // Right after a word the next letter can be on the next line, or the next page. A word on the other
+  // side of a line break or a picture is not the one the place touches.
+  const previous = characterBefore()
+  const endsWord = LETTER.test(previous ?? '') && !LETTER.test(textNode.data[offset] ?? '')
+  return endsWord ? (before() ?? after()) : (after() ?? before())
+}
+
+// BookOrbit: an anchor of the paginator, when it is a place in this document: a link or narration leaves an
+// element, a page turn a range. A fraction, or a place in a chapter that is gone, is none.
+export const anchorIn = (anchor, doc) => {
+  const node = anchor?.startContainer ?? (anchor?.nodeType === 1 ? anchor : null)
+  return node?.isConnected && node.ownerDocument === doc ? anchor : null
+}
+
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
-const uncollapse = (range) => {
+export const uncollapse = (range) => {
   if (!range?.collapsed) return range
   const { endOffset, endContainer } = range
   if (endContainer.nodeType === 1) {
@@ -51,7 +113,8 @@ const uncollapse = (range) => {
   }
   if (endOffset + 1 < endContainer.length) range.setEnd(endContainer, endOffset + 1)
   else if (endOffset > 1) range.setStart(endContainer, endOffset - 1)
-  else return endContainer.parentNode
+  // BookOrbit: the nearest letter, where upstream returned the whole parent.
+  else return nearestLetter(endContainer, endOffset) ?? endContainer.parentNode
   return range
 }
 
@@ -95,7 +158,10 @@ const getBoundingClientRect = (target) => {
   return new DOMRect(left, top, right - left, bottom - top)
 }
 
-const getVisibleRange = (doc, start, end, mapRect) => {
+// BookOrbit: one range for every text node. The browser updates each range it still holds at every change of
+// the text, so one for each text node made switching bold word starts take many seconds in a long chapter.
+export const getVisibleRange = (doc, start, end, mapRect) => {
+  const range = doc.createRange()
   // first get all visible nodes
   const acceptNode = (node) => {
     const name = node.localName?.toLowerCase()
@@ -115,7 +181,6 @@ const getVisibleRange = (doc, start, end, mapRect) => {
       // ignore empty text nodes
       if (!node.nodeValue?.trim()) return FILTER_SKIP
       // create range to get rect
-      const range = doc.createRange()
       range.selectNodeContents(node)
       const { left, right } = mapRect(range.getBoundingClientRect())
       // it's visible if any part of it is in view
@@ -151,7 +216,6 @@ const getVisibleRange = (doc, start, end, mapRect) => {
           return q.left > end ? -1 : 1
         })
 
-  const range = doc.createRange()
   range.setStart(from, startOffset)
   range.setEnd(to, endOffset)
   return range
@@ -466,6 +530,8 @@ export class Paginator extends HTMLElement {
   #index = -1
   #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
   #justAnchored = false
+  // BookOrbit: where the last relocation left the view. A scrolled view anywhere else holds a scroll not settled yet.
+  #settledAt = null
   #locked = false // while true, prevent any further navigation
   #styles
   #styleMap = new WeakMap()
@@ -926,7 +992,7 @@ export class Paginator extends HTMLElement {
     const { scrollProp, size } = this
     if (element[scrollProp] === offset) {
       this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-      this.#afterScroll(reason)
+      this.#afterScroll(reason, false)
       return
     }
     // FIXME: vertical-rl only, not -lr
@@ -937,9 +1003,10 @@ export class Paginator extends HTMLElement {
         this.#afterScroll(reason)
       })
     else {
+      const from = element[scrollProp]
       element[scrollProp] = offset
       this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-      this.#afterScroll(reason)
+      this.#afterScroll(reason, element[scrollProp] !== from)
     }
   }
   async #scrollToPage(page, reason, smooth) {
@@ -948,6 +1015,18 @@ export class Paginator extends HTMLElement {
   }
   async scrollToAnchor(anchor, select) {
     return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')
+  }
+  // BookOrbit: the place a reflow comes back to, when it is one in the chapter laid out. It is not always
+  // the first text of the page: after a reflow the page can start earlier, and the place stays the same.
+  get place() {
+    const doc = this.#view?.document
+    if (doc && this.scrolled && this.#container[this.scrollProp] !== this.#settledAt) return this.#getVisibleRange()
+    return anchorIn(this.#anchor, doc)
+  }
+  // BookOrbit: the reader’s text aids replace text nodes, which collapses the anchor range. It is set
+  // again where it was, with the reason of a reflow, so the move is not taken for the reader’s own.
+  reanchor(anchor) {
+    return this.#scrollToAnchor(anchor)
   }
   async #scrollToAnchor(anchor, reason = 'anchor') {
     this.#anchor = anchor
@@ -977,12 +1056,15 @@ export class Paginator extends HTMLElement {
     const size = usesNegativePageScroll(this.#vertical, this.#rtl) ? -this.size : this.size
     return getVisibleRange(this.#view.document, this.start - size, this.end - size, this.#getRectMapper())
   }
-  #afterScroll(reason) {
+  #afterScroll(reason, moved = true) {
     const range = this.#getVisibleRange()
     this.#lastVisibleRange = range
+    this.#settledAt = this.#container[this.scrollProp]
     // don't set new anchor if relocation was to scroll to anchor
     if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor') this.#anchor = range
-    else this.#justAnchored = true
+    // BookOrbit: only a move sends the scroll event this waits for. Without one, the reader’s next scroll was
+    // taken for it and forgotten, and the next reflow went back to where the reader had been before.
+    else if (moved && this.scrolled) this.#justAnchored = true
 
     const index = this.#index
     const detail = { reason, range, index }

@@ -128,6 +128,16 @@ const PATCHES: Patch[] = [
   },
   {
     file: 'epubcfi.js',
+    marker: 'a start on the boundary of two text nodes of a chunk',
+    anchors: ['const partsToNode = (node, parts, filter, atStart = false) => {', 'const start = partsToNode(root, startParts[0], filter, true)'],
+  },
+  {
+    file: 'epubcfi.js',
+    marker: 'the end of a point resolves to the end of the earlier text node',
+    anchors: ['range.comparePoint(end.node, end.offset) < 0) range.collapse(true)'],
+  },
+  {
+    file: 'epubcfi.js',
     marker: 'resolving a location skips reader wrappers',
     anchors: ['export const toRange = (doc, parts, filter = skipReaderInert) => {'],
   },
@@ -162,6 +172,43 @@ const PATCHES: Patch[] = [
       'follower?.follow(el, true)',
     ],
   },
+  { file: 'view.js', marker: 'the reader’s text aids replace text nodes', anchors: ['redrawSearchResults() {'] },
+  {
+    file: 'paginator.js',
+    marker: 'a place in a text node of one or two characters',
+    anchors: ['const nearestLetter = (textNode, offset) => {'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'the nearest letter, where upstream returned the whole parent',
+    anchors: ['else return nearestLetter(endContainer, endOffset) ?? endContainer.parentNode'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'an anchor of the paginator, when it is a place in this document',
+    anchors: ['export const anchorIn = (anchor, doc) => {'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'one range for every text node',
+    anchors: ['export const getVisibleRange = (doc, start, end, mapRect) => {'],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'only a move sends the scroll event this waits for',
+    anchors: [
+      'else if (moved && this.scrolled) this.#justAnchored = true',
+      'this.#afterScroll(reason, false)',
+      'this.#afterScroll(reason, element[scrollProp] !== from)',
+    ],
+  },
+  {
+    file: 'paginator.js',
+    marker: 'where the last relocation left the view',
+    anchors: ['#settledAt = null', 'this.#settledAt = this.#container[this.scrollProp]'],
+  },
+  { file: 'paginator.js', marker: 'the place a reflow comes back to', anchors: ['get place() {'] },
+  { file: 'paginator.js', marker: 'the reader’s text aids replace text nodes, which collapses', anchors: ['reanchor(anchor) {'] },
 ]
 
 /**

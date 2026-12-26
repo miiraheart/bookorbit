@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
@@ -208,5 +208,161 @@ describe('line length limit reaches the renderer', () => {
 
   it('leaves the page width setting alone when no limit is set', async () => {
     expect(await pageWidth(null, 'paginated')).toBe('720px')
+  })
+})
+
+describe('switching bold word starts on in the middle of a chapter', () => {
+  let CFI: { fromRange: (range: Range) => string; toRange: (doc: Document, parts: unknown) => Range; parse: (cfi: string) => unknown }
+
+  beforeAll(async () => {
+    Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
+    const path = '../../../../../public/assets/foliate/epubcfi.js'
+    CFI = (await import(/* @vite-ignore */ path)) as typeof CFI
+  })
+
+  function rangeIn(chapter: Document) {
+    const range = chapter.createRange()
+    range.selectNodeContents(chapter.querySelector('p')!)
+    return range
+  }
+
+  function mountWithChapter(sectionOnScreen: number) {
+    localStorage.clear()
+    apiMock.mockResolvedValue({ ok: false, json: async () => ({}) })
+    const chapter = document.implementation.createHTMLDocument('')
+    chapter.body.innerHTML = '<p>Several words to embolden here</p>'
+    // The place read before the change, as foliate saves it (a point at the start of a word) and resolves it.
+    const start = chapter.createRange()
+    start.setStart(chapter.body.firstChild!.firstChild!, 'Several '.length)
+    start.collapse(true)
+    const before = CFI.fromRange(start)
+    const textBefore = (range: Range) => {
+      const before = range.startContainer.ownerDocument!.createRange()
+      before.setStart(range.startContainer.ownerDocument!.body, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      return before.toString()
+    }
+    let place: Range | Element | null = null
+    const holdPlace = (held: Range | Element) => {
+      place = held
+    }
+    const reanchor = vi.fn<(anchor: Range | Element) => Promise<void>>(async (anchor) => {
+      place = anchor
+    })
+    const renderer = Object.assign(new EventTarget(), {
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      getContents: () => [{ index: sectionOnScreen, doc: chapter }],
+      reanchor,
+    })
+    Object.defineProperty(renderer, 'place', { get: () => place })
+    const resolveNavigation = vi.fn<(cfi: string) => { index: number; anchor: (doc: Document) => Range | null }>((cfi: string) => ({
+      index: cfi.includes('|') ? Number(cfi.split('|')[0]) : 2,
+      anchor: (doc: Document) => (doc === chapter && cfi !== 'after' ? CFI.toRange(doc, CFI.parse(cfi.split('|').at(-1)!)) : null),
+    }))
+    // The place the view reports moves once the text changed, as the collapsed anchor would make it.
+    const view = Object.assign(new EventTarget(), {
+      resolveNavigation,
+      getCFI: (index: number, range: Range) => `${index}|${CFI.fromRange(range)}`,
+      redrawSearchResults: vi.fn<() => void>(),
+    })
+    Object.defineProperty(view, 'lastLocation', { get: () => ({ cfi: chapter.querySelector('b') ? 'after' : before }) })
+    const goTo = vi.fn<(target: string) => undefined>()
+    const redrawAnnotations = vi.fn<() => void>()
+    let api!: ReturnType<typeof useReaderComfort>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          api = useReaderComfort({
+            bookSettings: useReaderSettings(45, 'epub'),
+            readerState: useReaderState(),
+            mediaOverlay: useMediaOverlay(),
+            shouldApplyStyles: ref(true),
+            isFixedLayout: ref(false),
+            containerRef: ref(null),
+            foliateView: ref(view as never),
+            getRenderer: () => renderer as unknown as FoliateRenderer,
+            mediaActiveClass: ref(null),
+            redrawAnnotations,
+            applyLook: () => {},
+            reapplyRenderer: () => {},
+            goTo,
+          })
+          return () => null
+        },
+      }),
+    )
+    api.onChapterLoad(chapter, sectionOnScreen)
+    return { api, wrapper, chapter, textBefore, holdPlace, reanchor, resolveNavigation, view, goTo, redrawAnnotations }
+  }
+
+  it('puts the place read before the change back as a reflow does, not as a move that saves progress', async () => {
+    const { api, wrapper, chapter, textBefore, reanchor, resolveNavigation, goTo, redrawAnnotations, view } = mountWithChapter(2)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    expect(chapter.querySelector('b')).not.toBeNull()
+    expect(resolveNavigation).toHaveBeenCalledWith(expect.stringMatching(/^epubcfi\(/))
+    expect(reanchor).toHaveBeenCalledTimes(1)
+    const anchor = reanchor.mock.calls[0]![0] as Range
+    expect(anchor.startContainer.isConnected).toBe(true)
+    expect(textBefore(anchor)).toBe('Several ')
+    // Inside the word, not at the end of the space before it: foliate shows a point at a node end as its whole paragraph.
+    expect(anchor.startOffset).toBeLessThan((anchor.startContainer as Text).length)
+    expect(goTo).not.toHaveBeenCalled()
+    expect(redrawAnnotations).toHaveBeenCalled()
+    expect(view.redrawSearchResults).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('puts the same place back when the aid is switched off again, though the page now starts earlier', async () => {
+    const { api, wrapper, chapter, textBefore, reanchor } = mountWithChapter(2)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    api.updateComfort({ bionicReading: false })
+    await nextTick()
+    expect(chapter.querySelector('b')).toBeNull()
+    expect(reanchor).toHaveBeenCalledTimes(2)
+    expect(textBefore(reanchor.mock.calls[1]![0] as Range)).toBe('Several ')
+    wrapper.unmount()
+  })
+
+  it('puts back the very element a link or narration left, over ten pairs of switches', async () => {
+    const { api, wrapper, chapter, holdPlace, reanchor } = mountWithChapter(2)
+    const spoken = chapter.createElement('span')
+    spoken.textContent = 'The spoken sentence'
+    chapter.querySelector('p')!.append(' ', spoken)
+    holdPlace(spoken)
+    for (let pair = 0; pair < 10; pair++) {
+      api.updateComfort({ bionicReading: true })
+      await nextTick()
+      api.updateComfort({ bionicReading: false })
+      await nextTick()
+    }
+    expect(reanchor).toHaveBeenCalledTimes(20)
+    expect(reanchor.mock.calls.every(([anchor]) => anchor === spoken)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['nothing', () => null],
+    ['a range', (chapter: Document) => rangeIn(chapter)],
+    ['an element', (chapter: Document) => chapter.querySelector('p')],
+  ] as const)('leaves the view alone when another chapter is coming onto the screen, with %s held in the old one', async (_label, placeIn) => {
+    const { api, wrapper, chapter, holdPlace, reanchor, goTo } = mountWithChapter(3)
+    const held = placeIn(chapter)
+    if (held) holdPlace(held)
+    api.updateComfort({ bionicReading: true })
+    await nextTick()
+    expect(reanchor).not.toHaveBeenCalled()
+    expect(goTo).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('leaves the view alone when a setting changes no text', async () => {
+    const { api, wrapper, reanchor } = mountWithChapter(2)
+    api.updateComfort({ lineFocus: true })
+    await nextTick()
+    expect(reanchor).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { applyBionic, bionicLength, BIONIC_CLASS, removeBionic } from '../lib/bionic'
 
 type Cfi = {
@@ -8,11 +8,27 @@ type Cfi = {
 }
 
 let CFI: Cfi
+let uncollapse: (range: Range) => Range | Element
+let anchorIn: (anchor: unknown, doc: Document) => Range | Element | null
+let getVisibleRange: (doc: Document, start: number, end: number, mapRect: (rect: DOMRect) => { left: number; right: number }) => Range
+
+afterEach(() => (document.body.innerHTML = ''))
 
 beforeAll(async () => {
   Object.assign(globalThis, { NodeFilter: window.NodeFilter, Node: window.Node })
   const path = '../../../../../public/assets/foliate/epubcfi.js'
   CFI = (await import(/* @vite-ignore */ path)) as Cfi
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  const paginator = '../../../../../public/assets/foliate/paginator.js'
+  ;({ uncollapse, anchorIn, getVisibleRange } = (await import(/* @vite-ignore */ paginator)) as {
+    uncollapse: typeof uncollapse
+    anchorIn: typeof anchorIn
+    getVisibleRange: typeof getVisibleRange
+  })
 })
 
 const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
@@ -24,6 +40,13 @@ const CHAPTER = `<!DOCTYPE html><html><head><title>Ch</title></head><body>
 
 function chapter(): Document {
   return new DOMParser().parseFromString(CHAPTER, 'text/html')
+}
+
+/** A chapter in its own frame, as the reader shows it: only such a document has computed styles. */
+function shownPage(body: string): Document {
+  const frame = document.body.appendChild(document.createElement('iframe'))
+  frame.contentDocument!.body.innerHTML = body
+  return frame.contentDocument!
 }
 
 function textRange(doc: Document, id: string, start: number, end: number): Range {
@@ -163,6 +186,72 @@ describe('bionic emphasis', () => {
     }
   })
 
+  it('puts a place at the start of a word inside that word with the emphasis on, not at the end of the space before it', () => {
+    const plain = chapter()
+    const atWord = textRange(plain, 'p1', 'Reading '.length, 'Reading '.length)
+    const cfi = CFI.fromRange(atWord)
+    const bionic = chapter()
+    applyBionic(bionic)
+    const place = CFI.toRange(bionic, CFI.parse(cfi))
+    expect(place.collapsed).toBe(true)
+    expect(place.startContainer.nodeType).toBe(Node.TEXT_NODE)
+    expect(place.startOffset).toBeLessThan((place.startContainer as Text).length)
+    expect((place.startContainer as Text).data.slice(place.startOffset)).toBe('i')
+    expect(place.startContainer.parentElement?.classList.contains(BIONIC_CLASS)).toBe(true)
+    const plainPlace = CFI.toRange(plain, CFI.parse(cfi))
+    expect((plainPlace.startContainer as Text).data.slice(plainPlace.startOffset)).toMatch(/^is/)
+  })
+
+  it('scrolls to the letter a place touches, before a word end and after a word start, never to the paragraph itself', () => {
+    const text = 'Hello world, it is a test.'
+    const page = () => shownPage(`<p id="p">Before.</p><p id="q">${text}</p><p>After.</p>`)
+    const plain = page()
+    const bionic = page()
+    applyBionic(bionic)
+    for (let offset = 0; offset <= text.length; offset++) {
+      const cfi = CFI.fromRange(textRange(plain, 'q', offset, offset))
+      const shown = uncollapse(CFI.toRange(bionic, CFI.parse(cfi)))
+      expect('startContainer' in shown, `offset ${offset}`).toBe(true)
+      const range = shown as Range
+      expect(bionic.getElementById('q')!.contains(range.startContainer), `offset ${offset}`).toBe(true)
+      const before = bionic.createRange()
+      before.setStart(bionic.getElementById('q')!, 0)
+      before.setEnd(range.startContainer, range.startOffset)
+      const at = before.toString().length
+      const wordEnd = /\S/.test(text[offset - 1] ?? '') && !/\S/.test(text[offset] ?? '')
+      const allowed = wordEnd ? [offset - 1] : [offset - 1, offset, offset + 1]
+      expect(allowed, `offset ${offset}`).toContain(at)
+      expect(range.toString().trim(), `offset ${offset}`).not.toBe('')
+    }
+  })
+
+  it.each([
+    ['a line break', 'line one<br>\nline two'],
+    ['a picture', 'line one<img alt="">\nline two'],
+    ['a block inside the paragraph', '<span style="display: block">line one</span>\nline two'],
+  ])('shows a place at the start of the text after %s on that text, not on the word before it', (_label, html) => {
+    const doc = shownPage(`<div id="q">${html}</div>`)
+    const q = doc.getElementById('q')!
+    applyBionic(doc)
+    const lineFeed = [...q.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue === '\n')!
+    const place = doc.createRange()
+    place.setStart(lineFeed, 0)
+    const shown = uncollapse(place) as Range
+    expect(shown.toString()).toBe('l')
+    expect(lineFeed.compareDocumentPosition(shown.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the place and the text of a range that starts inside a word the emphasis splits', () => {
+    const plain = chapter()
+    const start = 'Reading is won'.length
+    const cfi = CFI.fromRange(textRange(plain, 'p1', start, start + 9))
+    const bionic = chapter()
+    applyBionic(bionic)
+    const range = CFI.toRange(bionic, CFI.parse(cfi))
+    expect(range.toString()).toBe('derful to')
+    expect(CFI.fromRange(range)).toBe(cfi)
+  })
+
   it('keeps the place of a range that starts or ends on an emphasis wrapper itself, as the visible page range does', () => {
     const plain = chapter()
     const bionic = chapter()
@@ -184,5 +273,48 @@ describe('bionic emphasis', () => {
     onWrappers.setEnd(today, 0)
     same.setEnd(em.nextSibling!, 1)
     expect(CFI.fromRange(onWrappers)).toBe(CFI.fromRange(same))
+  })
+})
+
+describe('the place the page engine holds', () => {
+  function chapter() {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = '<p>Before</p><p id="spoken">The spoken sentence</p>'
+    return doc
+  }
+
+  it('gives the element a link or narration left, as it is', () => {
+    const doc = chapter()
+    expect(anchorIn(doc.getElementById('spoken'), doc)).toBe(doc.getElementById('spoken'))
+  })
+
+  it('gives a range as it is, and nothing for a fraction or a chapter that is gone', () => {
+    const doc = chapter()
+    const range = doc.createRange()
+    range.selectNodeContents(doc.body.firstChild!)
+    expect(anchorIn(range, doc)).toBe(range)
+    expect(anchorIn(0.5, doc)).toBeNull()
+    expect(anchorIn(range, chapter())).toBeNull()
+    expect(anchorIn(doc.getElementById('spoken'), chapter())).toBeNull()
+  })
+})
+
+describe('finding the text on screen', () => {
+  it('makes a handful of ranges however long the chapter is, as each one left slows every later text change', () => {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = Array.from({ length: 500 }, (_, i) => `<p>word ${i}<i>more</i></p>`).join('')
+    const outside = { left: -10, right: 1010, top: 0, bottom: 0, width: 1020, height: 0 }
+    const rects = () => [outside] as unknown as DOMRectList
+    doc.body.querySelectorAll('*').forEach((el) => {
+      el.getBoundingClientRect = () => outside as DOMRect
+    })
+    const createRange = doc.createRange.bind(doc)
+    const made = vi
+      .spyOn(doc, 'createRange')
+      .mockImplementation(() => Object.assign(createRange(), { getClientRects: rects, getBoundingClientRect: () => outside as DOMRect }))
+    const range = getVisibleRange(doc, 0, 1000, (rect) => rect)
+    expect(range.startContainer.textContent).toBe('word 0')
+    expect(range.endContainer.textContent).toBe('more')
+    expect(made.mock.calls.length).toBeLessThan(60)
   })
 })

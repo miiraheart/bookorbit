@@ -88,6 +88,34 @@ describe('Foliate navigation', () => {
     })
   })
 
+  it('draws the search marks of the chapters on screen again from their CFIs', async () => {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = '<p>One word, then another word.</p>'
+    const view = new View() as unknown as {
+      book: unknown
+      renderer: unknown
+      addAnnotation: (annotation: { value: string }) => Promise<void>
+      search: (opts: { query: string; index: number }) => AsyncIterable<unknown>
+      redrawSearchResults: () => void
+    }
+    view.book = { sections: [{ cfi: '/6/2', createDocument: async () => doc }] }
+    const added: string[] = []
+    view.addAnnotation = async ({ value }) => void added.push(value)
+    for await (const _ of view.search({ query: 'word', index: 0 })) void _
+    const found = [...added]
+    expect(found).toHaveLength(2)
+
+    added.length = 0
+    view.renderer = { getContents: () => [{ index: 0, doc }] }
+    view.redrawSearchResults()
+    expect(added).toEqual(found)
+
+    added.length = 0
+    view.renderer = { getContents: () => [{ index: 1, doc }] }
+    view.redrawSearchResults()
+    expect(added).toEqual([])
+  })
+
   it('does not treat stale rendered contents as successful navigation', async () => {
     const view = new View()
     let renderedIndex = 0
