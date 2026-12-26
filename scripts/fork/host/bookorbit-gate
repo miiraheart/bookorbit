@@ -35,6 +35,22 @@ OUT="$LOGS/$SHA"
 LOG="$LOGS/$SHA.log"
 GATE_SH="$LOGS/$SHA.gate.sh"
 LIST="$LOGS/$SHA.known-upstream-failures.txt"
+# Where the change under judgement starts. Before its merge that is the live branch. A commit live already holds (the
+# usual gate before a build) adds nothing to live, so it is judged for what it brought: from its first parent on.
+change_base() {
+  local status=0 history
+  git -C "$REPO" merge-base --is-ancestor "$1" "$2" || status=$?
+  case "$status" in
+    0)
+      # A commit live holds only through a merge is not what live became: its merge commit is what is gated.
+      history=$(git -C "$REPO" rev-list --first-parent "$2") || return 1
+      grep -qx "$(git -C "$REPO" rev-parse "$1")" <<< "$history" || return 1
+      git -C "$REPO" rev-parse --verify --quiet "$1^1"
+      ;;
+    1) echo "$2" ;;
+    *) return 1 ;;
+  esac
+}
 INSTALL_LOG="$LOGS/$SHA.install.log"
 mkdir -p "$OUT" "$FORK_HOME/gate-snap" "$STORE"
 exec 7>>"$LOGS/$SHA.lock"
@@ -42,7 +58,74 @@ flock -n 7 || { echo "a gate of $SHA is already running"; exit 2; }
 
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/$TRUSTED" || { echo "cannot read $LIVE_BRANCH from GitHub"; exit 2; }
 TRUSTED_SHA=$(git -C "$REPO" rev-parse "$TRUSTED") || exit 2
+# The merges of the live branch before this commit that no gate here has passed, oldest first, without those live accepts
+# (accepted-merges.txt, the second argument). 1 when no earlier commit of the branch has a pass, so nobody knows how far
+# back to go; 2 when the history cannot be read.
+ungated_merges() {
+  local commit history found=""
+  history=$(git -C "$REPO" rev-list --first-parent "$1^1" --) || return 2
+  while read -r commit; do
+    if tail -1 "$LOGS/$commit.log" 2> /dev/null | grep -q "^GATE PASS $commit"; then printf '%s' "$found"; return 0; fi
+    grep -qx "$commit" <<< "${2:-}" || found="$commit"$'\n'"$found"
+  done <<< "$history"
+  return 1
+}
+CHANGE_BASE=$(change_base "$SHA" "$TRUSTED_SHA") || { echo "cannot tell where the change of $SHA starts: gate the commit of $LIVE_BRANCH that merged it"; exit 2; }
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/gate.sh" > "$GATE_SH" || { echo "$LIVE_BRANCH has no scripts/fork/gate.sh"; exit 2; }
+# Upstream's release tags go to a namespace of their own, so no tag pushed to the fork and no tag git fetched along
+# with a branch can leave a commit out. The pull request runner reads the same tags the same way.
+timeout 300 git -C "$REPO" fetch --quiet --no-tags https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*" ||
+  { echo "cannot read the upstream release tags"; exit 2; }
+upstream_tags=$(git -C "$REPO" for-each-ref --format='%(refname)' refs/upstream-tags/) || { echo "cannot list the upstream release tags"; exit 2; }
+# What the two change checks read about one change, written by this host: the commits it adds and its merges, without
+# upstream release commits; its diff, with options no git setting of this host can change; the checkers of the live
+# branch before it; the lists and baselines it holds, because the copy carries the reviewed list mounted over its own
+# and the judged code runs in it first; and the files it takes unchanged from an accepted upstream release.
+write_change() {
+  local base=$1 head=$2 out=$3 listing f
+  local -a checkers
+  mkdir -p "$out/checkers" "$out/judged" || return 1
+  # shellcheck disable=SC2086
+  git -C "$REPO" log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$base..$head" --not $upstream_tags > "$out/commits" || return 1
+  # shellcheck disable=SC2086
+  git -C "$REPO" log -z --merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$base..$head" --not $upstream_tags > "$out/merges" || return 1
+  git -C "$REPO" -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ -U0 \
+    "$base...$head" > "$out/diff" || return 1
+  # Only a live branch without checkers leaves the folder empty: a failed read stops the gate.
+  listing=$(git -C "$REPO" ls-tree --name-only "$base" scripts/fork/) || return 1
+  mapfile -t checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.(mjs|sh)$')
+  if [ "${#checkers[@]}" -gt 0 ]; then
+    (set -o pipefail; git -C "$REPO" archive "$base" "${checkers[@]}" | tar -x -C "$out/checkers" --strip-components=2) || return 1
+    for f in "${checkers[@]}"; do [ -s "$out/checkers/${f##*/}" ] || return 1; done
+  fi
+  (set -o pipefail; git -C "$REPO" archive "$head" -- scripts/fork client/scripts server/src/modules/architecture | tar -x -C "$out/judged") || return 1
+  : > "$out/upstream-files"
+  [ ! -f "$out/checkers/check-upstream-files.sh" ] || bash "$out/checkers/check-upstream-files.sh" "$REPO" "$base" "$head" > "$out/upstream-files"
+}
+# A folder of its own for each run, so nothing of an earlier run is read.
+CHANGES=$(mktemp -d "$LOGS/$SHA.changes.XXXXXX") && mkdir "$CHANGES/earlier" || { echo "cannot create the folder of the change"; exit 2; }
+write_change "$CHANGE_BASE" "$SHA" "$CHANGES/current" || { echo "cannot read the change of $SHA from $CHANGE_BASE"; exit 2; }
+accepted=""
+if [ -n "$(git -C "$REPO" ls-tree "$TRUSTED_SHA" -- scripts/fork/accepted-merges.txt)" ]; then
+  accepted=$(git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/accepted-merges.txt") || { echo "cannot read the accepted merges of $LIVE_BRANCH"; exit 2; }
+  accepted=$(awk '!/^#/ && NF { print $1 }' <<< "$accepted")
+fi
+merges=$(ungated_merges "$SHA" "$accepted")
+known=$?
+[ "$known" -lt 2 ] || { echo "cannot read the history of $SHA"; exit 2; }
+if [ "$CHANGE_BASE" = "$TRUSTED_SHA" ]; then
+  merges_note="note: judged as one change on top of $LIVE_BRANCH"
+elif [ "$known" = 0 ]; then
+  count=0
+  for merge in $merges; do
+    count=$((count + 1))
+    write_change "$merge^1" "$merge" "$CHANGES/earlier/$(printf '%03d' "$count")-${merge:0:9}" || { echo "cannot read the change of $merge"; exit 2; }
+  done
+  merges_note="note: judged on its own, and so are the $count merges of $LIVE_BRANCH since its last commit with a gate pass; accepted on $LIVE_BRANCH and left out: $(echo ${accepted:-none})"
+else
+  merges_note="note: ONLY the last change of $LIVE_BRANCH is judged by the message and guard checks: no earlier commit of it has a gate pass here, so merges before it were judged by their pull requests alone"
+fi
+export CHANGES
 DB_LIST="$LOGS/$SHA.database-failures.txt"
 git -C "$REPO" show "$TRUSTED_SHA:scripts/fork/known-database-failures.txt" > "$DB_LIST" 2> /dev/null || : > "$DB_LIST"
 # The database cases run against a Postgres of their own, on a network of their own, both removed at the end. The
@@ -141,6 +224,10 @@ for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit 
 docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
   -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
+  -v "$CHANGES:/gate/changes:ro" -e FORK_GATE_COMMITS=/gate/changes/current/commits -e FORK_GATE_MERGES=/gate/changes/current/merges \
+  -e FORK_GATE_DIFF=/gate/changes/current/diff -e FORK_GATE_TRUSTED_CHECKERS=/gate/changes/current/checkers \
+  -e FORK_GATE_JUDGED=/gate/changes/current/judged -e FORK_GATE_UPSTREAM_FILES=/gate/changes/current/upstream-files \
+  -e FORK_GATE_EARLIER=/gate/changes/earlier \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
   -w "$1" node:24 bash scripts/fork/gate.sh 4
 '
@@ -149,6 +236,7 @@ export DB NET DB_LIST DB_IMAGE
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
+  echo "$merges_note"
   setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
   slot=$!
   wait "$slot"

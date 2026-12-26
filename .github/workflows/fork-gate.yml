@@ -32,6 +32,69 @@ jobs:
         with:
           node-version: "24"
 
+      # The commits the change adds, without merges and without upstream release commits, and its diff, numbered
+      # against the tree checked out here: on a pull request that is the merge into its base, so the diff starts at
+      # the merge's first parent; a run started by hand judges the branch against the live branch.
+      - name: List the change's commits
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LIVE_BRANCH: audibox/3.12.0
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
+            TREE_BASE=$(echo "$parents" | sed -n 1p)
+            if [ "$(echo "$parents" | wc -l)" -ne 2 ] || [ "$(echo "$parents" | sed -n 2p)" != "$HEAD_SHA" ]; then
+              echo "the checkout is not the merge of $HEAD_SHA into its base: parents $parents"
+              exit 1
+            fi
+            git fetch --quiet --no-tags --filter=blob:none origin "$TREE_BASE" "$HEAD_SHA"
+            TRUSTED=$TREE_BASE
+            TO=$HEAD_SHA
+          else
+            git fetch --quiet --no-tags --filter=blob:none --unshallow origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" "$GITHUB_SHA"
+            TRUSTED=$(git rev-parse "refs/remotes/origin/$LIVE_BRANCH")
+            TREE_BASE=$(git merge-base "$TRUSTED" HEAD)
+            TO=$(git rev-parse HEAD)
+          fi
+          git fetch --quiet --no-tags --filter=blob:none https://github.com/bookorbit/bookorbit.git "+refs/tags/v*:refs/upstream-tags/v*"
+          upstream_tags=$(git for-each-ref --format='%(refname)' refs/upstream-tags/)
+          # shellcheck disable=SC2086
+          git log -z --no-merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED..$TO" --not $upstream_tags > "$RUNNER_TEMP/commits"
+          echo "FORK_GATE_COMMITS=$RUNNER_TEMP/commits" >> "$GITHUB_ENV"
+          # shellcheck disable=SC2086
+          git log -z --merges --no-show-signature --encoding=UTF-8 --format='%H%n%B' "$TRUSTED..$TO" --not $upstream_tags > "$RUNNER_TEMP/merges"
+          echo "FORK_GATE_MERGES=$RUNNER_TEMP/merges" >> "$GITHUB_ENV"
+          git -c core.quotePath=false diff --no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ -U0 \
+            "$TREE_BASE" HEAD > "$RUNNER_TEMP/diff"
+          echo "FORK_GATE_DIFF=$RUNNER_TEMP/diff" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/checkers"
+          listing=$(git ls-tree --name-only "$TRUSTED" scripts/fork/)
+          mapfile -t checkers < <(printf '%s\n' "$listing" | grep -E '/check-[^/]+\.(mjs|sh)$')
+          if [ "${#checkers[@]}" -gt 0 ]; then
+            git archive "$TRUSTED" "${checkers[@]}" | tar -x -C "$RUNNER_TEMP/checkers" --strip-components=2
+            for f in "${checkers[@]}"; do [ -s "$RUNNER_TEMP/checkers/${f##*/}" ] || { echo "cannot read $f of $TRUSTED"; exit 1; }; done
+          fi
+          echo "FORK_GATE_TRUSTED_CHECKERS=$RUNNER_TEMP/checkers" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/upstream-files"
+          if [ -f "$RUNNER_TEMP/checkers/check-upstream-files.sh" ]; then
+            bash "$RUNNER_TEMP/checkers/check-upstream-files.sh" . "$TREE_BASE" "$TO" HEAD > "$RUNNER_TEMP/upstream-files"
+          fi
+          echo "FORK_GATE_UPSTREAM_FILES=$RUNNER_TEMP/upstream-files" >> "$GITHUB_ENV"
+
+      # The pull request's description, which must list each ratchet addition (check-guard-changes.mjs). It comes
+      # through the environment into a file, so no text in it is ever read as part of a command. The event holds
+      # the description as it was when the run started: a re-run reads that same text.
+      - name: Keep the pull request description
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body"
+          echo "FORK_GATE_PR_BODY=$RUNNER_TEMP/pr-body" >> "$GITHUB_ENV"
+
       - name: Run the gate checks
         shell: bash
         env:
