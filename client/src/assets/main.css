@@ -4,14 +4,17 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@import './theme/tokens.css';
-@import './theme/accents.css';
-@import './theme/radius.css';
-@import './theme/surfaces.css';
-@import './theme/styles/nostalgia.css';
-@import './theme/styles/nostalgia-glow.css';
-@import './theme/styles/glass.css';
-@import './theme/styles/glass-wallpaper.css';
+@import './theme/tokens.css' layer(bo-tokens);
+@import './theme/accents.css' layer(bo-accents);
+@import './theme/radius.css' layer(bo-options);
+@import './theme/surfaces.css' layer(bo-options);
+@import './theme/surface-tiles.css';
+@import './theme/styles/nostalgia.css' layer(bo-styles);
+@import './theme/styles/nostalgia-glow.css' layer(bo-styles);
+@import './theme/styles/glass.css' layer(bo-styles);
+@import './theme/styles/glass-panels.css';
+@import './theme/styles/glass-wallpaper.css' layer(bo-styles);
+@import './theme/styles/glass-wallpaper-paint.css';
 @import './theme/bridge.css';
 @import './theme/cover-effects.css';
 

@@ -1,0 +1,32 @@
+/* ── Glass wallpaper paint ───────────────────────────────────
+   The layers drawn on <html> and the picker tile, for the wallpaper
+   variables in glass-wallpaper.css. Unlayered, like glass-panels.css.
+────────────────────────────────────────────────────────────── */
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::before,
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::after {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  pointer-events: none;
+}
+
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::before {
+  inset: calc(var(--wallpaper-blur, 0px) * -2);
+  background-color: var(--background);
+  background-image: var(--wallpaper-image, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  filter: blur(var(--wallpaper-blur, 0px));
+}
+
+html[data-style='glass'][data-wallpaper]:not([data-wallpaper='none'])::after {
+  inset: 0;
+  background-color: color-mix(in oklch, var(--background) var(--wallpaper-dim, 35%), transparent);
+}
+
+.wallpaper-tile {
+  background-color: var(--background);
+  background-position: center;
+  background-size: cover;
+}
