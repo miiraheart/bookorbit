@@ -13,6 +13,8 @@ export interface FollowRenderer {
   viewSize?: number
   getContents?: () => { index: number; doc: Document }[]
   scrollToOffset?: (offset: number, smooth?: boolean) => boolean
+  /** Shows an element the way the page does for its own anchors: where the follower cannot centre. */
+  scrollToAnchor?: (anchor: Element) => unknown
   /** The paginator element; in a scrolled view its scrolling area covers it from the top. */
   getBoundingClientRect?: () => DOMRect
 }
@@ -53,6 +55,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   let lastSentence: Element | null = null
   let centred: { doc: Document; sentence: Element | null; top: number } | null = null
   let ownScroll: { from: number; target: number; until: number } | null = null
+  let resumeRun = 0
   const listened = new WeakSet<EventTarget>()
 
   /** The view the follower can hold a sentence in: scrolled, and scrolling down the page. */
@@ -149,20 +152,39 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
     listen(next as unknown as EventTarget)
   }
 
+  /**
+   * The last narrated sentence, while its chapter is still laid out. An element of a chapter the page
+   * left stays connected to its own document, so `isConnected` alone cannot tell.
+   */
+  function shownSentence(): Element | null {
+    if (!lastSentence?.isConnected) return null
+    const contents = view?.renderer?.getContents?.()
+    if (contents && !contents.some((content) => content.doc === lastSentence?.ownerDocument)) return null
+    return lastSentence
+  }
+
   async function resume() {
+    const run = ++resumeRun
     paused.value = false
-    let el = lastSentence?.isConnected ? lastSentence : null
-    if (!el) el = await options.reopenCurrent()
+    let el = shownSentence()
+    if (!el) {
+      el = await options.reopenCurrent()
+      // While the chapter opened, the reader scrolled away again, or narration stopped or moved on.
+      if (run !== resumeRun || paused.value || !options.active()) return
+    }
     if (el) {
       lastSentence = el
-      centre(el, false)
+      // A vertical chapter cannot be held at a height: the page shows the sentence instead.
+      if (renderer()) centre(el, false)
+      else void view?.renderer?.scrollToAnchor?.(el)
     }
   }
 
   /** Centres the last narrated sentence again, after the layout around it changed. */
   function recentre() {
-    if (paused.value || !options.active() || !lastSentence?.isConnected) return
-    centre(lastSentence, false)
+    const el = shownSentence()
+    if (paused.value || !options.active() || !el) return
+    centre(el, false)
   }
 
   /** Follows again from the next narrated item, forgetting a centring the reader interrupted. */
@@ -177,6 +199,7 @@ export function useReadAlongFollow(options: ReadAlongFollowOptions) {
   }
 
   function reset() {
+    resumeRun++
     paused.value = false
     lastSentence = null
     centred = null
