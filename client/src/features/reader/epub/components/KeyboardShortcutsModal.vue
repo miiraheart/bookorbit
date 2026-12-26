@@ -7,6 +7,11 @@ import { useLegalNotices } from '@/components/legal/useLegalNotices'
 const { t } = useI18n()
 const { openLegalNotices } = useLegalNotices()
 
+const props = defineProps<{
+  /** The narration player is open, so its keys are listed and Space is its own. */
+  narration?: boolean
+}>()
+
 const emit = defineEmits<{
   close: []
 }>()
@@ -25,10 +30,24 @@ const shortcutGroups = computed(() => [
     title: t('reader.shortcuts.groups.reading'),
     shortcuts: [
       { key: '← →', description: t('reader.shortcuts.prevNextPage') },
+      ...(props.narration ? [] : [{ key: t('reader.shortcuts.keys.space'), description: t('reader.shortcuts.spaceNextPage') }]),
+      { key: t('reader.shortcuts.keys.shiftSpace'), description: t('reader.shortcuts.shiftSpacePreviousPage') },
       { key: 'Home', description: t('reader.shortcuts.goToStart') },
       { key: 'End', description: t('reader.shortcuts.goToEnd') },
     ],
   },
+  ...(props.narration
+    ? [
+        {
+          title: t('reader.shortcuts.groups.narration'),
+          shortcuts: [
+            { key: t('reader.shortcuts.keys.space'), description: t('reader.shortcuts.narrationPlayPause') },
+            { key: '← →', description: t('reader.shortcuts.narrationSentence') },
+            { key: '+ −', description: t('reader.shortcuts.narrationSpeed') },
+          ],
+        },
+      ]
+    : []),
   {
     title: t('reader.shortcuts.groups.actions'),
     shortcuts: [

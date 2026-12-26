@@ -1,3 +1,5 @@
+import { keyBelongsToTarget, watchFocusOrigin } from '@/lib/key-target'
+
 const LEFT_ZONE = 0.3
 const RIGHT_ZONE = 0.7
 const DOUBLE_CLICK_MS = 300
@@ -35,6 +37,8 @@ export function useFoliateInput(
   canNavigate: (() => boolean) | undefined = undefined,
   handleSelectionInteractionStart: ((doc: Document) => void) | undefined = undefined,
   handleSelectionInteractionEnd: ((doc: Document) => void) | undefined = undefined,
+  /** Offered every page key first (narration keys); a key it takes neither turns the page nor warns. */
+  takeKeyFirst: ((event: KeyboardEvent) => boolean) | undefined = undefined,
 ) {
   const clickedDocs = new WeakSet<Document>()
 
@@ -217,6 +221,7 @@ export function useFoliateInput(
     if (clickedDocs.has(doc)) return
     clickedDocs.add(doc)
 
+    watchFocusOrigin(doc)
     // Keep keyboard navigation active when focus moves into the EPUB iframe.
     doc.addEventListener('keydown', handleKeydown)
 
@@ -404,10 +409,13 @@ export function useFoliateInput(
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    const target = (e.composedPath?.()[0] || e.target) as HTMLElement | null
-    if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return
-    // A view laid over the page (the lyrics view) handles its own keys; the page under it must not turn.
+    // Fields and focused controls keep their own keys.
+    if (keyBelongsToTarget(e)) return
+    // A view laid over the page (the lyrics view) scrolls itself; the page under it must not turn,
+    // and narration takes its keys from the window listener.
+    const target = (e.composedPath?.()[0] ?? e.target) as Element | null
     if (target?.closest?.('[data-reader-own-keys]')) return
+    if (takeKeyFirst?.(e)) return
     const view = getViewEl()
     if (!view) return
     if (e.key === 'ArrowLeft') {
@@ -437,6 +445,7 @@ export function useFoliateInput(
     }
   }
 
+  watchFocusOrigin(document)
   window.addEventListener('message', handleWindowMessage)
   document.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleParentClick, true)

@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { mount } from '@vue/test-utils'
+import { useTtsKeyboard } from '@/features/tts/composables/useTtsKeyboard'
 import { useFoliateInput } from '../useFoliateInput'
 
 interface ViewLike {
@@ -494,6 +497,80 @@ describe('useFoliateInput', () => {
     expect(next).toHaveBeenCalledTimes(1)
     expect(prev).not.toHaveBeenCalled()
 
+    input.cleanup()
+  })
+
+  it('offers the key to narration first, from the page and from the book frame, and neither turns nor warns when it is taken', () => {
+    const next = vi.fn<() => void>()
+    const canNavigate = vi.fn<() => boolean>(() => false)
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const narration = vi.fn<(event: KeyboardEvent) => boolean>((event) => event.key === 'ArrowRight')
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>(), canNavigate, undefined, undefined, narration)
+    const doc = makeDocTarget()
+    input.attachIframeClicks(doc)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(narration).toHaveBeenCalledTimes(2)
+    expect(canNavigate).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+    expect(canNavigate).toHaveBeenCalledTimes(1)
+    input.cleanup()
+  })
+
+  it('turns the page on the arrows while a narrated book shows its player paused, from the page and the book frame', () => {
+    const next = vi.fn<() => void>()
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const nextSentence = vi.fn<() => void>()
+    let narration!: ReturnType<typeof useTtsKeyboard>
+    const player = mount(
+      defineComponent({
+        setup() {
+          const noop = () => {}
+          narration = useTtsKeyboard(
+            () => true,
+            { togglePlayPause: noop, prevBlock: noop, nextBlock: nextSentence, increaseSpeed: noop, decreaseSpeed: noop },
+            () => false,
+            () => false,
+          )
+          return () => null
+        },
+      }),
+    )
+    const input = useFoliateInput(
+      () => view,
+      undefined,
+      vi.fn<() => void>(),
+      vi.fn<() => void>(),
+      () => true,
+      undefined,
+      undefined,
+      narration.handleKey,
+    )
+    const doc = makeDocTarget()
+    input.attachIframeClicks(doc)
+
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(next).toHaveBeenCalledTimes(2)
+    expect(nextSentence).not.toHaveBeenCalled()
+    input.cleanup()
+    player.unmount()
+  })
+
+  it('leaves Space to a focused button instead of turning the page', () => {
+    const next = vi.fn<() => void>()
+    const view: ViewLike = { prev: vi.fn<() => void>(), next, getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>())
+    document.body.innerHTML = '<button>Bookmark</button>'
+    document.body.querySelector('button')!.focus()
+    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    document.body.querySelector('button')!.dispatchEvent(event)
+    expect(next).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+    document.body.innerHTML = ''
     input.cleanup()
   })
 

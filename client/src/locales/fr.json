@@ -15749,6 +15749,7 @@
       "groups": {
         "panels": "Panneaux",
         "reading": "Lecture",
+        "narration": "Narration",
         "actions": "Actions"
       },
       "toggleToc": "Basculer la table des matières",
@@ -15760,7 +15761,16 @@
       "goToEnd": "Aller à la fin du livre",
       "toggleBookmark": "Activer/désactiver le signet",
       "toggleFullscreen": "Basculer en plein écran",
-      "cycleFooterMode": "Mode d'information du pied de page du cycle"
+      "cycleFooterMode": "Mode d'information du pied de page du cycle",
+      "narrationPlayPause": "Lire ou mettre en pause la narration",
+      "narrationSentence": "Phrase précédente/suivante pendant la narration",
+      "narrationSpeed": "Narration plus rapide/plus lente",
+      "spaceNextPage": "Page suivante",
+      "shiftSpacePreviousPage": "Page précédente",
+      "keys": {
+        "space": "Espace",
+        "shiftSpace": "Maj + Espace"
+      }
     },
     "cbz": {
       "fitMode": "Mode d'ajustement",

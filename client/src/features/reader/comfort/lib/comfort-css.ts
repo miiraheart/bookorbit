@@ -3,7 +3,7 @@ import { readerTextAlignRule } from '../../epub/lib/book-alignment'
 import { DIV_PARAGRAPH_ATTRIBUTE, SEMANTIC_BLOCKS } from '../../epub/lib/text-blocks'
 import { HYPHENATED_TEXT, HYPHENS_OFF } from '../../epub/lib/reader-typography-css'
 import { BIONIC_CLASS, INERT_ATTRIBUTE } from './bionic'
-import { narrationHighlightCss, type NarrationHighlightInput } from './narration-highlight'
+import { narrationHighlightCss, READ_ALONG_LINE_VARIABLE, type NarrationHighlightInput } from './narration-highlight'
 
 export const LINE_FOCUS_CURRENT_CLASS = 'bo-line-focus-current'
 /** On the blocks that hold the current one (a list item around its paragraph), which stay bright too. */
@@ -55,8 +55,24 @@ export function comfortCss(input: ComfortCssInput): string {
 }
 
 /** Writes the rules into a chapter, replacing what an earlier call wrote. */
-export function applyComfortStyle(doc: Document, css: string): void {
+/** Where a vertical document's block end lies, for the filled highlight's line (left in vertical-rl, right in vertical-lr). */
+const VERTICAL_LINE_OFFSET: Record<string, string> = {
+  'vertical-rl': '0.08em 0',
+  'sideways-rl': '0.08em 0',
+  'vertical-lr': '-0.08em 0',
+  'sideways-lr': '-0.08em 0',
+}
+
+function withLineOffset(doc: Document, css: string): string {
+  const root = doc.body ?? doc.documentElement
+  const mode = root ? doc.defaultView?.getComputedStyle(root).writingMode : undefined
+  const offset = mode ? VERTICAL_LINE_OFFSET[mode] : undefined
+  return offset ? `:root { ${READ_ALONG_LINE_VARIABLE}: ${offset}; }\n${css}` : css
+}
+
+export function applyComfortStyle(doc: Document, comfortRules: string): void {
   if (!doc.head) return
+  const css = withLineOffset(doc, comfortRules)
   let style = doc.getElementById(COMFORT_STYLE_ID)
   if (!style) {
     style = doc.createElement('style')

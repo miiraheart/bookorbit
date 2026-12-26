@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { EPUB_COMFORT_DEFAULTS } from '@bookorbit/types'
 import { useReadAlongFollow, type FollowRenderer, type FollowView } from '../composables/useReadAlongFollow'
 import { comfortCss, firstBlockIn, LINE_FOCUS_CURRENT_CLASS } from '../lib/comfort-css'
+import { contrastRatio, visibleOn } from '../lib/contrast'
 
 function sentenceAt(top: number, height = 40): Element {
   const el = document.createElement('span')
@@ -218,8 +219,17 @@ describe('comfort rules', () => {
       ...base,
       comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'underline', readAlongHighlightColor: '#22aa88' },
     })
-    expect(underline).toContain('text-decoration: underline #22aa88')
-    expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' } })).toContain('font-weight: 700 !important')
+    // A mark is drawn in the chosen colour moved toward the text until it stands 3:1 from the page (bead 8lb2):
+    // #22aa88 is 2.93:1 on white, the first step toward black that clears 3:1 is #20a281 (3.21:1).
+    const mark = '#20a281'
+    expect(visibleOn('#22aa88', base.page.fg, base.page.bg)).toBe(mark)
+    expect(contrastRatio('#22aa88', base.page.bg)).toBeLessThan(3)
+    expect(contrastRatio(mark, base.page.bg)).toBeGreaterThanOrEqual(3)
+    expect(underline).toContain(`text-decoration: underline ${mark}`)
+    // Bold keeps letter widths, so the lines do not re-wrap as narration moves (bead e9up).
+    const bold = comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'bold' } })
+    expect(bold).toContain('-webkit-text-stroke:')
+    expect(bold).not.toContain('font-weight: 700')
     expect(comfortCss({ ...base, comfort: { ...EPUB_COMFORT_DEFAULTS, readAlongHighlightStyle: 'outline' } })).toContain('outline: 0.12em solid')
   })
 

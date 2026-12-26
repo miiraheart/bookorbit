@@ -319,13 +319,18 @@ const isNavigationLocked = computed(
     (mediaOverlay.isActive.value && mediaOverlay.isPlaying.value),
 )
 
-useTtsKeyboard(() => mediaOverlay.isActive.value, {
-  togglePlayPause: mediaOverlay.toggle,
-  prevBlock: mediaOverlay.prevSentence,
-  nextBlock: mediaOverlay.nextSentence,
-  increaseSpeed: mediaOverlay.increaseRate,
-  decreaseSpeed: mediaOverlay.decreaseRate,
-})
+const narrationKeys = useTtsKeyboard(
+  () => mediaOverlay.isActive.value,
+  {
+    togglePlayPause: mediaOverlay.toggle,
+    prevBlock: mediaOverlay.prevSentence,
+    nextBlock: mediaOverlay.nextSentence,
+    increaseSpeed: mediaOverlay.increaseRate,
+    decreaseSpeed: mediaOverlay.decreaseRate,
+  },
+  () => mediaOverlay.isPlaying.value,
+  () => isRightToLeft(),
+)
 const isOverlayFooterVisible = computed(() => footerVisible.value && !showTapZones.value)
 const showTtsResumePrompt = ref(false)
 const clearingSavedTtsPosition = ref(false)
@@ -1030,7 +1035,16 @@ const {
   mediaActiveClass,
   redrawAnnotations,
   setTextTapHandler,
-} = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
+  isRightToLeft,
+} = useFoliate(
+  () => containerRef.value,
+  onRelocateHandler,
+  onApplyStylesHandler,
+  onMiddleTapHandler,
+  onChapterLoadHandler,
+  canRunManualNavigation,
+  narrationKeys.handleKey,
+)
 
 const readerComfort = useReaderComfort({
   bookSettings,
@@ -1951,7 +1965,7 @@ onUnmounted(() => {
 
     <TranslationSheet v-if="showTranslation && isMobile" :text="translationText" @close="showTranslation = false" />
 
-    <KeyboardShortcutsModal v-if="showHelpModal" @close="showHelpModal = false" />
+    <KeyboardShortcutsModal v-if="showHelpModal" :narration="mediaOverlay.isActive.value" @close="showHelpModal = false" />
   </div>
 </template>
 

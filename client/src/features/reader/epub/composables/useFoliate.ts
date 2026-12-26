@@ -150,6 +150,7 @@ export function useFoliate(
   onMiddleTap?: () => void,
   onChapterLoad?: (doc: Document, viewEl: HTMLElement, section: number) => void,
   canNavigate?: () => boolean,
+  takeKeyFirst?: (event: KeyboardEvent) => boolean,
 ) {
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -177,6 +178,7 @@ export function useFoliate(
     canNavigate,
     selection.handleInteractionStart,
     selection.handleInteractionEnd,
+    takeKeyFirst,
   )
 
   async function loadScript() {
@@ -223,7 +225,7 @@ export function useFoliate(
         open: (file: File) => Promise<void>
         goTo: (target: string | number) => Promise<unknown>
         goToFraction?: (f: number) => void | Promise<void>
-        book?: { toc?: unknown[]; media?: { activeClass?: string } }
+        book?: { toc?: unknown[]; dir?: string; media?: { activeClass?: string } }
         getSectionFractions?: () => number[]
         prev?: () => void
         next?: () => void
@@ -397,7 +399,7 @@ export function useFoliate(
           getSectionFractions?: () => number[]
           resolveNavigation?: (target: string | number) => { index?: number } | Promise<{ index?: number }>
           getTOCItemOf?: (target: string | number) => Promise<{ label?: string } | null>
-          book?: { toc?: unknown[]; media?: { activeClass?: string } }
+          book?: { toc?: unknown[]; dir?: string; media?: { activeClass?: string } }
           renderer?: FoliateRenderer
           destroy?: () => void
           mediaOverlay?: FoliateMediaOverlay | null
@@ -456,6 +458,8 @@ export function useFoliate(
     mediaActiveClass: readonly(mediaActiveClass),
     view: viewRef,
     open,
+    /** Pages turn from right to left, as foliate decides it for its own left and right moves. */
+    isRightToLeft: (): boolean => getViewEl()?.book?.dir === 'rtl' || getViewEl()?.renderer?.getAttribute?.('dir') === 'rtl',
     prev: () => getViewEl()?.prev?.(),
     next: () => getViewEl()?.next?.(),
     goTo: (t: string | number) => getViewEl()?.goTo?.(t),

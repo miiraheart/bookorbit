@@ -5,6 +5,7 @@ import { useElementSize } from '@vueuse/core'
 import type { ReadAlongFollowPosition } from '@bookorbit/types'
 import EmptyState from '@/components/EmptyState.vue'
 import { Skeleton } from '@/components/ui/skeleton'
+import { keyBelongsToTarget } from '@/lib/key-target'
 import { FOLLOW_RATIOS, followOffset, isTallSentence } from '../lib/follow'
 import { decideFollow, followCause, type FollowAction, type WordBox } from '../lib/lyrics-follow'
 import { currentLineIndex, fragmentId, LYRICS_WORD_CLASS, mutedLyricsColor, type LyricsChapter } from '../lib/lyrics'
@@ -240,7 +241,7 @@ function handleKeydown(event: KeyboardEvent) {
   const fragment = line?.dataset.lineFragment
   if (ownInput.onScrollKey(event)) return
   if (event.key !== 'Enter' && event.key !== ' ') return
-  if (!fragment) return
+  if (!fragment || !keyBelongsToTarget(event)) return
   event.preventDefault()
   event.stopPropagation()
   followPaused.value = false

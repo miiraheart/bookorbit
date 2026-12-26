@@ -1,6 +1,5 @@
 import { EPUB_COMFORT_DEFAULTS, isHexColor, type EpubComfortSettings } from '@bookorbit/types'
-import { BIONIC_CLASS } from './bionic'
-import { blend, cssAlpha, readableAlpha, rgba } from './contrast'
+import { blend, cssAlpha, readableAlpha, rgba, visibleOn } from './contrast'
 import { OUTRANK_PUBLISHER } from '../../epub/lib/text-blocks'
 
 /** Put on the narrated sentence by the read-along player, beside the book's own active class. */
@@ -38,6 +37,8 @@ export interface NarrationHighlightInput {
 
 interface Tints {
   color: string
+  /** The colour lines and outlines are drawn in: at least 3:1 from the page the reader colours. */
+  mark: string
   strong: string
   soft: string
   /** The word's own fill on top of the soft sentence, so the two together reach the strength and no further. */
@@ -66,8 +67,19 @@ function tints({ comfort, themeHighlight, page }: NarrationHighlightInput): Tint
       ? readableAlpha(color, pageHex.fg, pageHex.bg, opacity, painted(pageHex.bg))
       : opacity
   const { soft, strongOnSoft } = layers(total)
-  return { color, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
+  // A book that keeps its own colours is read on the plain white page.
+  const mark = pageHex ? visibleOn(color, pageHex.fg, pageHex.bg) : visibleOn(color, '#000000', '#ffffff')
+  return { color, mark, strong: rgba(color, total), soft: rgba(color, soft), strongOnSoft: rgba(color, strongOnSoft) }
 }
+
+/**
+ * The offset of the filled style's line, which is a shadow: under horizontal text, beside vertical text.
+ * `applyComfortStyle` sets it for a vertical document, whose block end is a side.
+ */
+export const READ_ALONG_LINE_VARIABLE = '--bo-read-along-line'
+
+/** Thick enough to read as bold at any size, thin enough to keep counters open. */
+const BOLD_STROKE = '0.035em'
 
 function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'], color: string, fill: string): string {
   const shape = 'border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone;'
@@ -77,9 +89,14 @@ function strongDeclarations(style: EpubComfortSettings['readAlongHighlightStyle'
     case 'outline':
       return `${shape} background-color: transparent !important; outline: 0.12em solid ${color} !important; outline-offset: 0.1em;`
     case 'bold':
-      return `${shape} background-color: transparent !important; font-weight: 700 !important;`
+      // A stroke in the text colour thickens the letters without changing their widths, so the lines
+      // of the paragraph do not re-wrap each time the highlight moves on (a heavier font weight would).
+      return `${shape} background-color: transparent !important; -webkit-text-stroke: ${BOLD_STROKE} currentColor !important; paint-order: stroke fill;`
     default:
-      return `${shape} background-color: ${fill} !important;`
+      // A fill pale enough to keep the text readable can be close to the page; the line under it is not.
+      // A shadow, not a border: it adds no height to a lit paragraph, and the page colour rule that
+      // sets every border to the text colour leaves it alone.
+      return `${shape} background-color: ${fill} !important; box-shadow: inset var(${READ_ALONG_LINE_VARIABLE}, 0 -0.08em) 0 0 ${color} !important;`
   }
 }
 
@@ -103,9 +120,9 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
   const rules = [
     // Nothing inside a lit element may paint over it, whatever the book or the page theme set.
     `${at(`:is(${active}, ${sentence}) :not(${word}):not(${active})`)} { background-color: transparent !important; }`,
-    `${strong.join(', ')} { ${strongDeclarations(style, t.color, t.strong)} }`,
+    `${strong.join(', ')} { ${strongDeclarations(style, t.mark, t.strong)} }`,
   ]
-  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *:not(b.${BIONIC_CLASS})`).join(', ')} { font-weight: 700 !important; }`)
+  if (style === 'bold') rules.push(`${strong.map((s) => `${s} *`).join(', ')} { -webkit-text-stroke: inherit !important; }`)
   // Only the filled style has a strength to set, so only it tints the sentence around the word. The
   // other styles mark the sentence with a faint dotted line: no fill, so the text keeps its contrast.
   if (unit === 'sentence-word' && style === 'filled') {
@@ -113,12 +130,13 @@ export function narrationHighlightCss(input: NarrationHighlightInput): string {
       `${at(`${sentence}:not(${active})`)} { background-color: ${t.soft} !important; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
       `${at(`${sentence} ${active}`)} { background-color: ${t.strongOnSoft} !important; }`,
     )
-  } else if (unit === 'sentence-word') {
+  }
+  if (unit === 'sentence-word') {
     rules.push(
       // A bottom edge, not a text decoration, so a line the book draws through the sentence stays.
       // On the block end, which is under horizontal text and beside vertical text.
       // As heavy as the page colour rule that sets every border to the text colour.
-      `${at(`${sentence}:not(${active})${OUTRANK_PUBLISHER}`)} { border-block-end: 0.08em dotted ${t.color} !important; border-block-end-color: ${t.color} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
+      `${at(`${sentence}:not(${active})${OUTRANK_PUBLISHER}`)} { border-block-end: 0.08em dotted ${t.mark} !important; border-block-end-color: ${t.mark} !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`,
     )
   }
   if (unit === 'sentence') {
