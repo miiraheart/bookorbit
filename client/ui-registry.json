@@ -185,7 +185,6 @@
     "src/features/book-requests/components/RequestStatusBadge.vue",
     "src/features/book-requests/components/RequestStatusCard.vue",
     "src/features/book-requests/components/RequestUploadSection.vue",
-    "src/features/book/components/BookCardFormatBadges.vue",
     "src/features/book/components/BookCardFormatStripes.vue",
     "src/features/book/components/BookCardFormatsRow.vue",
     "src/features/book/components/BookCardHoverPanel.vue",

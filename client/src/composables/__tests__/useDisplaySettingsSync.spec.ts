@@ -32,7 +32,6 @@ function validDisplayPreferences(overrides: Partial<DisplayPreferences> = {}): D
     thumbnailClickAction: 'reader',
     openHighlightsInPeek: false,
     placeholderCoverStyle: 'bauhaus',
-    formatBadgeStyle: 'primary',
     ...overrides,
   }
 }

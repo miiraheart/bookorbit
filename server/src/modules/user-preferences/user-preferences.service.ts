@@ -18,9 +18,9 @@ import {
   DEFAULT_BOOK_REQUEST_PREFERENCES,
   DEFAULT_READ_ALOUD_PREFERENCES,
   RETIRED_BOOK_REQUEST_PREFERENCE_FIELDS,
+  RETIRED_DISPLAY_PREFERENCE_FIELDS,
   DEFAULT_COVER_SEARCH_PROVIDER,
   FONT_FAMILY_NAME_MAX_LENGTH,
-  FORMAT_BADGE_STYLES,
   GLASS_PANEL_BLUR_MAX,
   GLASS_PANEL_BLUR_MIN,
   GLASS_PANEL_OPACITY_MAX,
@@ -84,48 +84,62 @@ const THEME_PREFERENCES_SCHEMA = z
   })
   .strict();
 
-const DISPLAY_PREFERENCES_SCHEMA = z
-  .object({
-    portraitCoverSize: z.number().int().min(100).max(400),
-    squareCoverSize: z.number().int().min(100).max(400),
-    coverSizeScope: z.enum(COVER_SIZE_SCOPES),
-    gridGap: z.number().int().min(1).max(80),
-    portraitGridGap: z.number().int().min(1).max(80),
-    squareGridGap: z.number().int().min(1).max(80),
-    viewMode: z.enum(BOOK_VIEW_MODES),
-    cardOverlays: z.array(z.enum(CARD_OVERLAY_KEYS)),
-    formatBadgeStyle: z.enum(FORMAT_BADGE_STYLES).default('underline'),
-    showJumpRails: z.boolean().default(true),
-    smartScopeFilterExpanded: z.boolean(),
-    authorCoverSize: z.number().int().min(100).max(400),
-    authorCoverShape: z.enum(AUTHOR_COVER_SHAPES),
-    authorRowDensity: z.enum(TABLE_DENSITIES).default('comfortable'),
-    authorCoverFallback: z.boolean().default(false),
-    tableZebraStriping: z.boolean(),
-    tableDensity: z.enum(TABLE_DENSITIES),
-    bookSpineOverlay: z.enum(BOOK_SPINE_OVERLAYS),
-    showSpineOnComics: z.boolean().default(false),
-    bookShadowStrength: z.enum(BOOK_SHADOW_STRENGTHS),
-    bookCoverDisplayMode: z.enum(BOOK_COVER_DISPLAY_MODES),
-    bookDetailCoverTint: z.enum(BOOK_DETAIL_COVER_TINTS).default('single'),
-    seriesCardCoverMode: z.enum(SERIES_CARD_COVER_MODES).default('stack'),
-    gridCardPrimaryLabel: z.enum(GRID_CARD_LABEL_FIELDS).default('hidden'),
-    gridCardSecondaryLabel: z.enum(GRID_CARD_LABEL_FIELDS).default('hidden'),
-    cardInfoMode: z.enum(CARD_INFO_MODES).default('hover-overlay'),
-    thumbnailClickAction: z.enum(BOOK_THUMBNAIL_CLICK_ACTION).default('details'),
-    openHighlightsInPeek: z.boolean().default(false),
-    placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (new Set(data.cardOverlays).size !== data.cardOverlays.length) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cardOverlays'],
-        message: 'cardOverlays must not contain duplicate values',
-      });
-    }
-  }) satisfies z.ZodType<DisplayPreferences>;
+/** Copies a stored or sent object without the fields a category no longer holds, so a strict schema still parses it. */
+function dropRetiredFields(fields: readonly string[]): (value: unknown) => unknown {
+  return (value) => {
+    if (typeof value !== 'object' || value === null) return value;
+    const record = { ...(value as Record<string, unknown>) };
+    for (const field of fields) delete record[field];
+    return record;
+  };
+}
+
+const dropRetiredDisplayFields = dropRetiredFields(RETIRED_DISPLAY_PREFERENCE_FIELDS);
+
+const DISPLAY_PREFERENCES_SCHEMA = z.preprocess(
+  dropRetiredDisplayFields,
+  z
+    .object({
+      portraitCoverSize: z.number().int().min(100).max(400),
+      squareCoverSize: z.number().int().min(100).max(400),
+      coverSizeScope: z.enum(COVER_SIZE_SCOPES),
+      gridGap: z.number().int().min(1).max(80),
+      portraitGridGap: z.number().int().min(1).max(80),
+      squareGridGap: z.number().int().min(1).max(80),
+      viewMode: z.enum(BOOK_VIEW_MODES),
+      cardOverlays: z.array(z.enum(CARD_OVERLAY_KEYS)),
+      showJumpRails: z.boolean().default(true),
+      smartScopeFilterExpanded: z.boolean(),
+      authorCoverSize: z.number().int().min(100).max(400),
+      authorCoverShape: z.enum(AUTHOR_COVER_SHAPES),
+      authorRowDensity: z.enum(TABLE_DENSITIES).default('comfortable'),
+      authorCoverFallback: z.boolean().default(false),
+      tableZebraStriping: z.boolean(),
+      tableDensity: z.enum(TABLE_DENSITIES),
+      bookSpineOverlay: z.enum(BOOK_SPINE_OVERLAYS),
+      showSpineOnComics: z.boolean().default(false),
+      bookShadowStrength: z.enum(BOOK_SHADOW_STRENGTHS),
+      bookCoverDisplayMode: z.enum(BOOK_COVER_DISPLAY_MODES),
+      bookDetailCoverTint: z.enum(BOOK_DETAIL_COVER_TINTS).default('single'),
+      seriesCardCoverMode: z.enum(SERIES_CARD_COVER_MODES).default('stack'),
+      gridCardPrimaryLabel: z.enum(GRID_CARD_LABEL_FIELDS).default('hidden'),
+      gridCardSecondaryLabel: z.enum(GRID_CARD_LABEL_FIELDS).default('hidden'),
+      cardInfoMode: z.enum(CARD_INFO_MODES).default('hover-overlay'),
+      thumbnailClickAction: z.enum(BOOK_THUMBNAIL_CLICK_ACTION).default('details'),
+      openHighlightsInPeek: z.boolean().default(false),
+      placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
+    })
+    .strict()
+    .superRefine((data, ctx) => {
+      if (new Set(data.cardOverlays).size !== data.cardOverlays.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cardOverlays'],
+          message: 'cardOverlays must not contain duplicate values',
+        });
+      }
+    }) satisfies z.ZodType<DisplayPreferences>,
+);
 
 const COVER_SEARCH_PREFERENCES_SCHEMA = z
   .object({
@@ -143,15 +157,8 @@ const COVER_SEARCH_DEFAULTS: CoverSearchPreferences = {
  * the way in rather than rejected. The object is strict and a strict parse failure falls back to
  * the defaults, which would take the user's pinned language down with it.
  */
-function dropRetiredFields(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null) return value;
-  const record = { ...(value as Record<string, unknown>) };
-  for (const field of RETIRED_BOOK_REQUEST_PREFERENCE_FIELDS) delete record[field];
-  return record;
-}
-
 const BOOK_REQUEST_PREFERENCES_SCHEMA = z.preprocess(
-  dropRetiredFields,
+  dropRetiredFields(RETIRED_BOOK_REQUEST_PREFERENCE_FIELDS),
   z
     .object({
       /**
@@ -393,7 +400,7 @@ export class UserPreferencesService {
 
   async getDisplayPreferences(userId: number): Promise<DisplayPreferences | null> {
     const row = await this.repo.findByCategory(userId, 'display');
-    return row ? (row.data as DisplayPreferences) : null;
+    return row ? (dropRetiredDisplayFields(row.data) as DisplayPreferences) : null;
   }
 
   async getCoverSearchPreferences(userId: number): Promise<CoverSearchPreferences> {
