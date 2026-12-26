@@ -40,6 +40,7 @@ import { BookAuthorSortKeyBackfillService } from './book-author-sort-key-backfil
 import { ReadingAttemptController } from './reading-attempt.controller';
 import { ReadingProgressController } from './reading-progress.controller';
 import { ReadingProgressService } from './reading-progress.service';
+import { ChosenPositionService } from './chosen-position.service';
 
 @Module({
   imports: [
@@ -85,7 +86,17 @@ import { ReadingProgressService } from './reading-progress.service';
     DeliverySelectionService,
     DeliveryHashRegistrationService,
     ReadingProgressService,
+    ChosenPositionService,
   ],
-  exports: [BookService, BookJobSubjects, BookReadService, BookQueryBuilder, AudiolessEpubService, DeliveryArtifactService, DeliverySelectionService],
+  exports: [
+    BookService,
+    ChosenPositionService,
+    BookJobSubjects,
+    BookReadService,
+    BookQueryBuilder,
+    AudiolessEpubService,
+    DeliveryArtifactService,
+    DeliverySelectionService,
+  ],
 })
 export class BookModule {}

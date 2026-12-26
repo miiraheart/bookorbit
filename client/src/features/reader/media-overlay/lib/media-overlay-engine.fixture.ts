@@ -18,6 +18,7 @@ export class FakeAudio extends EventTarget {
   defaultPlaybackRate = 1
   preload = ''
   sources: string[] = []
+  error: { code: number } | null = null
   seeks: number[] = []
   plays = 0
   #src = ''
@@ -33,6 +34,7 @@ export class FakeAudio extends EventTarget {
   }
 
   set src(value: string) {
+    this.error = null
     this.#src = value
     this.sources.push(value)
     this.readyState = 0
@@ -78,6 +80,13 @@ export class FakeAudio extends EventTarget {
     this.dispatchEvent(new Event('loadedmetadata'))
   }
 
+  /** The source failed: `code` 2 is a network error, 3 a decode error. */
+  fail(code = 2) {
+    this.error = { code }
+    this.paused = true
+    this.dispatchEvent(new Event('error'))
+  }
+
   playTo(time: number) {
     this.#time = time
     this.dispatchEvent(new Event('timeupdate'))
@@ -99,10 +108,23 @@ export function wordSmil(chapter: string, audio: string, words: number[], start 
   return `<?xml version="1.0"?><smil xmlns="http://www.w3.org/ns/SMIL" xmlns:epub="http://www.idpf.org/2007/ops"><body><seq id="${chapter}_overlay" epub:textref="${chapter}.xhtml" epub:type="chapter">${sentences.join('')}</seq></body></smil>`
 }
 
-export function makeBook(chapters: { name: string; smil: string | null }[], loadText?: (src: string) => Promise<string | null>) {
+/** How a streamed book reaches its narration: the URL of a file, and the sign-in refresh before one. */
+export interface StreamedMedia {
+  getMediaUrl?: (src: string) => string | null
+  prepareMedia?: () => Promise<unknown>
+  recoverMedia?: () => Promise<unknown>
+  warmMedia?: (src: string, signal: AbortSignal) => Promise<unknown>
+  getSize?: (src: string) => number
+}
+
+export function makeBook(
+  chapters: { name: string; smil: string | null }[],
+  loadText?: (src: string) => Promise<string | null>,
+  media: StreamedMedia = {},
+) {
   const smil = new Map(chapters.map((chapter) => [`OPS/${chapter.name}.smil`, chapter.smil]))
   const loadBlob = vi.fn<(src: string) => Promise<Blob>>(async (src) => new Blob([src]))
-  const book = new EPUB({ loadText: loadText ?? (async (src: string) => smil.get(src) ?? null), loadBlob, getSize: () => 0 })
+  const book = new EPUB({ loadText: loadText ?? (async (src: string) => smil.get(src) ?? null), loadBlob, getSize: () => 0, ...media })
   book.sections = chapters.map((chapter) => ({
     id: `OPS/${chapter.name}.xhtml`,
     mediaOverlay: chapter.smil === null ? null : { id: `${chapter.name}_overlay`, href: `OPS/${chapter.name}.smil` },

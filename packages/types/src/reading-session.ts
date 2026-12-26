@@ -60,6 +60,9 @@ export interface BookReadingSessionStats {
   // session has. This ignores the list filters, because it
   // feeds the book's progress ring rather than a summary of the filtered rows.
   latestEndProgress: number | null;
+  // When that session ended, if it was logged by hand. Logging by hand leaves the stored position
+  // alone, so only such a session can know more than it does.
+  latestEndLoggedByHandAt?: string | null;
   // Reading time/sessions split across the display buckets, ordered by
   // READING_SESSION_SOURCE_BUCKETS; only buckets with activity are included.
   bySource: BookReadingSourceSlice[];
@@ -78,4 +81,24 @@ export interface BookReadingSessionListResponse {
   page: number;
   pageSize: number;
   stats: BookReadingSessionStats;
+}
+
+// The positions a book keeps: the page, the sentence of a read-along, and the audiobook.
+export type ReadingPositionHalf = "text" | "narration" | "audio";
+
+export interface ContinueFromSessionResponse {
+  // The file to open, at the percentage the session ended on.
+  fileId: number;
+  format: string;
+  percentage: number;
+  moved: ReadingPositionHalf[];
+  // Halves of the book no matching place was found for. They stay where they were.
+  left: ReadingPositionHalf[];
+}
+
+export interface SessionDeletionPreview {
+  // Whether the book's saved position is the one this session left.
+  holdsPosition: boolean;
+  // The session the book can go back to, when it is.
+  previous: { sessionId: number; endProgress: number; endedAt: string } | null;
 }

@@ -23,6 +23,7 @@ import type { SaveReadingSessionDto } from './dto/save-reading-session.dto';
 import {
   ReadingSessionRepository,
   type ReadingSessionSyncOptions,
+  type ReadingSessionTx,
   type RecordCumulativeReadingSessionParams,
   type RecordCumulativeReadingSessionResult,
 } from './reading-session.repository';
@@ -289,13 +290,13 @@ export class ReadingSessionService {
     }
   }
 
-  async deleteSessionByBook(bookId: number, sessionId: number, user: RequestUser): Promise<void> {
+  async deleteSessionByBook(bookId: number, sessionId: number, user: RequestUser, within?: (tx: ReadingSessionTx) => Promise<void>): Promise<void> {
     const event = 'book.reading_session.delete';
     const startedAtMs = Date.now();
     this.logger.log(`[${event}] [start] bookId=${bookId} sessionId=${sessionId} userId=${user.id} - delete reading session started`);
     try {
       await this.bookService.verifyBookAccess(bookId, user);
-      const result = await this.repo.deleteSessionByBook(user.id, bookId, sessionId, this.resolveUserTimeZone(user));
+      const result = await this.repo.deleteSessionByBook(user.id, bookId, sessionId, this.resolveUserTimeZone(user), within);
       if (!result.found) throw new NotFoundException('Reading session not found');
       this.userStatistics.invalidateUser(user.id);
       this.logger.log(

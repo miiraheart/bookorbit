@@ -649,6 +649,16 @@ describe('ReadingSessionRepository - listByBook', () => {
     const result = await repo.listByBook(1, 2, 1, 25, 'startedAt', 'desc');
 
     expect(result.stats.latestEndProgress).toBe(76.5);
+    expect(result.stats.latestEndLoggedByHandAt).toBeNull();
+  });
+
+  it('says when the latest end was logged by hand', async () => {
+    const { db } = makeListDb({ latest: [{ endProgress: 80, endedAt: new Date('2026-06-04T10:00:00.000Z'), source: 'manual' }] });
+    const repo = new ReadingSessionRepository(db as never);
+
+    const result = await repo.listByBook(1, 2, 1, 25, 'startedAt', 'desc');
+
+    expect(result.stats.latestEndLoggedByHandAt).toBe('2026-06-04T10:00:00.000Z');
   });
 
   it('reports a null latest end progress when no session recorded one', async () => {
@@ -671,12 +681,12 @@ describe('ReadingSessionRepository - listByBook', () => {
   });
 });
 
-describe('ReadingSessionRepository - findLatestEndProgress', () => {
+describe('ReadingSessionRepository - findLatestEnd', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  function makeLatestHarness(rows: Array<{ endProgress: number | null }>) {
+  function makeLatestHarness(rows: Array<{ endProgress: number | null; endedAt: Date; source: string | null }>) {
     const limit = vi.fn().mockResolvedValue(rows);
     const orderBy = vi.fn().mockReturnValue({ limit });
     const where = vi.fn().mockReturnValue({ orderBy });
@@ -687,9 +697,10 @@ describe('ReadingSessionRepository - findLatestEndProgress', () => {
   }
 
   it('returns the end progress of the most recent session that recorded one', async () => {
-    const { repo, orderBy, limit } = makeLatestHarness([{ endProgress: 42.5 }]);
+    const latest = { endProgress: 42.5, endedAt: new Date('2026-06-04T10:00:00.000Z'), source: 'web' };
+    const { repo, orderBy, limit } = makeLatestHarness([latest]);
 
-    await expect(repo.findLatestEndProgress(1, 2)).resolves.toBe(42.5);
+    await expect(repo.findLatestEnd(1, 2)).resolves.toEqual(latest);
     expect(orderBy).toHaveBeenCalledTimes(1);
     expect(orderBy.mock.calls[0]).toHaveLength(2);
     expect(limit).toHaveBeenCalledWith(1);
@@ -698,13 +709,7 @@ describe('ReadingSessionRepository - findLatestEndProgress', () => {
   it('returns null when the book has no session with an end progress', async () => {
     const { repo } = makeLatestHarness([]);
 
-    await expect(repo.findLatestEndProgress(1, 2)).resolves.toBeNull();
-  });
-
-  it('returns null when the most recent row carries a null end progress', async () => {
-    const { repo } = makeLatestHarness([{ endProgress: null }]);
-
-    await expect(repo.findLatestEndProgress(1, 2)).resolves.toBeNull();
+    await expect(repo.findLatestEnd(1, 2)).resolves.toBeNull();
   });
 });
 
@@ -782,6 +787,17 @@ describe('ReadingSessionRepository - deleteSessionByBook', () => {
       startTime: 1_791_594_307,
       endTime: 1_791_595_507,
     });
+  });
+
+  it('runs what must follow the delete in the same transaction, and not when nothing was deleted', async () => {
+    const { repo, tx } = makeDeleteHarness(KOREADER_ROW);
+    const within = vi.fn().mockResolvedValue(undefined);
+    await repo.deleteSessionByBook(1, 2, 5, 'UTC', within);
+    expect(within).toHaveBeenCalledExactlyOnceWith(tx);
+
+    const missing = vi.fn();
+    await makeDeleteHarness(null).repo.deleteSessionByBook(1, 2, 5, 'UTC', missing);
+    expect(missing).not.toHaveBeenCalled();
   });
 
   it('widens a fractional span outward so no event of the session escapes it', async () => {

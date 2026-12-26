@@ -101,7 +101,7 @@ describe('Foliate MediaOverlay concurrency', () => {
     overlay.stop()
   })
 
-  it('discards an in-flight audio load when a newer start supersedes it', async () => {
+  it('shares the audio load under way with a newer start in the same file, and marks only the newer place', async () => {
     const loads: Deferred<Blob>[] = []
     const loadBlob = vi.fn<(src: string) => Promise<Blob>>(() => {
       const load = deferred<Blob>()
@@ -118,13 +118,12 @@ describe('Foliate MediaOverlay concurrency', () => {
     const selectedStart = overlay.start(0, (item: { text: string }) => item.text.endsWith('#selected'))
     await vi.waitFor(() => expect(loads).toHaveLength(1))
     const fallbackStart = overlay.start(0)
-    await vi.waitFor(() => expect(loads).toHaveLength(2))
-
-    loads[0]!.resolve(new Blob(['selected audio']))
-    await selectedStart
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(loads).toHaveLength(1)
     expect(FakeAudio.instances).toHaveLength(0)
 
-    loads[1]!.resolve(new Blob(['fallback audio']))
+    loads[0]!.resolve(new Blob(['the audio both starts asked for']))
+    await selectedStart
     await fallbackStart
     expect(FakeAudio.instances).toHaveLength(1)
 

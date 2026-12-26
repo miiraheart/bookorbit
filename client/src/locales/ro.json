@@ -7524,10 +7524,6 @@
           "colSource": "Sursa",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Anulare ștergere",
-          "cancelDeleteAria": "Anulează ștergerea sesiunii",
-          "confirmDeleteTitle": "Faceți clic din nou pentru a confirma ștergerea",
-          "confirmDeleteAria": "Confirmă ștergerea sesiunii",
           "deleteAria": "Șterge sesiune",
           "loadMore": "Încarcă mai mult",
           "showing": "Se afișează {shown} de {total} sesiuni"

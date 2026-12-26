@@ -9826,10 +9826,6 @@
           "colSource": "Quelle",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Löschen abbrechen",
-          "cancelDeleteAria": "Löschen der Sitzung abbrechen",
-          "confirmDeleteTitle": "Zum Bestätigen des Löschens erneut klicken",
-          "confirmDeleteAria": "Löschen der Sitzung bestätigen",
           "deleteAria": "Sitzung löschen",
           "loadMore": "Mehr laden",
           "showing": "{shown} von {total} Sitzungen werden angezeigt"

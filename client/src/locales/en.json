@@ -9899,7 +9899,14 @@
           "attemptBegan": "Attempt {index} began",
           "attemptOutsideAny": "Outside any attempt",
           "empty": "No sessions recorded yet",
-          "emptyHint": "Open the book in the reader, sync a device, or add a session by hand."
+          "emptyHint": "Open the book in the reader, sync a device, or add a session by hand.",
+          "continue": "Continue from here",
+          "continueAria": "Continue from here: {progress}%, session of {day} at {time}",
+          "obstacle": {
+            "noPosition": "No end position was recorded",
+            "noFormat": "No book format was recorded",
+            "notOpenable": "This format does not open in the reader"
+          }
         },
         "attempts": {
           "title": "Attempts",
@@ -10095,13 +10102,36 @@
           "colSource": "Source",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Cancel delete",
-          "cancelDeleteAria": "Cancel delete session",
-          "confirmDeleteTitle": "Click again to confirm delete",
-          "confirmDeleteAria": "Confirm delete session",
           "deleteAria": "Delete session",
           "loadMore": "Load more",
           "showing": "Showing {shown} of {total} sessions"
+        },
+        "position": {
+          "moved": "The book is now near {progress}%. The place is near, not exact.",
+          "continueFailed": "The book could not be moved to this session. Its position has not changed.",
+          "halvesLeft": "No matching place was found for {halves}. That position has not changed.",
+          "halves": {
+            "text": "the other text copies",
+            "narration": "the read-along narration",
+            "audio": "the audiobook"
+          }
+        },
+        "deleteSession": {
+          "title": "Delete this session?",
+          "confirm": "Delete session",
+          "checking": "Checking where your place in the book is...",
+          "unknown": "It could not be checked whether your place is where this session ended. If you delete it, your place stays where it is.",
+          "stays": "Your place is not where this session ended. It stays where it is.",
+          "holds": "Your place is where this session ended.",
+          "holdsAlone": "Your place is where this session ended, and there is no earlier session to go back to. It stays where it is.",
+          "legend": "Where should the book open next?",
+          "restore": "Go back to the previous session",
+          "restoreHint": "{progress}%, reached on {date}",
+          "stay": "Keep the current position",
+          "stayHint": "Only the session is deleted.",
+          "restored": "Session deleted. The book is back near {progress}%. The place is near, not exact.",
+          "restoreFailed": "The session was not deleted. Check the choices and try again.",
+          "intro": "This removes the session from your reading log."
         }
       },
       "richDescription": {

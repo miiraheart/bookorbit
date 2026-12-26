@@ -2076,3 +2076,92 @@ describe('BookRepository', () => {
     });
   });
 });
+
+describe('BookRepository - saveChosenPosition', () => {
+  const CHOSEN_AT = new Date('2026-12-24T18:00:00.000Z');
+  const TEXT = {
+    fileId: 24522,
+    percentage: 63.46,
+    cfi: 'epubcfi(/6/20!/4/2)',
+    koreaderProgress: '/body/DocFragment[10]/body/p',
+    narration: { percentage: 66, positionSeconds: 1200, mediaOverlayFragment: 'OPS/c10.xhtml#s4', mediaOverlaySectionIndex: 9 },
+  };
+  const AUDIO = { currentFileId: 24520, positionSeconds: 1300, percentage: 67.05 };
+
+  function makeChosenDb() {
+    const returning = vi.fn().mockResolvedValue([{ inserted: false }]);
+    const onConflictDoUpdate = vi.fn().mockReturnValue({ returning });
+    const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
+    const tx = { insert: vi.fn().mockReturnValue({ values }), delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) };
+    const db = { insert: vi.fn(), transaction: vi.fn((run: (own: typeof tx) => Promise<void>) => run(tx)) };
+    return { repo: new BookRepository(db as never), db, tx, values, returning, onConflictDoUpdate };
+  }
+
+  const params = { userId: 7, bookId: 6672, texts: [TEXT], audio: AUDIO, chosenAt: CHOSEN_AT, writtenBy: 'session:4' };
+
+  it('puts text, narration and audio on the chosen place in one transaction with one stamp', async () => {
+    const { repo, db, values, onConflictDoUpdate } = makeChosenDb();
+
+    await repo.saveChosenPosition(params);
+
+    expect(db.transaction).toHaveBeenCalledOnce();
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(values).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        bookFileId: 24522,
+        percentage: 63.46,
+        textUpdatedAt: CHOSEN_AT,
+        textWrittenBy: 'session:4',
+        narrationPercentage: 66,
+        narrationUpdatedAt: CHOSEN_AT,
+        narrationWrittenBy: 'session:4',
+      }),
+    );
+    expect(values).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ ...AUDIO, bookId: 6672, capturedAt: CHOSEN_AT, updatedAt: CHOSEN_AT, writtenBy: 'session:4' }),
+    );
+    // A new revision is what refuses a player still holding the old place, and nothing is conditional.
+    const [text, audio] = onConflictDoUpdate.mock.calls.map(([conflict]) => conflict);
+    expect(audio.set).toHaveProperty('revision');
+    expect(text).not.toHaveProperty('setWhere');
+    expect(audio).not.toHaveProperty('setWhere');
+  });
+
+  it('leaves a narration marker and an audiobook it has no place for', async () => {
+    const { repo, tx, onConflictDoUpdate } = makeChosenDb();
+
+    await repo.saveChosenPosition({ ...params, texts: [{ ...TEXT, narration: null }], audio: null });
+
+    expect(tx.insert).toHaveBeenCalledOnce();
+    const { set } = onConflictDoUpdate.mock.calls[0]![0];
+    expect(set).not.toHaveProperty('positionSeconds');
+    expect(set).not.toHaveProperty('narrationUpdatedAt');
+  });
+
+  it('gives way to a save that moved the book after the choice was judged', async () => {
+    const { repo, onConflictDoUpdate, returning } = makeChosenDb();
+    const expected = { texts: new Map([[24522, { updatedAt: CHOSEN_AT, textUpdatedAt: null, narrationUpdatedAt: null }]]), audioRevision: 8 };
+
+    await repo.saveChosenPosition({ ...params, expected });
+    expect(onConflictDoUpdate.mock.calls.every(([conflict]) => conflict.setWhere !== undefined)).toBe(true);
+
+    returning.mockResolvedValueOnce([]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
+
+    returning.mockResolvedValueOnce([{ inserted: true }]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
+    returning.mockResolvedValueOnce([{ fileId: 24522 }]).mockResolvedValueOnce([]);
+    await expect(repo.saveChosenPosition({ ...params, expected })).rejects.toThrow('moved in the meantime');
+  });
+
+  it('joins a transaction that is already open', async () => {
+    const { repo, db, tx } = makeChosenDb();
+
+    await repo.saveChosenPosition(params, tx as never);
+
+    expect(db.transaction).not.toHaveBeenCalled();
+    expect(tx.insert).toHaveBeenCalledTimes(2);
+  });
+});

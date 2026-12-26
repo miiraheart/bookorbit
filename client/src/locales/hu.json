@@ -9883,10 +9883,6 @@
           "colSource": "Forrás",
           "colFormatMobile": "Fmt",
           "colFormat": "Formátum",
-          "cancelDelete": "Törlés megszakítása",
-          "cancelDeleteAria": "Alkalom törlésének megszakítása",
-          "confirmDeleteTitle": "Kattints újra a törlés megerősítéséhez",
-          "confirmDeleteAria": "Alkalom törlésének megerősítése",
           "deleteAria": "Alkalom törlése",
           "loadMore": "Több betöltése",
           "showing": "{shown} / {total} alkalom megjelenítve"

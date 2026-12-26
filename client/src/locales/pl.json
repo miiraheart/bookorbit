@@ -9638,10 +9638,6 @@
           "colSource": "Źródło",
           "colFormatMobile": "Fmt",
           "colFormat": "Format",
-          "cancelDelete": "Anuluj usuwanie",
-          "cancelDeleteAria": "Anuluj usuwanie sesji",
-          "confirmDeleteTitle": "Kliknij ponownie, aby potwierdzić usunięcie",
-          "confirmDeleteAria": "Potwierdź usunięcie sesji",
           "deleteAria": "Usuń sesję",
           "loadMore": "Załaduj więcej",
           "showing": "Wyświetlanie {shown} z {total} sesji"

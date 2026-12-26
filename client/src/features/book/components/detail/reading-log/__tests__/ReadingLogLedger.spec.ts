@@ -151,14 +151,43 @@ describe('ReadingLogLedger', () => {
     expect(wrapper.emitted('sortChange')?.[0]).toEqual(['durationSeconds', 'asc'])
   })
 
-  it('requires a second click before deleting a session', async () => {
+  it('asks to delete a session and leaves the confirmation to the tab', async () => {
     const wrapper = mountLedger()
-    const deleteButton = wrapper.find('button[data-session-id="1"]')
-    await deleteButton.trigger('click')
-    expect(wrapper.emitted('deleteSession')).toBeFalsy()
-
     await wrapper.find('button[data-session-id="1"]').trigger('click')
-    expect(wrapper.emitted('deleteSession')?.[0]).toEqual([1])
+    expect(wrapper.emitted('deleteSession')).toEqual([[1]])
+  })
+
+  it('offers to continue from every session it can open, and says why the others have no button', async () => {
+    const wrapper = mountLedger({
+      sessions: [
+        makeSession({ id: 1290, format: 'm4b', endProgress: 30, source: 'ios' }),
+        makeSession({ id: 1289, endProgress: 63.46 }),
+        makeSession({ id: 3, endProgress: null }),
+        makeSession({ id: 4, format: 'pdf' }),
+        makeSession({ id: 5, format: 'cbz' }),
+        makeSession({ id: 6, format: 'kepub' }),
+        makeSession({ id: 7, format: null }),
+      ],
+      total: 7,
+    })
+    const buttons = wrapper.findAll('button[data-continue-session-id]')
+
+    expect(buttons.map((button) => button.attributes('data-continue-session-id'))).toEqual(['1290', '1289', '4', '5'])
+    expect(wrapper.findAll('[data-continue-obstacle]').map((reason) => [reason.attributes('data-continue-obstacle'), reason.text()])).toEqual([
+      ['3', 'No end position was recorded'],
+      ['6', 'This format does not open in the reader'],
+      ['7', 'No book format was recorded'],
+    ])
+    expect(buttons[1]!.text()).toBe('Continue from here')
+    expect(buttons[1]!.attributes('aria-label')).toContain('63.5%')
+
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('continueSession')).toEqual([[1289]])
+  })
+
+  it('holds every continue button while the book is being moved', () => {
+    const wrapper = mountLedger({ sessions: [makeSession({ id: 1 }), makeSession({ id: 2 })], total: 2, continuingId: 1 })
+    expect(wrapper.findAll('button[data-continue-session-id]').every((button) => button.attributes('disabled') !== undefined)).toBe(true)
   })
 
   it('offers load more only while more rows exist', async () => {

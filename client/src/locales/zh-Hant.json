@@ -7524,10 +7524,6 @@
           "colSource": "來源",
           "colFormatMobile": "方形",
           "colFormat": "格式",
-          "cancelDelete": "取消刪除",
-          "cancelDeleteAria": "取消刪除工作階段",
-          "confirmDeleteTitle": "再次單擊以確認刪除",
-          "confirmDeleteAria": "確認刪除工作階段",
           "deleteAria": "刪除工作階段",
           "loadMore": "載入更多",
           "showing": "共 {total} 條閱讀記錄，當前展示 {shown} 條"

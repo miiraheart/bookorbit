@@ -7603,10 +7603,6 @@
           "colSource": "Bron",
           "colFormatMobile": "Fmt",
           "colFormat": "Formaat",
-          "cancelDelete": "Verwijderen annuleren",
-          "cancelDeleteAria": "Verwijderen sessie annuleren",
-          "confirmDeleteTitle": "Klik nogmaals om verwijderen te bevestigen",
-          "confirmDeleteAria": "Verwijderen sessie bevestigen",
           "deleteAria": "Sessie verwijderen",
           "loadMore": "Meer laden",
           "showing": "{shown} van {total} sessies weergegeven"

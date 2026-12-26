@@ -167,6 +167,24 @@ describe('media-overlay audio over HTTP', () => {
     expect(response.rawPayload.equals(audio.bytes.subarray(12000, 16000))).toBe(true);
   });
 
+  it.each(['OEBPS%2F%2E%2E%2FOEBPS%2FAudio%2Funlisted.bin', '%2E%2E%2F%2E%2E%2Fetc%2Fpasswd', 'OEBPS%2F..%2FMETA-INF%2Fcontainer.xml'])(
+    'refuses the dotted path "%s" as the router decodes it',
+    async (path) => {
+      const response = await app.inject({ method: 'GET', url: `/epub/1/media-overlay/file/${path}`, headers: { range: 'bytes=0-1' } });
+
+      expect(response.statusCode).toBe(403);
+    },
+  );
+
+  it.each(['OEBPS/chapter.xhtml', 'OEBPS/content.opf', 'OEBPS/MediaOverlays/chapter.smil', 'META-INF/container.xml', 'mimetype'])(
+    'refuses %s, which is not audio of the book',
+    async (path) => {
+      const response = await app.inject({ method: 'GET', url: requestPath(path), headers: { range: 'bytes=0-1' } });
+
+      expect(response.statusCode).toBe(404);
+    },
+  );
+
   it('reads the archive once per copy of a book, for every range of every audio file', async () => {
     const otherPath = join(root, 'narrated-again.epub');
     await writeNarratedEpub(otherPath);

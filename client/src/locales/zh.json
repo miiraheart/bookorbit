@@ -7726,10 +7726,6 @@
           "colSource": "来源",
           "colFormatMobile": "方形",
           "colFormat": "格式",
-          "cancelDelete": "取消删除",
-          "cancelDeleteAria": "取消删除会话",
-          "confirmDeleteTitle": "再次单击以确认删除",
-          "confirmDeleteAria": "确认删除会话",
           "deleteAria": "删除会话",
           "loadMore": "加载更多",
           "showing": "共 {total} 条阅读记录，当前展示 {shown} 条"

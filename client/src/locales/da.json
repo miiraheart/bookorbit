@@ -4025,10 +4025,6 @@
           "colSource": "Kilde",
           "colFormatMobile": "Fmt",
           "colFormat": "Formatér",
-          "cancelDelete": "Annuller sletning",
-          "cancelDeleteAria": "Annuller sletning af session",
-          "confirmDeleteTitle": "Klik igen for at bekræfte sletning",
-          "confirmDeleteAria": "Bekræft sletning af session",
           "deleteAria": "Slet session",
           "loadMore": "Indlæs mere",
           "showing": "Viser {shown} af {total} sessioner"

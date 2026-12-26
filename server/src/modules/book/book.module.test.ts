@@ -23,6 +23,7 @@ import { BookModule } from './book.module';
 import { BookRepository } from './book.repository';
 import { BookLinkMembersRepository } from './book-link-members.repository';
 import { BookService } from './book.service';
+import { ChosenPositionService } from './chosen-position.service';
 import { BookAuthorSortKeyBackfillService } from './book-author-sort-key-backfill.service';
 import { ReadingAttemptController } from './reading-attempt.controller';
 import { ReadingProgressController } from './reading-progress.controller';
@@ -61,11 +62,13 @@ describe('BookModule', () => {
       DeliverySelectionService,
       DeliveryHashRegistrationService,
       ReadingProgressService,
+      ChosenPositionService,
     ]);
     // AudiolessEpubService is exported so the Kobo download path can strip narration itself,
     // without routing through BookService and its RequestUser-based access checks.
     expect(Reflect.getMetadata('exports', BookModule)).toEqual([
       BookService,
+      ChosenPositionService,
       BookJobSubjects,
       BookReadService,
       BookQueryBuilder,

@@ -28,6 +28,7 @@ import {
   locateBookFileByRelPath,
   setLibraryFileWriteSettings,
   triggerAndWaitForLibraryScan,
+  waitForCondition,
   waitForWriteLogEntry,
   type LocatedBookFile,
   type MetadataWriteE2EContext,
@@ -476,12 +477,15 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
       expect(parsedPdf?.authors.map((author) => author.name)).toContain('Auto PDF Author');
       expect(parsedPdf?.description).toBe('Auto PDF Description');
 
-      const [metadata] = await context.db
-        .select({ lastWrittenAt: schema.bookMetadata.lastWrittenAt })
-        .from(schema.bookMetadata)
-        .where(eq(schema.bookMetadata.bookId, book.bookId))
-        .limit(1);
-      expect(metadata?.lastWrittenAt).toBeInstanceOf(Date);
+      // The write is logged first and the book stamped just after, in the background.
+      await waitForCondition(async () => {
+        const [metadata] = await context.db
+          .select({ lastWrittenAt: schema.bookMetadata.lastWrittenAt })
+          .from(schema.bookMetadata)
+          .where(eq(schema.bookMetadata.bookId, book.bookId))
+          .limit(1);
+        expect(metadata?.lastWrittenAt).toBeInstanceOf(Date);
+      });
     });
 
     it('writes EPUB metadata to disk and records auto write-log entry', async () => {
@@ -517,12 +521,15 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
       expect(parsedEpub?.publishedYear).toBe(2012);
       expect(parsedEpub?.authors.map((author) => author.name)).toContain('Auto EPUB Author');
 
-      const [metadata] = await context.db
-        .select({ lastWrittenAt: schema.bookMetadata.lastWrittenAt })
-        .from(schema.bookMetadata)
-        .where(eq(schema.bookMetadata.bookId, book.bookId))
-        .limit(1);
-      expect(metadata?.lastWrittenAt).toBeInstanceOf(Date);
+      // The write is logged first and the book stamped just after, in the background.
+      await waitForCondition(async () => {
+        const [metadata] = await context.db
+          .select({ lastWrittenAt: schema.bookMetadata.lastWrittenAt })
+          .from(schema.bookMetadata)
+          .where(eq(schema.bookMetadata.bookId, book.bookId))
+          .limit(1);
+        expect(metadata?.lastWrittenAt).toBeInstanceOf(Date);
+      });
     });
   });
 
