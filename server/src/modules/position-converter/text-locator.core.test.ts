@@ -93,6 +93,13 @@ describe('findDensestMatch', () => {
     expect(findDensestMatch(withEcho, words(MIDDLE))?.firstWord).toBe(words(`${OPENING} ${lead}`).length);
   });
 
+  it('places a page of one repeated word in a book that repeats it just as quickly', () => {
+    const page = Array.from({ length: 2_000 }, () => 'la');
+    const book = [...Array.from({ length: 5_000 }, (_, index) => `word${index}`), ...Array.from({ length: 20_000 }, () => 'la')];
+
+    expect(findDensestMatch(book, page)).toMatchObject({ firstWord: 5_000, distinct: 1997, share: 1 });
+  }, 1_000);
+
   it('chooses the place sharing the most word groups when a phrase repeats', () => {
     const repeated = words(`the subject was sufficient to draw ${OPENING} ${LATER} ${MIDDLE}`);
     const match = findDensestMatch(repeated, words(LATER));

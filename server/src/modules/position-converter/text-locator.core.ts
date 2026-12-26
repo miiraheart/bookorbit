@@ -146,6 +146,40 @@ export function buildLocateIndex(chapters: LocateChapterText[], maxWords: number
   return { words, starts: Int32Array.from(starts), ends: Int32Array.from(ends), chapters: chapterStarts, truncated };
 }
 
+/** How many of the ascending `values` are smaller than `limit`. */
+function countBelow(values: readonly number[], limit: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (values[mid] < limit) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/**
+ * The upper median of `word - position` over every hit and every position of its word group. The pairs
+ * are counted, never listed: a page that repeats one phrase has millions of them.
+ */
+function medianOffset(words: readonly number[], positions: readonly number[][]): number {
+  const total = positions.reduce((sum, group) => sum + group.length, 0);
+  const rank = Math.floor(total / 2);
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  words.forEach((word, k) => {
+    low = Math.min(low, word - positions[k][positions[k].length - 1]);
+    high = Math.max(high, word - positions[k][0]);
+  });
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const upToMid = words.reduce((sum, word, k) => sum + positions[k].length - countBelow(positions[k], word - mid), 0);
+    if (upToMid > rank) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}
+
 /**
  * Returns the stretch of `book` that shares the most distinct word groups with `query`, or null
  * when no stretch shares enough to be the same text.
@@ -165,37 +199,35 @@ export function findDensestMatch(book: readonly string[], query: readonly string
   }
 
   const hitWord: number[] = [];
-  const hitShingle: number[] = [];
+  const hitPositions: number[][] = [];
   for (let i = 0; i + shingleSize <= book.length; i += 1) {
     if (!firstWords.has(book[i])) continue;
     const positions = shinglePositions.get(book.slice(i, i + shingleSize).join(' '));
     if (!positions) continue;
-    for (const j of positions) {
-      hitWord.push(i);
-      hitShingle.push(j);
-    }
+    hitWord.push(i);
+    hitPositions.push(positions);
   }
   if (hitWord.length === 0) return null;
 
   // The page may have dropped or gained words against the book, so the window is wider than it.
   const window = query.length + Math.max(8, Math.ceil(query.length / 2));
-  const counts = new Map<number, number>();
+  const counts = new Map<number[], number>();
   let distinct = 0;
   let left = 0;
   let best: { left: number; right: number; distinct: number } | null = null;
 
   for (let right = 0; right < hitWord.length; right += 1) {
-    const added = hitShingle[right];
+    const added = hitPositions[right];
     const count = counts.get(added) ?? 0;
     counts.set(added, count + 1);
-    if (count === 0) distinct += 1;
+    if (count === 0) distinct += added.length;
 
     while (hitWord[right] - hitWord[left] > window) {
-      const removed = hitShingle[left];
+      const removed = hitPositions[left];
       const remaining = (counts.get(removed) ?? 1) - 1;
       if (remaining === 0) {
         counts.delete(removed);
-        distinct -= 1;
+        distinct -= removed.length;
       } else {
         counts.set(removed, remaining);
       }
@@ -211,17 +243,19 @@ export function findDensestMatch(book: readonly string[], query: readonly string
 
   // A common phrase from the page can also occur just before or after the real place. Hits that
   // belong to the page share one alignment between page and book, so stray ones are dropped by it.
-  const offsets: number[] = [];
-  for (let k = best.left; k <= best.right; k += 1) offsets.push(hitWord[k] - hitShingle[k]);
-  const alignment = [...offsets].sort((a, b) => a - b)[offsets.length >> 1];
+  const words = hitWord.slice(best.left, best.right + 1);
+  const positions = hitPositions.slice(best.left, best.right + 1);
+  const alignment = medianOffset(words, positions);
   const tolerance = Math.max(6, Math.ceil(query.length * 0.15));
   let firstWord = Number.POSITIVE_INFINITY;
   let lastHit = -1;
-  for (let k = best.left; k <= best.right; k += 1) {
-    if (Math.abs(offsets[k - best.left] - alignment) > tolerance) continue;
-    firstWord = Math.min(firstWord, hitWord[k]);
-    lastHit = Math.max(lastHit, hitWord[k]);
-  }
+  words.forEach((word, k) => {
+    const expected = word - alignment;
+    const nearest = positions[k][countBelow(positions[k], expected - tolerance)];
+    if (nearest === undefined || nearest > expected + tolerance) return;
+    firstWord = Math.min(firstWord, word);
+    lastHit = Math.max(lastHit, word);
+  });
 
   return {
     firstWord,
