@@ -82,7 +82,8 @@ function makeService(
     resolveConfig: vi.fn().mockResolvedValue({ id: 4, adapterType: 'qbittorrent' }),
     ...overrides.clients,
   };
-  const adapter = { add: vi.fn().mockResolvedValue({ clientKey: INFO_HASH }) };
+  const adapter = { add: vi.fn().mockResolvedValue({ clientKey: INFO_HASH, added: true }), status: vi.fn().mockResolvedValue([]) };
+  const ownership = { noteMissing: vi.fn().mockResolvedValue(undefined), recordAdded: vi.fn().mockResolvedValue(undefined) };
   const registry = { find: vi.fn().mockReturnValue(undefined), require: vi.fn().mockReturnValue(adapter) };
   const direct = { add: vi.fn().mockResolvedValue({ clientKey: INFO_HASH }) };
   const indexers = {
@@ -120,10 +121,13 @@ function makeService(
     notifier as never,
     gateway as never,
     events as never,
+    ownership as never,
   );
 
   return {
     service,
+    adapter,
+    ownership,
     requests,
     downloads,
     clients,
@@ -224,7 +228,10 @@ describe('RequestFulfillmentService.grab', () => {
 
   it('fails the attempt but not the request when the client rejects the add', async () => {
     const { service, downloads, registry, requests } = makeService();
-    registry.require.mockReturnValue({ add: vi.fn().mockRejectedValue(new BadRequestException('qBittorrent rejected the torrent')) });
+    registry.require.mockReturnValue({
+      status: vi.fn().mockResolvedValue([]),
+      add: vi.fn().mockRejectedValue(new BadRequestException('qBittorrent rejected the torrent')),
+    });
 
     await expect(service.grab(7, { magnet: MAGNET }, user())).rejects.toThrow(BadRequestException);
 
@@ -1435,5 +1442,58 @@ describe('RequestFulfillmentService.failDownload', () => {
     await service.failDownload({ id: 11, requestId: 7 } as BookRequestDownloadRow, 'stalled');
 
     expect(requests.updateIf).not.toHaveBeenCalled();
+  });
+});
+
+describe('RequestFulfillmentService.grab and torrents the client already holds', () => {
+  const held = (state: string) => [{ clientKey: INFO_HASH, state, progressPercent: 0, downloadedBytes: 0, totalBytes: null, contentPath: null }];
+
+  it('records a torrent only after its own add put it there', async () => {
+    const { service, adapter, ownership } = makeService();
+
+    await service.grab(7, { magnet: MAGNET }, user());
+
+    expect(ownership.noteMissing).toHaveBeenCalledBefore(adapter.add);
+    expect(ownership.recordAdded).toHaveBeenCalledWith(adapter, expect.anything(), INFO_HASH);
+  });
+
+  it('follows a torrent the client already holds without sending the client anything or claiming it', async () => {
+    const { service, adapter, ownership, downloads } = makeService();
+    adapter.status.mockResolvedValue(held('completed'));
+
+    await service.grab(7, { magnet: MAGNET }, user());
+
+    expect(adapter.add).not.toHaveBeenCalled();
+    expect(ownership.recordAdded).not.toHaveBeenCalled();
+    expect(ownership.noteMissing).not.toHaveBeenCalled();
+    expect(downloads.create).toHaveBeenCalledWith(expect.objectContaining({ clientKey: INFO_HASH }));
+  });
+
+  it('refuses a release the client holds broken, sending the client nothing', async () => {
+    const { service, adapter } = makeService();
+    adapter.status.mockResolvedValue(held('failed'));
+
+    await expect(service.grab(7, { magnet: MAGNET }, user())).rejects.toThrow(HeldDownloadFailedException);
+    expect(adapter.add).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the client cannot say what it holds', async () => {
+    const { service, adapter } = makeService();
+    adapter.status.mockRejectedValue(new ServiceUnavailableException('timed out'));
+
+    await expect(service.grab(7, { magnet: MAGNET }, user())).rejects.toThrow();
+    expect(adapter.add).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the client turned out to hold it already', { clientKey: INFO_HASH, added: false }],
+    ['the client named another torrent', { clientKey: 'a'.repeat(40), added: true }],
+  ])('claims nothing when %s', async (_case, answer) => {
+    const { service, adapter, ownership } = makeService();
+    adapter.add.mockResolvedValue(answer);
+
+    await service.grab(7, { magnet: MAGNET }, user());
+
+    expect(ownership.recordAdded).not.toHaveBeenCalled();
   });
 });

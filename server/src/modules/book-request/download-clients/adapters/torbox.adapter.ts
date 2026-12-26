@@ -11,6 +11,7 @@ import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { safeFetch } from '../../../../common/utils/safe-fetch';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadStatus,
   GrabPayload,
@@ -79,7 +80,7 @@ export class TorboxAdapter implements DownloadClientAdapter {
     this.appDataPath = config.getOrThrow<string>('storage.appDataPath');
   }
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     const clientKey = normalizeKey(release.clientKey);
     if (!config.password?.trim()) throw new BadRequestException('TorBox needs an API key');
 
@@ -92,7 +93,7 @@ export class TorboxAdapter implements DownloadClientAdapter {
       );
       throw new HeldDownloadFailedException(HELD_DOWNLOAD_FAILED);
     }
-    if (existing) return { clientKey };
+    if (existing) return { clientKey, added: false };
 
     if (!release.magnet && !release.torrentFile) {
       throw new BadRequestException('A grab needs either a magnet link or a .torrent file');
@@ -109,7 +110,7 @@ export class TorboxAdapter implements DownloadClientAdapter {
       );
     }
 
-    return { clientKey };
+    return { clientKey, added: true };
   }
 
   async status(clientKeys: string[], config: ResolvedClientConfig): Promise<DownloadStatus[]> {
@@ -269,6 +270,7 @@ export class TorboxAdapter implements DownloadClientAdapter {
       downloadedBytes: torrent.downloadedBytes,
       totalBytes: torrent.totalBytes,
       contentPath: null,
+      addedMark: String(torrent.torrentId),
     };
 
     if (torrent.state === 'error') {

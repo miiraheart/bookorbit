@@ -111,6 +111,7 @@ export const DOWNLOAD_CLIENT_ERROR_CODES = [
   "DOWNLOAD_CLIENT_TEST_FAILED",
   "DOWNLOAD_CLIENT_RECONCILIATION_UNSUPPORTED",
   "DOWNLOAD_CLIENT_RECONCILIATION_NOT_ORPHAN",
+  "DOWNLOAD_CLIENT_RECONCILIATION_NOT_OWNED",
   "DOWNLOAD_CLIENT_RECONCILIATION_NOT_ADOPTABLE",
   ...REQUEST_CREDENTIAL_ERROR_CODES,
 ] as const;
@@ -178,6 +179,8 @@ export interface DownloadClientReconciliationItem {
   name: string;
   state: "queued" | "downloading" | "completed" | "failed" | "unknown";
   progressPercent: number;
+  /** False for a torrent there is no record of BookOrbit adding: it can only be removed in the client itself. */
+  removable: boolean;
   trackedAttempt: DownloadClientReconciliationAttempt | null;
   adoptableAttempts: DownloadClientReconciliationAttempt[];
 }
@@ -325,6 +328,11 @@ export interface BookRequestDownloadItem {
    * the operator is not offered a copy that client cannot keep.
    */
   alwaysDeletesRemote: boolean;
+  /**
+   * True when nothing shows BookOrbit added this torrent to the client, so another application may
+   * have: cancelling or deleting ends the attempt and leaves the torrent and its files there.
+   */
+  leavesInClient: boolean;
   source: BookRequestDownloadSource;
   /** Where the release came from, and null once that indexer row has been deleted. */
   indexerId: number | null;
@@ -376,6 +384,8 @@ export interface BookRequestSeedStatus {
   clientKey: string;
   /** True when removing this torrent deletes it and its files on the client's side for good. */
   alwaysDeletesRemote: boolean;
+  /** True when the torrent cannot be removed from here, because nothing shows BookOrbit added it. */
+  leavesInClient: boolean;
   /** False once the client has stopped the torrent, whether by goal, by pause or by error. */
   seeding: boolean;
   ratio: number | null;

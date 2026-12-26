@@ -56,13 +56,18 @@ import { mapBookRequestDownload, mapBookRequestRow } from '../book-request.mappe
 import { BookRequestRepository } from '../book-request.repository';
 import {
   categoryForMedium,
+  type DownloadClientAdapter,
   type GrabMedium,
+  type GrabPayload,
+  HELD_DOWNLOAD_FAILED,
   HELD_DOWNLOAD_FAILURE_CODE,
   HELD_DOWNLOAD_FILES_GONE,
   HeldDownloadFailedException,
+  type ResolvedClientConfig,
 } from '../download-clients/download-client-adapter';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
 import { DownloadClientRegistry } from '../download-clients/download-client-registry';
+import { DownloadOwnershipService } from '../download-clients/download-ownership.service';
 import { ADD_PATH_MAPPING_HINT } from '../download-clients/path-mapping.service';
 import {
   IndexerSearchException,
@@ -163,6 +168,7 @@ export class RequestFulfillmentService {
     private readonly notifier: BookRequestNotifier,
     private readonly gateway: BookRequestGateway,
     private readonly events: BookRequestEventsService,
+    private readonly ownership: DownloadOwnershipService,
   ) {}
 
   /**
@@ -329,22 +335,22 @@ export class RequestFulfillmentService {
         const adapter = this.registry.require(config.adapterType);
         const fileUnder = categoryForMedium(config, grabMedium(mediaKind, grab));
         category = fileUnder;
-        await this.withTransientRetry(user === null, requestId, 'client', () =>
-          adapter.add(
-            {
-              category: fileUnder,
-              magnet: grab.magnet,
-              torrentFile: grab.torrentFile,
-              torrentFileName: grab.torrentFileName ?? dto.torrentFileName,
-              nzbFile: grab.nzbFile,
-              nzbFileName: grab.nzbFileName,
-              clientKey: grab.clientKey,
-              // The indexer's goals, enforced by the client: BookOrbit never stops a seed itself.
-              ...(grab.seedRatioGoal !== null && grab.seedRatioGoal !== undefined ? { seedRatioGoal: grab.seedRatioGoal } : {}),
-              ...(grab.seedTimeMinutes !== null && grab.seedTimeMinutes !== undefined ? { seedTimeMinutes: grab.seedTimeMinutes } : {}),
-            },
-            config,
-          ),
+        await this.handToClient(
+          adapter,
+          config,
+          {
+            category: fileUnder,
+            magnet: grab.magnet,
+            torrentFile: grab.torrentFile,
+            torrentFileName: grab.torrentFileName ?? dto.torrentFileName,
+            nzbFile: grab.nzbFile,
+            nzbFileName: grab.nzbFileName,
+            clientKey: grab.clientKey,
+            // The indexer's goals, enforced by the client: BookOrbit never stops a seed itself.
+            ...(grab.seedRatioGoal !== null && grab.seedRatioGoal !== undefined ? { seedRatioGoal: grab.seedRatioGoal } : {}),
+            ...(grab.seedTimeMinutes !== null && grab.seedTimeMinutes !== undefined ? { seedTimeMinutes: grab.seedTimeMinutes } : {}),
+          },
+          { requestId, automated: user === null, isTorrent: DELIVERY_BY_DOWNLOAD_SOURCE[grab.source] === 'torrent' },
         );
       }
     } catch (error) {
@@ -384,6 +390,39 @@ export class RequestFulfillmentService {
     this.gateway.emitChanged();
 
     return this.toItem(requestId, user?.id ?? null);
+  }
+
+  /**
+   * A torrent the client already holds is followed and otherwise left exactly as it is, whoever
+   * added it: some clients merge trackers into the held copy before refusing a second add. Only one
+   * that was absent and that this add put there goes on record as BookOrbit's own.
+   */
+  private async handToClient(
+    adapter: DownloadClientAdapter,
+    config: ResolvedClientConfig,
+    payload: GrabPayload,
+    options: { requestId: number; automated: boolean; isTorrent: boolean },
+  ): Promise<void> {
+    const { requestId, automated, isTorrent } = options;
+    if (!isTorrent) {
+      await this.withTransientRetry(automated, requestId, 'client', () => adapter.add(payload, config));
+      return;
+    }
+
+    const key = payload.clientKey.toLowerCase();
+    const statuses = await this.withTransientRetry(automated, requestId, 'client', () => adapter.status([key], config));
+    const held = statuses.find((status) => status.clientKey.toLowerCase() === key);
+    if (held?.state === 'failed') throw new HeldDownloadFailedException(adapter.stage ? HELD_DOWNLOAD_FAILED : HELD_DOWNLOAD_FILES_GONE);
+    if (held) {
+      this.logger.log(
+        `[download_client.add] [end] requestId=${requestId} clientId=${config.id} key=${key} added=false - the client already held this torrent, so it is only followed`,
+      );
+      return;
+    }
+
+    await this.ownership.noteMissing(config.id, key);
+    const result = await this.withTransientRetry(automated, requestId, 'client', () => adapter.add(payload, config));
+    if (result.added && result.clientKey.toLowerCase() === key) await this.ownership.recordAdded(adapter, config, key);
   }
 
   private async withTransientRetry<T>(automated: boolean, requestId: number, phase: 'source' | 'client', run: () => Promise<T>): Promise<T> {

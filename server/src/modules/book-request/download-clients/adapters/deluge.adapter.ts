@@ -4,6 +4,7 @@ import type { DownloadClientTestResult } from '@bookorbit/types';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -46,6 +47,7 @@ const STATUS_FIELDS = [
   'message',
   'tracker_status',
   'label',
+  'time_added',
 ];
 
 const STATE_BY_DELUGE: Record<string, DownloadState> = {
@@ -77,6 +79,7 @@ interface DelugeTorrent {
   is_finished?: boolean;
   message?: string;
   tracker_status?: string;
+  time_added?: number;
   label?: string;
 }
 
@@ -109,7 +112,7 @@ export class DelugeAdapter implements DownloadClientAdapter {
   private readonly sessions = new Map<number, DelugeSession>();
   private requestId = 0;
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     if (!release.torrentFile && !release.magnet) {
       throw new BadRequestException('A grab needs either a magnet link or a .torrent file');
     }
@@ -124,6 +127,7 @@ export class DelugeAdapter implements DownloadClientAdapter {
     }
 
     let hash: string;
+    let ours: boolean;
     try {
       const added = release.torrentFile
         ? await this.rpc<string | null>(config, 'core.add_torrent_file', [
@@ -132,6 +136,8 @@ export class DelugeAdapter implements DownloadClientAdapter {
             options,
           ])
         : await this.rpc<string | null>(config, 'core.add_torrent_magnet', [release.magnet, options]);
+      // Deluge 1.3 answers a torrent it already holds with null and no error.
+      ours = added !== null;
       hash = (added ?? release.clientKey).toLowerCase();
     } catch (error) {
       // Deluge refuses a torrent it already holds outright rather than adopting it. An earlier
@@ -148,11 +154,12 @@ export class DelugeAdapter implements DownloadClientAdapter {
       this.logger.log(
         `[download_client.add] [end] clientId=${config.id} hash=${release.clientKey.toLowerCase()} adopted=true - the client already held this torrent`,
       );
+      ours = false;
       hash = release.clientKey.toLowerCase();
     }
 
-    await this.applyLabel(hash, release.category ?? config.category, config);
-    return { clientKey: hash };
+    if (ours) await this.applyLabel(hash, release.category ?? config.category, config);
+    return { clientKey: hash, added: ours };
   }
 
   /**
@@ -411,6 +418,7 @@ function toDownloadStatus(hash: string, entry: DelugeTorrent): DownloadStatus {
     downloadedBytes: entry.total_done ?? 0,
     totalBytes: typeof totalBytes === 'number' && totalBytes > 0 ? totalBytes : null,
     contentPath: contentPath(entry),
+    ...(entry.time_added ? { addedMark: String(Math.floor(entry.time_added)) } : {}),
     seed: toSeedInfo(entry),
     errorMessage: state === 'failed' ? entry.message?.trim() || 'Deluge reported an error state' : undefined,
     ...(tracker ? { trackerError: tracker } : {}),

@@ -49,18 +49,46 @@ function makeService() {
     adoptFailedAttempt: vi.fn(),
   };
   const gateway = { emitChanged: vi.fn() };
+  const ownership = {
+    ownedAmong: vi.fn((_clientId: number, items: Array<{ clientKey: string }>) =>
+      Promise.resolve(new Set(items.map((item) => item.clientKey.toLowerCase()))),
+    ),
+    forget: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new DownloadClientReconciliationService(
     { beginClientRemoval: vi.fn().mockResolvedValue(null) } as never,
     clients as never,
     registry as never,
     downloads as never,
     gateway as never,
+    ownership as never,
   );
 
-  return { service, clients, adapter, registry, downloads, gateway };
+  return { service, clients, adapter, registry, downloads, ownership, gateway };
 }
 
 describe('DownloadClientReconciliationService', () => {
+  it.each([false, true])('will not remove a torrent it only knows by its category (deleteFiles=%s)', async (deleteFiles) => {
+    const { service, adapter, ownership } = makeService();
+    const item = {
+      clientKey: ORPHAN_KEY,
+      name: 'Somebody else',
+      state: 'completed',
+      progressPercent: 100,
+      downloadedBytes: 1,
+      totalBytes: 1,
+      contentPath: null,
+    };
+    adapter.listOwned.mockResolvedValue({ supported: true, truncated: false, items: [item] });
+    ownership.ownedAmong.mockResolvedValue(new Set());
+
+    await expect(service.reconcile(4)).resolves.toMatchObject({ items: [{ clientKey: ORPHAN_KEY, removable: false }] });
+    await expect(service.removeOrphan(4, ORPHAN_KEY, deleteFiles)).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'DOWNLOAD_CLIENT_RECONCILIATION_NOT_OWNED' }),
+    });
+    expect(adapter.remove).not.toHaveBeenCalled();
+  });
+
   it('diffs the client inventory against tracked, adoptable, and missing attempts', async () => {
     const { service, adapter, downloads } = makeService();
     const tracked = attempt(11, 7, CLIENT_KEY, 'downloading', 'Tracked book');

@@ -4,6 +4,7 @@ import type { DownloadClientTestResult } from '@bookorbit/types';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -127,7 +128,7 @@ export class RtorrentAdapter implements DownloadClientAdapter {
 
   constructor(private readonly contentRemoval: DownloadContentRemovalService) {}
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     if (!release.torrentFile && !release.magnet) {
       throw new BadRequestException('A grab needs either a magnet link or a .torrent file');
     }
@@ -142,8 +143,7 @@ export class RtorrentAdapter implements DownloadClientAdapter {
     // torrent being present is the outcome this grab wanted.
     if (await this.holds(target, config)) {
       this.logger.log(`[download_client.add] [end] clientId=${config.id} hash=${hash} adopted=true - the client already held this torrent`);
-      if (label) await this.relabel(target, label, config);
-      return { clientKey: hash };
+      return { clientKey: hash, added: false };
     }
 
     // The label and nothing else. rTorrent creates only the last folder of a multi-file torrent's
@@ -184,7 +184,7 @@ export class RtorrentAdapter implements DownloadClientAdapter {
         `[download_client.seed_goal] [end] clientId=${config.id} hash=${hash} applied=false - rTorrent has no per-torrent seed goal, so its own ratio rules apply`,
       );
     }
-    return { clientKey: hash };
+    return { clientKey: hash, added: true };
   }
 
   /**
@@ -208,7 +208,7 @@ export class RtorrentAdapter implements DownloadClientAdapter {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.logger.warn(
-        `[download_client.label] [fail] clientId=${config.id} hash=${target.toLowerCase()} errorClass=${error instanceof Error ? error.constructor.name : 'UnknownError'} error="${sanitizeLogValue(detail)}" - the torrent was adopted but could not be labelled`,
+        `[download_client.label] [fail] clientId=${config.id} hash=${target.toLowerCase()} errorClass=${error instanceof Error ? error.constructor.name : 'UnknownError'} error="${sanitizeLogValue(detail)}" - the torrent was added but could not be labelled`,
       );
     }
   }

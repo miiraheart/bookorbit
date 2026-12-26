@@ -183,7 +183,8 @@ function confirmRemove() {
         {{ stat.label }}
         <b class="font-semibold text-foreground tabular-nums">{{ stat.value }}</b>
       </span>
-      <Button v-if="canManage" variant="ghost" size="sm" class="ms-auto h-7 gap-1 px-2 text-xs" :disabled="busy" @click="handleRemove">
+      <p v-if="canManage && status.leavesInClient" class="basis-full text-xs text-muted-foreground">{{ t('bookRequests.seed.leavesInClient') }}</p>
+      <Button v-else-if="canManage" variant="ghost" size="sm" class="ms-auto h-7 gap-1 px-2 text-xs" :disabled="busy" @click="handleRemove">
         {{ t('bookRequests.seed.removeEllipsis') }}
       </Button>
     </template>

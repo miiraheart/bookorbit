@@ -46,7 +46,7 @@ import { plannedUploadFiles, requestUploadSummary, useRequestUpload } from '../c
 import { prefetchRequestAttempts } from '../composables/useRequestAttempts'
 import { prefetchSeedStatus } from '../composables/useRequestSeedStatus'
 import { REQUEST_DRAWER } from '../requestDrawerContext'
-import { canCancelRequest, canDeleteRequest, canDismissRequest, canLeaveRequest, cancelStopsATransfer } from '../requestActions'
+import { canCancelRequest, canDeleteRequest, canDismissRequest, canLeaveRequest, cancelStopsATransfer, removalEffect } from '../requestActions'
 import { requestBookCoverSources } from '../requestBookCover'
 import { requestMediaIcon } from '../requestMedia'
 import { localizedRequestActionFailure } from '../requestActionFailure'
@@ -346,9 +346,10 @@ const confirmTitle = computed(() => t(CONFIRM_COPY[confirming.value ?? 'cancel']
 const confirmKeepLabel = computed(() => t(CONFIRM_COPY[confirming.value ?? 'cancel'].keep, { count: 1 }))
 
 const confirmDescription = computed(() => {
-  const alwaysDeletesRemote = request.value?.download?.alwaysDeletesRemote ?? false
+  const effect = removalEffect(request.value ? [request.value] : [])
   if (confirming.value === 'delete') {
-    return t(alwaysDeletesRemote ? 'bookRequests.confirm.deleteHideDescriptionRemoteDelete' : 'bookRequests.confirm.deleteHideDescription')
+    if (effect === 'leaves') return t('bookRequests.confirm.deleteHideDescriptionLeft')
+    return t(effect === 'deletesRemote' ? 'bookRequests.confirm.deleteHideDescriptionRemoteDelete' : 'bookRequests.confirm.deleteHideDescription')
   }
   if (confirming.value === 'leave') return t('bookRequests.confirm.leaveDescription')
   if (confirming.value === 'discardImport') {
@@ -361,11 +362,17 @@ const confirmDescription = computed(() => {
   if (confirming.value === 'discardRelease') return t('bookRequests.confirm.discardReleaseDescription')
   if (confirming.value === 'cancelUpload') return t('bookRequests.confirm.cancelUploadDescription')
   if (confirming.value === 'cancelDownload') {
-    return t(alwaysDeletesRemote ? 'bookRequests.confirm.cancelDownloadDescriptionRemoteDelete' : 'bookRequests.confirm.cancelDownloadDescription')
+    if (effect === 'leaves') return t('bookRequests.confirm.cancelDownloadDescriptionLeft')
+    return t(
+      effect === 'deletesRemote' ? 'bookRequests.confirm.cancelDownloadDescriptionRemoteDelete' : 'bookRequests.confirm.cancelDownloadDescription',
+    )
   }
   if (request.value && cancelStopsATransfer(request.value)) {
+    if (effect === 'leaves') return t('bookRequests.confirm.cancelDescriptionLeft')
     return t(
-      alwaysDeletesRemote ? 'bookRequests.confirm.cancelDescriptionWithDownloadRemoteDelete' : 'bookRequests.confirm.cancelDescriptionWithDownload',
+      effect === 'deletesRemote'
+        ? 'bookRequests.confirm.cancelDescriptionWithDownloadRemoteDelete'
+        : 'bookRequests.confirm.cancelDescriptionWithDownload',
     )
   }
   return t('bookRequests.confirm.cancelDescription')

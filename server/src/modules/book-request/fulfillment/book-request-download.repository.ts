@@ -16,6 +16,7 @@ import {
   bookRequestDownloads,
   bookRequests,
   bookRequestUploadFiles,
+  downloadClientItems,
   downloadClients,
   requestIndexers,
   users,
@@ -47,6 +48,8 @@ export interface BookRequestDownloadJoinedRow {
   downloadClientName: string | null;
   downloadClientColor: IndexerColor | null;
   downloadClientAdapterType: DownloadClientType | null;
+  /** Whether BookOrbit's own add of this torrent to that client is on record. */
+  addedToClient?: boolean;
   /** Null once the indexer row is gone, or for a magnet somebody pasted by hand. */
   indexerName: string | null;
   indexerColor: IndexerColor | null;
@@ -65,6 +68,11 @@ export interface HeldDockFileRow {
 
 const laterAttempt = aliasedTable(bookRequestDownloads, 'later_attempt');
 const uploader = aliasedTable(users, 'uploader');
+
+const addedToSameClient = and(
+  eq(downloadClientItems.downloadClientId, bookRequestDownloads.downloadClientId),
+  sql`${downloadClientItems.clientKey} = lower(${bookRequestDownloads.clientKey})`,
+);
 
 /** Counted only for an upload, which is bounded by the plan's file limit. */
 const uploadFileCount = sql<
@@ -440,6 +448,7 @@ export class BookRequestDownloadRepository {
         downloadClientName: downloadClients.name,
         downloadClientColor: downloadClients.color,
         downloadClientAdapterType: downloadClients.adapterType,
+        addedToClient: sql<boolean>`${downloadClientItems.clientKey} is not null`,
         indexerName: sql<string | null>`coalesce(${requestIndexers.managerMetadata}->>'displayName', ${requestIndexers.name})`,
         indexerColor: requestIndexers.color,
         uploadedByName: uploader.name,
@@ -449,6 +458,7 @@ export class BookRequestDownloadRepository {
       .from(bookRequestDownloads)
       .innerJoin(newest, eq(newest.id, bookRequestDownloads.id))
       .leftJoin(downloadClients, eq(downloadClients.id, bookRequestDownloads.downloadClientId))
+      .leftJoin(downloadClientItems, addedToSameClient)
       .leftJoin(requestIndexers, eq(requestIndexers.id, bookRequestDownloads.indexerId))
       .leftJoin(uploader, eq(uploader.id, bookRequestDownloads.uploadedByUserId));
 
@@ -468,6 +478,7 @@ export class BookRequestDownloadRepository {
         downloadClientName: downloadClients.name,
         downloadClientColor: downloadClients.color,
         downloadClientAdapterType: downloadClients.adapterType,
+        addedToClient: sql<boolean>`${downloadClientItems.clientKey} is not null`,
         indexerName: sql<string | null>`coalesce(${requestIndexers.managerMetadata}->>'displayName', ${requestIndexers.name})`,
         indexerColor: requestIndexers.color,
         uploadedByName: uploader.name,
@@ -476,6 +487,7 @@ export class BookRequestDownloadRepository {
       })
       .from(bookRequestDownloads)
       .leftJoin(downloadClients, eq(downloadClients.id, bookRequestDownloads.downloadClientId))
+      .leftJoin(downloadClientItems, addedToSameClient)
       .leftJoin(requestIndexers, eq(requestIndexers.id, bookRequestDownloads.indexerId))
       .leftJoin(uploader, eq(uploader.id, bookRequestDownloads.uploadedByUserId))
       .where(eq(bookRequestDownloads.requestId, requestId))

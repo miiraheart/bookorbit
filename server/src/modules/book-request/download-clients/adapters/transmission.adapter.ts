@@ -4,6 +4,7 @@ import type { DownloadClientTestResult } from '@bookorbit/types';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -59,6 +60,7 @@ const STATUS_FIELDS = [
   'secondsSeeding',
   'uploadedEver',
   'isFinished',
+  'addedDate',
 ];
 
 interface TransmissionTorrent {
@@ -78,6 +80,7 @@ interface TransmissionTorrent {
   secondsSeeding?: number;
   uploadedEver?: number;
   isFinished?: boolean;
+  addedDate?: number;
 }
 
 interface TransmissionAddResult {
@@ -95,7 +98,7 @@ export class TransmissionAdapter implements DownloadClientAdapter {
   /** The CSRF token the daemon issued, per client row. Not a login: it survives no restart. */
   private readonly sessions = new Map<number, string>();
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     const args: Record<string, unknown> = { paused: false };
     if (release.torrentFile) {
       args.metainfo = release.torrentFile.toString('base64');
@@ -135,8 +138,8 @@ export class TransmissionAdapter implements DownloadClientAdapter {
       );
     }
 
-    await this.applySeedGoal(hash, release, config);
-    return { clientKey: hash };
+    if (!duplicate) await this.applySeedGoal(hash, release, config);
+    return { clientKey: hash, added: !duplicate };
   }
 
   /**
@@ -305,6 +308,7 @@ function toDownloadStatus(hash: string, entry: TransmissionTorrent): DownloadSta
     downloadedBytes: entry.downloadedEver ?? 0,
     totalBytes: typeof totalBytes === 'number' && totalBytes > 0 ? totalBytes : null,
     contentPath: contentPath(entry),
+    ...(entry.addedDate ? { addedMark: String(entry.addedDate) } : {}),
     seed: toSeedInfo(entry),
     errorMessage: state === 'failed' ? entry.errorString?.trim() || 'Transmission reported a local error' : undefined,
     // Transmission separates a refused announce from a local failure, and only the local one means

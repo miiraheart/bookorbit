@@ -184,7 +184,7 @@ describe('SabnzbdAdapter', () => {
 
     await expect(
       new SabnzbdAdapter(contentRemoval()).add({ nzbFile: Buffer.from('<nzb />'), nzbFileName: '../Dune.nzb', clientKey: CLIENT_KEY }, config()),
-    ).resolves.toEqual({ clientKey: CLIENT_KEY });
+    ).resolves.toEqual({ clientKey: CLIENT_KEY, added: true });
 
     const upload = calls.find((call) => call.url.searchParams.get('mode') === 'addfile');
     expect(upload?.url.searchParams.get('cat')).toBe('bookorbit');

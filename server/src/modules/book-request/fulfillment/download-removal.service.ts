@@ -1,15 +1,16 @@
 import { PathMappingService } from '../download-clients/path-mapping.service';
 import { rm } from 'node:fs/promises';
 
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DELIVERY_BY_DOWNLOAD_SOURCE, IN_FLIGHT_BOOK_REQUEST_DOWNLOAD_STATUSES } from '@bookorbit/types';
-import type { BookRequestDownloadStatus } from '@bookorbit/types';
+import type { BookRequestActionErrorCode, BookRequestDownloadStatus } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import type { BookRequestDownloadRow } from '../../../db/schema';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
 import { DownloadClientRegistry } from '../download-clients/download-client-registry';
+import { DownloadOwnershipService } from '../download-clients/download-ownership.service';
 import { legacyStagedClientDir, stagedClientDir } from '../download-clients/download-client-adapter';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
 import { DirectDownloadService } from './direct-download.service';
@@ -19,7 +20,7 @@ import { RequestUploadStorageService } from './request-upload-storage.service';
 const FINISHED_DOWNLOAD_STATUSES: readonly BookRequestDownloadStatus[] = ['completed', 'importing', 'needs_review', 'imported'];
 
 export interface DownloadRemovalOutcome {
-  /** True when a download was actually handed to the client. False when there was nothing to remove, or a finished torrent was left seeding. */
+  /** True when a download was actually taken out. False when there was nothing to remove, or the torrent was left in the client. */
   removed: boolean;
   /** The client's refusal, when it had one. Best-effort callers report it; strict callers throw. */
   error: string | null;
@@ -43,26 +44,44 @@ export class DownloadRemovalService {
     private readonly direct: DirectDownloadService,
     config: ConfigService,
     private readonly uploads: RequestUploadStorageService,
+    private readonly ownership: DownloadOwnershipService,
   ) {
     this.appDataPath = config.getOrThrow<string>('storage.appDataPath');
   }
 
   /**
+   * Refuses, before anything has changed, an action that only makes sense if the torrent really
+   * goes. Reads the record alone, so a client that is down does not hold up a cancellation; the
+   * removal itself asks the client again.
+   */
+  async assertRemovable(download: BookRequestDownloadRow): Promise<void> {
+    if (!isClientTorrent(download)) return;
+    if (!(await this.ownership.hasRecord(download.downloadClientId, download.clientKey))) throw notOwned();
+  }
+
+  /**
    * Strict: an operator who pressed Remove wants the client's own refusal, not a shrug. Resolves
    * to whether the attempt was still working, which is what decides the request's own fate.
+   *
+   * `leaveUnproven` is for ending the attempt itself: a torrent nobody can show BookOrbit added
+   * then stays in the client. Without it, that torrent is a refusal.
    */
-  async removeAttempt(requestId: number, downloadId: number, deleteFiles: boolean, actor: string): Promise<boolean> {
+  async removeAttempt(
+    requestId: number,
+    downloadId: number,
+    deleteFiles: boolean,
+    actor: string,
+    options: { leaveUnproven?: boolean } = {},
+  ): Promise<boolean> {
     const download = await this.downloads.findById(downloadId);
     if (!download || download.requestId !== requestId) throw new NotFoundException('That download attempt does not belong to this request');
     if (!isOwnedByBookOrbit(download) && download.downloadClientId === null) {
       throw new BadRequestException('That attempt is no longer attached to a download client');
     }
 
-    await this.detach(download, deleteFiles);
-    return this.failIfInFlight(
-      download,
-      download.source === 'upload' ? `Upload cancelled by ${actor}` : `Removed from the download client by ${actor}`,
-    );
+    if (!options.leaveUnproven) await this.assertRemovable(download);
+    const left = !(await this.detach(download, deleteFiles, { refuseUnproven: !options.leaveUnproven }));
+    return this.failIfInFlight(download, left ? leftReason(actor) : removedReason(download, actor));
   }
 
   /**
@@ -77,9 +96,10 @@ export class DownloadRemovalService {
 
     let error: string | null = null;
     let kept = false;
+    let left = false;
     try {
       kept = await this.keepsSeed(download, deleteFiles);
-      if (!kept) await this.detach(download, deleteFiles);
+      if (!kept) left = !(await this.detach(download, deleteFiles));
     } catch (caught: unknown) {
       error = caught instanceof Error ? caught.message : String(caught);
       this.logger.warn(
@@ -97,11 +117,11 @@ export class DownloadRemovalService {
         ? `Removed by ${actor}, but the download client refused: ${error}`
         : kept
           ? `Stopped by ${actor}; the finished torrent was left seeding in the download client`
-          : download.source === 'upload'
-            ? `Upload cancelled by ${actor}`
-            : `Removed from the download client by ${actor}`,
+          : left
+            ? leftReason(actor)
+            : removedReason(download, actor),
     );
-    return { removed: !kept && error === null, error };
+    return { removed: !kept && !left && error === null, error };
   }
 
   /**
@@ -215,16 +235,20 @@ export class DownloadRemovalService {
     }
   }
 
-  /** A direct file is ours to drop; a torrent is detached from the client that holds it. */
-  private async detach(download: BookRequestDownloadRow, deleteFiles: boolean): Promise<void> {
+  /**
+   * A direct file is ours to drop; a torrent leaves the client only when it is on record as added
+   * by BookOrbit, because the same infohash may belong to another application. Resolves to false
+   * when the torrent was left there.
+   */
+  private async detach(download: BookRequestDownloadRow, deleteFiles: boolean, options: { refuseUnproven?: boolean } = {}): Promise<boolean> {
     // An attempt a source refused was never handed to anything, so there is nothing holding it.
-    if (download.clientKey === null) return;
+    if (download.clientKey === null) return true;
     if (download.source === 'upload') {
       await this.uploads.discard(download);
       this.logger.log(
         `[book_request.remove_download] [end] requestId=${download.requestId} downloadId=${download.id} source=upload - upload stopped and its files removed`,
       );
-      return;
+      return true;
     }
 
     const isDirect = download.source === 'direct_url';
@@ -235,19 +259,30 @@ export class DownloadRemovalService {
     } else {
       const config = await this.clients.resolveConfig(download.downloadClientId as number);
       const adapter = this.registry.require(config.adapterType);
-      if (stagesLocally && !deleteFiles) {
+      const onlyLocalCopy = stagesLocally && !deleteFiles;
+      const claim = isClientTorrent(download) && !onlyLocalCopy ? await this.ownership.claim(adapter, config, download.clientKey) : 'owned';
+      if (claim === 'unproven' && options.refuseUnproven) throw notOwned();
+      if (onlyLocalCopy || (stagesLocally && claim !== 'owned')) {
         await adapter.cancelStaging?.(download.clientKey, config);
         await rm(stagedClientDir(this.appDataPath, config.adapterType, config.id, download.clientKey), { recursive: true, force: true });
         await rm(legacyStagedClientDir(this.appDataPath, config.adapterType, download.clientKey), { recursive: true, force: true });
-      } else {
+      } else if (claim === 'owned') {
         using _paths = await this.pathMappings.beginClientRemoval(adapter, config, download.clientKey, deleteFiles);
         await adapter.remove(download.clientKey, config, { deleteFiles });
+        if (isClientTorrent(download)) await this.ownership.forget(config.id, download.clientKey);
+      }
+      if (claim === 'unproven') {
+        this.logger.log(
+          `[book_request.remove_download] [end] requestId=${download.requestId} downloadId=${download.id} clientId=${config.id} source=${download.source} kept=true - no record that this app added the torrent, so it was left in the client`,
+        );
+        return false;
       }
     }
 
     this.logger.log(
       `[book_request.remove_download] [end] requestId=${download.requestId} downloadId=${download.id} clientId=${download.downloadClientId ?? 'direct'} source=${download.source} deleteFiles=${isDirect || deleteFiles} - download removed`,
     );
+    return true;
   }
 
   /**
@@ -271,4 +306,24 @@ export class DownloadRemovalService {
 /** An attempt BookOrbit carries out itself, which has no client row to lose. */
 function isOwnedByBookOrbit(download: BookRequestDownloadRow): boolean {
   return download.source === 'direct_url' || download.source === 'upload';
+}
+
+function isClientTorrent(download: BookRequestDownloadRow): download is BookRequestDownloadRow & { downloadClientId: number; clientKey: string } {
+  return DELIVERY_BY_DOWNLOAD_SOURCE[download.source] === 'torrent' && download.downloadClientId !== null && download.clientKey !== null;
+}
+
+function removedReason(download: BookRequestDownloadRow, actor: string): string {
+  return download.source === 'upload' ? `Upload cancelled by ${actor}` : `Removed from the download client by ${actor}`;
+}
+
+function leftReason(actor: string): string {
+  return `Stopped by ${actor}; the torrent was left in the download client, because there is no record that BookOrbit added it`;
+}
+
+function notOwned(): ConflictException {
+  return new ConflictException({
+    message: 'There is no record that BookOrbit added this torrent, so it can only be removed in the download client itself',
+    errorCode: 'BOOK_REQUEST_DOWNLOAD_NOT_OWNED' satisfies BookRequestActionErrorCode,
+    statusCode: HttpStatus.CONFLICT,
+  });
 }

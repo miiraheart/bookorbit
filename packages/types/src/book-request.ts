@@ -364,6 +364,10 @@ export const BOOK_REQUEST_ACTION_ERROR_CODES = [
   "BOOK_REQUEST_DESTINATION_REQUIRED",
   /** The caller is not allowed to perform the named lifecycle action. Carries `action`. */
   "BOOK_REQUEST_ACTION_FORBIDDEN",
+  /** Deleting downloaded files is for whoever manages requests. */
+  "BOOK_REQUEST_DELETE_FILES_FORBIDDEN",
+  /** Nothing shows BookOrbit added this torrent, so it is only removed in the download client itself. */
+  "BOOK_REQUEST_DOWNLOAD_NOT_OWNED",
   /** Another transition committed after the action read the row. Carries `action` and `status`. */
   "BOOK_REQUEST_STALE_TRANSITION",
 ] as const;

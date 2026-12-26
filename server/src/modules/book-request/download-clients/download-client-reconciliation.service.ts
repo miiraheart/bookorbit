@@ -1,5 +1,6 @@
 import { PathMappingService } from './path-mapping.service';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { DOWNLOAD_CLIENT_DELIVERY } from '@bookorbit/types';
 import type {
   BookRequestDownloadStatus,
   DownloadClientErrorCode,
@@ -9,9 +10,10 @@ import type {
 
 import { BookRequestGateway } from '../book-request.gateway';
 import { BookRequestDownloadRepository, type ReconciliationAttemptRow } from '../fulfillment/book-request-download.repository';
-import { ownedCategories, type OwnedDownloadClientItem } from './download-client-adapter';
+import { ownedCategories, type OwnedDownloadClientItem, type ResolvedClientConfig } from './download-client-adapter';
 import { DownloadClientConfigService } from './download-client-config.service';
 import { DownloadClientRegistry } from './download-client-registry';
+import { DownloadOwnershipService } from './download-ownership.service';
 
 const ADOPTABLE_STATES = new Set<OwnedDownloadClientItem['state']>(['queued', 'downloading', 'completed']);
 
@@ -25,6 +27,7 @@ export class DownloadClientReconciliationService {
     private readonly registry: DownloadClientRegistry,
     private readonly downloads: BookRequestDownloadRepository,
     private readonly gateway: BookRequestGateway,
+    private readonly ownership: DownloadOwnershipService,
   ) {}
 
   async reconcile(clientId: number): Promise<DownloadClientReconciliationResult> {
@@ -51,6 +54,7 @@ export class DownloadClientReconciliationService {
     const trackedByKey = firstByClientKey(tracked);
     const adoptableByKey = groupByClientKey(adoptable);
     const inventoryKeys = new Set(clientKeys);
+    const removable = await this.removableKeys(config, inventory.items);
 
     return {
       clientId,
@@ -63,6 +67,7 @@ export class DownloadClientReconciliationService {
         name: item.name,
         state: item.state,
         progressPercent: item.progressPercent,
+        removable: removable.has(item.clientKey.toLowerCase()),
         trackedAttempt: toAttempt(trackedByKey.get(item.clientKey.toLowerCase()) ?? null),
         adoptableAttempts: ADOPTABLE_STATES.has(item.state)
           ? (adoptableByKey.get(item.clientKey.toLowerCase()) ?? []).map((row) => toAttempt(row))
@@ -114,18 +119,33 @@ export class DownloadClientReconciliationService {
     const adapter = this.registry.require(config.adapterType);
     const inventory = await adapter.listOwned(config);
     if (!inventory.supported) throw reconciliationError('DOWNLOAD_CLIENT_RECONCILIATION_UNSUPPORTED', 'This client cannot enumerate owned downloads');
-    if (!inventory.items.some((entry) => entry.clientKey.toLowerCase() === key)) throw new NotFoundException('That client item no longer exists');
+    const item = inventory.items.find((entry) => entry.clientKey.toLowerCase() === key);
+    if (!item) throw new NotFoundException('That client item no longer exists');
 
     const tracked = await this.downloads.findTrackedForClientKeys(clientId, [key]);
     if (tracked.length > 0) {
       throw reconciliationError('DOWNLOAD_CLIENT_RECONCILIATION_NOT_ORPHAN', 'That client item is still attached to a download attempt');
     }
 
+    if (!(await this.removableKeys(config, [item])).has(key)) {
+      throw reconciliationError(
+        'DOWNLOAD_CLIENT_RECONCILIATION_NOT_OWNED',
+        'There is no record that BookOrbit added this torrent, so it can only be removed in the download client itself',
+      );
+    }
+
     using _paths = await this.pathMappings.beginClientRemoval(adapter, config, key, deleteFiles);
     await adapter.remove(key, config, { deleteFiles });
+    await this.ownership.forget(clientId, key);
     this.logger.log(
       `[download_client.reconcile] [end] clientId=${clientId} key=${key} action=remove deleteFiles=${deleteFiles} - orphaned client item removed`,
     );
+  }
+
+  /** A category is only a label anybody can apply. A Usenet job is listed by the marker in its own name instead. */
+  private async removableKeys(config: ResolvedClientConfig, items: readonly OwnedDownloadClientItem[]): Promise<Set<string>> {
+    if (DOWNLOAD_CLIENT_DELIVERY[config.adapterType] !== 'torrent') return new Set(items.map((item) => item.clientKey.toLowerCase()));
+    return this.ownership.ownedAmong(config.id, items);
   }
 }
 

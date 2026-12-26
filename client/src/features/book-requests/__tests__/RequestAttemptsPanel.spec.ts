@@ -15,6 +15,7 @@ function attempt(overrides: Partial<BookRequestDownloadItem> = {}): BookRequestD
     downloadClientName: null,
     downloadClientColor: null,
     alwaysDeletesRemote: false,
+    leavesInClient: false,
     source: 'torrent_file',
     indexerId: 1,
     indexerName: 'MyAnonaMouse',

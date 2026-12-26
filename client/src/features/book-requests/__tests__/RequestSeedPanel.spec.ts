@@ -35,6 +35,7 @@ function seed(overrides: Partial<BookRequestSeedStatus> = {}): BookRequestSeedSt
     downloadClientName: 'qbit',
     clientKey: 'c9e15763f722f23e98a29decdfae341b98d53056',
     alwaysDeletesRemote: false,
+    leavesInClient: false,
     seeding: true,
     ratio: 1.25,
     ratioGoal: 2,
@@ -254,5 +255,13 @@ describe('RequestSeedPanel', () => {
     expect(wrapper.getComponent(ConfirmDialogStub).props('description')).toContain('deletes it and its files there for good')
     wrapper.getComponent(ConfirmDialogStub).vm.$emit('confirm')
     expect(wrapper.emitted('remove')?.[0]?.[0]).toMatchObject({ deleteFiles: true })
+  })
+
+  it('explains instead of offering to remove a torrent BookOrbit has no record of adding', async () => {
+    apiMock.mockResolvedValue(response(JSON.stringify(seed({ leavesInClient: true }))))
+    const wrapper = await mountPanel()
+
+    expect(wrapper.text()).toContain('no record of adding this torrent')
+    expect(wrapper.findAll('button').some((button) => button.text() === REMOVE)).toBe(false)
   })
 })

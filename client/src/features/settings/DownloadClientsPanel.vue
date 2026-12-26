@@ -117,6 +117,7 @@ const SAVE_ERROR_KEYS: Record<string, string> = {
   DOWNLOAD_CLIENT_REMOVE_COMPLETED_UNSUPPORTED: 'settings.system.requests.errors.removeCompletedUnsupported',
   DOWNLOAD_CLIENT_RECONCILIATION_UNSUPPORTED: 'settings.system.requests.reconciliation.unsupported',
   DOWNLOAD_CLIENT_RECONCILIATION_NOT_ORPHAN: 'settings.system.requests.reconciliation.notOrphan',
+  DOWNLOAD_CLIENT_RECONCILIATION_NOT_OWNED: 'settings.system.requests.reconciliation.notOwned',
   DOWNLOAD_CLIENT_RECONCILIATION_NOT_ADOPTABLE: 'settings.system.requests.reconciliation.notAdoptable',
 }
 
@@ -691,8 +692,16 @@ async function confirmOrphanRemoval() {
                               : t('settings.system.requests.reconciliation.orphan')
                           }}
                         </p>
+                        <p v-if="item.trackedAttempt === null && !item.removable" class="mt-1 text-xs text-muted-foreground">
+                          {{ t('settings.system.requests.reconciliation.notOwned') }}
+                        </p>
                       </div>
-                      <Button v-if="item.trackedAttempt === null" size="sm" variant="destructive" @click="requestOrphanRemoval(client, item)">
+                      <Button
+                        v-if="item.trackedAttempt === null && item.removable"
+                        size="sm"
+                        variant="destructive"
+                        @click="requestOrphanRemoval(client, item)"
+                      >
                         <Trash2 :size="14" aria-hidden="true" />
                         {{ t('settings.system.requests.reconciliation.remove') }}
                       </Button>

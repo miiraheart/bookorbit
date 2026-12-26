@@ -1198,6 +1198,8 @@ export class BookRequestService {
       });
     }
 
+    if (deleteFiles) await this.assertMayDeleteFiles(id, user);
+
     // The transition first, and only then the client. Detaching first would hand the seed of a
     // request that finished during the click to a cancellation that is then refused, and the
     // ordering bought nothing: once the row says cancelled, the monitor's own writes are
@@ -1228,6 +1230,21 @@ export class BookRequestService {
   }
 
   /**
+   * Asked before anything changes, so a refusal leaves the request as it was. Somebody who only
+   * made the request may not delete files, except where the client offers nothing else: its plain
+   * cancel is already a deletion.
+   */
+  private async assertMayDeleteFiles(id: number, user: RequestUser, downloadId?: number): Promise<void> {
+    const latest = (await this.downloads.findLatestForRequests([id])).get(id);
+    const target = downloadId === undefined || latest?.download.id === downloadId ? latest : undefined;
+    if (!this.canManageAll(user) && !(target && downloadAlwaysDeletesRemote(target))) {
+      throw actionForbidden('BOOK_REQUEST_DELETE_FILES_FORBIDDEN', 'You cannot delete the downloaded files of this request');
+    }
+    const download = target?.download ?? (downloadId === undefined ? undefined : await this.downloads.findById(downloadId));
+    if (download) await this.removal.assertRemovable(download);
+  }
+
+  /**
    * Stop only the active transfer and put the request back where another release can be chosen.
    * This is intentionally separate from `cancel`: the request, its subscribers, and its approval
    * remain intact.
@@ -1243,7 +1260,9 @@ export class BookRequestService {
       throw new BadRequestException(`A download that is ${download.status} can no longer be cancelled`);
     }
 
-    const stopped = await this.removal.removeAttempt(id, downloadId, deleteFiles, user.username);
+    if (deleteFiles) await this.assertMayDeleteFiles(id, user, downloadId);
+
+    const stopped = await this.removal.removeAttempt(id, downloadId, deleteFiles, user.username, { leaveUnproven: true });
     if (!stopped) throw new BadRequestException('The download finished before it could be cancelled');
 
     await this.repo.updateIf(id, ACTIVE_TRANSFER_REQUEST_STATUSES, { status: 'approved', statusReason: null });
@@ -1332,6 +1351,8 @@ export class BookRequestService {
     if (!isSettledBookRequestStatus(joined.request.status as BookRequestStatus)) {
       throw new BadRequestException(`A request that is ${joined.request.status} is still being worked on; cancel it before deleting it`);
     }
+
+    if (deleteFiles) await this.assertMayDeleteFiles(id, user);
 
     // Failed is the one settled status that can be grabbed again. Reserve it before touching the
     // client so a concurrent retry cannot start a healthy transfer that this deletion then stops.

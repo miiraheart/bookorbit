@@ -13,7 +13,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { formatCompactNumber, formatNumber } from '@/i18n/formatters'
 import { useRouteTab } from '@/composables/useRouteTab'
-import { canLeaveSubscription, cancelStopsATransfer } from './requestActions'
+import { canLeaveSubscription, cancelStopsATransfer, removalEffect } from './requestActions'
 import { flattenRequestRows } from './requestPair'
 import {
   activeFilterCount,
@@ -618,15 +618,21 @@ const confirmDescription = computed(() => {
   if (!pending) return ''
   const requests = confirmingRequests.value
   const one = requests.length > 0
-  const remoteDelete = requests.some((request) => request.download?.alwaysDeletesRemote ?? false)
+  const effect = removalEffect(requests)
   if (pending.action === 'delete') {
-    if (!one) return t('bookRequests.confirm.deleteManyDescription')
-    return t(remoteDelete ? 'bookRequests.confirm.deleteHideDescriptionRemoteDelete' : 'bookRequests.confirm.deleteHideDescription')
+    if (!one || effect === 'mixed') return t('bookRequests.confirm.deleteManyDescription')
+    if (effect === 'leaves') return t('bookRequests.confirm.deleteHideDescriptionLeft')
+    return t(effect === 'deletesRemote' ? 'bookRequests.confirm.deleteHideDescriptionRemoteDelete' : 'bookRequests.confirm.deleteHideDescription')
   }
   if (pending.action === 'leave') return t(one ? 'bookRequests.confirm.leaveDescription' : 'bookRequests.confirm.leaveManyDescription')
-  if (!one) return t('bookRequests.confirm.stopManyDescription')
+  if (!one || effect === 'mixed') return t('bookRequests.confirm.stopManyDescription')
   if (requests.some(cancelStopsATransfer)) {
-    return t(remoteDelete ? 'bookRequests.confirm.cancelDescriptionWithDownloadRemoteDelete' : 'bookRequests.confirm.cancelDescriptionWithDownload')
+    if (effect === 'leaves') return t('bookRequests.confirm.cancelDescriptionLeft')
+    return t(
+      effect === 'deletesRemote'
+        ? 'bookRequests.confirm.cancelDescriptionWithDownloadRemoteDelete'
+        : 'bookRequests.confirm.cancelDescriptionWithDownload',
+    )
   }
   return t('bookRequests.confirm.cancelDescription')
 })

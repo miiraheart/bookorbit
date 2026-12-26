@@ -95,6 +95,7 @@ describe('QbittorrentAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: true,
       });
 
       const add = calls.find((call) => call.url.includes('/api/v2/torrents/add'));
@@ -171,6 +172,7 @@ describe('QbittorrentAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: false,
       });
     });
 
@@ -453,6 +455,7 @@ describe('QbittorrentAdapter', () => {
       handlers.set('/torrents/add', () => response(status === 409 ? 'Conflict' : 'Fails.', { status }));
       expect(await adapter.add({ clientKey: INFO_HASH, magnet: `magnet:?xt=urn:btih:${INFO_HASH}&xt=urn:btmh:1220${V2}` }, config())).toEqual({
         clientKey: INFO_HASH,
+        added: false,
       });
     });
 

@@ -99,3 +99,21 @@ export function cancelStopsATransfer(request: BookRequestItem): boolean {
   const status = request.download?.status
   return status === 'queued' || status === 'downloading' || status === 'completed' || status === 'importing'
 }
+
+/**
+ * What ending these requests does to their downloads in the client, which picks the wording of the
+ * question. `leaves` covers a torrent nothing shows BookOrbit added; `mixed` is a pair whose halves differ.
+ */
+export type RemovalEffect = 'keepsFiles' | 'deletesRemote' | 'leaves' | 'mixed'
+
+export function removalEffect(requests: readonly Pick<BookRequestItem, 'download'>[]): RemovalEffect {
+  const effects = new Set(
+    requests.map(({ download }): RemovalEffect => {
+      if (download?.leavesInClient) return 'leaves'
+      return download?.alwaysDeletesRemote ? 'deletesRemote' : 'keepsFiles'
+    }),
+  )
+  if (effects.size > 1 && effects.has('leaves')) return 'mixed'
+  if (effects.has('leaves')) return 'leaves'
+  return effects.has('deletesRemote') ? 'deletesRemote' : 'keepsFiles'
+}

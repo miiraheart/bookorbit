@@ -8,6 +8,7 @@ import { BookRequestRepository } from '../book-request.repository';
 import { BookRequestService } from '../book-request.service';
 import { DownloadClientConfigService } from '../download-clients/download-client-config.service';
 import { DownloadClientRegistry } from '../download-clients/download-client-registry';
+import { DownloadOwnershipService } from '../download-clients/download-ownership.service';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
 import { DownloadRemovalService } from './download-removal.service';
 
@@ -29,6 +30,7 @@ export class RequestSeedService {
     private readonly bookRequests: BookRequestService,
     private readonly removal: DownloadRemovalService,
     private readonly gateway: BookRequestGateway,
+    private readonly ownership: DownloadOwnershipService,
   ) {}
 
   /** Null when there is no attempt to ask about, or when the client no longer holds the torrent. */
@@ -49,13 +51,15 @@ export class RequestSeedService {
     const adapter = this.registry.require(config.adapterType);
     const [status] = await adapter.status([clientKey], config);
     if (!status) return null;
+    const leavesInClient = !(await this.ownership.ownedAmong(config.id, [status])).has(clientKey.toLowerCase());
 
     return {
       downloadId: download.id,
       downloadClientId: download.downloadClientId,
       downloadClientName,
       clientKey,
-      alwaysDeletesRemote: DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE[config.adapterType],
+      alwaysDeletesRemote: !leavesInClient && DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE[config.adapterType],
+      leavesInClient,
       seeding: status.seed?.seeding ?? false,
       ratio: status.seed?.ratio ?? null,
       ratioGoal: status.seed?.ratioGoal ?? null,

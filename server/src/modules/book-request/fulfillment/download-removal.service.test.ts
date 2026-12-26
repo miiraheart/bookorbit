@@ -2,6 +2,7 @@ import type { BookRequestDownloadRow } from '../../../db/schema';
 import { mkdir, mkdtemp, readdir } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { DownloadOwnershipService } from '../download-clients/download-ownership.service';
 import { DownloadRemovalService } from './download-removal.service';
 
 const INFO_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
@@ -19,8 +20,31 @@ function download(overrides: Partial<BookRequestDownloadRow> = {}): BookRequestD
   } as BookRequestDownloadRow;
 }
 
+/** The records as the database holds them, behind the real ownership rules. */
+function ownershipWith(records: Array<{ clientKey: string; addedMark: string | null }>) {
+  const items = {
+    find: vi.fn((_clientId: number, keys: string[]) => Promise.resolve(records.filter((record) => keys.includes(record.clientKey)))),
+    record: vi.fn().mockResolvedValue(undefined),
+    fillMark: vi.fn().mockResolvedValue(undefined),
+    forgetUnmarked: vi.fn().mockResolvedValue(undefined),
+    forget: vi.fn((_clientId: number, key: string) => {
+      const index = records.findIndex((record) => record.clientKey === key);
+      if (index >= 0) records.splice(index, 1);
+      return Promise.resolve();
+    }),
+  };
+  return { items, ownership: new DownloadOwnershipService(items as never) };
+}
+
 async function makeService(
-  options: { latest?: BookRequestDownloadRow | null; removeError?: Error; stageCapable?: boolean; removesCompleted?: boolean } = {},
+  options: {
+    latest?: BookRequestDownloadRow | null;
+    removeError?: Error;
+    stageCapable?: boolean;
+    removesCompleted?: boolean;
+    recorded?: boolean;
+    heldMark?: string;
+  } = {},
 ) {
   const appDataPath = await mkdtemp(join(tmpdir(), 'bookorbit-removal-'));
   const row = options.latest === undefined ? download() : options.latest;
@@ -39,7 +63,9 @@ async function makeService(
     stagesLocally: vi.fn().mockResolvedValue(options.stageCapable ?? false),
     removesCompletedDownloads: vi.fn().mockResolvedValue(options.removesCompleted ?? false),
   };
+  const { items, ownership } = ownershipWith(options.recorded === false ? [] : [{ clientKey: INFO_HASH, addedMark: '100' }]);
   const adapter = {
+    status: vi.fn().mockResolvedValue([{ clientKey: INFO_HASH, addedMark: options.heldMark ?? '100' }]),
     remove: options.removeError ? vi.fn().mockRejectedValue(options.removeError) : vi.fn().mockResolvedValue(undefined),
   };
   if (options.stageCapable) {
@@ -61,8 +87,9 @@ async function makeService(
     direct as never,
     { getOrThrow: vi.fn(() => appDataPath) } as never,
     uploads as never,
+    ownership,
   );
-  return { service, downloads, clients, adapter, registry, direct, uploads, appDataPath };
+  return { service, downloads, clients, adapter, registry, direct, uploads, items, appDataPath };
 }
 
 describe('DownloadRemovalService.removeAttempt', () => {
@@ -395,5 +422,86 @@ describe('DownloadRemovalService.detachAttempt', () => {
     await expect(service.detachAttempt(staged, true)).resolves.toBeNull();
 
     expect(adapter.remove).toHaveBeenCalledWith(INFO_HASH, expect.anything(), { deleteFiles: true });
+  });
+});
+
+describe('DownloadRemovalService and torrents BookOrbit did not add', () => {
+  const cases = [
+    ['there is no record of adding it', { recorded: false }],
+    ['the client now holds another copy of it', { heldMark: '200' }],
+  ] as const;
+
+  it.each(cases)('ends the attempt and leaves the torrent, even asked to delete files, when %s', async (_case, options) => {
+    const { service, adapter, downloads } = await makeService(options);
+
+    await expect(service.removeLatestForRequest(7, true, 'ann')).resolves.toEqual({ removed: false, error: null });
+
+    expect(adapter.remove).not.toHaveBeenCalled();
+    expect(downloads.updateIf).toHaveBeenCalledWith(
+      11,
+      expect.anything(),
+      expect.objectContaining({ status: 'failed', errorMessage: expect.stringContaining('left in the download client') }),
+    );
+  });
+
+  it.each(cases)('refuses an operator removal and keeps the attempt when %s', async (_case, options) => {
+    const { service, adapter, downloads } = await makeService(options);
+
+    await expect(service.removeAttempt(7, 11, true, 'ann')).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'BOOK_REQUEST_DOWNLOAD_NOT_OWNED' }),
+    });
+    expect(adapter.remove).not.toHaveBeenCalled();
+    expect(downloads.updateIf).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing on a refusal, not even the local copy of a cloud torrent', async () => {
+    const { service, adapter, appDataPath } = await makeService({ heldMark: '200', stageCapable: true });
+    const staged = join(appDataPath, 'client-downloads', 'torbox', '4', INFO_HASH);
+    await mkdir(staged, { recursive: true });
+
+    await expect(service.removeAttempt(7, 11, true, 'ann')).rejects.toThrow();
+    expect((adapter as unknown as Record<string, unknown>).cancelStaging).not.toHaveBeenCalled();
+    await expect(readdir(staged)).resolves.toEqual([]);
+  });
+
+  it.each(cases)('cancels only the attempt when %s', async (_case, options) => {
+    const { service, adapter } = await makeService(options);
+
+    await expect(service.removeAttempt(7, 11, false, 'ann', { leaveUnproven: true })).resolves.toBe(true);
+    expect(adapter.remove).not.toHaveBeenCalled();
+  });
+
+  it('leaves it when the account behind the request is deleted', async () => {
+    const { service, adapter } = await makeService({ recorded: false });
+
+    await expect(service.detachAttempt(download(), false)).resolves.toBeNull();
+    expect(adapter.remove).not.toHaveBeenCalled();
+  });
+
+  it('cancels without waiting on a client that is down', async () => {
+    const { service, adapter } = await makeService({ recorded: false });
+    adapter.status.mockRejectedValue(new Error('connection refused'));
+
+    await expect(service.removeLatestForRequest(7, false, 'ann')).resolves.toEqual({ removed: false, error: null });
+  });
+
+  it('drops only the local copy of a cloud torrent it did not add', async () => {
+    const { service, adapter, appDataPath } = await makeService({ recorded: false, stageCapable: true });
+    const staged = join(appDataPath, 'client-downloads', 'torbox', '4', INFO_HASH);
+    await mkdir(staged, { recursive: true });
+
+    await service.removeLatestForRequest(7, true, 'ann');
+
+    expect(adapter.remove).not.toHaveBeenCalled();
+    await expect(readdir(staged)).rejects.toThrow();
+  });
+
+  it('forgets a torrent once it has removed it, so a later copy is not taken for its own', async () => {
+    const { service, adapter, items } = await makeService();
+
+    await service.removeLatestForRequest(7, false, 'ann');
+
+    expect(adapter.remove).toHaveBeenCalled();
+    expect(items.forget).toHaveBeenCalledWith(4, INFO_HASH);
   });
 });

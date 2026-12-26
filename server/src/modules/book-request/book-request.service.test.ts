@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, HttpException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Logger, NotFoundException } from '@nestjs/common';
 import {
   BOOK_REQUEST_SELECT_ALL_LIMIT,
   FULFILLABLE_BOOK_REQUEST_STATUSES,
@@ -191,6 +191,7 @@ function makeService(
   const removal = {
     removeLatestForRequest: vi.fn().mockResolvedValue({ removed: false, error: null }),
     removeAttempt: vi.fn().mockResolvedValue(true),
+    assertRemovable: vi.fn().mockResolvedValue(undefined),
     ...overrides.removal,
   };
   // The summary caches on the broadcast count, so the stub has to move it the way the real one does.
@@ -1064,9 +1065,33 @@ describe('BookRequestService.cancel', () => {
   it('passes explicit file-deletion consent to the download client', async () => {
     const { service, removal } = makeService({ repo: { findById: vi.fn().mockResolvedValue(joined({ status: 'downloading' })) } });
 
-    await service.cancel(10, user(), true);
+    await service.cancel(10, user({ permissions: [Permission.ManageBookRequests] }), true);
 
     expect(removal.removeLatestForRequest).toHaveBeenCalledWith(10, true, 'reader');
+  });
+
+  it('refuses file deletion to somebody who only made the request, before anything changes', async () => {
+    const { service, repo, removal } = makeService({ repo: { findById: vi.fn().mockResolvedValue(joined({ status: 'downloading' })) } });
+
+    const refused = { response: expect.objectContaining({ errorCode: 'BOOK_REQUEST_DELETE_FILES_FORBIDDEN' }) };
+    await expect(service.cancel(10, user(), true)).rejects.toMatchObject(refused);
+    await expect(service.cancelDownload(10, 11, user(), true)).rejects.toMatchObject(refused);
+
+    expect(repo.updateIf).not.toHaveBeenCalled();
+    expect(removal.removeLatestForRequest).not.toHaveBeenCalled();
+    expect(removal.removeAttempt).not.toHaveBeenCalled();
+  });
+
+  it('refuses file deletion of a torrent it did not add, and leaves the request as it was', async () => {
+    const { service, repo, removal } = makeService({
+      repo: { findById: vi.fn().mockResolvedValue(joined({ status: 'downloading' })) },
+      downloads: { findLatestForRequests: vi.fn().mockResolvedValue(new Map([[10, latestDownload(10, 'qbittorrent')]])) },
+      removal: { assertRemovable: vi.fn().mockRejectedValue(new ConflictException('not ours')) },
+    });
+
+    await expect(service.cancel(10, user({ permissions: [Permission.ManageBookRequests] }), true)).rejects.toThrow(ConflictException);
+    expect(repo.updateIf).not.toHaveBeenCalled();
+    expect(removal.removeLatestForRequest).not.toHaveBeenCalled();
   });
 
   /** A download client that is down must not be the reason a stuck request stays stuck. */
@@ -1120,7 +1145,7 @@ describe('BookRequestService.cancelDownload', () => {
 
     await service.cancelDownload(10, 11, user());
 
-    expect(removal.removeAttempt).toHaveBeenCalledWith(10, 11, false, 'reader');
+    expect(removal.removeAttempt).toHaveBeenCalledWith(10, 11, false, 'reader', { leaveUnproven: true });
     expect(repo.updateIf).toHaveBeenCalledWith(10, ['grabbed', 'downloading'], { status: 'approved', statusReason: null });
     expect(repo.updateIf).not.toHaveBeenCalledWith(10, expect.anything(), expect.objectContaining({ status: 'cancelled' }));
     expect(gateway.emitChanged).toHaveBeenCalled();
@@ -1131,9 +1156,9 @@ describe('BookRequestService.cancelDownload', () => {
       repo: { findById: vi.fn().mockResolvedValue(joined({ status: 'downloading' })) },
     });
 
-    await service.cancelDownload(10, 11, user(), true);
+    await service.cancelDownload(10, 11, user({ permissions: [Permission.ManageBookRequests] }), true);
 
-    expect(removal.removeAttempt).toHaveBeenCalledWith(10, 11, true, 'reader');
+    expect(removal.removeAttempt).toHaveBeenCalledWith(10, 11, true, 'reader', { leaveUnproven: true });
   });
 
   it('refuses someone who cannot drive the request', async () => {
@@ -3010,8 +3035,12 @@ describe('BookRequestService selection', () => {
 });
 
 /** The latest attempt of a request, as `findLatestForRequests` hands it back. */
-function latestDownload(requestId: number, adapterType: string | null, clientKey: string | null = 'abc') {
-  return { download: { id: requestId * 10, requestId, clientKey }, downloadClientAdapterType: adapterType };
+function latestDownload(requestId: number, adapterType: string | null, clientKey: string | null = 'abc', addedToClient = true) {
+  return {
+    download: { id: requestId * 10, requestId, clientKey, source: 'magnet', downloadClientId: 4 },
+    downloadClientAdapterType: adapterType,
+    addedToClient,
+  };
 }
 
 describe('BookRequestService.cancelMany', () => {
@@ -3058,6 +3087,7 @@ describe('BookRequestService.cancelMany', () => {
         [10, latestDownload(10, 'torbox')],
         [11, latestDownload(11, 'qbittorrent')],
         [12, latestDownload(12, 'torbox', null)],
+        [13, latestDownload(13, 'torbox', 'abc', false)],
       ]),
     );
     const { service, removal } = makeService({

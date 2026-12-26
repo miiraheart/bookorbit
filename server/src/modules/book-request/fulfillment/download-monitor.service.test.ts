@@ -100,6 +100,7 @@ function makeService(
   const gateway = { emitProgress: vi.fn(), emitChanged: vi.fn() };
   const events = new BookRequestEventsService();
 
+  const ownership = { noteMissing: vi.fn().mockResolvedValue(undefined), noteSeen: vi.fn().mockResolvedValue(undefined) };
   const service = new DownloadMonitorService(
     downloads as never,
     requests as never,
@@ -109,11 +110,12 @@ function makeService(
     imports as never,
     fulfillment as never,
     removal as never,
+    ownership as never,
     gateway as never,
     events,
   );
 
-  return { service, downloads, requests, clients, adapter, direct, imports, fulfillment, removal, gateway, events };
+  return { service, downloads, requests, clients, adapter, direct, imports, fulfillment, removal, ownership, gateway, events };
 }
 
 /**

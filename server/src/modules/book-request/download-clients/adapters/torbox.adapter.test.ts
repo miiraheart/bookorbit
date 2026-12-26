@@ -114,6 +114,7 @@ describe('TorboxAdapter', () => {
   it('adds a magnet with zip output disabled', async () => {
     await expect(adapter.add({ magnet: 'magnet:?xt=urn:btih:' + CLIENT_KEY, clientKey: CLIENT_KEY }, config())).resolves.toEqual({
       clientKey: CLIENT_KEY,
+      added: true,
     });
     expect(api.createTorrent).toHaveBeenCalledWith(config(), {
       magnet: 'magnet:?xt=urn:btih:' + CLIENT_KEY,
@@ -125,7 +126,7 @@ describe('TorboxAdapter', () => {
   it('adopts an existing torrent instead of creating a duplicate', async () => {
     api.findByHashes.mockResolvedValue(new Map([[CLIENT_KEY, torrent()]]));
 
-    await expect(adapter.add({ clientKey: CLIENT_KEY }, config())).resolves.toEqual({ clientKey: CLIENT_KEY });
+    await expect(adapter.add({ clientKey: CLIENT_KEY }, config())).resolves.toEqual({ clientKey: CLIENT_KEY, added: false });
     expect(api.createTorrent).not.toHaveBeenCalled();
   });
 
@@ -154,6 +155,7 @@ describe('TorboxAdapter', () => {
 
     await expect(adapter.add({ magnet: 'magnet:?xt=urn:btih:' + CLIENT_KEY, clientKey: CLIENT_KEY }, config())).resolves.toEqual({
       clientKey: CLIENT_KEY,
+      added: true,
     });
   });
 

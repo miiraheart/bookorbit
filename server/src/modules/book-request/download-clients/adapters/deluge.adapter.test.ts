@@ -178,6 +178,7 @@ describe('DelugeAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: true,
       });
 
       const add = calls.find((call) => call.method === 'core.add_torrent_magnet');
@@ -231,7 +232,23 @@ describe('DelugeAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: false,
       });
+    });
+
+    it.each([
+      ['an error', () => failure('Torrent already in session')],
+      ['null, as 1.3 does', () => result(null)],
+    ])('claims and labels nothing when a held torrent is answered with %s', async (_answer, answer) => {
+      const { calls, handlers } = mockRpc();
+      handlers.set('core.add_torrent_magnet', answer);
+      handlers.set('core.get_torrents_status', () => result({ [INFO_HASH]: { hash: INFO_HASH } }));
+      handlers.set('core.get_enabled_plugins', () => result(['Label']));
+
+      const added = await adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config());
+
+      expect(added.added).toBe(false);
+      expect(calls.filter((call) => call.method.startsWith('label.'))).toEqual([]);
     });
 
     it('refuses a held torrent in an error state without labelling it', async () => {
@@ -313,6 +330,7 @@ describe('DelugeAdapter', () => {
 
         await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
           clientKey: INFO_HASH,
+          added: true,
         });
       });
     });

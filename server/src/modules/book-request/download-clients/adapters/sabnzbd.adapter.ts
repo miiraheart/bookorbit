@@ -6,6 +6,7 @@ import { FormData } from 'undici';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -55,7 +56,7 @@ export class SabnzbdAdapter implements DownloadClientAdapter {
 
   constructor(private readonly contentRemoval: DownloadContentRemovalService) {}
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     if (!release.nzbFile?.length) throw new BadRequestException('A SABnzbd grab needs an NZB file');
     const key = normalizeKey(release.clientKey);
     const category = release.category ?? config.category;
@@ -64,7 +65,7 @@ export class SabnzbdAdapter implements DownloadClientAdapter {
     // history, and the client key is a stable digest, so adopting it would fail every later grab of
     // the same release before an NZB was ever sent.
     const owned = (await this.findOwned(config)).get(key);
-    if (owned && toStatus(key, owned).state !== 'failed') return { clientKey: key };
+    if (owned && toStatus(key, owned).state !== 'failed') return { clientKey: key, added: false };
 
     const filename = safeNzbName(release.nzbFileName);
     const nzbBytes = new Uint8Array(new ArrayBuffer(release.nzbFile.byteLength));
@@ -83,7 +84,7 @@ export class SabnzbdAdapter implements DownloadClientAdapter {
     );
     const ids = result.nzo_ids ?? result.nzo_id;
     if (!validNzoIds(ids)) throw new BadRequestException('SABnzbd accepted no download id for that NZB');
-    return { clientKey: key };
+    return { clientKey: key, added: true };
   }
 
   async status(keys: string[], config: ResolvedClientConfig): Promise<DownloadStatus[]> {

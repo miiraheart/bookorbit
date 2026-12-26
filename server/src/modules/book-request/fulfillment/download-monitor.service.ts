@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { ACTIVE_BOOK_REQUEST_DOWNLOAD_STATUSES } from '@bookorbit/types';
+import { ACTIVE_BOOK_REQUEST_DOWNLOAD_STATUSES, DELIVERY_BY_DOWNLOAD_SOURCE } from '@bookorbit/types';
 import type { BookRequestDownloadStatus, BookRequestStatus } from '@bookorbit/types';
 
 import { SystemCron } from '../../../common/decorators/system-cron.decorator';
@@ -14,6 +14,7 @@ import { DownloadClientRegistry } from '../download-clients/download-client-regi
 import type { DownloadStatus } from '../download-clients/download-client-adapter';
 import { BookRequestDownloadRepository } from './book-request-download.repository';
 import { DirectDownloadService } from './direct-download.service';
+import { DownloadOwnershipService } from '../download-clients/download-ownership.service';
 import { DownloadRemovalService } from './download-removal.service';
 import { RequestFulfillmentService } from './request-fulfillment.service';
 import { RequestImportService } from './request-import.service';
@@ -113,6 +114,7 @@ export class DownloadMonitorService implements OnModuleInit, OnModuleDestroy {
     private readonly imports: RequestImportService,
     private readonly fulfillment: RequestFulfillmentService,
     private readonly removal: DownloadRemovalService,
+    private readonly ownership: DownloadOwnershipService,
     private readonly gateway: BookRequestGateway,
     private readonly events: BookRequestEventsService,
   ) {}
@@ -318,6 +320,8 @@ export class DownloadMonitorService implements OnModuleInit, OnModuleDestroy {
    */
   private async handleMissing(row: BookRequestDownloadRow): Promise<void> {
     if (!this.olderThan(row, MISSING_CLIENT_ITEM_GRACE_MS)) return;
+    if (isTorrent(row) && row.downloadClientId !== null && row.clientKey !== null)
+      await this.ownership.noteMissing(row.downloadClientId, row.clientKey);
     await this.fulfillment.failDownload(
       row,
       row.source === 'direct_url'
@@ -337,6 +341,8 @@ export class DownloadMonitorService implements OnModuleInit, OnModuleDestroy {
     target: PollTarget,
     stageCapable: boolean,
   ): Promise<void> {
+    if (row.status === 'queued' && isTorrent(row) && row.downloadClientId !== null) await this.ownership.noteSeen(row.downloadClientId, status);
+
     if (status.state === 'failed') {
       await this.fulfillment.failDownload(row, status.errorMessage ?? 'The download client reported an error');
       return;
@@ -528,4 +534,8 @@ function isTrackerRejection(message: string): boolean {
     /\b(?:unauthori[sz]ed|forbidden|access denied)\b|^\s*denied[.!]?\s*$/i.test(message) ||
     /\bHTTP(?:\s+(?:response(?:\s+code)?|status(?:\s+code)?|error|code))?\s*[:=]?\s*(?:401|403)\b/i.test(message)
   );
+}
+
+function isTorrent(row: BookRequestDownloadRow): boolean {
+  return DELIVERY_BY_DOWNLOAD_SOURCE[row.source] === 'torrent';
 }

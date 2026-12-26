@@ -1,5 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/pg-core';
 
 import type { DownloadClientType, IndexerColor, ReleaseUnitChoice } from '@bookorbit/types';
 
@@ -81,6 +95,34 @@ export const downloadClientPathMappings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('download_client_path_mappings_client_remote_uidx').on(t.downloadClientId, t.remotePath)],
+);
+
+/**
+ * The torrents BookOrbit put into a client itself: the only ones it may remove, or delete files of.
+ *
+ * Its own table rather than a column on the attempt, because attempts go with their request while
+ * the torrent goes on seeding. No row means nobody can prove who added the torrent, which counts
+ * as somebody else's.
+ */
+export const downloadClientItems = pgTable(
+  'download_client_items',
+  {
+    downloadClientId: integer('download_client_id')
+      .notNull()
+      .references(() => downloadClients.id, { onDelete: 'cascade' }),
+    clientKey: varchar('client_key', { length: 64 }).notNull(),
+    /**
+     * The client's own stamp for this copy of the torrent, such as the time it was added. A torrent
+     * removed and added again by something else carries another one, which ends the claim. Null until
+     * the client has reported it, and always for a client that has none.
+     */
+    addedMark: varchar('added_mark', { length: 64 }),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.downloadClientId, t.clientKey] }),
+    check('download_client_items_client_key_lower_chk', sql`${t.clientKey} = lower(${t.clientKey})`),
+  ],
 );
 
 /**
@@ -237,6 +279,7 @@ export const bookRequestUploadFiles = pgTable(
 export type DownloadClientRow = typeof downloadClients.$inferSelect;
 export type NewDownloadClientRow = typeof downloadClients.$inferInsert;
 export type DownloadClientPathMappingRow = typeof downloadClientPathMappings.$inferSelect;
+export type DownloadClientItemRow = typeof downloadClientItems.$inferSelect;
 export type BookRequestDownloadRow = typeof bookRequestDownloads.$inferSelect;
 export type NewBookRequestDownloadRow = typeof bookRequestDownloads.$inferInsert;
 export type BookRequestUploadFileRow = typeof bookRequestUploadFiles.$inferSelect;

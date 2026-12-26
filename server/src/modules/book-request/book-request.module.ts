@@ -34,6 +34,8 @@ import { DOWNLOAD_CLIENT_ADAPTERS } from './download-clients/download-client-ada
 import { DownloadClientConfigService } from './download-clients/download-client-config.service';
 import { DownloadClientReconciliationService } from './download-clients/download-client-reconciliation.service';
 import { DownloadClientController } from './download-clients/download-client.controller';
+import { DownloadClientItemRepository } from './download-clients/download-client-item.repository';
+import { DownloadOwnershipService } from './download-clients/download-ownership.service';
 import { DownloadClientRegistry } from './download-clients/download-client-registry';
 import { DownloadClientRepository } from './download-clients/download-client.repository';
 import { PathMappingService } from './download-clients/path-mapping.service';
@@ -132,6 +134,8 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     DownloadClientRepository,
     DownloadClientConfigService,
     DownloadClientReconciliationService,
+    DownloadClientItemRepository,
+    DownloadOwnershipService,
     DownloadClientRegistry,
     PathMappingService,
     DownloadContentRemovalService,

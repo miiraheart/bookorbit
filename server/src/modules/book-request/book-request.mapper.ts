@@ -8,7 +8,7 @@ import type {
   BookRequestStatus,
   BookRequestSubscriber,
 } from '@bookorbit/types';
-import { DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE, wholeSeriesIndex } from '@bookorbit/types';
+import { DELIVERY_BY_DOWNLOAD_SOURCE, DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE, wholeSeriesIndex } from '@bookorbit/types';
 
 import type { BookRequestJoinedRow } from './book-request.repository';
 import type { BookRequestDownloadJoinedRow } from './fulfillment/book-request-download.repository';
@@ -73,6 +73,12 @@ export function mapBookRequestRow(
   };
 }
 
+/** Whether ending this attempt leaves its torrent in the client, because nothing shows BookOrbit added it. */
+export function downloadLeavesInClient({ download, addedToClient }: Pick<BookRequestDownloadJoinedRow, 'download' | 'addedToClient'>): boolean {
+  if (DELIVERY_BY_DOWNLOAD_SOURCE[download.source] !== 'torrent') return false;
+  return download.clientKey !== null && download.downloadClientId !== null && addedToClient !== true;
+}
+
 /**
  * Whether removing this attempt from its client takes the downloaded data with it whatever the
  * caller asks. A refused attempt never reached the client, so nothing is held and nothing gets
@@ -81,7 +87,9 @@ export function mapBookRequestRow(
 export function downloadAlwaysDeletesRemote({
   download,
   downloadClientAdapterType,
-}: Pick<BookRequestDownloadJoinedRow, 'download' | 'downloadClientAdapterType'>): boolean {
+  addedToClient,
+}: Pick<BookRequestDownloadJoinedRow, 'download' | 'downloadClientAdapterType' | 'addedToClient'>): boolean {
+  if (downloadLeavesInClient({ download, addedToClient })) return false;
   return download.clientKey !== null && downloadClientAdapterType !== null && DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE[downloadClientAdapterType];
 }
 
@@ -90,6 +98,7 @@ export function mapBookRequestDownload({
   downloadClientName,
   downloadClientColor,
   downloadClientAdapterType,
+  addedToClient,
   indexerName,
   indexerColor,
   uploadedByName,
@@ -102,7 +111,8 @@ export function mapBookRequestDownload({
     downloadClientId: download.downloadClientId,
     downloadClientName,
     downloadClientColor,
-    alwaysDeletesRemote: downloadAlwaysDeletesRemote({ download, downloadClientAdapterType }),
+    alwaysDeletesRemote: downloadAlwaysDeletesRemote({ download, downloadClientAdapterType, addedToClient }),
+    leavesInClient: downloadLeavesInClient({ download, addedToClient }),
     source: download.source as BookRequestDownloadSource,
     indexerId: download.indexerId,
     indexerName,

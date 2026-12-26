@@ -351,7 +351,7 @@ describe('RtorrentAdapter', () => {
     it('loads a .torrent started and labelled, and confirms it arrived', async () => {
       appearOnLoad(MURDERBOT);
 
-      await expect(adapter.add({ torrentFile, clientKey: MURDERBOT }, config())).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(adapter.add({ torrentFile, clientKey: MURDERBOT }, config())).resolves.toEqual({ clientKey: MURDERBOT, added: true });
 
       expect(fake.calls().map((call) => call.method)).toEqual(['d.hash', 'load.raw_start', 'd.hash', 'd.custom1']);
       const load = fake.calls().find((call) => call.method === 'load.raw_start');
@@ -416,13 +416,16 @@ describe('RtorrentAdapter', () => {
       expect(loadCommands(fake)).toEqual([]);
     });
 
-    it('adopts a torrent rTorrent already holds instead of loading it again, and labels it', async () => {
-      fake.hold(MURDERBOT, torrent({ 'd.custom1': '' }));
+    it('adopts a torrent rTorrent already holds instead of loading it again, and leaves its label alone', async () => {
+      fake.hold(MURDERBOT, torrent({ 'd.custom1': 'radarr' }));
 
-      await expect(adapter.add({ torrentFile, clientKey: MURDERBOT.toUpperCase() }, config())).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(adapter.add({ torrentFile, clientKey: MURDERBOT.toUpperCase() }, config())).resolves.toEqual({
+        clientKey: MURDERBOT,
+        added: false,
+      });
 
       expect(fake.calls().some((call) => call.method.startsWith('load.'))).toBe(false);
-      expect(fake.torrents.get(MURDERBOT.toUpperCase())?.['d.custom1']).toBe('bookorbit');
+      expect(fake.torrents.get(MURDERBOT.toUpperCase())?.['d.custom1']).toBe('radarr');
     });
 
     it('waits for a torrent that is slow to appear', async () => {
@@ -438,7 +441,7 @@ describe('RtorrentAdapter', () => {
       const added = adapter.add({ torrentFile, clientKey: MURDERBOT }, config());
       await vi.runAllTimersAsync();
 
-      await expect(added).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(added).resolves.toEqual({ clientKey: MURDERBOT, added: true });
       expect(checks).toBe(3);
     });
 
@@ -472,7 +475,7 @@ describe('RtorrentAdapter', () => {
       const added = adapter.add({ torrentFile, clientKey: MURDERBOT }, config());
       await vi.runAllTimersAsync();
 
-      await expect(added).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(added).resolves.toEqual({ clientKey: MURDERBOT, added: true });
       expect(fake.calls().at(-1)?.method).toBe('d.custom1');
       expect(Logger.prototype.warn).not.toHaveBeenCalled();
     });
@@ -484,7 +487,7 @@ describe('RtorrentAdapter', () => {
       const added = adapter.add({ torrentFile, clientKey: MURDERBOT }, config());
       await vi.runAllTimersAsync();
 
-      await expect(added).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(added).resolves.toEqual({ clientKey: MURDERBOT, added: true });
       expect(fake.calls().filter((call) => call.method === 'view.size')).toHaveLength(16);
       expect(fake.calls().some((call) => call.method === 'd.custom1')).toBe(false);
       expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('listed=false'));
@@ -507,7 +510,7 @@ describe('RtorrentAdapter', () => {
       const added = adapter.add({ torrentFile, clientKey: MURDERBOT }, config());
       await vi.runAllTimersAsync();
 
-      await expect(added).resolves.toEqual({ clientKey: MURDERBOT });
+      await expect(added).resolves.toEqual({ clientKey: MURDERBOT, added: true });
     });
 
     it('names the missing tracker when a magnet without one is dropped', async () => {

@@ -146,6 +146,7 @@ describe('TransmissionAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: true,
       });
 
       const add = calls.find((call) => call.method === 'torrent-add');
@@ -185,7 +186,18 @@ describe('TransmissionAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: false,
       });
+    });
+
+    it('leaves the seed goal of a torrent the client already holds alone', async () => {
+      const { calls, handlers } = mockRpc();
+      handlers.set('torrent-add', () => success({ 'torrent-duplicate': { hashString: INFO_HASH } }));
+
+      const added = await adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH, seedRatioGoal: 2 }, config());
+
+      expect(added.added).toBe(false);
+      expect(calls.some((call) => call.method === 'torrent-set')).toBe(false);
     });
 
     it('refuses a held torrent whose data is gone without setting anything on it', async () => {
@@ -221,6 +233,7 @@ describe('TransmissionAdapter', () => {
 
       await expect(adapter.add({ magnet: `magnet:?xt=urn:btih:${INFO_HASH}`, clientKey: INFO_HASH, seedRatioGoal: 2 }, config())).resolves.toEqual({
         clientKey: INFO_HASH,
+        added: true,
       });
     });
 

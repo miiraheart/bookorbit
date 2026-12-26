@@ -87,7 +87,7 @@ describe('NzbgetAdapter', () => {
 
     await expect(
       new NzbgetAdapter(contentRemoval()).add({ nzbFile: Buffer.from('<nzb />'), nzbFileName: '../Dune.nzb', clientKey: CLIENT_KEY }, config()),
-    ).resolves.toEqual({ clientKey: CLIENT_KEY });
+    ).resolves.toEqual({ clientKey: CLIENT_KEY, added: true });
 
     const append = calls.find((call) => call.method === 'append');
     expect(append?.params).toEqual([

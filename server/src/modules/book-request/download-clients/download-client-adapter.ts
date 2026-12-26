@@ -78,6 +78,11 @@ export interface DownloadStatus {
    * import only opens either after checking it against the root it is allowed to read from.
    */
   contentPath: string | null;
+  /**
+   * The client's own stamp for this copy, such as the time it was added: stable while the client
+   * holds it, and different once it has been removed and added again. Absent where a client has none.
+   */
+  addedMark?: string;
   /** Only meaningful once the bytes are down; the poll loop ignores it. */
   seed?: SeedInfo;
   errorMessage?: string;
@@ -109,13 +114,22 @@ export interface OwnedDownloadClientInventory {
   items: OwnedDownloadClientItem[];
 }
 
+export interface AddedDownload {
+  clientKey: string;
+  /**
+   * True only when this call put the download into the client. False when the client already held
+   * it, or would not say: another application may have added it, so it is followed and never changed.
+   */
+  added: boolean;
+}
+
 export interface DownloadClientAdapter {
   readonly type: DownloadClientType;
   readonly label: string;
   /** What this client can be handed, which is what decides whether a given grab may go to it. */
   readonly delivers: DownloadDelivery;
 
-  add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }>;
+  add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload>;
   /**
    * Batched deliberately: one poll tick is one HTTP call per client however many downloads are
    * in flight. A key the client no longer knows about is simply absent from the result.

@@ -343,6 +343,74 @@ describe('Book requests (e2e)', () => {
     );
   });
 
+  describe('torrents in a download client', () => {
+    const KEY = 'c9e15763f722f23e98a29decdfae341b98d53056';
+
+    /** Nothing listens at this address, so any attempt to reach the client shows up as a failure. */
+    async function downloading(recorded: boolean) {
+      const { request } = await submitOk(requester);
+      await ctx.db.update(schema.bookRequests).set({ status: 'downloading' }).where(eq(schema.bookRequests.id, request.id));
+      const [client] = await ctx.db
+        .insert(schema.downloadClients)
+        .values({ name: `client-${randomUUID()}`, adapterType: 'qbittorrent', baseUrl: 'http://127.0.0.1:9' })
+        .returning({ id: schema.downloadClients.id });
+      const [attempt] = await ctx.db
+        .insert(schema.bookRequestDownloads)
+        .values({
+          requestId: request.id,
+          downloadClientId: client.id,
+          source: 'magnet',
+          status: 'downloading',
+          releaseTitle: 'Held elsewhere',
+          clientKey: KEY.toUpperCase(),
+        })
+        .returning({ id: schema.bookRequestDownloads.id });
+      if (recorded) await ctx.db.insert(schema.downloadClientItems).values({ downloadClientId: client.id, clientKey: KEY, addedMark: '100' });
+      return { requestId: request.id, clientId: client.id, attemptId: attempt.id };
+    }
+
+    it(
+      'cancels a request over a torrent it has no record of adding without touching the client',
+      async () => {
+        const { requestId, attemptId } = await downloading(false);
+
+        const byRequester = await inject('POST', `/book-requests/${requestId}/cancel`, requester, { deleteFiles: true });
+        expect(byRequester.statusCode).toBe(403);
+        const byModerator = await inject('POST', `/book-requests/${requestId}/cancel`, moderator, { deleteFiles: true });
+        expect(byModerator.statusCode).toBe(409);
+        expect(byModerator.json()).toMatchObject({ errorCode: 'BOOK_REQUEST_DOWNLOAD_NOT_OWNED' });
+
+        const cancelled = await inject('POST', `/book-requests/${requestId}/cancel`, requester, {});
+        expect(cancelled.statusCode).toBe(200);
+        expect(cancelled.json<BookRequestItem>()).toMatchObject({ status: 'cancelled', statusReason: null, download: { leavesInClient: true } });
+
+        const [attempt] = await ctx.db.select().from(schema.bookRequestDownloads).where(eq(schema.bookRequestDownloads.id, attemptId));
+        expect(attempt).toMatchObject({ status: 'failed', errorMessage: expect.stringContaining('left in the download client') });
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'goes to the client for a torrent on record as its own, and drops the record with the client',
+      async () => {
+        const { requestId, clientId } = await downloading(true);
+
+        const cancelled = await inject('POST', `/book-requests/${requestId}/cancel`, requester, {});
+        expect(cancelled.statusCode).toBe(200);
+        expect(cancelled.json<BookRequestItem>()).toMatchObject({
+          status: 'cancelled',
+          statusReason: expect.stringContaining('could not be stopped'),
+          download: { leavesInClient: false },
+        });
+
+        await ctx.db.delete(schema.downloadClients).where(eq(schema.downloadClients.id, clientId));
+        const records = await ctx.db.select().from(schema.downloadClientItems).where(eq(schema.downloadClientItems.downloadClientId, clientId));
+        expect(records).toEqual([]);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+  });
+
   describe('self-serve constraints', () => {
     it(
       'refuses self-serve to somebody without the permission, with a code the form can translate',

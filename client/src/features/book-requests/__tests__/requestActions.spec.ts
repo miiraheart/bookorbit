@@ -10,6 +10,7 @@ import {
   canLeaveSubscription,
   canPickRelease,
   canUnhideRequest,
+  removalEffect,
   cancelStopsATransfer,
 } from '../requestActions'
 
@@ -159,5 +160,22 @@ describe('canLeaveSubscription', () => {
     expect(canLeaveSubscription({ userId: OWNER, fulfillerUserId: null, subscribed: true }, OWNER)).toBe(false)
     expect(canLeaveSubscription({ userId: OWNER, fulfillerUserId: STRANGER, subscribed: true }, STRANGER)).toBe(false)
     expect(canLeaveSubscription({ userId: OWNER, fulfillerUserId: null, subscribed: false }, STRANGER)).toBe(false)
+  })
+})
+
+describe('removalEffect', () => {
+  const holding = (download: Partial<BookRequestDownloadItem> | null) => ({ download: download as BookRequestDownloadItem | null })
+  const kept = holding({ leavesInClient: false, alwaysDeletesRemote: false })
+  const left = holding({ leavesInClient: true, alwaysDeletesRemote: false })
+  const remote = holding({ leavesInClient: false, alwaysDeletesRemote: true })
+
+  it.each([
+    ['nothing downloaded', [holding(null)], 'keepsFiles'],
+    ['a torrent it added', [kept], 'keepsFiles'],
+    ['a cloud torrent it added', [remote], 'deletesRemote'],
+    ['a torrent it has no record of', [left], 'leaves'],
+    ['a pair where only one half has a record', [left, remote], 'mixed'],
+  ] as const)('reads %s', (_case, requests, effect) => {
+    expect(removalEffect(requests)).toBe(effect)
   })
 })

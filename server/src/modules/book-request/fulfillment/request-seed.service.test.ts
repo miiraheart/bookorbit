@@ -66,6 +66,12 @@ function makeService(
 
   // The real removal service, not a double: these tests are about what reaches the download
   // client, and a stubbed remover would assert only that the seed service called a mock.
+  const ownership = {
+    hasRecord: vi.fn().mockResolvedValue(true),
+    claim: vi.fn().mockResolvedValue('owned'),
+    ownedAmong: vi.fn((_clientId: number, items: Array<{ clientKey: string }>) => Promise.resolve(new Set(items.map((item) => item.clientKey)))),
+    forget: vi.fn().mockResolvedValue(undefined),
+  };
   const removal = new DownloadRemovalService(
     { beginClientRemoval: vi.fn().mockResolvedValue(null) } as never,
     downloads as never,
@@ -73,6 +79,8 @@ function makeService(
     registry as never,
     { remove: vi.fn() } as never,
     { getOrThrow: () => '/tmp/bookorbit-test' } as never,
+    { discard: vi.fn() } as never,
+    ownership as never,
   );
 
   const service = new RequestSeedService(
@@ -83,12 +91,21 @@ function makeService(
     bookRequests as never,
     removal,
     gateway as never,
+    ownership as never,
   );
 
-  return { service, downloads, requests, clients, adapter, registry, bookRequests, removal, gateway };
+  return { service, downloads, requests, clients, adapter, registry, bookRequests, removal, ownership, gateway };
 }
 
 describe('RequestSeedService.getSeedStatus', () => {
+  it('says the torrent stays in the client when nothing shows BookOrbit added it', async () => {
+    const { service, clients, ownership } = makeService();
+    clients.resolveConfig.mockResolvedValue({ id: 4, adapterType: 'torbox' });
+    ownership.ownedAmong.mockResolvedValue(new Set());
+
+    await expect(service.getSeedStatus(7)).resolves.toEqual(expect.objectContaining({ leavesInClient: true, alwaysDeletesRemote: false }));
+  });
+
   it('reports what the client says about the torrent, goals included', async () => {
     const { service } = makeService();
 
@@ -98,6 +115,7 @@ describe('RequestSeedService.getSeedStatus', () => {
       downloadClientName: 'qbit',
       clientKey: INFO_HASH,
       alwaysDeletesRemote: false,
+      leavesInClient: false,
       seeding: true,
       ratio: 1.4,
       ratioGoal: 2,

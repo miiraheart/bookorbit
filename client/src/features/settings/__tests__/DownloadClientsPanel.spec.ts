@@ -666,3 +666,31 @@ describe('DownloadClientsPanel', () => {
     expect(apiMock.mock.calls.some(([url, init]) => String(url).endsWith('/test') && init?.method === 'POST')).toBe(false)
   })
 })
+
+describe('DownloadClientsPanel reconciliation', () => {
+  it('offers removal only for a torrent on record as added by BookOrbit', async () => {
+    const wrapper = await mountPanel([client()])
+    const item = { state: 'completed', progressPercent: 100, trackedAttempt: null, adoptableAttempts: [] }
+    apiMock.mockResolvedValue(
+      response({
+        clientId: 1,
+        supported: true,
+        ownershipMarker: 'bookorbit',
+        ownershipMarkers: ['bookorbit'],
+        truncated: false,
+        items: [
+          { ...item, clientKey: 'a'.repeat(40), name: 'Ours', removable: true },
+          { ...item, clientKey: 'b'.repeat(40), name: 'Somebody else', removable: false },
+        ],
+        missingAttempts: [],
+      }),
+    )
+
+    await clickInPanel(wrapper, 'Reconcile')
+
+    const [ours, theirs] = wrapper.findAll('li').filter((row) => !row.find('li').exists() && /Ours|Somebody else/.test(row.text()))
+    expect(ours!.find('button').exists()).toBe(true)
+    expect(theirs!.find('button').exists()).toBe(false)
+    expect(theirs!.text()).toContain('no record of adding this torrent')
+  })
+})

@@ -4,6 +4,7 @@ import type { DownloadClientTestResult } from '@bookorbit/types';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -62,6 +63,7 @@ interface QbTorrentInfo {
   seeding_time?: number;
   seeding_time_limit?: number;
   uploaded?: number;
+  added_on?: number;
 }
 
 /**
@@ -91,7 +93,7 @@ export class QbittorrentAdapter implements DownloadClientAdapter {
   private readonly sessions = new Map<number, { cookie: string; expiresAt: number }>();
   private readonly hashAliases = new Map<string, { primary: string; expiresAt: number }>();
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     const form = new FormData();
     if (release.torrentFile) {
       form.append('torrents', new Blob([new Uint8Array(release.torrentFile)]), release.torrentFileName ?? 'upload.torrent');
@@ -126,13 +128,13 @@ export class QbittorrentAdapter implements DownloadClientAdapter {
         this.logger.log(
           `[download_client.add] [end] clientId=${config.id} hash=${release.clientKey.toLowerCase()} adopted=true - the client already held this torrent`,
         );
-        return { clientKey: release.clientKey.toLowerCase() };
+        return { clientKey: release.clientKey.toLowerCase(), added: false };
       }
       if (response.status === 409) throw new BadRequestException('qBittorrent answered 409 for /api/v2/torrents/add');
       throw new BadRequestException('qBittorrent could not read that torrent. The file may be corrupt, or the magnet link invalid.');
     }
 
-    return { clientKey: release.clientKey.toLowerCase() };
+    return { clientKey: release.clientKey.toLowerCase(), added: true };
   }
 
   /**
@@ -387,6 +389,7 @@ function toDownloadStatus(hash: string, entry: QbTorrentInfo): DownloadStatus {
     downloadedBytes: entry.downloaded ?? 0,
     totalBytes: typeof totalBytes === 'number' && totalBytes > 0 ? totalBytes : null,
     contentPath: entry.content_path ?? entry.save_path ?? null,
+    ...(entry.added_on ? { addedMark: String(entry.added_on) } : {}),
     seed: toSeedInfo(entry),
     errorMessage: state === 'failed' ? `qBittorrent reported state "${entry.state ?? 'unknown'}"` : undefined,
   };

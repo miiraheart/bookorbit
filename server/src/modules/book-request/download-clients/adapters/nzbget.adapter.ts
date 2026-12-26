@@ -4,6 +4,7 @@ import type { DownloadClientTestResult } from '@bookorbit/types';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { ensureSafeUrl } from '../../../../common/utils/ssrf.utils';
 import type {
+  AddedDownload,
   DownloadClientAdapter,
   DownloadState,
   DownloadStatus,
@@ -56,7 +57,7 @@ export class NzbgetAdapter implements DownloadClientAdapter {
 
   constructor(private readonly contentRemoval: DownloadContentRemovalService) {}
 
-  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<{ clientKey: string }> {
+  async add(release: GrabPayload, config: ResolvedClientConfig): Promise<AddedDownload> {
     if (!release.nzbFile?.length) throw new BadRequestException('An NZBGet grab needs an NZB file');
     const dupeKey = ownedKey(config.id, release.clientKey);
     const held = (await this.findByDupeKeys(new Set([release.clientKey]), config))?.get(release.clientKey);
@@ -66,7 +67,7 @@ export class NzbgetAdapter implements DownloadClientAdapter {
       );
       throw new HeldDownloadFailedException(HELD_DOWNLOAD_FAILED);
     }
-    if (held) return { clientKey: release.clientKey };
+    if (held) return { clientKey: release.clientKey, added: false };
 
     const filename = safeNzbName(release.nzbFileName);
     // The v16 signature remains accepted by current NZBGet and also works before v25 added
@@ -84,7 +85,7 @@ export class NzbgetAdapter implements DownloadClientAdapter {
       [],
     ]);
     if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('NZBGet refused that NZB');
-    return { clientKey: release.clientKey };
+    return { clientKey: release.clientKey, added: true };
   }
 
   async status(keys: string[], config: ResolvedClientConfig): Promise<DownloadStatus[]> {
