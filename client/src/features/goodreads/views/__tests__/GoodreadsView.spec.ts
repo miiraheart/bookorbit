@@ -21,6 +21,7 @@ vi.mock('../../api/goodreads.api', () => ({
   requestGoodreadsBook: vi.fn<() => Promise<unknown>>(),
 }))
 
+import { toast } from 'vue-sonner'
 import { ApiError } from '@/lib/api-json'
 import { fetchGoodreadsOverview, fetchGoodreadsShelf, requestGoodreadsBook } from '../../api/goodreads.api'
 import GoodreadsView from '../GoodreadsView.vue'
@@ -92,6 +93,19 @@ function row(key: string, bookIds: number[]): GoodreadsShelfRow {
   }
 }
 
+function shelfPage() {
+  return {
+    total: 3,
+    items: [row('acowar', [2444, 2611]), row('wanted', []), row('gone', [999])],
+    cards: [card(2444, [file(1, 'm4b')]), card(2611, [file(2, 'epub')])],
+  }
+}
+
+const twoShelves: GoodreadsOverview = {
+  ...overview,
+  sources: [{ ...overview.sources[0]!, shelves: [{ name: 'read', count: 3, newCount: 0 }, { name: 'to-read', count: 80, newCount: 0 }] }],
+}
+
 const DialogsStub = defineComponent({
   name: 'GoodreadsBookDialogs',
   props: { library: { type: Object, required: true } },
@@ -125,12 +139,115 @@ describe('GoodreadsView', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
-    vi.mocked(fetchGoodreadsOverview).mockResolvedValue(overview)
-    vi.mocked(fetchGoodreadsShelf).mockResolvedValue({
-      total: 3,
-      items: [row('acowar', [2444, 2611]), row('wanted', []), row('gone', [999])],
-      cards: [card(2444, [file(1, 'm4b')]), card(2611, [file(2, 'epub')])],
-    })
+    vi.mocked(fetchGoodreadsOverview).mockReset().mockResolvedValue(overview)
+    vi.mocked(fetchGoodreadsShelf).mockReset().mockResolvedValue(shelfPage())
+  })
+
+  it('offers a retry when the shelf fails to load, instead of saying the shelf is empty, and loads it again', async () => {
+    vi.mocked(fetchGoodreadsShelf).mockRejectedValue(new Error('offline'))
+    const wrapper = await mountView()
+    expect(wrapper.text()).not.toContain('No books on this shelf')
+    const panel = wrapper.find('[data-testid="goodreads-shelf-failed"]')
+    expect(panel.attributes('role')).toBe('alert')
+    expect(panel.text()).toContain('Could not load this shelf')
+    vi.mocked(fetchGoodreadsShelf).mockResolvedValue(shelfPage())
+    await panel.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
+  })
+
+  it('offers a retry when the whole page fails to load, and shows the shelf after it', async () => {
+    vi.mocked(fetchGoodreadsOverview).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountView()
+    const panel = wrapper.find('[data-testid="goodreads-page-failed"]')
+    expect(panel.text()).toContain('Could not load your Goodreads shelves')
+    await panel.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-sources"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
+  })
+
+  it('does not read the remembered shelf behind the page error', async () => {
+    const first = await mountView()
+    first.unmount()
+    vi.mocked(fetchGoodreadsShelf).mockClear()
+    vi.mocked(fetchGoodreadsOverview).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-page-failed"]').exists()).toBe(true)
+    expect(fetchGoodreadsShelf).not.toHaveBeenCalled()
+  })
+
+  it('reads the shelf once when the page opens', async () => {
+    await mountView()
+    expect(fetchGoodreadsShelf).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows placeholders before the first answer, with a loading status', async () => {
+    let answer: (value: GoodreadsOverview) => void = () => undefined
+    vi.mocked(fetchGoodreadsOverview).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-page-loading"] [data-testid="goodreads-grid-placeholders"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="goodreads-loading-status"]').text()).toBe('Loading this shelf')
+    answer(overview)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-page-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-loading-status"]').text()).toBe('')
+  })
+
+  it('shows placeholders while the first shelf page loads, and the shared empty state for an empty shelf', async () => {
+    let release: (page: unknown) => void = () => undefined
+    vi.mocked(fetchGoodreadsShelf).mockImplementation(() => new Promise((resolve) => (release = resolve)) as never)
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-grid-placeholders"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="goodreads-grid-placeholders"]').attributes('aria-hidden')).toBe('true')
+    release({ total: 0, items: [], cards: [] })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="goodreads-grid-placeholders"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="goodreads-empty"]').text()).toContain('No books on this shelf')
+  })
+
+  it('shows row placeholders in list mode', async () => {
+    localStorage.setItem('goodreads.viewMode', 'list')
+    vi.mocked(fetchGoodreadsShelf).mockImplementation(() => new Promise(() => undefined) as never)
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-testid="goodreads-list-placeholders"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="goodreads-grid-placeholders"]').exists()).toBe(false)
+  })
+
+  it('shows the not synced state with its hint', async () => {
+    vi.mocked(fetchGoodreadsOverview).mockResolvedValue({ ...overview, sources: [{ ...overview.sources[0]!, lastSyncedAt: null }] })
+    vi.mocked(fetchGoodreadsShelf).mockResolvedValue({ total: 0, items: [], cards: [] })
+    const wrapper = await mountView()
+    const empty = wrapper.find('[data-testid="goodreads-empty"]')
+    expect(empty.find('h2').text()).toBe('Not synced yet')
+    expect(empty.text()).toContain('A new source is synced within a minute of being added.')
+  })
+
+  it('never shows the books of the last shelf when the next one fails to load', async () => {
+    vi.mocked(fetchGoodreadsOverview).mockResolvedValue(twoShelves)
+    const wrapper = await mountView()
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
+    vi.mocked(fetchGoodreadsShelf).mockRejectedValue(new Error('offline'))
+    await wrapper.find('[data-testid="goodreads-tab-to-read"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="goodreads-shelf-failed"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Show more')
+  })
+
+  it('keeps the shelf and says so when Show more fails', async () => {
+    const error = vi.spyOn(toast, 'error')
+    vi.mocked(fetchGoodreadsShelf).mockResolvedValue({ ...shelfPage(), total: 80 })
+    const wrapper = await mountView()
+    vi.mocked(fetchGoodreadsShelf).mockRejectedValueOnce(new Error('offline'))
+    const more = wrapper.findAll('button').find((button) => button.text() === 'Show more')!
+    await more.trigger('click')
+    await flushPromises()
+    expect(error).toHaveBeenCalledWith('Could not load more books from this shelf')
+    expect(wrapper.findAll('[data-testid="goodreads-card"]')).toHaveLength(3)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    error.mockRestore()
   })
 
   it('renders the toolbar, owned cards, remote cards and the unavailable fallback', async () => {

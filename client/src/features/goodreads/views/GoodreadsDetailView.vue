@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Loader2 } from '@lucide/vue'
+import { ArrowLeft } from '@lucide/vue'
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
+import { Skeleton } from '@/components/ui/skeleton'
 import GoodreadsDetailCover from '../components/detail/GoodreadsDetailCover.vue'
 import GoodreadsDetailMain from '../components/detail/GoodreadsDetailMain.vue'
 import GoodreadsDetailRail from '../components/detail/GoodreadsDetailRail.vue'
@@ -65,15 +67,26 @@ function handleReload() {
     </header>
 
     <main ref="mainEl" class="flex-1 overflow-x-hidden overflow-y-auto p-4 sm:px-6 sm:py-4">
-      <p v-if="failed && !loading" class="mb-4 flex flex-wrap items-center gap-2 text-sm text-destructive" data-testid="goodreads-detail-failed">
-        {{ gt('detail.loadFailed') }}
-        <button type="button" class="rounded-md px-2 py-1 text-foreground hover:bg-muted" data-testid="goodreads-detail-retry" @click="handleReload">
-          {{ gt('detail.retry') }}
-        </button>
-      </p>
-      <p v-if="loading && !row" class="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ gt('detail.loading') }}
-      </p>
+      <LoadErrorPanel
+        v-if="failed && !loading"
+        class="mb-4 rounded-xl border border-border bg-card"
+        :message="gt('detail.loadFailed')"
+        data-testid="goodreads-detail-failed"
+        @retry="handleReload"
+      />
+      <p class="sr-only" role="status" data-testid="goodreads-detail-status">{{ loading && !row ? gt('detail.loading') : '' }}</p>
+      <div v-if="loading && !row" class="@container/book-detail" aria-hidden="true" data-testid="goodreads-detail-loading">
+        <div
+          class="flex flex-col gap-5 @min-[46rem]/book-detail:grid @min-[46rem]/book-detail:grid-cols-[clamp(12rem,23cqi,17rem)_minmax(16rem,1fr)] @min-[46rem]/book-detail:gap-x-6"
+        >
+          <Skeleton class="aspect-[2/3] w-full max-w-60 self-start rounded-md" />
+          <div class="flex flex-col gap-3">
+            <Skeleton class="h-7 w-3/4" />
+            <Skeleton class="h-4 w-1/2" />
+            <Skeleton class="h-28 w-full rounded-xl" />
+          </div>
+        </div>
+      </div>
       <p v-else-if="missing" class="text-sm text-muted-foreground" data-testid="goodreads-detail-missing">{{ gt('detail.notFound') }}</p>
       <div v-else-if="row" class="@container/book-detail">
         <div

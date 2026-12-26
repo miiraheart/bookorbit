@@ -1,9 +1,9 @@
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { refDebounced, useLocalStorage, useSessionStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
-import type { BookRequestMediaKind, GoodreadsOverview, GoodreadsRequestState, GoodreadsShelfRow, GoodreadsSort } from '@bookorbit/types'
+import type { BookRequestMediaKind, GoodreadsRequestState, GoodreadsShelfRow, GoodreadsSort } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { formatDate } from '@/i18n/formatters'
@@ -43,8 +43,11 @@ export function useGoodreadsPage() {
   const viewMode = useLocalStorage<GoodreadsViewMode>('goodreads.viewMode', 'grid')
   const router = useRouter()
 
-  const shelvesState = useGoodreadsShelves(source, shelf, sort, search)
-  const { overview, rows, loadOverview, loadRows, patchRow } = shelvesState
+  const shelvesState = useGoodreadsShelves(source, shelf, sort, search, (append) => {
+    toast.error(gt(append ? 'loadMoreFailed' : 'refreshFailed'))
+  })
+  const { overview, rows, loadOverview, setOverview, loadRows, patchRow } = shelvesState
+  const retrying = ref(false)
 
   const canRequest = computed(() => hasPermission('book_request_access'))
   const readAlongAccess = useReadAlongAccess()
@@ -58,10 +61,12 @@ export function useGoodreadsPage() {
   })
   const canBulkRequest = computed(() => canRequest.value && requestableRows(selectedRows.value, 'ebook').length > 0)
   const bulkCancelIds = computed(() => cancellableRequestIds(selectedRows.value))
+  const notSynced = computed(() => !!currentSource.value && !currentSource.value.lastSyncedAt)
   const emptyText = computed(() => {
-    if (currentSource.value && !currentSource.value.lastSyncedAt) return gt('notSyncedSource')
+    if (notSynced.value) return gt('notSyncedSource')
     return search.value.trim() ? gt('emptySearch') : gt('empty')
   })
+  const emptyHint = computed(() => (notSynced.value ? gt('notSyncedHint') : undefined))
 
   function shelfLabel(name: string): string {
     return goodreadsShelfLabel(name, t)
@@ -91,10 +96,32 @@ export function useGoodreadsPage() {
     selectedKeys.value = new Set()
   })
 
+  /**
+   * The page frame, then the open shelf: on first load and on Retry after either failed. When the
+   * overview picks another source or shelf, its watcher reads the shelf; otherwise nothing else will.
+   */
+  async function reload() {
+    const before = [source.value, shelf.value]
+    await loadOverview()
+    await nextTick()
+    if (!overview.value) return
+    const unchanged = source.value === before[0] && shelf.value === before[1]
+    if (shelf.value && unchanged) await loadRows(false)
+  }
+
+  async function handleRetry() {
+    if (retrying.value) return
+    retrying.value = true
+    try {
+      await reload()
+    } finally {
+      retrying.value = false
+    }
+  }
+
   onMounted(async () => {
     void language.load()
-    await loadOverview()
-    if (shelf.value) await loadRows(false)
+    await reload()
   })
 
   /** Another source starts on its own first shelf; the source already shown keeps its shelf. */
@@ -231,10 +258,6 @@ export function useGoodreadsPage() {
     viewMode.value = value
   }
 
-  function setOverview(value: GoodreadsOverview) {
-    overview.value = value
-  }
-
   function openReadAlong(row: GoodreadsShelfRow | null) {
     readAlongRow.value = row
   }
@@ -243,7 +266,7 @@ export function useGoodreadsPage() {
     cancelConfirmOpen.value = value
   }
 
-  const sync = useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows })
+  const sync = useGoodreadsSync({ overview, sources, gt, loadOverview, setOverview, loadRows })
 
   return reactive({
     ...shelvesState,
@@ -273,6 +296,9 @@ export function useGoodreadsPage() {
     canBulkRequest,
     bulkCancelIds,
     emptyText,
+    emptyHint,
+    retrying,
+    handleRetry,
     shelfLabel,
     readDate,
     firstSeen,
@@ -290,7 +316,6 @@ export function useGoodreadsPage() {
     setSearchText,
     setSort,
     setViewMode,
-    setOverview,
     setCancelConfirmOpen,
     openReadAlong,
   })

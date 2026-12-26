@@ -11,11 +11,12 @@ interface GoodreadsSyncOptions {
   sources: ComputedRef<GoodreadsSourceSummary[]>
   gt: (key: string, params?: Record<string, unknown>) => string
   loadOverview: () => Promise<void>
+  setOverview: (value: GoodreadsOverview) => void
   loadRows: (append?: boolean) => Promise<void>
 }
 
 /** The Sync now button, its label, and the poll that waits for the job outside the app. */
-export function useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows }: GoodreadsSyncOptions) {
+export function useGoodreadsSync({ overview, sources, gt, loadOverview, setOverview, loadRows }: GoodreadsSyncOptions) {
   const syncing = ref(false)
 
   const syncLabel = computed(() => {
@@ -32,7 +33,7 @@ export function useGoodreadsSync({ overview, sources, gt, loadOverview, loadRows
   async function handleSync() {
     syncing.value = true
     try {
-      overview.value = await requestGoodreadsSync()
+      setOverview(await requestGoodreadsSync())
       toast.success(gt('syncQueued'))
     } catch (reason) {
       toast.error(errorMessage(reason, 'goodreads.syncFailed'))

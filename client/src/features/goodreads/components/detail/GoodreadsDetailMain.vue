@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
-import { Loader2, Star } from '@lucide/vue'
+import { Star } from '@lucide/vue'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { BookCard, GoodreadsShelfRow, MetadataCandidate } from '@bookorbit/types'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import BookTaxonomyPill from '@/features/book/components/detail/details/BookTaxonomyPill.vue'
@@ -84,9 +85,7 @@ function toggleDescription() {
       <BookTaxonomyPill v-for="genre in genres" :key="genre" kind="genre" :name="genre" />
     </div>
 
-    <p v-if="lookingUp" class="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 class="size-4 animate-spin" aria-hidden="true" />{{ gt('detail.searching') }}
-    </p>
+    <p class="sr-only" role="status" data-testid="goodreads-detail-lookup-status">{{ lookingUp ? gt('detail.searching') : '' }}</p>
 
     <section class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="goodreads-detail-synopsis">
       <div class="flex items-baseline gap-3">
@@ -107,7 +106,12 @@ function toggleDescription() {
         :class="{ 'synopsis-copy--clamped': !expanded }"
         v-html="safeDescription"
       />
-      <p v-else-if="!lookingUp" class="mt-2 text-sm italic text-muted-foreground">{{ gt('detail.noMetadata') }}</p>
+      <div v-else-if="lookingUp" class="mt-2 flex flex-col gap-2" aria-hidden="true" data-testid="goodreads-detail-looking-up">
+        <Skeleton class="h-4 w-11/12" />
+        <Skeleton class="h-4 w-4/5" />
+        <Skeleton class="h-4 w-2/3" />
+      </div>
+      <p v-else class="mt-2 text-sm italic text-muted-foreground">{{ gt('detail.noMetadata') }}</p>
     </section>
 
     <section v-if="!hideReading" class="rounded-xl border border-border bg-card px-4 py-3.5" data-testid="goodreads-detail-reading">
