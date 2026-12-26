@@ -275,6 +275,67 @@ describe('parseFontMetadata', () => {
       expect(parseFontMetadata(font).familyName).toBeNull();
     });
 
+    it.each([
+      ['TrueType', buildSfnt],
+      ['WOFF', buildWoff],
+      ['WOFF2', buildWoff2],
+    ])('reads only the first of the tables a %s font repeats', (_container, build) => {
+      const font = build([
+        { tag: 'name', data: buildNameTable([windowsName(1, 'First')]) },
+        { tag: 'name', data: buildNameTable([windowsName(1, 'Second')]) },
+      ]);
+      expect(parseFontMetadata(font).familyName).toBe('First');
+    });
+
+    it('does not expand a repeat of a table it could not expand', () => {
+      const font = buildWoff([
+        { tag: 'name', data: Buffer.from('not actually deflate data'), declaredOrigLength: 9999 },
+        { tag: 'name', data: buildNameTable([windowsName(1, 'Second')]), compress: true },
+      ]);
+      expect(parseFontMetadata(font).familyName).toBeNull();
+    });
+
+    it('decodes only the names the metadata needs', () => {
+      const unused = Array.from({ length: 2000 }, (_, index) => windowsName(1000 + index, 'Unused'));
+      const font = buildSfnt([
+        {
+          tag: 'name',
+          data: buildNameTable([windowsName(1, 'Family'), windowsName(2, 'Regular'), windowsName(256, 'Light'), ...unused]),
+        },
+        {
+          tag: 'fvar',
+          data: buildFvarTable([{ tag: 'wght', min: 100, default: 400, max: 900 }], [{ subfamilyNameID: 256, coordinates: [300] }]),
+        },
+      ]);
+      const decode = vi.spyOn(Buffer.prototype, 'swap16');
+      try {
+        expect(parseFontMetadata(font)).toMatchObject({ familyName: 'Family', subfamilyName: 'Regular', instances: [{ name: 'Light' }] });
+        expect(decode).toHaveBeenCalledTimes(3);
+      } finally {
+        decode.mockRestore();
+      }
+    });
+
+    it('stops decoding a table that repeats blank names', () => {
+      const blank = Array.from({ length: 2000 }, () => ({ ...windowsName(2, ' '.repeat(512)), offsetOverride: 12 }));
+      const font = buildSfnt([{ tag: 'name', data: buildNameTable([windowsName(1, 'Family'), ...blank]) }]);
+      const decode = vi.spyOn(Buffer.prototype, 'swap16');
+      try {
+        expect(parseFontMetadata(font).familyName).toBe('Family');
+        expect(decode.mock.calls.length).toBeLessThanOrEqual(256);
+      } finally {
+        decode.mockRestore();
+      }
+    });
+
+    it('ignores a name too long to be the name of a font', () => {
+      const names = [windowsName(1, 'Family'), windowsName(16, 'x'.repeat(513)), windowsName(2, 'y'.repeat(512))];
+      const result = parseFontMetadata(buildSfnt([{ tag: 'name', data: buildNameTable(names) }]));
+
+      expect(result.familyName).toBe('Family');
+      expect(result.subfamilyName).toBe('y'.repeat(512));
+    });
+
     it('ignores tables other than name and OS/2', () => {
       const font = buildSfnt([
         { tag: 'glyf', data: Buffer.alloc(1024, 0xab) },

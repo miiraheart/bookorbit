@@ -46,7 +46,8 @@ const MAX_METADATA_TABLE_BYTES = 4 * 1024 * 1024;
  */
 const MAX_WOFF2_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
 
-const TABLES_OF_INTEREST = new Set(['name', 'OS/2', 'fvar']);
+// Each is read once: a font may not repeat a table, and in WOFF every repeat would be expanded again.
+const TABLES_OF_INTEREST: ReadonlySet<string> = new Set(['name', 'OS/2', 'fvar']);
 
 // Table tags a WOFF2 directory can reference by index instead of spelling out. Order is
 // fixed by the WOFF2 specification; index 63 means an explicit 4-byte tag follows.
@@ -71,6 +72,7 @@ const NAME_ID_FAMILY = 1;
 const NAME_ID_SUBFAMILY = 2;
 const NAME_ID_TYPOGRAPHIC_FAMILY = 16;
 const NAME_ID_TYPOGRAPHIC_SUBFAMILY = 17;
+const FONT_NAME_IDS = [NAME_ID_FAMILY, NAME_ID_SUBFAMILY, NAME_ID_TYPOGRAPHIC_FAMILY, NAME_ID_TYPOGRAPHIC_SUBFAMILY];
 
 const PLATFORM_UNICODE = 0;
 const PLATFORM_MACINTOSH = 1;
@@ -85,6 +87,9 @@ const OS2_FS_SELECTION_OFFSET = 62;
 
 const NAME_RECORD_SIZE = 12;
 const NAME_TABLE_HEADER_SIZE = 6;
+// Many records can point at the same bytes, so a long name would be paid for once per record.
+const MAX_NAME_BYTES = 1024;
+const MAX_DECODED_NAME_BYTES = 256 * 1024;
 
 const FVAR_HEADER_SIZE = 16;
 const FVAR_MIN_AXIS_SIZE = 20;
@@ -110,14 +115,15 @@ const MAX_NAMED_INSTANCES = 256;
 export function parseFontMetadata(buffer: Buffer): RawFontMetadata {
   const tables = readTables(buffer);
 
-  const names = parseNameTable(tables.get('name') ?? null);
-  const variations = parseFvarTable(tables.get('fvar') ?? null, names);
+  const { axes, instances } = parseFvarTable(tables.get('fvar') ?? null);
+  const names = parseNameTable(tables.get('name') ?? null, new Set([...FONT_NAME_IDS, ...instances.map((instance) => instance.nameID)]));
 
   return {
     familyName: names.get(NAME_ID_TYPOGRAPHIC_FAMILY) ?? names.get(NAME_ID_FAMILY) ?? null,
     subfamilyName: names.get(NAME_ID_TYPOGRAPHIC_SUBFAMILY) ?? names.get(NAME_ID_SUBFAMILY) ?? null,
     ...parseOs2Table(tables.get('OS/2') ?? null),
-    ...variations,
+    axes,
+    instances: instances.map(({ nameID, coordinates }) => ({ name: names.get(nameID) ?? null, coordinates })),
   };
 }
 
@@ -162,10 +168,11 @@ function readSfntTables(buffer: Buffer): Map<string, Buffer> {
   }
 
   const tables = new Map<string, Buffer>();
+  const wanted = new Set(TABLES_OF_INTEREST);
   for (let i = 0; i < numTables; i += 1) {
     const record = SFNT_TABLE_DIRECTORY_OFFSET + i * SFNT_TABLE_ENTRY_SIZE;
     const tag = buffer.toString('latin1', record, record + 4);
-    if (!TABLES_OF_INTEREST.has(tag)) continue;
+    if (!wanted.delete(tag)) continue;
 
     const table = sliceTable(buffer, buffer.readUInt32BE(record + 8), buffer.readUInt32BE(record + 12));
     if (table) tables.set(tag, table);
@@ -185,10 +192,11 @@ function readWoffTables(buffer: Buffer): Map<string, Buffer> {
   }
 
   const tables = new Map<string, Buffer>();
+  const wanted = new Set(TABLES_OF_INTEREST);
   for (let i = 0; i < numTables; i += 1) {
     const record = WOFF_TABLE_DIRECTORY_OFFSET + i * WOFF_TABLE_ENTRY_SIZE;
     const tag = buffer.toString('latin1', record, record + 4);
-    if (!TABLES_OF_INTEREST.has(tag)) continue;
+    if (!wanted.delete(tag)) continue;
 
     const compLength = buffer.readUInt32BE(record + 8);
     const origLength = buffer.readUInt32BE(record + 12);
@@ -252,8 +260,9 @@ function readWoff2Tables(buffer: Buffer): Map<string, Buffer> {
   });
 
   const tables = new Map<string, Buffer>();
+  const wanted = new Set(TABLES_OF_INTEREST);
   for (const entry of entries) {
-    if (!TABLES_OF_INTEREST.has(entry.tag)) continue;
+    if (!wanted.delete(entry.tag)) continue;
     const table = sliceTable(expanded, entry.offset, entry.length);
     if (table) tables.set(entry.tag, table);
   }
@@ -351,20 +360,21 @@ function decodeNameValue(raw: Buffer, platformID: number): string | null {
 }
 
 /**
- * Indexes the best English string for every name id in the table.
+ * Indexes the best English string for each wanted name id.
  *
- * Every id is kept rather than only the family and subfamily, because a variable font's
- * named instances point at ids the table alone cannot predict. Typographic names
+ * The caller names the ids, because a variable font's named instances point at ids the
+ * table alone cannot predict. Typographic names
  * (ids 16/17) group weight and style variants under one family ("Source Han Sans" rather
  * than "Source Han Sans Light"), so callers prefer them where both exist.
  */
-function parseNameTable(table: Buffer | null): Map<number, string> {
+function parseNameTable(table: Buffer | null, wanted: ReadonlySet<number>): Map<number, string> {
   const names = new Map<number, string>();
   if (!table || table.length < NAME_TABLE_HEADER_SIZE) return names;
 
   const count = table.readUInt16BE(2);
   const storageOffset = table.readUInt16BE(4);
   const scores = new Map<number, number>();
+  let decodedBytes = 0;
 
   for (let i = 0; i < count; i += 1) {
     const record = NAME_TABLE_HEADER_SIZE + i * NAME_RECORD_SIZE;
@@ -373,6 +383,7 @@ function parseNameTable(table: Buffer | null): Map<number, string> {
     const platformID = table.readUInt16BE(record);
     const languageID = table.readUInt16BE(record + 4);
     const nameID = table.readUInt16BE(record + 6);
+    if (!wanted.has(nameID)) continue;
 
     const score = englishScore(platformID, languageID);
     if (score === 0) continue;
@@ -381,10 +392,13 @@ function parseNameTable(table: Buffer | null): Map<number, string> {
     if (best !== undefined && best >= score) continue;
 
     const length = table.readUInt16BE(record + 8);
+    if (length > MAX_NAME_BYTES) continue;
     const offset = table.readUInt16BE(record + 10);
     const start = storageOffset + offset;
     if (start + length > table.length) continue;
 
+    decodedBytes += length;
+    if (decodedBytes > MAX_DECODED_NAME_BYTES) break;
     const value = decodeNameValue(table.subarray(start, start + length), platformID)?.trim();
     if (!value) continue;
 
@@ -404,6 +418,11 @@ function parseOs2Table(table: Buffer | null): Pick<RawFontMetadata, 'usWeightCla
   };
 }
 
+interface NamedInstance {
+  nameID: number;
+  coordinates: Record<string, number>;
+}
+
 /** Reads a 16.16 fixed-point number, the format every fvar coordinate uses. */
 function readFixed(buffer: Buffer, offset: number): number {
   return buffer.readInt32BE(offset) / 65536;
@@ -413,7 +432,7 @@ function readFixed(buffer: Buffer, offset: number): number {
  * Reads the variation axes and the instances the designer named along them. A static
  * font has no `fvar` table and yields empty lists.
  */
-function parseFvarTable(table: Buffer | null, names: Map<number, string>): Pick<RawFontMetadata, 'axes' | 'instances'> {
+function parseFvarTable(table: Buffer | null): { axes: FontVariationAxis[]; instances: NamedInstance[] } {
   const empty = { axes: [], instances: [] };
   if (!table || table.length < FVAR_HEADER_SIZE) return empty;
 
@@ -438,22 +457,15 @@ function parseFvarTable(table: Buffer | null, names: Map<number, string>): Pick<
     });
   }
 
-  return { axes, instances: parseFvarInstances(table, names, axes, axesArrayOffset + axisCount * axisSize, instanceCount, instanceSize) };
+  return { axes, instances: parseFvarInstances(table, axes, axesArrayOffset + axisCount * axisSize, instanceCount, instanceSize) };
 }
 
-function parseFvarInstances(
-  table: Buffer,
-  names: Map<number, string>,
-  axes: FontVariationAxis[],
-  start: number,
-  instanceCount: number,
-  instanceSize: number,
-): FontVariationInstance[] {
+function parseFvarInstances(table: Buffer, axes: FontVariationAxis[], start: number, instanceCount: number, instanceSize: number): NamedInstance[] {
   // Instances carry a coordinate per axis after two identifiers, plus an optional
   // PostScript name id. Anything shorter cannot describe a position on the axes.
   if (instanceSize < 4 + axes.length * 4) return [];
 
-  const instances: FontVariationInstance[] = [];
+  const instances: NamedInstance[] = [];
   const limit = Math.min(instanceCount, MAX_NAMED_INSTANCES);
   for (let i = 0; i < limit; i += 1) {
     const at = start + i * instanceSize;
@@ -464,7 +476,7 @@ function parseFvarInstances(
       coordinates[axis.tag] = readFixed(table, at + 4 + axisIndex * 4);
     });
 
-    instances.push({ name: names.get(table.readUInt16BE(at)) ?? null, coordinates });
+    instances.push({ nameID: table.readUInt16BE(at), coordinates });
   }
 
   return instances;
