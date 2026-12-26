@@ -370,6 +370,23 @@ describe('ruler colours', () => {
     })
     expect(wrapper.get('[data-testid="reading-ruler"]').attributes('style')).toContain('color: rgb(224, 224, 224)')
   })
+
+  it('shades the pages on both sides of an upright band in vertical text, and its column above and below', () => {
+    const wrapper = mount(ReaderComfortOverlays, {
+      props: {
+        band: { vertical: true, top: 40, height: 400, left: 300, width: 36 },
+        pageBg: '#ffffff',
+        pageFg: '#000000',
+        showBackToNarration: false,
+      },
+    })
+    const style = (id: string) => wrapper.get(`[data-testid="${id}"]`).attributes('style') ?? ''
+    expect(style('reading-ruler-before')).toContain('width: 300px')
+    expect(style('reading-ruler-after')).toContain('left: 336px')
+    expect(style('reading-ruler-above')).toContain('height: 40px')
+    expect(style('reading-ruler-below')).toContain('top: 440px')
+    expect(style('reading-ruler-band')).toContain('width: 36px')
+  })
 })
 
 describe('ruler veil on a book that keeps its own colours', () => {

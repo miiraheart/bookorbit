@@ -11,6 +11,8 @@ export interface RulerBand {
   /** The column the line sits in; the rest of the row is shaded too, so the facing page stays dim. */
   left: number
   width: number
+  /** Vertical text: the band stands upright on its line, as tall as the line's column. */
+  vertical?: boolean
 }
 
 export interface ReadingAidsOptions {
@@ -61,6 +63,94 @@ function columnAt(block: Element | null, x: number, y: number): { left: number; 
   return hit ? { left: hit.left, right: hit.right } : null
 }
 
+/** The vertical extent of the column holding a point in vertical text, from the block's own boxes. */
+function rowAt(block: Element | null, x: number, y: number): { top: number; bottom: number } | null {
+  if (!block) return null
+  const rects = Array.from(block.getClientRects())
+  const inColumn = rects.filter((r) => x >= r.left && x <= r.right)
+  // A paragraph that runs over a page break has a part on each page, one above the other.
+  const distance = (r: DOMRect) => (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0)
+  const hit = inColumn.reduce<DOMRect | null>((best, r) => (!best || distance(r) < distance(best) ? r : best), null)
+  return hit ? { top: hit.top, bottom: hit.bottom } : null
+}
+
+type Box = { left: number; top: number; width: number; height: number }
+
+function boxAround(rects: DOMRect[]): Box | null {
+  const shown = rects.filter((r) => r.width > 0 && r.height > 0)
+  if (shown.length === 0) return null
+  const left = Math.min(...shown.map((r) => r.left))
+  const top = Math.min(...shown.map((r) => r.top))
+  return { left, top, width: Math.max(...shown.map((r) => r.right)) - left, height: Math.max(...shown.map((r) => r.bottom)) - top }
+}
+
+/**
+ * The parts in the same column as the first one. On a two page spread a sentence over the fold has a part
+ * on each page shown, and one box around both would cover the text between them.
+ */
+function inFirstColumn(rects: DOMRect[], block: Element | null, turnsDown: boolean): DOMRect[] {
+  const first = rects[0]
+  if (!first || !block) return rects
+  const x = first.left + first.width / 2
+  const y = first.top + first.height / 2
+  const column = Array.from(block.getClientRects()).find((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
+  if (!column) return rects
+  return rects.filter((r) => (turnsDown ? r.top < column.bottom && r.bottom > column.top : r.left < column.right && r.right > column.left))
+}
+
+/**
+ * Whether a box is on the page along the axis pages turn on (across in horizontal text, down in vertical text).
+ * Only that axis: a reflow inside the page (a font, bold word starts) moves text within its column, not off it.
+ */
+const onPage = (r: DOMRect, page: Box, turnsDown: boolean) =>
+  turnsDown ? r.bottom > page.top && r.top < page.top + page.height : r.right > page.left && r.left < page.left + page.width
+
+/**
+ * The box of the parts of an element on the page shown: a sentence that runs over a page turn has a part on
+ * each page. In paginated flow the page shown is the box of the text of the last relocate, kept as numbers
+ * (a live range would move when the reader's aids replace text nodes), because the book area around the
+ * page also holds the line ends of the pages beside it, in margins the reader cannot see. In scrolled flow,
+ * and before a relocate, everything inside the book area is on screen. Null when no part is on the page.
+ */
+function shownPart(el: Element, host: HTMLElement, page: { doc: Document; box: Box } | null): Box | null {
+  const doc = el.ownerDocument
+  const rects = Array.from(el.getClientRects?.() ?? []).filter((r) => r.width > 0 && r.height > 0)
+  if (page && page.doc === doc) {
+    const turnsDown = pagesTurnDown(doc)
+    return boxAround(
+      inFirstColumn(
+        rects.filter((r) => onPage(r, page.box, turnsDown)),
+        focusBlockOf(el),
+        turnsDown,
+      ),
+    )
+  }
+  const whole = el.getBoundingClientRect()
+  const offset = frameOffset(doc, host)
+  if (!offset) return whole
+  const width = host.clientWidth
+  const height = host.clientHeight
+  const inHost = rects.filter(
+    (r) =>
+      (width <= 0 || (offset.x + r.right > 0 && offset.x + r.left < width)) &&
+      (height <= 0 || (offset.y + r.bottom > 0 && offset.y + r.top < height)),
+  )
+  return boxAround(inHost) ?? whole
+}
+
+function writingModeOf(doc: Document): string {
+  return doc.body ? (doc.defaultView?.getComputedStyle(doc.body).writingMode ?? '') : ''
+}
+
+function isVertical(doc: Document): boolean {
+  return /^(vertical|sideways)/.test(writingModeOf(doc))
+}
+
+/** The paginator stacks pages only for vertical-rl and vertical-lr: sideways text has them side by side. */
+function pagesTurnDown(doc: Document): boolean {
+  return writingModeOf(doc).startsWith('vertical')
+}
+
 /** How many text nodes the first-line search looks through before giving up. */
 const FIRST_LINE_SEARCH_LIMIT = 200
 
@@ -97,6 +187,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
   let stepped = false
   let pointer: { doc: Document; x: number; y: number; target: Element | null } | null = null
   let lastRange: Range | null = null
+  let page: { doc: Document; box: Box } | null = null
   const attached = new WeakSet<Document>()
 
   function place(doc: Document, host: HTMLElement, line: { top: number; height: number; x: number }, block: Element | null): RulerBand | null {
@@ -114,6 +205,52 @@ export function useReadingAids(options: ReadingAidsOptions) {
     return { top, height: line.height, left, width: column.right - column.left }
   }
 
+  /** A band upright on a line of vertical text, `line` in the chapter's own coordinates. */
+  function placeVertical(
+    doc: Document,
+    host: HTMLElement,
+    line: { left: number; width: number; y: number; top: number; bottom: number },
+    block: Element | null,
+  ): RulerBand | null {
+    const offset = frameOffset(doc, host)
+    if (!offset) return null
+    const left = offset.x + line.left
+    if (left + line.width <= 0 || (host.clientWidth > 0 && left >= host.clientWidth)) return null
+    const row = rowAt(block, line.left + line.width / 2, line.y)
+    if (!row) {
+      // With no block to give the column, the text's own box says whether it is on the page shown.
+      if (host.clientHeight > 0 && (offset.y + line.bottom < 0 || offset.y + line.top >= host.clientHeight)) return null
+      return { vertical: true, top: 0, height: host.clientHeight, left, width: line.width }
+    }
+    const top = offset.y + row.top
+    const height = row.bottom - row.top
+    // Paged vertical text turns its pages up and down: a column on a page turned away sits above or below.
+    if (top + height <= 0 || (host.clientHeight > 0 && top >= host.clientHeight)) return null
+    return { vertical: true, top, height, left, width: line.width }
+  }
+
+  /** The band around a line box (or a point), at least `MIN_BAND_LINES` lines of `lineOf` thick, along the text's own lines. */
+  function bandAround(
+    doc: Document,
+    host: HTMLElement,
+    box: { left: number; top: number; width: number; height: number },
+    lineOf: Element | null,
+    block: Element | null,
+  ) {
+    const thickness = lineHeightOf(lineOf) * MIN_BAND_LINES
+    if (isVertical(doc)) {
+      const width = Math.max(box.width, thickness)
+      return placeVertical(
+        doc,
+        host,
+        { left: box.left - (width - box.width) / 2, width, y: box.top + Math.min(box.height, 1) / 2, top: box.top, bottom: box.top + box.height },
+        block,
+      )
+    }
+    const height = Math.max(box.height, thickness)
+    return place(doc, host, { top: box.top - (height - box.height) / 2, height, x: box.left + Math.min(box.width, 1) / 2 }, block)
+  }
+
   function measure() {
     const host = options.host()
     if (!host || !options.comfort().readingRuler) {
@@ -121,15 +258,18 @@ export function useReadingAids(options: ReadingAidsOptions) {
       return
     }
     if ((options.narrating() || stepped) && sentence?.isConnected) {
-      const rect = sentence.getBoundingClientRect()
-      const height = Math.max(rect.height, lineHeightOf(sentence) * MIN_BAND_LINES)
-      const line = { top: rect.top - (height - rect.height) / 2, height, x: rect.left + Math.min(rect.width, 1) / 2 }
-      band.value = place(sentence.ownerDocument, host, line, focusBlockOf(sentence))
+      const shown = shownPart(sentence, host, page)
+      band.value = shown ? bandAround(sentence.ownerDocument, host, shown, sentence, focusBlockOf(sentence)) : null
       return
     }
     if (pointer?.doc.defaultView) {
-      const height = lineHeightOf(pointer.target) * MIN_BAND_LINES
-      const atPointer = place(pointer.doc, host, { top: pointer.y - height / 2, height, x: pointer.x }, focusBlockOf(pointer.target))
+      const atPointer = bandAround(
+        pointer.doc,
+        host,
+        { left: pointer.x, top: pointer.y, width: 0, height: 0 },
+        pointer.target,
+        focusBlockOf(pointer.target),
+      )
       if (atPointer) {
         band.value = atPointer
         return
@@ -151,11 +291,9 @@ export function useReadingAids(options: ReadingAidsOptions) {
       (r) => r.height > 0 && offset.x + r.left >= 0 && offset.x + r.left < host.clientWidth && offset.y + r.top >= 0,
     )
     if (!found) return null
-    const line = found.rect
     // The block that line sits in, which may not be the one the range starts in (clipped above the view).
     const block = focusBlockOf(found.node)
-    const height = Math.max(line.height, lineHeightOf(block) * MIN_BAND_LINES)
-    return place(doc, host, { top: line.top - (height - line.height) / 2, height, x: line.left + Math.min(line.width, 1) / 2 }, block)
+    return bandAround(doc, host, found.rect, block, block)
   }
 
   function focus(doc: Document, block: Element | null) {
@@ -246,6 +384,8 @@ export function useReadingAids(options: ReadingAidsOptions) {
   /** After a page turn, a scroll or a chapter change, the focus follows what is on screen. */
   function onRelocate(range: Range | null | undefined) {
     if (range) lastRange = range
+    const box = range && !options.scrolled() ? boxAround(Array.from(range.getClientRects?.() ?? [])) : null
+    page = range && box ? { doc: range.startContainer.ownerDocument ?? (range.startContainer as Document), box } : null
     if (stepped && range && !(sentence?.isConnected && range.intersectsNode(sentence))) stepped = false
     // A pointer left on the page that was turned away no longer marks a line on this one.
     if (range && pointer?.target && !range.intersectsNode(pointer.target)) pointer = null
@@ -266,7 +406,7 @@ export function useReadingAids(options: ReadingAidsOptions) {
     const host = options.host()
     const offset = host && options.scrolled() ? frameOffset(doc, host) : null
     if (!host || !offset) return firstBlockIn(range)
-    const writingMode = doc.body ? (doc.defaultView?.getComputedStyle(doc.body).writingMode ?? '') : ''
+    const writingMode = writingModeOf(doc)
     const x = (writingMode === 'vertical-rl' ? host.clientWidth * (1 - READING_LINE) : host.clientWidth * READING_LINE) - offset.x
     return blockAtLine(range, { x, y: host.clientHeight * READING_LINE - offset.y }, writingMode)
   }

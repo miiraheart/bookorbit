@@ -198,6 +198,18 @@ describe('reading aids', () => {
       expect(band.top + band.height / 2).toBe(10 + 200)
     })
 
+    it('stands upright on the pointer line in vertical text, as tall as the column the line is in', () => {
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 200)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band.left + band.width / 2).toBe(20 + 250)
+    })
+
     it('lights only the column the line is in on a two page spread', () => {
       document.getElementById('b')!.getClientRects = () => [rect(0, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
       const reading = aids(host)
@@ -241,6 +253,307 @@ describe('reading aids', () => {
       sentence.getBoundingClientRect = () => rect(0, 2000, 100, 24)
       reading.onSentence(sentence)
       expect(reading.band.value).toBeNull()
+    })
+
+    it('stands upright on the narrated sentence in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getBoundingClientRect = () => rect(240, 100, 20, 200)
+      reading.onSentence(sentence)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band.left + band.width / 2).toBe(20 + 250)
+    })
+
+    it('veils nothing when the line is on a page above or below the view in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 1800, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getBoundingClientRect = () => rect(240, 1900, 20, 200)
+      reading.onSentence(sentence)
+      document.body.style.writingMode = ''
+      expect(reading.band.value).toBeNull()
+    })
+
+    it('takes the part of a paragraph on the page shown, not the part on the page before, in vertical text', () => {
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, -600, 300, 500), rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 600)
+      const band = reading.band.value!
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+    })
+
+    it('veils nothing for a narrated sentence outside any paragraph on a page below the view in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span>')
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('loose')!
+      sentence.getBoundingClientRect = () => rect(240, 1900, 20, 200)
+      reading.onSentence(sentence)
+      expect(reading.band.value).toBeNull()
+      sentence.getBoundingClientRect = () => rect(240, 100, 20, 200)
+      reading.onSentence(sentence)
+      document.body.style.writingMode = ''
+      expect(reading.band.value).toMatchObject({ vertical: true, top: 0, height: 600 })
+    })
+
+    it('stands on the part of a narrated sentence on the page shown when it runs over a page turn in vertical text', () => {
+      narrating = true
+      document.body.style.writingMode = 'vertical-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, -600, 300, 500), rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      const sentence = document.getElementById('w')!
+      sentence.getClientRects = () => [rect(240, -300, 20, 200), rect(200, 20, 20, 150)] as unknown as DOMRectList
+      sentence.getBoundingClientRect = () => rect(200, -300, 60, 470)
+      reading.onSentence(sentence)
+      const band = reading.band.value
+      document.body.style.writingMode = ''
+      expect(band).toMatchObject({ vertical: true, top: 10 + 20, height: 500 })
+      expect(band!.left + band!.width / 2).toBe(20 + 210)
+    })
+
+    describe('on the page shown, not in the margins around it', () => {
+      const rectsOf = new Map<Node, DOMRect>()
+      beforeEach(() => {
+        rectsOf.clear()
+        Object.defineProperty(Range.prototype, 'getClientRects', {
+          configurable: true,
+          value(this: Range) {
+            return [...rectsOf].filter(([node]) => this.intersectsNode(node)).map(([, box]) => box)
+          },
+        })
+      })
+      afterEach(() => {
+        delete (Range.prototype as { getClientRects?: unknown }).getClientRects
+        document.body.style.writingMode = ''
+      })
+
+      function pageFrom(node: Node) {
+        const page = document.createRange()
+        page.setStart(node, 0)
+        page.setEnd(document.body, document.body.childNodes.length)
+        return page
+      }
+
+      it('takes the part of a sentence over a page turn that is on the page, not the line end in the margin above, in vertical text', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        const sentence = document.getElementById('w')!
+        const tail = sentence.firstChild!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(tail, rect(60, -10, 20, 15))
+        rectsOf.set(start, rect(900, 40, 20, 150))
+        sentence.getClientRects = () => [rect(60, -10, 20, 15), rect(900, 40, 20, 150)] as unknown as DOMRectList
+        sentence.getBoundingClientRect = () => rect(60, -10, 860, 200)
+        document.getElementById('b')!.getClientRects = () => [rect(40, -700, 300, 715), rect(880, 30, 300, 560)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        const band = reading.band.value
+        expect(band).toMatchObject({ vertical: true, top: 10 + 30, height: 560 })
+        expect(band!.left + band!.width / 2).toBe(20 + 910)
+      })
+
+      it('veils nothing for a narrated span on the page before, even with its line end in the margin, in vertical text', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span><p id="next">Next</p>')
+        const loose = document.getElementById('loose')!
+        rectsOf.set(loose.firstChild!, rect(240, -30, 20, 35))
+        rectsOf.set(document.getElementById('next')!.firstChild!, rect(500, 20, 20, 500))
+        loose.getClientRects = () => [rect(240, -30, 20, 35)] as unknown as DOMRectList
+        loose.getBoundingClientRect = () => rect(240, -30, 20, 35)
+        narrated = loose
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(loose)
+        reading.onRelocate(pageFrom(document.getElementById('next')!.firstChild!))
+        expect(reading.band.value).toBeNull()
+      })
+
+      it('keeps the parts of a sentence over a page turn on the page once bold word starts replace its text nodes', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        const sentence = document.getElementById('w')!
+        const tail = sentence.firstChild!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(tail, rect(60, -10, 20, 15))
+        rectsOf.set(start, rect(900, 40, 20, 150))
+        sentence.getClientRects = () => [rect(60, -10, 20, 15), rect(900, 40, 20, 150)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, -700, 300, 715), rect(880, 30, 300, 560)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        start.replaceWith(document.createTextNode('start'))
+        reading.measure()
+        expect(reading.band.value!.left + reading.band.value!.width / 2).toBe(20 + 910)
+      })
+
+      it('keeps a sentence moved down its column by a reflow after the page was shown, in horizontal text', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 400, 20))
+        sentence.getClientRects = () => [rect(40, 300, 200, 20)] as unknown as DOMRectList
+        narrated = sentence
+        const page = document.createRange()
+        page.setStart(document.getElementById('a')!.firstChild!, 0)
+        page.setEnd(document.getElementById('a')!.firstChild!, 3)
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(page)
+        expect(reading.band.value).not.toBeNull()
+      })
+
+      it('counts everything in the book area as on screen in scrolled flow, margins included', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        const start = sentence.appendChild(document.createTextNode('start'))
+        rectsOf.set(start, rect(40, 200, 400, 20))
+        sentence.getClientRects = () => [rect(40, -5, 400, 20), rect(40, 200, 400, 20)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host, true)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(start))
+        const band = reading.band.value!
+        expect(band.top).toBe(10 - 5)
+      })
+
+      it('stays in the column a sentence starts in when it runs over the fold of a two page spread', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 0, 440, 380))
+        rectsOf.set(sentence.firstChild!, rect(500, 0, 440, 300))
+        sentence.getClientRects = () => [rect(300, 540, 140, 20), rect(500, 0, 200, 20)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(document.getElementById('a')!.firstChild!))
+        const band = reading.band.value!
+        expect(band).toMatchObject({ left: 20 + 40, width: 440 })
+        expect(band.top + band.height / 2).toBe(10 + 550)
+        expect(band.height).toBeLessThan(100)
+      })
+
+      it('stays on the upper of two stacked pages when a sentence runs onto the lower one, in vertical text', () => {
+        narrating = true
+        document.body.style.writingMode = 'vertical-rl'
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(500, 0, 400, 280))
+        rectsOf.set(sentence.firstChild!, rect(700, 300, 200, 270))
+        sentence.getClientRects = () => [rect(60, 180, 20, 100), rect(880, 300, 20, 150)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, 0, 300, 280), rect(700, 300, 200, 270)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(document.getElementById('a')!.firstChild!))
+        const band = reading.band.value!
+        expect(band).toMatchObject({ vertical: true, top: 10, height: 280 })
+        expect(band.left + band.width / 2).toBe(20 + 70)
+        expect(band.width).toBeLessThan(100)
+      })
+
+      it('stays in the column a sentence starts in over the fold of a spread, in sideways text', () => {
+        narrating = true
+        document.body.style.writingMode = 'sideways-rl'
+        const sentence = document.getElementById('w')!
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 440, 500))
+        rectsOf.set(sentence.firstChild!, rect(500, 20, 440, 500))
+        sentence.getClientRects = () => [rect(60, 100, 20, 420), rect(900, 20, 20, 200)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, 20, 440, 500), rect(500, 20, 440, 500)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(document.getElementById('a')!.firstChild!))
+        const band = reading.band.value!
+        expect(band.vertical).toBe(true)
+        expect(band.left + band.width / 2).toBe(20 + 70)
+        expect(band.width).toBeLessThan(100)
+      })
+
+      it('stands on the page shown before the first relocate, not on the line end in the margin of the page before, in right to left order', () => {
+        narrating = true
+        const sentence = document.getElementById('w')!
+        sentence.getClientRects = () => [rect(960, 540, 15, 20), rect(500, 0, 440, 20)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(960, 400, 440, 160), rect(500, 0, 440, 300)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        expect(reading.band.value).toMatchObject({ left: 20 + 500, width: 440 })
+      })
+
+      it('leaves out the part on the page beside the view in sideways text, whose pages turn across', () => {
+        narrating = true
+        document.body.style.writingMode = 'sideways-rl'
+        const sentence = document.getElementById('w')!
+        rectsOf.set(sentence.firstChild!, rect(40, 20, 860, 500))
+        sentence.getClientRects = () => [rect(60, 20, 20, 400), rect(1500, 20, 20, 300)] as unknown as DOMRectList
+        document.getElementById('b')!.getClientRects = () => [rect(40, 20, 1500, 500)] as unknown as DOMRectList
+        narrated = sentence
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(sentence)
+        reading.onRelocate(pageFrom(sentence.firstChild!))
+        const band = reading.band.value!
+        expect(band.vertical).toBe(true)
+        expect(band.left + band.width / 2).toBe(20 + 70)
+        expect(band.width).toBeLessThan(100)
+      })
+
+      it('veils nothing for a narrated span on the next page in horizontal text', () => {
+        narrating = true
+        document.body.insertAdjacentHTML('beforeend', '<span id="loose">Loose</span>')
+        const loose = document.getElementById('loose')!
+        rectsOf.set(loose.firstChild!, rect(1200, 300, 80, 20))
+        rectsOf.set(document.getElementById('a')!.firstChild!, rect(40, 20, 400, 20))
+        rectsOf.set(document.getElementById('c')!.firstChild!, rect(40, 500, 400, 20))
+        loose.getClientRects = () => [rect(1200, 300, 80, 20)] as unknown as DOMRectList
+        loose.getBoundingClientRect = () => rect(1200, 300, 80, 20)
+        narrated = loose
+        const page = document.createRange()
+        page.setStart(document.getElementById('a')!.firstChild!, 0)
+        page.setEnd(document.getElementById('c')!.firstChild!, 5)
+        const reading = aids(host)
+        reading.attach(document)
+        reading.onSentence(loose)
+        reading.onRelocate(page)
+        expect(reading.band.value).toBeNull()
+      })
+    })
+
+    it('stands upright in sideways text too', () => {
+      document.body.style.writingMode = 'sideways-rl'
+      document.getElementById('b')!.getClientRects = () => [rect(100, 20, 300, 500)] as unknown as DOMRectList
+      const reading = aids(host)
+      reading.attach(document)
+      pointAt('w', 250, 200)
+      const band = reading.band.value
+      document.body.style.writingMode = ''
+      expect(band?.vertical).toBe(true)
     })
   })
 })
