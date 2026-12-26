@@ -10,7 +10,11 @@ export const LINE_FOCUS_CURRENT_CLASS = 'bo-line-focus-current'
 const LINE_FOCUS_WITHIN_CLASS = 'bo-line-focus-within'
 /** On the body only while a block is current, so the rest of the page can never be dimmed alone. */
 const LINE_FOCUS_ON_CLASS = 'bo-line-focus-on'
-const COMFORT_STYLE_ID = 'bo-reader-comfort'
+const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
+/** Names the sheet for tests and tools. Not an id: that would take the place of a book's own anchor. */
+const COMFORT_STYLE_ATTRIBUTE = 'data-bo-reader-comfort'
+/** The sheet each chapter was given, found here and never by a name the book could use too. */
+const comfortStyles = new WeakMap<Document, HTMLStyleElement>()
 const FOCUS_BLOCKS = `${SEMANTIC_BLOCKS}, [${DIV_PARAGRAPH_ATTRIBUTE}]`
 
 export interface ComfortCssInput extends Omit<NarrationHighlightInput, 'comfort'> {
@@ -56,14 +60,19 @@ export function comfortCss(input: ComfortCssInput): string {
 
 /** Writes the rules into a chapter, replacing what an earlier call wrote. */
 export function applyComfortStyle(doc: Document, css: string): void {
-  if (!doc.head) return
-  let style = doc.getElementById(COMFORT_STYLE_ID)
+  // A chapter without a head gets the sheet after its body: an element put before the body would
+  // move every location in the chapter, because CFIs count the root's element children.
+  const root = doc.documentElement
+  if (root?.namespaceURI !== XHTML_NAMESPACE) return
+  const parent = doc.head ?? root
+  let style = comfortStyles.get(doc)
   if (!style) {
     style = doc.createElement('style')
-    style.id = COMFORT_STYLE_ID
+    style.setAttribute(COMFORT_STYLE_ATTRIBUTE, '')
+    comfortStyles.set(doc, style)
   }
   if (style.textContent !== css) style.textContent = css
-  if (style !== doc.head.lastElementChild) doc.head.appendChild(style)
+  if (style !== parent.lastElementChild) parent.appendChild(style)
 }
 
 /** The first block the visible range reaches into, for the line focus after a page turn. */

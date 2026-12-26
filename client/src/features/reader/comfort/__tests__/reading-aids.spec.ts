@@ -32,6 +32,60 @@ function withLineFocus(markup: string) {
   applyComfortStyle(document, comfortCss({ comfort: { ...EPUB_COMFORT_DEFAULTS, lineFocus: true }, activeClass: 'x', themeHighlight: null, page }))
 }
 
+describe('the comfort style sheet', () => {
+  it('reaches a chapter whose document has no head of its own, and moves no location in it', async () => {
+    // A path in a variable, as the other foliate specs do: the vendored files carry no type declarations.
+    const cfiModulePath = '../../../../../public/assets/foliate/epubcfi.js'
+    const CFI = (await import(cfiModulePath)) as { fromRange: (range: Range) => string }
+    const chapter = new DOMParser().parseFromString(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>One two</p></body></html>',
+      'application/xhtml+xml',
+    )
+    const at = () => {
+      const range = chapter.createRange()
+      range.setStart(chapter.querySelector('p')!.firstChild!, 4)
+      return CFI.fromRange(range)
+    }
+    const before = at()
+    applyComfortStyle(chapter, 'p { color: red }')
+    applyComfortStyle(chapter, 'p { color: blue }')
+    expect(at()).toBe(before)
+    const styles = chapter.querySelectorAll('style')
+    expect(styles).toHaveLength(1)
+    expect(styles[0]!.textContent).toBe('p { color: blue }')
+  })
+
+  it.each([
+    ['a head', '<head><title>One</title></head>'],
+    ['no head', ''],
+  ])('leaves an element of the book named as the sheet once was alone, and its anchor, in a chapter with %s', async (_, head) => {
+    const cfiModulePath = '../../../../../public/assets/foliate/epubcfi.js'
+    const CFI = (await import(cfiModulePath)) as {
+      fromElements: (elements: Element[]) => string[]
+      parse: (cfi: string) => unknown[]
+      toElement: (doc: Document, parts: unknown) => Element
+    }
+    const chapter = new DOMParser().parseFromString(
+      `<html xmlns="http://www.w3.org/1999/xhtml">${head}<body><p>One</p><p id="bo-reader-comfort">Two</p></body></html>`,
+      'application/xhtml+xml',
+    )
+    const target = chapter.querySelector('p[id]')!
+    const place = CFI.fromElements([target])[0]!
+    applyComfortStyle(chapter, 'p { color: red }')
+    applyComfortStyle(chapter, 'p { color: blue }')
+    expect(Array.from(chapter.body.children, (el) => el.textContent)).toEqual(['One', 'Two'])
+    expect(Array.from(chapter.querySelectorAll('style'), (el) => el.textContent)).toEqual(['p { color: blue }'])
+    expect(chapter.getElementById('bo-reader-comfort')).toBe(target)
+    expect(CFI.toElement(chapter, CFI.parse(place)[0])).toBe(target)
+  })
+
+  it('adds nothing to a chapter that is a picture', () => {
+    const picture = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>', 'image/svg+xml')
+    applyComfortStyle(picture, 'p { color: red }')
+    expect(picture.documentElement.children).toHaveLength(1)
+  })
+})
+
 describe('line focus', () => {
   it('dims nothing while no block is current, so the whole page can never go grey', () => {
     withLineFocus('<p id="a">One</p><p id="b">Two</p>')
@@ -504,7 +558,7 @@ describe('fixed-layout books', () => {
     api.updateComfort({ lineFocus: true, plainAlignment: true, maxLineChars: 60, bionicReading: true, readingRuler: true })
     return nextTick().then(() => {
       api.onChapterLoad(doc)
-      const css = doc.getElementById('bo-reader-comfort')?.textContent ?? ''
+      const css = doc.querySelector('style[data-bo-reader-comfort]')?.textContent ?? ''
       const options = api.rendererOptions()
       wrapper.unmount()
       return `${css}\nmaxInlineSize=${options.maxInlineSize ?? 'none'}\nbold=${doc.querySelectorAll('b.bo-bionic').length}`
