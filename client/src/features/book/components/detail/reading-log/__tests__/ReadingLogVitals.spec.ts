@@ -4,7 +4,12 @@ import { createPinia } from 'pinia'
 import type { BookDetail, BookReadingSessionStats } from '@bookorbit/types'
 import AchievementProgressRing from '@/features/achievements/components/AchievementProgressRing.vue'
 
-const mocks = vi.hoisted(() => ({ fetchBookProgress: vi.fn(), api: vi.fn() }))
+type SavedPlace = { fileId: number; percentage: number; updatedAt: string | null }
+
+const mocks = vi.hoisted(() => ({
+  fetchBookProgress: vi.fn<(bookId: number) => Promise<SavedPlace[] | null>>(),
+  api: vi.fn<(path: string) => Promise<Response>>(),
+}))
 vi.mock('@/lib/reading-progress', () => ({ fetchBookProgress: mocks.fetchBookProgress }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), api: mocks.api }))
 
