@@ -176,6 +176,241 @@ describe('read-along following', () => {
     now.mockRestore()
   })
 
+  it('pauses for a scrollbar drag that ends on the way of a smooth centring, once the reader took hold of the scroll area', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+    view.renderer!.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(true)
+    window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+    now.mockRestore()
+  })
+
+  it('keeps a smooth centring its own when a tap in the margin lets it reach its target', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+    window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+    view.renderer!.start = target
+    now.mockReturnValue(2000)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
+  it('keeps a smooth centring its own when the press was inside the chapter, not on the view', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    const doc = document.implementation.createHTMLDocument('chapter')
+    follow.listen(doc)
+    doc.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+    view.renderer!.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
+  it('ignores a press with another button than the main one', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view, scrollToOffset } = setup()
+    view.renderer!.start = 0
+    view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    view.dispatchEvent(new MouseEvent('pointerdown', { button: 2 }))
+    view.renderer!.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
+  it('moves nothing under a held scroll area, and centres the sentence narrated meanwhile once let go', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(scrollToOffset).toHaveBeenLastCalledWith(5000 + 20 - 360, true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not centre after letting go of a drag that paused following', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { follow, view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      view.renderer!.start = 3000
+      follow.onRelocate('scroll')
+      vi.advanceTimersByTime(300)
+      expect(follow.paused.value).toBe(true)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('waits for a scroll that runs on after the release, so it pauses following instead of being undone', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { follow, view, scrollToOffset } = setup()
+      view.renderer!.start = 0
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      vi.advanceTimersByTime(200)
+      view.renderer!.start = 700
+      vi.advanceTimersByTime(249)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+      follow.onRelocate('scroll')
+      expect(follow.paused.value).toBe(true)
+      vi.advanceTimersByTime(1000)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('swaps no chapter under a held scroll area, and opens the narrated one once let go', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, scrollToOffset, reopenCurrent } = setup()
+      const follower = view.mediaOverlayFollower!
+      expect(follower.keepsPlace(4)).toBe(false)
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      expect(follower.keepsPlace(4)).toBe(true)
+      follower.follow(null, false)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      expect(follower.keepsPlace(4)).toBe(true)
+      expect(reopenCurrent).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(reopenCurrent).toHaveBeenCalledTimes(1)
+      expect(scrollToOffset).toHaveBeenLastCalledWith(6000 + 20 - 360, false)
+      expect(follower.keepsPlace(4)).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reopens nothing after a press during which the narration stayed in its chapter', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, reopenCurrent } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.keepsPlace(3)
+      view.mediaOverlayFollower!.follow(null, false)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      await vi.advanceTimersByTimeAsync(300)
+      expect(reopenCurrent).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['the pointer moves with no button down', () => window.dispatchEvent(new MouseEvent('pointermove', { buttons: 0 }))],
+    ['the window loses focus', () => window.dispatchEvent(new Event('blur'))],
+  ])('takes a lost release as given when %s', (_, sign) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      window.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }))
+      vi.advanceTimersByTime(1000)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+      sign()
+      vi.advanceTimersByTime(300)
+      expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is not held up by a release that belongs to no press', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      vi.advanceTimersByTime(300)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['narration stops', (follow: ReturnType<typeof setup>['follow']) => follow.reset()],
+    ['the reader closes', (follow: ReturnType<typeof setup>['follow']) => follow.install(null)],
+  ])('leaves nothing waiting when %s during a press', (_, end) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { follow, view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      end(follow)
+      expect(vi.getTimerCount()).toBe(0)
+      window.dispatchEvent(new MouseEvent('pointerup', { button: 0 }))
+      expect(vi.getTimerCount()).toBe(0)
+      expect(scrollToOffset).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ends a hold whose release never arrived', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const { view, scrollToOffset } = setup()
+      view.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+      view.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+      vi.advanceTimersByTime(10_300)
+      expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops listening to a view once another is installed', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { follow, view: old, scrollToOffset } = setup()
+    const renderer: FollowRenderer = { scrolled: true, size: 800, viewSize: 20_000, getContents: () => [{ index: 3, doc: document }], scrollToOffset }
+    const next = Object.assign(new EventTarget(), { renderer }) as EventTarget & FollowView
+    follow.install(next)
+    renderer.start = 0
+    next.mediaOverlayFollower!.follow(sentenceAt(5000), false)
+    const target = scrollToOffset.mock.lastCall![0]
+    old.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }))
+    renderer.start = Math.round(target / 2)
+    now.mockReturnValue(1400)
+    follow.onRelocate('scroll')
+    expect(follow.paused.value).toBe(false)
+    now.mockRestore()
+  })
+
   it("forgets an interrupted centring once a tap releases following, so the reader's next scroll counts as theirs", () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
     const { follow, view } = setup()
