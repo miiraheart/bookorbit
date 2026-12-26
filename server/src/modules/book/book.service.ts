@@ -757,6 +757,7 @@ export class BookService {
         accessibleLibraryIds,
         implicitLibraryId: dto.query.libraryId,
         userId: user.id,
+        viewer: user,
         q: dto.query.q,
         timeZone,
         contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
@@ -879,6 +880,7 @@ export class BookService {
         accessibleLibraryIds,
         implicitLibraryId: dto.query.libraryId,
         userId: user.id,
+        viewer: user,
         q: dto.query.q,
         timeZone,
         contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
@@ -953,6 +955,7 @@ export class BookService {
         accessibleLibraryIds,
         implicitLibraryId: dto.query.libraryId,
         userId: user.id,
+        viewer: user,
         q: dto.query.q,
         timeZone,
         contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
@@ -1277,6 +1280,7 @@ export class BookService {
       accessibleLibraryIds: [libraryId],
       implicitLibraryId: libraryId,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone,
       contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
@@ -1292,6 +1296,7 @@ export class BookService {
       accessibleLibraryIds: [libraryId],
       implicitLibraryId: libraryId,
       userId: user.id,
+      viewer: user,
       timeZone: this.resolveUserTimeZone(user),
       contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
     };
@@ -1333,6 +1338,7 @@ export class BookService {
     const where = this.queryBuilder.buildWhere(query.filter, {
       accessibleLibraryIds,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone,
       contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
@@ -1346,6 +1352,7 @@ export class BookService {
     return this.queryBuilder.buildWhere(undefined, {
       accessibleLibraryIds,
       userId: user.id,
+      viewer: user,
       timeZone: this.resolveUserTimeZone(user),
       contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
     });
@@ -1534,6 +1541,7 @@ export class BookService {
       accessibleLibraryIds: [libraryId],
       implicitLibraryId: libraryId,
       userId: user.id,
+      viewer: user,
       q: query.q,
       timeZone,
       contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,

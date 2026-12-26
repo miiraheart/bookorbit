@@ -50,6 +50,8 @@ interface NavContext {
   browseCounts: BrowseCounts | null
   /** The server builds story guides now; until it does, the permission to build them shows no jobs. */
   storyGuidesBuilding?: boolean
+  /** A demo account: the read-along tool refuses it, so it is no reason to show Tools. */
+  demoRestricted?: boolean
   /** The viewer's own jobs, phrased for the Jobs entry; null until the summary has loaded. */
   jobs?: JobsNavState | null
 }
@@ -253,6 +255,9 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     }),
     isActive: (route) => routeNameStartsWith(route, 'tools-'),
     permission: ['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata', 'library_generate_read_aloud'],
+    visible: (context) =>
+      !context.demoRestricted ||
+      ['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata'].some((name) => context.hasPermission(name)),
   },
   {
     id: 'jobs',
@@ -331,7 +336,7 @@ export function resolveNavEntry(entry: SidebarNavEntry, context: NavContext, rou
 export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0) {
   const { t, te } = useI18n()
   const route = useRoute()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, isDemoRestrictedAccount } = usePermissions()
   const { user } = useAuth()
   const { summary: bookDockSummary } = useBookDockSummary()
   const { counts: browseCounts } = useBrowseCounts()
@@ -382,6 +387,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       outstandingRequestLabel: t(outstandingRequestLabelKey, { count: outstandingRequestTotal }),
       browseCounts: browseCounts.value,
       storyGuidesBuilding: storyGuides.value?.building === true,
+      demoRestricted: isDemoRestrictedAccount.value,
       jobs: jobs.value,
     }
   })

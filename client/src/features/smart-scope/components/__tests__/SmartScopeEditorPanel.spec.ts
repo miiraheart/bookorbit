@@ -12,6 +12,10 @@ vi.mock('@/features/smart-scope/composables/useSmartScopes', () => ({
   useSmartScopes: () => ({ updateSmartScope: mockState.updateSmartScope }),
 }))
 
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { computed } = await import('vue')
+  return { usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: computed(() => false) }) }
+})
 vi.mock('@/lib/api', () => ({
   api: mockState.api,
 }))

@@ -274,6 +274,48 @@ describe('PairEbookSheet', () => {
     expect(api.deleteReadAlongFile).not.toHaveBeenCalled()
   })
 
+  it('only shows the pair to someone who may not change it, with no action the server would refuse', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair(), pairState: 'ok', canEdit: false }))
+    const wrapper = await mountSheet()
+
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="pair-view-only"]').text()).toContain('edit access to the audiobook')
+    for (const id of ['pair-unpair', 'pair-save', 'pair-search', 'pair-candidates', 'pair-language', 'pair-dismiss-2614']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
+  it('says a view-only audiobook with no pair needs edit access, and claims no pair', async () => {
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: null, canEdit: false }))
+    const wrapper = await mountSheet()
+    const line = wrapper.get('[data-testid="pair-view-only"]').text()
+    expect(line).toContain('edit access')
+    expect(line).not.toContain('You can see this pair')
+  })
+
+  it('says when the pair could not be read, and reads it again on Retry', async () => {
+    api.fetchCandidates.mockRejectedValueOnce(new Error('Server error'))
+    const wrapper = await mountSheet()
+    expect(wrapper.get('[data-testid="pair-load-error"]').text()).toContain('Server error')
+
+    api.fetchCandidates.mockResolvedValue(candidates({ pair: pair({ language: 'fr' }), pairState: 'ok' }))
+    await wrapper.get('[data-testid="pair-load-error"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pair-load-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pair-current"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="pair-language"]').element as HTMLSelectElement).value).toBe('fr')
+    await wrapper.get('[data-testid="pair-language"]').setValue('de')
+    expect(wrapper.get('[data-testid="pair-save"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows no edit control before it knows the person may change the pair', async () => {
+    api.fetchCandidates.mockReturnValue(new Promise(() => undefined))
+    const wrapper = await mountSheet()
+    for (const id of ['pair-save', 'pair-search', 'pair-language', 'pair-unpair']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
+    }
+  })
+
   it('starts on a preselected ebook the matcher did not list', async () => {
     api.fetchCandidates.mockResolvedValue(candidates({ candidates: [] }))
     const wrapper = await mountSheet({ preselect: { ebookBookId: 4000, ebookFileId: 4001 } })

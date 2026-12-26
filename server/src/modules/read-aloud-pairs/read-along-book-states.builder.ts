@@ -45,7 +45,15 @@ export function buildReadAlongBookStates(
  * cannot open is never named, and a book whose counterpart they cannot open does not count as both.
  * `book-media-rules.ts` reads the same relations the same way in SQL, for the filters.
  */
-export function readAlongStatesForUser(snapshot: ReadAlongBookStatesSnapshot | null, visible: ReadonlySet<number>): ReadAlongBookStatesResponse {
+/**
+ * `mayPairWith` says which audiobooks this person may pair (edit access to their library); a book is
+ * offered for pairing only with such an audiobook, the first one suggested.
+ */
+export function readAlongStatesForUser(
+  snapshot: ReadAlongBookStatesSnapshot | null,
+  visible: ReadonlySet<number>,
+  mayPairWith: (audiobookId: number) => boolean = () => true,
+): ReadAlongBookStatesResponse {
   const states = new Map<number, ReadAlongBookState>();
   const both = new Set<number>();
   const set = (id: number, state: ReadAlongBookState) => {
@@ -71,6 +79,7 @@ export function readAlongStatesForUser(snapshot: ReadAlongBookStatesSnapshot | n
   }
   const pairWith: Record<number, number> = {};
   for (const [audio, ebook] of shown) {
+    if (!mayPairWith(audio)) continue;
     if (states.get(audio) === 'pairable') pairWith[audio] = audio;
     if (states.get(ebook) === 'pairable' && pairWith[ebook] === undefined) pairWith[ebook] = audio;
   }

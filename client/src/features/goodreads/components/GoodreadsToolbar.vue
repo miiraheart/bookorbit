@@ -166,7 +166,13 @@ function handleOpenCancelConfirm() {
       </label>
       <span class="text-xs text-muted-foreground">{{ gt('selected', { count: page.selectedRows.length }) }}</span>
       <div class="ml-auto flex items-center gap-2">
-        <Button size="sm" :disabled="page.bulkBusy || !page.canBulkRequest" data-testid="goodreads-bulk-request" @click="handleBulkRequest">
+        <Button
+          v-if="page.canRequest"
+          size="sm"
+          :disabled="page.bulkBusy || !page.canBulkRequest"
+          data-testid="goodreads-bulk-request"
+          @click="handleBulkRequest"
+        >
           <BookPlus class="size-3.5" aria-hidden="true" />{{ gt('bulkRequest') }}
         </Button>
         <Button

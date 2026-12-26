@@ -26,7 +26,14 @@ vi.mock('@/features/auth/composables/usePermissions', async () => {
   return { usePermissions: () => ({ hasPermission: () => true, isDemoRestrictedAccount: computed(() => false) }) }
 })
 vi.mock('@/features/read-along-pairs/api/read-along-pairs.api', () => ({
-  fetchCandidates: vi.fn<() => Promise<unknown>>(async () => ({ pair: null, pairState: null, candidates: [], dismissedEbookBookIds: [], dismissed: [] })),
+  fetchCandidates: vi.fn<() => Promise<unknown>>(async () => ({
+    pair: null,
+    pairState: null,
+    candidates: [],
+    dismissedEbookBookIds: [],
+    dismissed: [],
+    canEdit: true,
+  })),
 }))
 vi.mock('../../api/bookmarks.api', () => ({
   fetchEbookBookmarks: vi.fn<() => Promise<unknown[]>>(async () => []),

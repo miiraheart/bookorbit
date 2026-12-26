@@ -4,7 +4,7 @@ import { refDebounced, useLocalStorage, useSessionStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useRouter } from 'vue-router'
 import type { BookRequestMediaKind, GoodreadsOverview, GoodreadsRequestState, GoodreadsShelfRow, GoodreadsSort } from '@bookorbit/types'
-import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 import { useRequestLanguageDefault } from '@/features/book-requests/composables/useRequestDestinationDefault'
 import { formatDate } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
@@ -25,7 +25,6 @@ export function useGoodreadsPage() {
   function gt(key: string, params: Record<string, unknown> = {}): string {
     return t(`${GOODREADS_MESSAGE_ROOT}.${key}`, params)
   }
-  const { hasPermission } = usePermissions()
   const language = useRequestLanguageDefault()
 
   const source = useSessionStorage<string | null>('goodreads.source', null)
@@ -46,7 +45,7 @@ export function useGoodreadsPage() {
   const shelvesState = useGoodreadsShelves(source, shelf, sort, search)
   const { overview, rows, loadOverview, loadRows, patchRow } = shelvesState
 
-  const canRequest = computed(() => hasPermission('book_request_access'))
+  const canRequest = useCanRequestBooks()
   const readAlongAccess = useReadAlongAccess()
   const sources = computed(() => overview.value?.sources ?? [])
   const currentSource = computed(() => sources.value.find((entry) => entry.id === source.value) ?? null)

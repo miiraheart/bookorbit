@@ -2,7 +2,8 @@ import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Funnel } from '@lucide/vue'
 import type { CustomMetadataFieldType, Rule, RuleField, RuleOperator, StaticRuleField } from '@bookorbit/types'
-import { customRuleField, parseCustomRuleFieldId } from '@bookorbit/types'
+import { Permission, customRuleField, parseCustomRuleFieldId } from '@bookorbit/types'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useActiveCustomFields } from '@/features/book/composables/useActiveCustomFields'
 import { fieldLabel } from '@/features/book/lib/filter-labels'
 import { CUSTOM_FIELD_ICONS } from '@/features/book/lib/sort-fields'
@@ -24,6 +25,9 @@ import type { FieldOptionGroup } from '@/features/book/components/sort-filter/fi
 export function useFilterFields() {
   const { t } = useI18n()
   const { fields: customFields } = useActiveCustomFields()
+  const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+  // Read-along states are shown only with the read-along right; the server reads none without it.
+  const seesReadAlong = computed(() => hasPermission(Permission.LibraryGenerateReadAloud) && !isDemoRestrictedAccount.value)
 
   const activeCustomFields = computed(() =>
     customFields.value.filter((field) => !field.archivedAt).sort((a, b) => a.displayOrder - b.displayOrder || a.label.localeCompare(b.label)),
@@ -62,7 +66,9 @@ export function useFilterFields() {
     const builtIn = FILTER_FIELD_GROUPS.map((group) => ({
       key: group.key,
       label: t(`book.filter.groups.${group.key}`),
-      options: group.fields.map((field) => ({ value: field as RuleField, label: fieldLabel(field), icon: iconOf(field) })),
+      options: group.fields
+        .filter((field) => field !== 'readAlongState' || seesReadAlong.value)
+        .map((field) => ({ value: field as RuleField, label: fieldLabel(field), icon: iconOf(field) })),
     }))
     const custom = activeCustomFields.value.map((field) => {
       const value = customRuleField(field.id)

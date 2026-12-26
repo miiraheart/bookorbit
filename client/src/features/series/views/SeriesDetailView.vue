@@ -23,10 +23,10 @@ import { usePageTitle } from '@/composables/usePageTitle'
 import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import BulkRequestDock from '@/features/bulk-request/components/BulkRequestDock.vue'
+import { useCanRequestBooks } from '@/features/book-requests/composables/useCanRequestBooks'
 import BulkSelectToggle from '@/features/bulk-request/components/BulkSelectToggle.vue'
 import { useBulkSelection } from '@/features/bulk-request/composables/useBulkSelection'
 import { libraryBookPayload } from '@/features/bulk-request/lib/payload'
-import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
@@ -66,10 +66,9 @@ const { coverUrl } = useCoverVersions()
 const { portraitCoverSize, gridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 
-const bulkSelection = useBulkSelection()
 const bulkPageItems = computed(() => books.value.map(libraryBookPayload))
-const { hasPermission: hasBulkPermission } = usePermissions()
-const canBulkRequest = computed(() => hasBulkPermission('book_request_access'))
+const canBulkRequest = useCanRequestBooks()
+const bulkSelection = useBulkSelection(canBulkRequest)
 
 function isBulkSelected(bookId: number): boolean {
   return bulkSelection.isSelected(`book-${bookId}`)
