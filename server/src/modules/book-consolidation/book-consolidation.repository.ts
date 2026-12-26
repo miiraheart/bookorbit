@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { RestrictedReader } from '../../common/library-scope/library-scope.repository';
 import { DB } from '../../db';
 import type { ContentFilterRules } from '@bookorbit/types';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
-import { findRestrictedReaders, labelsChangingVisibility, loadTagsAndGenres } from './label-visibility';
+import { labelsChangingVisibility, loadTagsAndGenres } from './label-visibility';
 import { AUDIO_FORMAT_LIST, BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -745,8 +746,7 @@ export class BookConsolidationRepository {
     return rows.length === new Set(bookIds).size;
   }
 
-  async findLabelsChangingVisibility(tx: ConsolidationTx, targetBookId: number, sourceBookId: number, libraryId: number) {
-    const readers = await findRestrictedReaders(tx, libraryId);
+  async findLabelsChangingVisibility(tx: ConsolidationTx, targetBookId: number, sourceBookId: number, readers: RestrictedReader[]) {
     const labels = readers.length > 0 ? await loadTagsAndGenres(tx, [targetBookId, sourceBookId]) : { tags: [], genres: [] };
     return {
       tagIds: labelsChangingVisibility('tag', targetBookId, labels, readers).map((label) => label.id),

@@ -140,7 +140,10 @@ export class BookConsolidationService {
     if (fieldSources.get('authors') === s) await this.repository.replaceAuthors(tx, k, s);
     if (fieldSources.get('narrators') === s) await this.repository.replaceNarrators(tx, k, s);
     if (fieldSources.get('series') === s) await this.repository.replaceSeries(tx, k, s);
-    const excluded = input.excludeTagIds && input.excludeGenreIds ? null : await this.repository.findLabelsChangingVisibility(tx, k, s, libraryId);
+    const excluded =
+      input.excludeTagIds && input.excludeGenreIds
+        ? null
+        : await this.repository.findLabelsChangingVisibility(tx, k, s, await this.libraryScope.restrictedReaders(libraryId));
     if (!targetFacts.lockedFields.has('genres')) await this.repository.uniteGenres(tx, k, s, input.excludeGenreIds ?? excluded?.genreIds ?? []);
     if (!targetFacts.lockedFields.has('tags')) await this.repository.uniteTags(tx, k, s, input.excludeTagIds ?? excluded?.tagIds ?? []);
     await this.repository.fillBookLevelRows(tx, k, s, { communityRatingLocked: targetFacts.lockedFields.has('communityRating') });

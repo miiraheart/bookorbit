@@ -1,4 +1,5 @@
 import { libraryFilePolicy } from '../../common/services/library-file-policy';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { labelsChangingVisibility, passesFilter } from '../book-consolidation/label-visibility';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
@@ -185,6 +186,7 @@ export class BookMergePlanner {
     private readonly consolidation: BookConsolidationService,
     private readonly libraryGate: LibraryOperationGate,
     private readonly fileLocks: FileLockService,
+    private readonly libraryScope: LibraryScopeService,
   ) {}
 
   async plan(request: PlanRequest, user: RequestUser, options: PlanOptions = {}): Promise<PlanResult> {
@@ -1037,7 +1039,7 @@ export class BookMergePlanner {
   ) {
     const ids = [target.id, ...sources.map((source) => source.id)];
     const { tags, genres } = await this.repository.loadTagsAndGenres(ids);
-    const readers = await this.repository.findRestrictedReaders(libraryId);
+    const readers = await this.libraryScope.restrictedReaders(libraryId);
     const tagsOf = (bookId: number) => new Set(tags.filter((row) => row.bookId === bookId).map((row) => row.id));
     const genresOf = (bookId: number) => new Set(genres.filter((row) => row.bookId === bookId).map((row) => row.id));
     const targetTags = tagsOf(target.id);

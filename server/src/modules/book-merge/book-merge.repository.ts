@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findRestrictedReaders, loadTagsAndGenres, type RestrictedReader } from '../book-consolidation/label-visibility';
+import { loadTagsAndGenres } from '../book-consolidation/label-visibility';
 import { and, asc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sep } from 'path';
@@ -353,10 +353,6 @@ export class BookMergeRepository {
   }
 
   /** Non-superusers with access to the library and a content filter: the readers a merge can show or hide K from. */
-  findRestrictedReaders(libraryId: number): Promise<RestrictedReader[]> {
-    return findRestrictedReaders(this.db, libraryId);
-  }
-
   /** Readers (any user) who have data on the merged-away books, bounded to the given candidates. */
   async findReadersWithData(sourceBookIds: number[], userIds: number[]): Promise<Set<number>> {
     if (sourceBookIds.length === 0 || userIds.length === 0) return new Set();

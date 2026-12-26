@@ -219,6 +219,7 @@ function createPlanner(scenario: Scenario) {
     consolidation as unknown as BookConsolidationService,
     libraryGate as unknown as LibraryOperationGate,
     fileLocks as unknown as FileLockService,
+    { restrictedReaders: repository.findRestrictedReaders } as never,
   );
   return { planner, repository, bookService, libraryGate, fileLocks };
 }

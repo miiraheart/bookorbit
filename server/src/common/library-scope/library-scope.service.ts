@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { AccessLevel } from '@bookorbit/types';
 
 import { apiKeyCredentialOf, type RequestUser } from '../types/request-user';
-import { LibraryScopeRepository } from './library-scope.repository';
+import { LibraryScopeRepository, type RestrictedReader } from './library-scope.repository';
 
 /** The fields library visibility depends on. A full `RequestUser` always satisfies it. */
 export type LibraryScopeSubject = Pick<RequestUser, 'id' | 'isSuperuser'> & Partial<Pick<RequestUser, 'credential'>>;
@@ -126,5 +126,10 @@ export class LibraryScopeService {
   private capped(level: AccessLevel | null, access: 'read' | 'write' | undefined): AccessLevel | null {
     if (level === null || access !== 'read') return level;
     return 'viewer';
+  }
+
+  /** Who holds this library through content filters, for a change of a book's labels to be weighed against. */
+  restrictedReaders(libraryId: number): Promise<RestrictedReader[]> {
+    return this.repo.findRestrictedReaders(libraryId);
   }
 }
