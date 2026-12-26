@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { isIdenticalCopy } from '../../common/utils/identical-copy.utils';
 import { basename, dirname, extname, join, relative } from 'path';
 
 import type { BookMoveCollisionKind, BookMoveCollisionPolicy, BookMoveIneligibleReason, BookMoveLayoutChange } from '@bookorbit/types';
 import { resolveUploadPath } from '@bookorbit/types';
 
 import { buildPatternTokens } from '../../common/utils/pattern-tokens.utils';
-import type { MoveBookData, MoveBookFile, MoveTargetLibrary } from './book-move.repository';
+import type { DuplicateCandidate, MoveBookData, MoveBookFile, MoveTargetLibrary } from './book-move.repository';
 import { MAX_PATH_LENGTH, isInsideRoot, selectMovedPrimary, withCollisionSuffix } from './book-move.utils';
 
 export interface PlannedFileMove {
@@ -56,8 +57,8 @@ export interface PlanInput {
   folderPathOwners: Map<string, number>;
   /** absolutePath -> owning book id, across all libraries. */
   filePathOwners: Map<string, number>;
-  /** content hash -> present book in the target library holding it. */
-  hashOwners: Map<string, number>;
+  /** Present books of the target library sharing a content hash with a moving book. */
+  duplicateCandidates: DuplicateCandidate[];
 }
 
 const CONTENT_ROLE = 'content';
@@ -158,7 +159,7 @@ export class BookMovePlannerService {
     const ownFileIds = new Set(book.files.map((file) => file.id));
     const conflict = allocator.findConflict(basePlan, book.bookId, ownFileIds);
 
-    const duplicateBookId = this.findHashDuplicate(book, input.hashOwners);
+    const duplicateBookId = this.findHashDuplicate(book, input.duplicateCandidates);
     if (duplicateBookId !== null) {
       allocator.reserve(basePlan);
       return {
@@ -207,13 +208,8 @@ export class BookMovePlannerService {
     return null;
   }
 
-  private findHashDuplicate(book: MoveBookData, hashOwners: Map<string, number>): number | null {
-    for (const file of book.files) {
-      if (file.role !== CONTENT_ROLE || !file.fileHash) continue;
-      const owner = hashOwners.get(file.fileHash);
-      if (owner !== undefined && owner !== book.bookId) return owner;
-    }
-    return null;
+  private findHashDuplicate(book: MoveBookData, candidates: DuplicateCandidate[]): number | null {
+    return candidates.find((candidate) => candidate.bookId !== book.bookId && isIdenticalCopy(book.files, candidate.files))?.bookId ?? null;
   }
 
   private resolvePathForFile(file: MoveBookFile, book: MoveBookData, input: PlanInput, format: string): string | null {

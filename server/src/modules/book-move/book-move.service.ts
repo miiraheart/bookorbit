@@ -279,7 +279,7 @@ export class BookMoveService implements OnApplicationBootstrap {
       }
       const held = [...new Set([...initial, ...extra])];
 
-      const outcomes = await this.planBooks(target, reachable);
+      const outcomes = await this.planBooks(target, reachable, actor);
       const overrides = new Map((options.overrides ?? []).map((override) => [override.bookId, override.policy]));
       const work = new Map<number, MoveWork>();
       for (const item of this.selectWork(outcomes, options.collisionPolicy ?? 'suggested', overrides)) work.set(item.plan.bookId, item);
@@ -351,7 +351,13 @@ export class BookMoveService implements OnApplicationBootstrap {
     const editable = await this.editableFor(state, actor);
     if (!editable.has(state.target.libraryId)) return skip('no-access', 'no editor access to the target library');
     if (!editable.has(item.plan.sourceLibraryId)) return skip('no-access', 'no editor access to the source library');
+    const access = await this.bookService.bulkItemAccess(bookId, actor);
+    if (access === 'not-found') return skip('not-found', 'book no longer exists');
+    if (access !== 'ok') return skip('no-access', 'no editor access to the source library');
     if (item.skip) return skip(item.skip.code, item.skip.reason);
+    if (item.mergeDuplicateBookId !== null && (await this.bookService.bulkItemAccess(item.mergeDuplicateBookId, actor)) !== 'ok') {
+      return skip('no-access', 'no access to the copy in the target library');
+    }
 
     const fail = (reason: string): BulkItemOutcome => {
       state.counts.failed++;
@@ -463,10 +469,10 @@ export class BookMoveService implements OnApplicationBootstrap {
 
     await this.assertEditorAccess(user, [...new Set([...sourceLibraryIds, target.libraryId])]);
 
-    return { target, outcomes: await this.planBooks(target, books), totalSelected: bookIds.length, sourceLibraryIds };
+    return { target, outcomes: await this.planBooks(target, books, user), totalSelected: bookIds.length, sourceLibraryIds };
   }
 
-  private async planBooks(target: MoveTargetLibrary, books: MoveBookData[]): Promise<BookMovePlanOutcome[]> {
+  private async planBooks(target: MoveTargetLibrary, books: MoveBookData[], user: RequestUser): Promise<BookMovePlanOutcome[]> {
     libraryFilePolicy.assertWritable(target.libraryId, target.readOnly);
     for (const book of books) libraryFilePolicy.assertWritable(book.libraryId, book.readOnly);
     if (books.length === 0) return [];
@@ -485,7 +491,11 @@ export class BookMoveService implements OnApplicationBootstrap {
         if (file.role === 'content' && file.fileHash) candidateHashes.push(file.fileHash);
       }
     }
-    const hashOwners = await this.moveRepo.findHashOwnersInLibrary(target.libraryId, [...new Set(candidateHashes)]);
+    const duplicateCandidates = await this.moveRepo.findDuplicateCandidates(
+      target.libraryId,
+      [...new Set(candidateHashes)],
+      user.isSuperuser ? undefined : user.contentFilters,
+    );
 
     // Planning is iterative because resolving a collision invents new destination
     // names ("Dune (2)") that were never looked up. Each round feeds the newly
@@ -496,7 +506,7 @@ export class BookMoveService implements OnApplicationBootstrap {
     const checkedFolderPaths = new Set<string>();
     const checkedFilePaths = new Set<string>();
 
-    let outcomes = this.planner.plan({ books, target, pattern, sanitizeForCrossPlatform, folderPathOwners, filePathOwners, hashOwners });
+    let outcomes = this.planner.plan({ books, target, pattern, sanitizeForCrossPlatform, folderPathOwners, filePathOwners, duplicateCandidates });
 
     for (let round = 0; round < MAX_PLAN_ROUNDS; round++) {
       const newFolderPaths = new Set<string>();
@@ -529,7 +539,7 @@ export class BookMoveService implements OnApplicationBootstrap {
       for (const [path, bookId] of folderOwners) folderPathOwners.set(path, bookId);
       for (const [path, bookId] of fileOwners) filePathOwners.set(path, bookId);
 
-      outcomes = this.planner.plan({ books, target, pattern, sanitizeForCrossPlatform, folderPathOwners, filePathOwners, hashOwners });
+      outcomes = this.planner.plan({ books, target, pattern, sanitizeForCrossPlatform, folderPathOwners, filePathOwners, duplicateCandidates });
     }
 
     return outcomes;

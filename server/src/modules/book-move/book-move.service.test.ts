@@ -70,7 +70,7 @@ function makeDto(overrides: Partial<MoveBooksDto> = {}): MoveBooksDto {
 let moveRepo: Record<string, Mock<(...args: unknown[]) => unknown>>;
 type ExecuteResult = { status: string; crossDevice?: boolean; reason?: string; mergedBookId?: number | null };
 let executor: { execute: Mock<(input: unknown) => Promise<ExecuteResult>> };
-let bookService: { resolveSelectionToIds: ReturnType<typeof vi.fn> };
+let bookService: { resolveSelectionToIds: ReturnType<typeof vi.fn>; bulkItemAccess: ReturnType<typeof vi.fn> };
 let appSettings: Record<string, ReturnType<typeof vi.fn>>;
 let scannerService: { isScanRunning: ReturnType<typeof vi.fn>; startScanAsync: ReturnType<typeof vi.fn> };
 let fileWatcherService: { pauseWatcher: Mock<(libraryId: number) => boolean>; resumeWatcher: Mock<(libraryId: number) => boolean> };
@@ -215,7 +215,7 @@ beforeEach(() => {
     findMoveBookData: vi.fn().mockResolvedValue([makeBook()]),
     findFolderPathOwners: vi.fn().mockResolvedValue(new Map()),
     findFilePathOwners: vi.fn().mockResolvedValue(new Map()),
-    findHashOwnersInLibrary: vi.fn().mockResolvedValue(new Map()),
+    findDuplicateCandidates: vi.fn().mockResolvedValue([]),
     findLibraryAccess: vi.fn().mockResolvedValue([
       { libraryId: 1, userId: 7, accessLevel: 'editor' },
       { libraryId: 2, userId: 7, accessLevel: 'editor' },
@@ -228,7 +228,7 @@ beforeEach(() => {
     applyBookMove: vi.fn(),
   };
   executor = { execute: vi.fn<(input: unknown) => Promise<ExecuteResult>>().mockResolvedValue({ status: 'success', crossDevice: false }) };
-  bookService = { resolveSelectionToIds: vi.fn().mockResolvedValue([1]) };
+  bookService = { resolveSelectionToIds: vi.fn().mockResolvedValue([1]), bulkItemAccess: vi.fn().mockResolvedValue('ok') };
   appSettings = {
     getUploadPattern: vi.fn().mockResolvedValue('<{title}>'),
     getUploadPatternBookPerFolder: vi.fn().mockResolvedValue('<{title}>/<{title}>'),
@@ -647,10 +647,21 @@ describe('a run', () => {
     moveRepo.findFolderPathOwners.mockResolvedValue(new Map([['/libB/Dune', 55]]));
     moveRepo.findMoveBookData.mockResolvedValue([
       makeBook({
-        files: [{ id: 10, absolutePath: '/libA/Dune/Dune.epub', relPath: null, role: 'content', format: 'epub', fileHash: 'abc', sortOrder: null }],
+        files: [
+          {
+            id: 10,
+            absolutePath: '/libA/Dune/Dune.epub',
+            relPath: null,
+            role: 'content',
+            format: 'epub',
+            fileHash: 'abc',
+            sizeBytes: 100,
+            sortOrder: null,
+          },
+        ],
       }),
     ]);
-    moveRepo.findHashOwnersInLibrary.mockResolvedValue(new Map([['abc', 55]]));
+    moveRepo.findDuplicateCandidates.mockResolvedValue([{ bookId: 55, files: [{ role: 'content', fileHash: 'abc', sizeBytes: 100 }] }]);
     executor.execute.mockResolvedValue({ status: 'merged', crossDevice: false, mergedBookId: 55 });
 
     const plan = await service.planRun(makeDto({ collisionPolicy: 'merge' }), USER);
@@ -917,7 +928,18 @@ describe('collision policies', () => {
       makeBook({
         bookId: 1,
         folderPath: '/libA/Dune',
-        files: [{ id: 10, absolutePath: '/libA/Dune/Dune.epub', relPath: null, role: 'content', format: 'epub', fileHash: 'abc', sortOrder: null }],
+        files: [
+          {
+            id: 10,
+            absolutePath: '/libA/Dune/Dune.epub',
+            relPath: null,
+            role: 'content',
+            format: 'epub',
+            fileHash: 'abc',
+            sizeBytes: 100,
+            sortOrder: null,
+          },
+        ],
       }),
       makeBook({
         bookId: 2,
@@ -927,7 +949,7 @@ describe('collision policies', () => {
       }),
     ]);
     // Book 1 is byte-identical to something already there; book 2 only clashes on name.
-    moveRepo.findHashOwnersInLibrary.mockResolvedValue(new Map([['abc', 55]]));
+    moveRepo.findDuplicateCandidates.mockResolvedValue([{ bookId: 55, files: [{ role: 'content', fileHash: 'abc', sizeBytes: 100 }] }]);
     moveRepo.findFolderPathOwners.mockResolvedValue(
       new Map([
         ['/libB/Dune', 55],
@@ -947,10 +969,21 @@ describe('collision policies', () => {
   it('lets an explicit job policy override the per-collision suggestion', async () => {
     moveRepo.findMoveBookData.mockResolvedValue([
       makeBook({
-        files: [{ id: 10, absolutePath: '/libA/Dune/Dune.epub', relPath: null, role: 'content', format: 'epub', fileHash: 'abc', sortOrder: null }],
+        files: [
+          {
+            id: 10,
+            absolutePath: '/libA/Dune/Dune.epub',
+            relPath: null,
+            role: 'content',
+            format: 'epub',
+            fileHash: 'abc',
+            sizeBytes: 100,
+            sortOrder: null,
+          },
+        ],
       }),
     ]);
-    moveRepo.findHashOwnersInLibrary.mockResolvedValue(new Map([['abc', 55]]));
+    moveRepo.findDuplicateCandidates.mockResolvedValue([{ bookId: 55, files: [{ role: 'content', fileHash: 'abc', sizeBytes: 100 }] }]);
 
     await runMove(makeDto({ collisionPolicy: 'keep_both' }));
 
@@ -961,10 +994,21 @@ describe('collision policies', () => {
   it('lets a per-book override beat the suggestion', async () => {
     moveRepo.findMoveBookData.mockResolvedValue([
       makeBook({
-        files: [{ id: 10, absolutePath: '/libA/Dune/Dune.epub', relPath: null, role: 'content', format: 'epub', fileHash: 'abc', sortOrder: null }],
+        files: [
+          {
+            id: 10,
+            absolutePath: '/libA/Dune/Dune.epub',
+            relPath: null,
+            role: 'content',
+            format: 'epub',
+            fileHash: 'abc',
+            sizeBytes: 100,
+            sortOrder: null,
+          },
+        ],
       }),
     ]);
-    moveRepo.findHashOwnersInLibrary.mockResolvedValue(new Map([['abc', 55]]));
+    moveRepo.findDuplicateCandidates.mockResolvedValue([{ bookId: 55, files: [{ role: 'content', fileHash: 'abc', sizeBytes: 100 }] }]);
 
     const { summary } = await runMove(makeDto({ collisionPolicy: 'suggested', overrides: [{ bookId: 1, policy: 'skip' }] }));
 
@@ -989,10 +1033,21 @@ describe('collision policies', () => {
   it('merges into the duplicate when content is identical', async () => {
     moveRepo.findMoveBookData.mockResolvedValue([
       makeBook({
-        files: [{ id: 10, absolutePath: '/libA/Dune/Dune.epub', relPath: null, role: 'content', format: 'epub', fileHash: 'abc', sortOrder: null }],
+        files: [
+          {
+            id: 10,
+            absolutePath: '/libA/Dune/Dune.epub',
+            relPath: null,
+            role: 'content',
+            format: 'epub',
+            fileHash: 'abc',
+            sizeBytes: 100,
+            sortOrder: null,
+          },
+        ],
       }),
     ]);
-    moveRepo.findHashOwnersInLibrary.mockResolvedValue(new Map([['abc', 55]]));
+    moveRepo.findDuplicateCandidates.mockResolvedValue([{ bookId: 55, files: [{ role: 'content', fileHash: 'abc', sizeBytes: 100 }] }]);
     executor.execute.mockResolvedValue({ status: 'merged', crossDevice: false, mergedBookId: 55 });
 
     const { summary, run } = await runMove(makeDto({ collisionPolicy: 'merge' }));

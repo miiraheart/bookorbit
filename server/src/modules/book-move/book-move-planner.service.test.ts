@@ -70,7 +70,7 @@ function makeInput(overrides: Partial<PlanInput> = {}): PlanInput {
     sanitizeForCrossPlatform: false,
     folderPathOwners: new Map(),
     filePathOwners: new Map(),
-    hashOwners: new Map(),
+    duplicateCandidates: [],
     ...overrides,
   };
 }
@@ -294,9 +294,32 @@ describe('collisions', () => {
 
   it('suggests merging when identical content already exists in the target', () => {
     const books = [makeBook({ files: [makeFile({ id: 10, absolutePath: '/libA/Frank Herbert/Dune/Dune.epub', fileHash: 'abc123' })] })];
-    const outcome = expectCollision(planner.plan(makeInput({ books, hashOwners: new Map([['abc123', 55]]) }))[0]);
+    const outcome = expectCollision(
+      planner.plan(makeInput({ books, duplicateCandidates: [{ bookId: 55, files: [{ role: 'content', fileHash: 'abc123', sizeBytes: 100 }] }] }))[0],
+    );
 
     expect(outcome.collision).toMatchObject({ kind: 'hash_duplicate', existingBookId: 55, suggestedPolicy: 'merge' });
+  });
+
+  it('does not offer to replace a book that only shares one of its files', () => {
+    const books = [makeBook({ files: [makeFile({ id: 10, absolutePath: '/libA/Frank Herbert/Dune/Dune.epub', fileHash: 'abc123' })] })];
+    const files = [
+      { role: 'content', fileHash: 'abc123', sizeBytes: 100 },
+      { role: 'content', fileHash: 'other', sizeBytes: 900 },
+    ];
+
+    expect(planner.plan(makeInput({ books, duplicateCandidates: [{ bookId: 55, files }] }))[0].kind).toBe('ready');
+  });
+
+  it('finds the identical copy behind a book that only shares a file', () => {
+    const books = [makeBook({ files: [makeFile({ id: 10, absolutePath: '/libA/Frank Herbert/Dune/Dune.epub', fileHash: 'abc123' })] })];
+    const same = { role: 'content', fileHash: 'abc123', sizeBytes: 100 };
+    const duplicateCandidates = [
+      { bookId: 54, files: [same, { role: 'content', fileHash: null, sizeBytes: 900 }] },
+      { bookId: 55, files: [same] },
+    ];
+
+    expect(expectCollision(planner.plan(makeInput({ books, duplicateCandidates }))[0]).collision.existingBookId).toBe(55);
   });
 
   it('prefers the merge signal over a plain path clash for the same book', () => {
@@ -305,7 +328,7 @@ describe('collisions', () => {
       planner.plan(
         makeInput({
           books,
-          hashOwners: new Map([['abc123', 55]]),
+          duplicateCandidates: [{ bookId: 55, files: [{ role: 'content', fileHash: 'abc123', sizeBytes: 100 }] }],
           folderPathOwners: new Map([['/libB/Frank Herbert/Dune', 55]]),
         }),
       )[0],
@@ -317,7 +340,10 @@ describe('collisions', () => {
   it('ignores a hash owned by the book being moved', () => {
     const books = [makeBook({ bookId: 55, files: [makeFile({ id: 10, absolutePath: '/libA/Dune/Dune.epub', fileHash: 'abc123' })] })];
 
-    expect(planner.plan(makeInput({ books, hashOwners: new Map([['abc123', 55]]) }))[0].kind).toBe('ready');
+    expect(
+      planner.plan(makeInput({ books, duplicateCandidates: [{ bookId: 55, files: [{ role: 'content', fileHash: 'abc123', sizeBytes: 100 }] }] }))[0]
+        .kind,
+    ).toBe('ready');
   });
 
   it('escalates the suffix until a free name is found', () => {

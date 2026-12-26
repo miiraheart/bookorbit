@@ -31,6 +31,7 @@ import type { BookMovePreviewResult, BookMoveProgressEvent, BookMoveSummary } fr
 import { Permission } from '@bookorbit/types';
 
 import { annotations, bookFiles, bookMerges, bookMoveJobs, books, collectionBooks, collections, libraries, userBookStatus } from '../src/db/schema';
+import { ScannerRepository } from '../src/modules/scanner/scanner.repository';
 import { createEpubFixture, createM4bFixture, createPdfFixture } from './e2e/metadata-write/metadata-write-fixture-builder';
 import {
   authHeader,
@@ -692,6 +693,55 @@ describe('Cross-library book move (e2e)', () => {
 
         // The duplicate row it replaced is gone.
         expect(await readBookRow(existing.bookId)).toBeNull();
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'keeps a book of the target that only shares one file with the moved book',
+      async () => {
+        const src = await createSource();
+        const dst = await createTarget();
+        const title = `Partial ${randomUUID().slice(0, 8)}`;
+        const { existing, incoming } = await seedIdenticalPair(src, dst, title);
+        const extraPath = join(dst.folderPath, 'extra.pdf');
+        await ctx.db.insert(bookFiles).values({
+          bookId: existing.bookId,
+          libraryFolderId: dst.libraryFolderId,
+          ino: BigInt(987_654_321),
+          absolutePath: extraPath,
+          relPath: 'extra.pdf',
+          format: 'pdf',
+          role: 'content',
+          sizeBytes: 900,
+          fileHash: 'another-file',
+        });
+
+        const summary = await moveAndSummarize({
+          selection: { bookIds: [incoming.bookId] },
+          targetLibraryId: dst.libraryId,
+          targetFolderId: dst.libraryFolderId,
+          collisionPolicy: 'merge',
+        });
+
+        expect(summary.merged).toBe(0);
+        expect(await readBookRow(existing.bookId)).not.toBeNull();
+        expect(await ctx.db.select({ id: bookFiles.id }).from(bookFiles).where(eq(bookFiles.absolutePath, extraPath))).toHaveLength(1);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      'stops pointing a book at a file that went to another book',
+      async () => {
+        const library = await createTarget();
+        const left = await seedEpub(library, 'left.epub', `Left ${randomUUID().slice(0, 8)}`);
+        const right = await seedEpub(library, 'right.epub', `Right ${randomUUID().slice(0, 8)}`);
+
+        await ctx.app.get(ScannerRepository).updateBookFile(left.bookFileId, { bookId: right.bookId });
+
+        const [former] = await ctx.db.select({ primaryFileId: books.primaryFileId }).from(books).where(eq(books.id, left.bookId));
+        expect(former.primaryFileId).toBeNull();
       },
       SCENARIO_TIMEOUT_MS,
     );

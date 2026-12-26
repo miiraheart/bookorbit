@@ -1,7 +1,7 @@
 import type { PatternTokenMetadata } from '../../common/utils/pattern-tokens.utils';
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -65,7 +65,7 @@ export class BulkRenameRepository {
       })
       .from(books)
       .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .innerJoin(libraryFolders, eq(libraryFolders.id, bookFiles.libraryFolderId))
       .innerJoin(libraries, eq(libraries.id, books.libraryId))
       .where(eq(books.libraryId, libraryId))

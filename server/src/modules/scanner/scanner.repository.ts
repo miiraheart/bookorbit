@@ -5,6 +5,7 @@ import {
   deleteBookFilesWithHashInvalidation,
   deleteBooksWithHashInvalidation,
 } from '../../db/book-file-hash-history';
+import { reselectPrimaryFile } from '../../db/reselect-primary-file';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { JobView } from '@bookorbit/types';
@@ -30,6 +31,7 @@ import {
   users,
 } from '../../db/schema';
 import { chunk } from '../../common/utils/batch.utils';
+import { isIdenticalCopy, isReadableFile } from '../../common/utils/identical-copy.utils';
 import { rankFileRowsByBook } from '../../common/utils/primary-file-selection.utils';
 import { afterPosition, keysetOrder, microseconds, type JobKey, type JobPosition, type KeysetColumns } from '../jobs/job-keyset';
 import type { LibraryRoot } from './lib/library-roots';
@@ -407,7 +409,7 @@ export class ScannerRepository {
     return this.db
       .select({ bookId: books.id, absolutePath: bookFiles.absolutePath, format: bookFiles.format })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(and(eq(books.libraryId, libraryId), ne(books.status, 'missing')));
   }
 
@@ -430,7 +432,7 @@ export class ScannerRepository {
         updatedAt: bookFiles.updatedAt,
       })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(eq(books.id, bookId));
   }
 
@@ -594,6 +596,7 @@ export class ScannerRepository {
         .returning();
       if (file && data.bookId !== undefined && previousBookId !== null && previousBookId !== data.bookId) {
         await this.moveAudiobookProgressForReassignedFile(tx, id, previousBookId, data.bookId);
+        await reselectPrimaryFile(tx, previousBookId);
       }
       return file;
     });
@@ -953,6 +956,21 @@ export class ScannerRepository {
         .where(and(eq(books.id, input.duplicateBookId), eq(bookFiles.id, input.duplicateFileId), eq(books.status, 'present')))
         .limit(1);
       if (!duplicate || duplicate.bookId === input.sourceBookId) return null;
+
+      // The matched file moves over; any other file of the duplicate would lose its record with it.
+      const files = await tx
+        .select()
+        .from(bookFiles)
+        .where(inArray(bookFiles.bookId, [input.sourceBookId, input.duplicateBookId]));
+      const others = files.filter((file) => file.bookId === input.duplicateBookId && file.id !== input.duplicateFileId && isReadableFile(file));
+      if (
+        others.length > 0 &&
+        !isIdenticalCopy(
+          files.filter((file) => file.bookId === input.sourceBookId),
+          others,
+        )
+      )
+        return null;
 
       const absorbed = input.absorbDuplicate ? await input.absorbDuplicate(tx) : false;
       if (!absorbed) await deleteBooksWithHashInvalidation(tx, eq(books.id, input.duplicateBookId));

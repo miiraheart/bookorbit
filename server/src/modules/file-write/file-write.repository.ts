@@ -58,7 +58,7 @@ export class FileWriteRepository {
         fileWriteAllFiles: libraries.fileWriteAllFiles,
       })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .innerJoin(libraries, eq(libraries.id, books.libraryId))
       .where(eq(books.id, bookId))
       .limit(1);
@@ -169,7 +169,7 @@ export class FileWriteRepository {
         sizeBytes: bookFiles.sizeBytes,
       })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(and(eq(books.libraryId, libraryId), ne(books.status, 'missing')))
       .orderBy(asc(books.id));
   }

@@ -2388,7 +2388,7 @@ export class BookRepository {
         .from(books)
         .innerJoin(libraries, eq(libraries.id, books.libraryId))
         .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-        .leftJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+        .leftJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
         .where(inArray(books.id, bookIds)),
       this.db
         .select({ bookId: bookAuthors.bookId, name: authors.name })
@@ -2514,7 +2514,7 @@ export class BookRepository {
     const [row] = await this.db
       .select({ absolutePath: bookFiles.absolutePath, format: bookFiles.format })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(eq(books.id, bookId))
       .limit(1);
     return row ?? null;
@@ -2533,7 +2533,7 @@ export class BookRepository {
         mediaOverlayAvailable: bookFiles.mediaOverlayAvailable,
       })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(inArray(books.id, bookIds))
       .orderBy(asc(books.id));
   }
@@ -2561,7 +2561,7 @@ export class BookRepository {
         sizeBytes: bookFiles.sizeBytes,
       })
       .from(books)
-      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .innerJoin(bookFiles, and(eq(bookFiles.id, books.primaryFileId), eq(bookFiles.bookId, books.id)))
       .where(inArray(books.id, bookIds))
       .orderBy(asc(books.id));
   }

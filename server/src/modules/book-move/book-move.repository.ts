@@ -1,11 +1,14 @@
 import type { PatternTokenMetadata } from '../../common/utils/pattern-tokens.utils';
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { bumpKoreaderHashRevisions, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
-import { Inject, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import type { ContentFilterRules } from '@bookorbit/types';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { DB } from '../../db';
+import { reselectPrimaryFile } from '../../db/reselect-primary-file';
 import * as schema from '../../db/schema';
 import {
   authors,
@@ -22,12 +25,16 @@ import {
   userLibraryAccess,
   users,
 } from '../../db/schema';
-import { selectMovedPrimary } from './book-move.utils';
+import { isIdenticalCopy, type CopyFile } from '../../common/utils/identical-copy.utils';
 
 type Db = NodePgDatabase<typeof schema>;
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const ID_BATCH_SIZE = 500;
+
+export interface DuplicateCandidate {
+  bookId: number;
+  files: CopyFile[];
+}
 
 export interface MoveBookFile {
   id: number;
@@ -296,24 +303,45 @@ export class BookMoveRepository {
   }
 
   /** Maps content hash to a present book already holding it in the target library. */
-  async findHashOwnersInLibrary(libraryId: number, hashes: string[]): Promise<Map<string, number>> {
-    const owners = new Map<string, number>();
-    if (hashes.length === 0) return owners;
-
+  /**
+   * Present books of a library that hold one of these hashes, each with all of its readable files,
+   * so the planner can tell an identical copy from a book that only shares a file. `contentFilters`
+   * leaves out the books the acting account cannot see.
+   */
+  async findDuplicateCandidates(libraryId: number, hashes: string[], contentFilters?: ContentFilterRules): Promise<DuplicateCandidate[]> {
+    const bookIds = new Set<number>();
+    const visible = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];
     for (let index = 0; index < hashes.length; index += ID_BATCH_SIZE) {
-      const batch = hashes.slice(index, index + ID_BATCH_SIZE);
       const rows = await this.db
-        .select({ fileHash: bookFiles.fileHash, bookId: bookFiles.bookId })
+        .selectDistinct({ bookId: bookFiles.bookId })
         .from(bookFiles)
         .innerJoin(books, eq(books.id, bookFiles.bookId))
-        .where(and(eq(books.libraryId, libraryId), eq(books.status, 'present'), eq(bookFiles.role, 'content'), inArray(bookFiles.fileHash, batch)));
-
-      for (const row of rows) {
-        if (row.fileHash && !owners.has(row.fileHash)) owners.set(row.fileHash, row.bookId);
-      }
+        .where(
+          and(
+            eq(books.libraryId, libraryId),
+            eq(books.status, 'present'),
+            eq(bookFiles.role, 'content'),
+            inArray(bookFiles.fileHash, hashes.slice(index, index + ID_BATCH_SIZE)),
+            ...visible,
+          ),
+        );
+      for (const row of rows) bookIds.add(row.bookId);
     }
 
-    return owners;
+    const candidates = new Map<number, DuplicateCandidate>();
+    const ids = [...bookIds].sort((a, b) => a - b);
+    for (let index = 0; index < ids.length; index += ID_BATCH_SIZE) {
+      const files = await this.db
+        .select({ bookId: bookFiles.bookId, role: bookFiles.role, fileHash: bookFiles.fileHash, sizeBytes: bookFiles.sizeBytes })
+        .from(bookFiles)
+        .where(inArray(bookFiles.bookId, ids.slice(index, index + ID_BATCH_SIZE)));
+      for (const { bookId, ...file } of files) {
+        const candidate = candidates.get(bookId) ?? { bookId, files: [] };
+        candidate.files.push(file);
+        candidates.set(bookId, candidate);
+      }
+    }
+    return ids.flatMap((id) => candidates.get(id) ?? []);
   }
 
   async findLibraryAccess(libraryIds: number[]): Promise<{ libraryId: number; userId: number; accessLevel: string }[]> {
@@ -377,6 +405,15 @@ export class BookMoveRepository {
           .limit(1);
 
         if (duplicate && duplicate.libraryId === input.targetLibraryId) {
+          // The copy may have gained a file since the plan; replacing it then would lose that file's record.
+          const files = await tx
+            .select({ bookId: bookFiles.bookId, role: bookFiles.role, fileHash: bookFiles.fileHash, sizeBytes: bookFiles.sizeBytes })
+            .from(bookFiles)
+            .where(inArray(bookFiles.bookId, [input.bookId, duplicate.id]));
+          const filesOf = (bookId: number) => files.filter((file) => file.bookId === bookId);
+          if (!isIdenticalCopy(filesOf(input.bookId), filesOf(duplicate.id))) {
+            throw new ConflictException('The book in the target library is no longer an identical copy');
+          }
           const absorbed = input.absorbDuplicate ? await input.absorbDuplicate(tx, duplicate.id) : false;
           if (!absorbed) await deleteBooksWithHashInvalidation(tx, eq(books.id, duplicate.id));
           mergedBookId = duplicate.id;
@@ -412,7 +449,7 @@ export class BookMoveRepository {
           .where(eq(bookFiles.id, update.fileId));
       }
 
-      await reselectPrimaryFile(tx, input.bookId, input.targetLibraryId);
+      await reselectPrimaryFile(tx, input.bookId);
       await bumpKoreaderHashRevisions(tx, [current.libraryId, input.targetLibraryId]);
 
       return { moved: true, mergedBookId };
@@ -494,36 +531,4 @@ export class BookMoveRepository {
       libraryIds: [...new Set([row.targetLibraryId, ...(row.sourceLibraryIds ?? [])])],
     }));
   }
-}
-
-/**
- * Re-picks a moved book's primary by the library it now belongs to (`selectMovedPrimary`). Leaving
- * the old library's choice in place kept an EPUB primary in a library that ranks audiobooks first,
- * until something happened to rescan it.
- */
-async function reselectPrimaryFile(tx: Tx, bookId: number, libraryId: number): Promise<void> {
-  const [library] = await tx
-    .select({ formatPriority: libraries.formatPriority, allowedFormats: libraries.allowedFormats })
-    .from(libraries)
-    .where(eq(libraries.id, libraryId))
-    .limit(1);
-  const [book] = await tx.select({ primaryFileId: books.primaryFileId }).from(books).where(eq(books.id, bookId)).limit(1);
-  if (!library || !book) return;
-  const files = await tx
-    .select({
-      id: bookFiles.id,
-      role: bookFiles.role,
-      format: bookFiles.format,
-      sizeBytes: bookFiles.sizeBytes,
-      sortOrder: bookFiles.sortOrder,
-      mediaOverlayAvailable: bookFiles.mediaOverlayAvailable,
-    })
-    .from(bookFiles)
-    .where(eq(bookFiles.bookId, bookId));
-  const winner = selectMovedPrimary(files, book.primaryFileId, library);
-  if (!winner) return;
-  await tx
-    .update(books)
-    .set({ primaryFileId: winner.id })
-    .where(and(eq(books.id, bookId), sql`${books.primaryFileId} IS DISTINCT FROM ${winner.id}`));
 }
