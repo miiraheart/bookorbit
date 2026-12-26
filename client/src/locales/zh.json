@@ -8606,8 +8606,6 @@
         "sourceReleases": "{count, plural, other {# 个发布}}",
         "sourceNone": "没有匹配结果",
         "sourceFiltered": "{count} 个被过滤",
-        "sourcesSearched": "{count, plural, other {已搜索 # 个来源}}",
-        "showEachSource": "逐个显示",
         "uncovered": "{count, plural, other {# 个已启用的源}}不收录这类书籍",
         "fixSource": "在设置中修复",
         "searchInstead": "改搜这个",

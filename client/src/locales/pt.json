@@ -11470,8 +11470,6 @@
         "sourceReleases": "{count, plural, one {# lançamento} other {# lançamentos}}",
         "sourceNone": "nenhuma correspondência",
         "sourceFiltered": "{count} filtrado",
-        "sourcesSearched": "{count, plural, one {# fonte pesquisada} other {# fontes pesquisadas}}",
-        "showEachSource": "Mostrar cada",
         "uncovered": "{count, plural, one {# fonte habilitada não suporta} other {# fontes habilitadas não suportam}} este tipo de livro",
         "fixSource": "Corrigir nas configurações",
         "searchInstead": "Pesquisar em vez disso",

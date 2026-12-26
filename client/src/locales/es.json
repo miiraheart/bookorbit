@@ -10084,8 +10084,6 @@
         "sourceReleases": "{count, plural, one {# versión} other {# versiones}}",
         "sourceNone": "sin coincidencias",
         "sourceFiltered": "{count} filtrados",
-        "sourcesSearched": "{count, plural, one {# fuente buscada} other {# fuentes buscadas}}",
-        "showEachSource": "Mostrar cada uno",
         "uncovered": "{count, plural, one {# fuente habilitada} other {# fuentes habilitadas}} no lleva este tipo de libro",
         "fixSource": "Corregir en ajustes",
         "searchInstead": "Buscar esto en su lugar",

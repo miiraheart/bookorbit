@@ -11621,8 +11621,6 @@
         "sourceReleases": "{count, plural, one {# kiadásváltozat} other {# kiadásváltozat}}",
         "sourceNone": "nincs találat",
         "sourceFiltered": "{count} kiszűrve",
-        "sourcesSearched": "{count, plural, one {# forrás keresve} other {# forrás keresve}}",
-        "showEachSource": "Egyenkénti megjelenítés",
         "uncovered": "{count, plural, one {# engedélyezett forrás} other {# engedélyezett forrás}} nem tartalmaz ilyen könyvet",
         "fixSource": "Javítás a beállításokban",
         "searchInstead": "Keresés inkább erre",

@@ -11355,8 +11355,6 @@
         "sourceReleases": "{count, plural, one {# wydanie} few {# wydania} many {# wydań} other {# wydania}}",
         "sourceNone": "brak wyników",
         "sourceFiltered": "Odfiltrowano: {count}",
-        "sourcesSearched": "{count, plural, one {przeszukano # źródło} few {przeszukano # źródła} many {przeszukano # źródeł} other {przeszukano # źródła}}",
-        "showEachSource": "Pokaż wszystkie",
         "uncovered": "{count, plural, one {# włączony indeksator} few {# włączone indeksatory} many {# włączonych indeksatorów} other {# włączonego indeksatora}} nie obsługuje tego rodzaju książek",
         "fixSource": "Zmień w ustawieniach",
         "searchInstead": "Szukaj zamiast tego",

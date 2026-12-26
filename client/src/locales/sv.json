@@ -11509,8 +11509,6 @@
         "sourceReleases": "{count, plural, one {# utgåva} other {# utgåvor}}",
         "sourceNone": "inga träffar",
         "sourceFiltered": "{count} bortfiltrerade",
-        "sourcesSearched": "{count, plural, one {# källa genomsöktes} other {# källor genomsöktes}}",
-        "showEachSource": "Visa varje källa",
         "uncovered": "{count, plural, one {# aktiverad källa saknar} other {# aktiverade källor saknar}} den här typen av bok",
         "fixSource": "Åtgärda i inställningarna",
         "searchInstead": "Sök efter detta i stället",

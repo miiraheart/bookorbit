@@ -11361,8 +11361,6 @@
         "sourceReleases": "{count, plural, one {# реліз} other {# релізів} few {# релізів} many {# релізів}}",
         "sourceNone": "немає збігів",
         "sourceFiltered": "{count} відфільтрованих",
-        "sourcesSearched": "{count, plural, one {# джерело пошукали} other {# джерел знайдено} few {# джерел знайдено} many {# джерел знайдено}}",
-        "showEachSource": "Показувати кожен",
         "uncovered": "{count, plural, one {# увімкнене джерело не містить} few {# увімкнені джерела не містять} many {# увімкнених джерел не містять} other {# увімкненого джерела не містять}} книг такого типу",
         "fixSource": "Виправлення в налаштуваннях",
         "searchInstead": "Шукати замість",

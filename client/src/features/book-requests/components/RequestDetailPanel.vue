@@ -35,6 +35,7 @@ import RequestFulfilDialog from './RequestFulfilDialog.vue'
 import RequestSeedPanel from './RequestSeedPanel.vue'
 import RequestStatusCard from './RequestStatusCard.vue'
 import RequestUploadSection from './RequestUploadSection.vue'
+import { releaseRouteParts } from '../releaseRoute'
 import { useBookRequestActions, type ActionOutcome } from '../composables/useBookRequests'
 import { useBookRequestDetail } from '../composables/useBookRequestDetail'
 import { useBookRequestProgress } from '../composables/useBookRequestProgress'
@@ -308,11 +309,11 @@ const releaseMeta = computed(() => {
     return parts
   }
   const delivery = DELIVERY_BY_DOWNLOAD_SOURCE[download.source]
-  const parts: { text: string; numeric?: boolean }[] = [
-    { text: download.indexerName ?? t('bookRequests.download.source.pasted') },
-    { text: t(`bookRequests.releases.protocol.${delivery === 'file' ? 'direct' : delivery}`) },
-  ]
-  if (download.downloadClientName) parts.push({ text: download.downloadClientName })
+  const parts: { text: string; numeric?: boolean }[] = releaseRouteParts(t, {
+    source: download.indexerName,
+    delivery,
+    client: download.downloadClientName,
+  }).map((text) => ({ text }))
   if (download.releaseSizeBytes !== null) parts.push({ text: formatBytes(download.releaseSizeBytes), numeric: true })
   parts.push({ text: t(download.automated ? 'bookRequests.download.source.automatic' : 'bookRequests.download.source.manual') })
   return parts

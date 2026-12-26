@@ -8483,8 +8483,6 @@
         "sourceReleases": "{count, plural, one {# vrijgave} other {# releases}}",
         "sourceNone": "geen overeenkomsten",
         "sourceFiltered": "{count} uitgefilterd",
-        "sourcesSearched": "{count, plural, one {# bron gezocht} other {# bronnen gezocht}}",
-        "showEachSource": "Laat ze allemaal zien",
         "uncovered": "{count, plural, one {# ingeschakelde bron doet} other {# ingeschakelde bronnen doen}} heeft dit soort boeken niet bij zich",
         "fixSource": "Instellingen corrigeren",
         "searchInstead": "Zoek dit in plaats daarvan",
