@@ -27,10 +27,10 @@ function handleThemeColor() {
 <template>
   <div>
     <p class="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{{ ct('readAlong.highlightColor') }}</p>
-    <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="ct('readAlong.highlightColor')">
+    <div class="flex flex-wrap items-center gap-3" role="group" :aria-label="ct('readAlong.highlightColor')">
       <button
         type="button"
-        class="h-8 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
+        class="hit-target h-8 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55"
         :class="modelValue === null ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-foreground hover:bg-muted'"
         :aria-pressed="modelValue === null"
         @click="handleThemeColor"
@@ -41,7 +41,7 @@ function handleThemeColor() {
         v-for="swatch in HIGHLIGHT_SWATCHES"
         :key="swatch.value"
         type="button"
-        class="size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-reduce:transition-none"
+        class="hit-target size-8 rounded-full ring-2 ring-offset-2 ring-offset-card transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-reduce:transition-none"
         :class="modelValue === swatch.value ? 'ring-primary' : 'ring-transparent hover:ring-border'"
         :style="{ background: swatch.value }"
         :aria-pressed="modelValue === swatch.value"
@@ -50,7 +50,7 @@ function handleThemeColor() {
       />
       <label
         :for="inputId"
-        class="relative flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full text-xs text-muted-foreground ring-offset-2 ring-offset-card focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground"
+        class="hit-target flex size-8 cursor-pointer items-center justify-center rounded-full text-xs text-muted-foreground ring-offset-2 ring-offset-card focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground"
         :class="customColor ? 'ring-2 ring-primary' : 'border border-dashed border-border hover:bg-muted'"
         :style="customColor ? { background: customColor } : undefined"
         :title="ct('readAlong.highlightCustomColor')"
@@ -61,7 +61,7 @@ function handleThemeColor() {
         <input
           :id="inputId"
           type="color"
-          class="absolute inset-0 cursor-pointer opacity-0"
+          class="absolute inset-0 size-full cursor-pointer opacity-0"
           :value="modelValue ?? '#ffd54f'"
           :aria-label="ct('readAlong.highlightCustomColor')"
           @change="onPick"

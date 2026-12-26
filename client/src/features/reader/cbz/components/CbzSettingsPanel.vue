@@ -194,9 +194,14 @@ const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking
         <div class="space-y-4">
           <p v-if="!isSpreadActive" class="text-xs leading-snug text-muted-foreground">{{ t('reader.cbz.spreadFallbackHint') }}</p>
 
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex min-h-11 items-center justify-between gap-3">
             <span :id="forceTwoPageLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.cbz.forceTwoPage') }}</span>
-            <ToggleSwitch :model-value="settings.forceTwoPage" :aria-labelledby="forceTwoPageLabelId" @update:model-value="setForceTwoPage" />
+            <ToggleSwitch
+              tap-target
+              :model-value="settings.forceTwoPage"
+              :aria-labelledby="forceTwoPageLabelId"
+              @update:model-value="setForceTwoPage"
+            />
           </div>
 
           <div>
@@ -253,9 +258,9 @@ const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking
       </div>
 
       <div class="border-b border-border px-4 py-3.5">
-        <div class="flex items-center justify-between gap-3">
+        <div class="flex min-h-11 items-center justify-between gap-3">
           <span :id="autoAdvanceLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.cbz.autoAdvance') }}</span>
-          <ToggleSwitch :model-value="settings.autoAdvance" :aria-labelledby="autoAdvanceLabelId" @update:model-value="setAutoAdvance" />
+          <ToggleSwitch tap-target :model-value="settings.autoAdvance" :aria-labelledby="autoAdvanceLabelId" @update:model-value="setAutoAdvance" />
         </div>
         <p class="mt-2 text-xs leading-snug text-muted-foreground">
           {{ autoAdvanceHint }}

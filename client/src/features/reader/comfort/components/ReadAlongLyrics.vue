@@ -25,6 +25,8 @@ const props = defineProps<{
   bg: string
   /** @font-face rules for uploaded fonts, which the app document does not otherwise declare. */
   fontFaceCss: string
+  /** Bold word starts, as the reader draws them on the page. */
+  bionic?: boolean
   /** The rule that marks the spoken word, as the page marks it. */
   highlightCss: string
   /** False when she lights whole sentences: the line is the sentence and no word is marked. */
@@ -293,6 +295,7 @@ function handleKeydown(event: KeyboardEvent) {
           :current="row.index === currentIndex"
           :spoken-id="row.index === currentIndex ? spokenId : null"
           :color="row.index === currentIndex ? fg : muted"
+          :bionic="bionic"
         />
       </div>
     </div>

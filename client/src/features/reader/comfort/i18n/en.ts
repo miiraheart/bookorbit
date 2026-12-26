@@ -4,7 +4,7 @@ export const EN = {
     cream: 'Cream',
     paleYellow: 'Pale yellow',
     paleBlue: 'Pale blue',
-    softGrey: 'Soft grey',
+    softGrey: 'Soft gray',
     warmNight: 'Warm night',
   },
   fonts: {
@@ -46,9 +46,9 @@ export const EN = {
     sleep: 'Sleep timer when read-along starts',
     sleepOff: 'Off',
     sleepValue: '{count} min',
-    highlightColor: 'Highlight colour',
+    highlightColor: 'Highlight color',
     highlightThemeColor: 'Theme',
-    highlightCustomColor: 'Pick a colour',
+    highlightCustomColor: 'Pick a color',
     swatches: {
       yellow: 'Yellow',
       skyBlue: 'Sky blue',
@@ -90,8 +90,8 @@ export const EN = {
     twoPages: 'Two pages',
   },
   customThemes: {
-    title: 'Your colours',
-    add: 'New colour theme',
+    title: 'Your colors',
+    add: 'New color theme',
     edit: 'Edit {name}',
     remove: 'Delete {name}',
     name: 'Name',

@@ -1568,6 +1568,7 @@ onUnmounted(() => {
         :font-family="lyricsFontFamily"
         :font-size="state.fontSize"
         :scale="readerComfort.comfort.value.readAlongLyricsScale"
+        :bionic="readerComfort.comfort.value.bionicReading"
         :line-height="state.lineHeight"
         :fg="activeMode.fg"
         :bg="activeMode.bg"

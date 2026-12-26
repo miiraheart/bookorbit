@@ -39,10 +39,38 @@ function headEnd(word: string): number {
   return last.index + last.segment.length
 }
 
+/** A piece of text cut the way the page bolds word starts: the bold heads, and the text between them. */
+export function bionicParts(text: string): { text: string; bold: boolean }[] {
+  const parts: { text: string; bold: boolean }[] = []
+  const push = (piece: string, bold: boolean) => {
+    if (!piece) return
+    const last = parts.at(-1)
+    if (last && last.bold === bold && !bold) last.text += piece
+    else parts.push({ text: piece, bold })
+  }
+  let cursor = 0
+  for (const match of text.matchAll(WORD)) {
+    const start = match.index ?? 0
+    const word = match[0]
+    if (UNSPLIT_SCRIPT.test(word)) continue
+    push(text.slice(cursor, start), false)
+    const end = headEnd(word)
+    push(word.slice(0, end), true)
+    push(word.slice(end), false)
+    cursor = start + word.length
+  }
+  push(text.slice(cursor), false)
+  return parts
+}
+
+/** An element whose text the page never cuts into bold word starts (code, keyboard text, and so on). */
+export function keepsWordsWhole(el: Element): boolean {
+  return SKIPPED_TAGS.has(el.localName.toLowerCase()) || el.hasAttribute(INERT_ATTRIBUTE)
+}
+
 function isSkipped(node: Node): boolean {
   for (let el = node.parentElement; el; el = el.parentElement) {
-    const tag = el.localName.toLowerCase()
-    if (SKIPPED_TAGS.has(tag) || el.hasAttribute(INERT_ATTRIBUTE)) return true
+    if (keepsWordsWhole(el)) return true
   }
   return false
 }
