@@ -274,6 +274,11 @@ function mountView() {
         EntityNotFound: true,
         SeriesCompletionBar: true,
         SeriesGapBanner: true,
+        SeriesNumberingSheet: {
+          name: 'SeriesNumberingSheet',
+          template: '<div data-testid="numbering-sheet-stub" />',
+          emits: ['saved', 'update:open'],
+        },
       },
     },
   })
@@ -325,6 +330,18 @@ describe('SeriesDetailView', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('refreshes the first book and the cover stack, not only the list, after positions are saved', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const before = mocks.fetchSeriesBooks.mock.calls.length
+
+    wrapper.findComponent({ name: 'SeriesNumberingSheet' }).vm.$emit('saved')
+    await flushPromises()
+
+    expect(mocks.fetchSeriesBooks.mock.calls.length).toBe(before + 1)
+    expect(mocks.loadBooks).toHaveBeenCalledWith({ reset: true, keepPreviousData: true })
   })
 
   it('renders book grids without depending on global view mode', async () => {

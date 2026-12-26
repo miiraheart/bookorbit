@@ -2120,6 +2120,57 @@ describe('BookService', () => {
       expect(seriesExpectedCount.setManual).toHaveBeenNthCalledWith(2, 'Hogwarts Library', null, expect.anything(), options);
     });
 
+    it('updateMetadata rebuilds the memberships inside its own transaction, under a lock, and refuses when the rebuild says no', async () => {
+      const calls: string[] = [];
+      const current = [{ seriesId: 31, seriesName: 'Harry Potter', seriesIndex: '4', displayOrder: 0, expectedBookCount: null }];
+      const seriesMemberships = {
+        lockForBook: vi.fn(() => {
+          calls.push('lock');
+          return Promise.resolve();
+        }),
+        findByBookId: vi.fn(() => {
+          calls.push('find');
+          return Promise.resolve(current);
+        }),
+        replaceForBook: vi.fn(() => {
+          calls.push('replace');
+          return Promise.resolve([]);
+        }),
+      };
+      const { service } = makeService({ seriesMemberships });
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+      const fromCurrent = vi.fn((rows: { seriesIndex: string | null }[]) =>
+        rows[0]!.seriesIndex === null ? [{ seriesName: 'Harry Potter', seriesIndex: '4' }] : null,
+      );
+
+      await expect(
+        service.updateMetadata(5, { seriesMemberships: [{ seriesName: 'Harry Potter', seriesIndex: '4' }] }, makeUser(), {
+          seriesMembershipsFromCurrent: fromCurrent,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(calls).toEqual(['lock', 'find']);
+      expect(fromCurrent).toHaveBeenCalledWith(current);
+      expect(seriesMemberships.replaceForBook).not.toHaveBeenCalled();
+    });
+
+    it('updateMetadata still clears every series membership when sent null, with no rebuild asked for', async () => {
+      const seriesMemberships = {
+        findByBookId: vi
+          .fn()
+          .mockResolvedValue([{ seriesId: 31, seriesName: 'Harry Potter', seriesIndex: '4', displayOrder: 0, expectedBookCount: null }]),
+        replaceForBook: vi.fn().mockResolvedValue([]),
+      };
+      const { service } = makeService({ seriesMemberships });
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+
+      await service.updateMetadata(5, { seriesMemberships: null }, makeUser());
+
+      expect(seriesMemberships.replaceForBook).toHaveBeenCalledWith(5, null, expect.anything());
+    });
+
     it('updateMetadata cleans chapters instead of rejecting them and records who changed them', async () => {
       const { service, bookRepo } = makeService();
       const user = makeUser();

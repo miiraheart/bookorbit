@@ -4,7 +4,7 @@
     "(none)": 327,
     "Permission.ManageMetadataConfig": 58,
     "Permission.EmailSend": 34,
-    "Permission.LibraryEditMetadata": 69,
+    "Permission.LibraryEditMetadata": 72,
     "Permission.BookDockAccess": 19,
     "Permission.ManageAppSettings": 95,
     "Permission.ManageLibraries": 36,
@@ -48,6 +48,7 @@
     "routes-08.json",
     "routes-09.json",
     "routes-10.json",
-    "routes-11.json"
+    "routes-11.json",
+    "routes-12.json"
   ]
 }

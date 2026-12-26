@@ -36,6 +36,7 @@ import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
 import SeriesCompletionBar from '../components/SeriesCompletionBar.vue'
 import SeriesOwnershipBar from '../components/SeriesOwnershipBar.vue'
 import SeriesGapBanner from '../components/SeriesGapBanner.vue'
+import SeriesNumberingSheet from '../components/SeriesNumberingSheet.vue'
 import SeriesUnitTabs from '../components/SeriesUnitTabs.vue'
 import { fetchSeriesBooks } from '../api/series'
 import { groupSeriesBooksByMedia } from '../composables/useSeriesBookMediaGroups'
@@ -162,6 +163,22 @@ const hasGaps = computed(
     (seriesInfo.value?.chapterGaps?.length ?? 0) > 0 ||
     (seriesInfo.value?.chapterGapPositions?.length ?? 0) > 0,
 )
+const unnumberedCount = computed(() => seriesInfo.value?.unnumberedCount ?? 0)
+const showsGapBanner = computed(() => hasGaps.value || unnumberedCount.value > 0)
+const numberingOpen = ref(false)
+
+function handleNumberingReview() {
+  numberingOpen.value = true
+}
+
+function handleNumberingOpenChange(open: boolean) {
+  numberingOpen.value = open
+}
+
+function handleNumberingSaved() {
+  void loadBooks({ reset: true, keepPreviousData: true })
+  void loadLeadBookPreview(true)
+}
 const addToCollectionOpen = ref(false)
 const addToCollectionBookId = ref<number | null>(null)
 const leadFallbackStyle = computed(() => {
@@ -652,12 +669,15 @@ defineOptions({ name: 'SeriesDetailView' })
                 />
               </div>
               <SeriesGapBanner
-                v-if="hasGaps"
+                v-if="showsGapBanner"
                 :gaps="seriesInfo.possibleGaps"
                 :chapter-gaps="seriesInfo.chapterGaps"
                 :chapter-gap-positions="seriesInfo.chapterGapPositions"
                 :unit-counts="unitCounts"
+                :unnumbered-count="unnumberedCount"
+                :can-review="canEditMetadata"
                 class="mt-3"
+                @review="handleNumberingReview"
               />
 
               <div class="mt-4 border-t border-border/60 pt-4">
@@ -827,6 +847,15 @@ defineOptions({ name: 'SeriesDetailView' })
         </section>
       </template>
     </main>
+
+    <SeriesNumberingSheet
+      v-if="seriesId !== null && seriesInfo"
+      :open="numberingOpen"
+      :series-id="seriesId"
+      :series-name="seriesInfo.name"
+      @update:open="handleNumberingOpenChange"
+      @saved="handleNumberingSaved"
+    />
 
     <AddToCollectionSheet
       :open="addToCollectionOpen"

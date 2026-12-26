@@ -608,6 +608,38 @@ describe('SeriesService', () => {
       seriesRepo.findBookIds.mockResolvedValue({ bookIds: [], total: 0 });
     });
 
+    it('counts the volumes with no position, but not the specials of a series of chapters', async () => {
+      seriesRepo.findDetail.mockResolvedValue({
+        id: 42,
+        name: 'S',
+        bookCount: 4,
+        readCount: 0,
+        authors: [],
+        indices: ['1', '2'],
+        members: [
+          { seriesIndex: '1', unit: null, status: null },
+          { seriesIndex: '2', unit: 'volume', status: null },
+          { seriesIndex: null, unit: null, status: null },
+          { seriesIndex: null, unit: 'volume', status: null },
+        ],
+      });
+      await expect(service.findBooks(reqUser(), 42, {})).resolves.toMatchObject({ seriesInfo: { unnumberedCount: 2 } });
+
+      seriesRepo.findDetail.mockResolvedValue({
+        id: 43,
+        name: 'M',
+        bookCount: 2,
+        readCount: 0,
+        authors: [],
+        indices: ['1'],
+        members: [
+          { seriesIndex: '1', unit: 'chapter', status: null },
+          { seriesIndex: null, unit: null, status: null },
+        ],
+      });
+      await expect(service.findBooks(reqUser(), 43, {})).resolves.toMatchObject({ seriesInfo: { unnumberedCount: 0 } });
+    });
+
     it('returns empty gaps when all indices are non-integer', async () => {
       seriesRepo.findDetail.mockResolvedValue({ id: 42, name: 'S', bookCount: 3, readCount: 0, authors: [], indices: ['0.5', '1.5', '2.5'] });
       const result = await service.findBooks(reqUser(), 42, {});

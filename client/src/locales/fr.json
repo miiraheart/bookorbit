@@ -9930,7 +9930,14 @@
         "volumeIndexLabel": "Volume de rattachement",
         "volumeIndexPlaceholder": "Vol.",
         "volumeIndexHint": "Le volume auquel appartient ce chapitre ou ce numéro. Les numéros qui repartent de 1 à chaque volume sont triés volume par volume.",
-        "invalidVolumeIndex": "Saisissez le numéro de volume en chiffres, p. ex. 2."
+        "invalidVolumeIndex": "Saisissez le numéro de volume en chiffres, p. ex. 2.",
+        "suggestion": {
+          "triggerLabel": "Positions suggérées dans {series}",
+          "heading": "Position lue sur ce livre",
+          "description": "Trouvée dans le titre ou le nom du dossier. Choisissez-en une pour remplir le champ, puis enregistrez.",
+          "singleVolumeName": "Le nom « {series} » contient déjà un numéro : il ressemble à un livre plutôt qu'à la série. Vérifiez d'abord le nom de la série.",
+          "evidence": "« {text} » dans {sources}"
+        }
       },
       "storyGuide": {
         "title": "Guide du récit",
@@ -16395,6 +16402,33 @@
         "chapters": "Chapitres",
         "issues": "Numéros"
       }
+    },
+    "numbering": {
+      "sources": {
+        "title": "le titre",
+        "folder": "le nom du dossier",
+        "both": "le titre et le nom du dossier"
+      },
+      "unnumbered": "{count, plural, one {# livre ici n'a pas de position dans la série} other {# livres ici n'ont pas de position dans la série}}",
+      "review": "Les numéroter",
+      "title": "Livres sans position",
+      "description": "Positions lues dans le titre et le nom du dossier de chaque livre de {series}. Seuls les livres cochés sont enregistrés, et seulement là où aucune position n'est définie.",
+      "save": "{count, plural, =0 {Enregistrer} one {Enregistrer # position} other {Enregistrer # positions}}",
+      "saved": "{count, plural, one {# position enregistrée} other {# positions enregistrées}}",
+      "skipped": "{count, plural, one {# livre n'a pas été modifié : il avait déjà une position, il est verrouillé ou l'enregistrement a échoué} other {# livres n'ont pas été modifiés : ils avaient déjà une position, ils sont verrouillés ou l'enregistrement a échoué}}",
+      "saveFailed": "Les positions n'ont pas pu être enregistrées. Réessayez.",
+      "loadFailed": "Les livres n'ont pas pu être chargés.",
+      "include": "Enregistrer une position pour {title}",
+      "positionLabel": "Position de {title}",
+      "singleVolumeName": "Ce nom de série contient un numéro : il ressemble à un seul livre. Si c'est bien toute la série, saisissez la position. Sinon, corrigez la série dans les détails du livre.",
+      "suggestion": "#{value} d'après « {text} »",
+      "noSuggestion": "Rien trouvé. Saisissez la position.",
+      "empty": "Aucun livre à numéroter ici",
+      "emptyHint": "Ils ont peut-être déjà une position, ou sont dans une bibliothèque que vous ne pouvez pas modifier.",
+      "pageRange": "Livres {from} à {to} sur {total}",
+      "previous": "Précédents",
+      "next": "Suivants",
+      "saveBeforePaging": "Enregistrez ou annulez vos changements pour voir les autres livres."
     }
   },
   "smartScope": {

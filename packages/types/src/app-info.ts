@@ -178,6 +178,12 @@ export const SERVER_FEATURES = [
    */
   "story-guide-copies",
   "story-guide-files",
+  /**
+   * `GET /series/index-suggestions?bookId=` and `GET /series/:id/unnumbered` offer positions read from
+   * a book's title and folder for series memberships that have none; `PATCH /series/:id/members/index`
+   * writes chosen ones where no position is set. `seriesInfo` carries `unnumberedCount`.
+   */
+  "series-index-suggestions",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

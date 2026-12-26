@@ -34,7 +34,7 @@ import { compareBookFilePaths } from '../../common/utils/audio-track-order.utils
 import { isPublishedYear, normalizePublishedDate, publishedYearFromDateKey } from '../../common/utils/published-date.utils';
 import { buildPatternTokens } from '../../common/utils/pattern-tokens.utils';
 import { SeriesExpectedCountService } from '../../common/services/series-expected-count.service';
-import { SeriesMembershipService } from '../../common/services/series-membership.service';
+import { SeriesMembershipService, type SeriesMembershipInput, type SeriesMembershipRef } from '../../common/services/series-membership.service';
 import { isDateKey, resolveTimeZone, toDateKeyInTimeZone, toTimeZoneStartOfDay } from '../../common/utils/timezone.utils';
 import { extractEpubMetadata } from '../metadata/lib/epub';
 import { extractAudioMetadata } from '../metadata/extractors/audio.extractor';
@@ -2188,7 +2188,15 @@ export class BookService {
     id: number,
     dto: UpdateBookMetadataDto,
     user: RequestUser,
-    options: { postSaveMode?: PostMetadataSaveMode; chaptersSource?: AudiobookChapterSource } = {},
+    options: {
+      postSaveMode?: PostMetadataSaveMode;
+      chaptersSource?: AudiobookChapterSource;
+      /**
+       * Rebuilds the memberships from the book's own, read inside the save's transaction under a lock,
+       * so a change made meanwhile is kept. Null refuses the save with a conflict.
+       */
+      seriesMembershipsFromCurrent?: (current: SeriesMembershipRef[]) => SeriesMembershipInput[] | null;
+    } = {},
   ): Promise<MetadataSaveResult> {
     const event = 'book.update_metadata';
     const startedAt = Date.now();
@@ -2199,6 +2207,7 @@ export class BookService {
       const { detail, scalarFieldCount, write, libraryAutoWriteEnabled } = await this.persistMetadataUpdate(id, dto, user, {
         postSaveMode: options.postSaveMode ?? 'schedule',
         chaptersSource: options.chaptersSource,
+        seriesMembershipsFromCurrent: options.seriesMembershipsFromCurrent,
       });
       this.logger.log(
         `[${event}] [end] bookId=${id} durationMs=${Date.now() - startedAt} scalarFields=${scalarFieldCount} authorsUpdated=${dto.authors !== undefined} narratorsUpdated=${dto.audioMetadata?.narrators !== undefined} genresUpdated=${dto.genres !== undefined} tagsUpdated=${dto.tags !== undefined} audioMetadataUpdated=${dto.audioMetadata !== undefined} comicMetadataUpdated=${dto.comicMetadata !== undefined} customMetadataUpdated=${dto.customMetadata !== undefined} - metadata update completed`,
@@ -2268,7 +2277,12 @@ export class BookService {
     id: number,
     dto: UpdateBookMetadataDto,
     user: RequestUser,
-    options: { lockedFields?: readonly string[]; postSaveMode?: PostMetadataSaveMode; chaptersSource?: AudiobookChapterSource } = {},
+    options: {
+      lockedFields?: readonly string[];
+      postSaveMode?: PostMetadataSaveMode;
+      chaptersSource?: AudiobookChapterSource;
+      seriesMembershipsFromCurrent?: (current: SeriesMembershipRef[]) => SeriesMembershipInput[] | null;
+    } = {},
   ): Promise<{
     detail: BookDetailDto;
     scalarFieldCount: number;
@@ -2354,9 +2368,13 @@ export class BookService {
       }
 
       if (dto.seriesMemberships !== undefined) {
+        if (options.seriesMembershipsFromCurrent) await this.seriesMemberships?.lockForBook(id, tx);
         const previous = (await this.seriesMemberships?.findByBookId(id, tx)) ?? [];
+        const rebuilt = options.seriesMembershipsFromCurrent?.(previous);
+        if (rebuilt === null) throw new ConflictException(`Book ${id} series memberships changed during the save`);
+        const memberships = rebuilt ?? dto.seriesMemberships;
         const totalOptions = { previousSeriesIds: new Set(previous.map((membership) => membership.seriesId)) };
-        await this.seriesMemberships?.replaceForBook(id, dto.seriesMemberships, tx);
+        await this.seriesMemberships?.replaceForBook(id, memberships, tx);
         // After replaceForBook, because it is what creates any series row the editor named.
         for (const membership of dto.seriesMemberships ?? []) {
           if (membership.expectedBookCount === undefined) continue;
