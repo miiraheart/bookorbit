@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/types/request-user';
+import { inertContentType, setUntrustedContentHeaders } from '../../../common/utils/untrusted-content.utils';
 import { EpubService } from './epub.service';
 
 @Controller('epub')
@@ -41,13 +42,14 @@ export class EpubController {
     );
 
     reply.code(status);
-    reply.header('Content-Type', contentType);
+    reply.header('Content-Type', inertContentType(contentType));
     reply.header('Accept-Ranges', 'bytes');
     reply.header('Content-Length', length);
     if (contentRange) reply.header('Content-Range', contentRange);
     if (!contentRange && size > 0) reply.header('X-Content-Length-Full', size);
     // Never kept by the browser, so on a shared browser another account never gets the audio without the access check.
     reply.header('Cache-Control', 'private, no-store');
+    setUntrustedContentHeaders(reply);
     reply.send(body);
   }
 
@@ -63,10 +65,11 @@ export class EpubController {
 
     const { stream, contentType, size } = await this.epubService.streamFile(bookId, filePath, this.parseFileId(fileId), user);
 
-    reply.header('Content-Type', contentType);
+    reply.header('Content-Type', inertContentType(contentType));
     if (size > 0) reply.header('Content-Length', size);
     // The book is behind an access check, so only the reader's own browser may keep it, never a shared cache.
     reply.header('Cache-Control', 'private, max-age=3600');
+    setUntrustedContentHeaders(reply);
     reply.send(stream);
   }
 

@@ -87,3 +87,25 @@ describe('WatchDownloadController.downloadFile', () => {
     expect(reply.header).toHaveBeenCalledWith('Content-Range', 'bytes */10');
   });
 });
+
+describe('WatchDownloadController.downloadMediaOverlayFile', () => {
+  it.each([
+    ['audio/mpeg', 'audio/mpeg'],
+    ['text/javascript', 'text/plain; charset=utf-8'],
+  ])('sends a narration file declared as %s isolated from the app', async (declared, sent) => {
+    const watchDownloads = { authorizeMediaOverlay: vi.fn().mockResolvedValue({ bookId: 9, href: 'a.mp3', fileId: 13, user: { id: 7 } }) };
+    const epubService = {
+      streamMediaOverlayFile: vi
+        .fn()
+        .mockResolvedValue({ body: Buffer.from('x'), length: 1, contentType: declared, size: 1, status: 200, contentRange: null }),
+    };
+    const controller = new WatchDownloadController(watchDownloads as any, {} as any, epubService as any);
+    const reply = { code: vi.fn(), header: vi.fn(), send: vi.fn() };
+
+    await controller.downloadMediaOverlayFile(0, 'Bearer ticket', undefined, reply as any);
+
+    expect(reply.header).toHaveBeenCalledWith('Content-Type', sent);
+    expect(reply.header).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
+    expect(reply.header).toHaveBeenCalledWith('Content-Security-Policy', "default-src 'none'; sandbox");
+  });
+});

@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { MultipartRequest } from '../../common/types/multipart-request';
 import type { RequestUser } from '../../common/types/request-user';
+import { setUntrustedContentHeaders } from '../../common/utils/untrusted-content.utils';
 import { CoverService } from './cover.service';
 import { SearchCoversQueryDto } from './dto/search-covers-query.dto';
 import { UploadCoverFromUrlDto } from './dto/upload-cover-from-url.dto';
@@ -30,6 +31,7 @@ export class CoverController {
   @RequirePermission(Permission.LibraryEditMetadata)
   async proxyImage(@Query() query: ProxyCoverQueryDto, @Res() res: FastifyReply) {
     const { buffer, contentType } = await this.coverService.proxyImage(query.url);
+    setUntrustedContentHeaders(res);
     res.type(contentType).send(buffer);
   }
 

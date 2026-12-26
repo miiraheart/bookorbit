@@ -36,6 +36,7 @@ describe('CoverController', () => {
   it('writes proxied image content to the response object', async () => {
     const buffer = Buffer.from('img');
     const reply = {
+      header: vi.fn().mockReturnThis(),
       type: vi.fn().mockReturnThis(),
       send: vi.fn(),
     };
@@ -45,6 +46,8 @@ describe('CoverController', () => {
 
     expect(coverService.proxyImage).toHaveBeenCalledWith('https://covers.example.com/dune.jpg');
     expect(reply.type).toHaveBeenCalledWith('image/jpeg');
+    expect(reply.header).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
+    expect(reply.header).toHaveBeenCalledWith('Content-Security-Policy', "default-src 'none'; sandbox");
     expect(reply.send).toHaveBeenCalledWith(buffer);
   });
 

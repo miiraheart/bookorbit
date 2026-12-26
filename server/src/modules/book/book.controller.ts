@@ -29,6 +29,7 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { contentDispositionHeader } from '../../common/utils/content-disposition.utils';
 import { fileValidators, planFileResponse, type FileConditionalHeaders } from '../../common/utils/file-range.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { setUntrustedContentHeaders } from '../../common/utils/untrusted-content.utils';
 import { Auditable } from '../../common/decorators/auditable.decorator';
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import { ResolvesMergedBook } from '../../common/decorators/resolves-merged-book.decorator';
@@ -414,6 +415,8 @@ export class BookController {
     const file = await this.bookService.getFileInfo(fileId, user);
     if (resolveAudioMimeType(file.format)) throw new NotFoundException('File route not found');
 
+    // Browsers refuse to show a PDF in a sandboxed page, and their PDF viewer already keeps it apart from the app.
+    if (file.format.toLowerCase() !== 'pdf') setUntrustedContentHeaders(reply);
     reply.header('Content-Disposition', contentDispositionHeader('inline', file.originalFilename, 'download'));
     reply.type(resolveBookMimeType(file.format));
     this.sendBookFile(reply, { id: fileId, path: file.path, size: file.size, mtimeMs: file.mtimeMs }, { range: rangeHeader, ifRange, ifNoneMatch });

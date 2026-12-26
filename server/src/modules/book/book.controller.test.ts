@@ -320,6 +320,20 @@ describe('BookController', () => {
     expect(headers['Content-Disposition']).toBe(`inline; filename="book.epub"; filename*=UTF-8''book.epub`);
   });
 
+  it.each([
+    ['fb2', "default-src 'none'; sandbox"],
+    ['epub', "default-src 'none'; sandbox"],
+    ['pdf', undefined],
+  ])('opens a %s file on its own page isolated from the app, a PDF in the viewer of the browser', async (format, policy) => {
+    const { controller, bookService } = makeController();
+    const { reply, headers } = makeReply();
+    bookService.getFileInfo.mockResolvedValue({ path: '/tmp/book', size: 100, format, bookId: 5, originalFilename: `book.${format}` });
+
+    await controller.serveFile(1, makeUser(), undefined, reply);
+
+    expect(headers['Content-Security-Policy']).toBe(policy);
+  });
+
   it('serves partial content for valid byte ranges', async () => {
     const { controller, bookService } = makeController();
     const { reply, headers } = makeReply();

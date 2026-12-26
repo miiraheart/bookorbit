@@ -1,4 +1,5 @@
 import fastifyCompress from '@fastify/compress';
+import fastifyHelmet from '@fastify/helmet';
 import { CanActivate, ExecutionContext, Injectable, Logger, Module, NotFoundException } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -11,7 +12,7 @@ import * as unzipper from 'unzipper';
 
 import type { EpubMediaOverlayPlaylist } from '@bookorbit/types';
 import type { RequestUser } from '../../../common/types/request-user';
-import { registerDeclaredCompressionOptOuts } from '../../../common/utils/bootstrap.utils';
+import { buildHelmetOptions, registerDeclaredCompressionOptOuts } from '../../../common/utils/bootstrap.utils';
 import { BookReadService } from '../../book/book-read.service';
 import { BookService } from '../../book/book.service';
 import { EpubController } from './epub.controller';
@@ -83,6 +84,11 @@ async function writeNarratedEpub(path: string): Promise<void> {
   <manifest>
     <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml" media-overlay="overlay"/>
     <item id="overlay" href="MediaOverlays/chapter.smil" media-type="application/smil+xml"/>
+    <item id="style" href="style.css" media-type="text/css"/>
+    <item id="picture" href="picture.svg" media-type="image/svg+xml"/>
+    <item id="font" href="font.woff2" media-type="font/woff2"/>
+    <item id="code" href="code.js" media-type="text/javascript"/>
+    <item id="renamed" href="renamed.txt" media-type="application/x-javascript"/>
     ${manifestAudio}
   </manifest>
   <spine><itemref idref="chapter"/></spine>
@@ -96,6 +102,9 @@ async function writeNarratedEpub(path: string): Promise<void> {
     </seq></body></smil>`,
     { name: 'OEBPS/MediaOverlays/chapter.smil' },
   );
+  for (const name of ['style.css', 'picture.svg', 'font.woff2', 'code.js', 'renamed.txt']) {
+    archive.append(`content of ${name}`, { name: `OEBPS/${name}` });
+  }
   for (const audio of AUDIO) archive.append(audio.bytes, { name: audio.entry, store: audio.store });
   await archive.finalize();
   await complete;
@@ -120,8 +129,9 @@ describe('media-overlay audio over HTTP', () => {
 
     const moduleFixture = await Test.createTestingModule({ imports: [EpubAudioTestModule] }).compile();
     app = moduleFixture.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-    // As in production: the opt-out hook first, then compression for everything else.
+    // As in production: the opt-out hook first, then the app's own headers, then compression for everything else.
     registerDeclaredCompressionOptOuts(app.getHttpAdapter().getInstance());
+    await app.register(fastifyHelmet as never, buildHelmetOptions());
     await app.register(fastifyCompress as never, { encodings: ['gzip', 'br'] });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -248,5 +258,34 @@ describe('media-overlay audio over HTTP', () => {
 
     expect(response.statusCode).toBe(416);
     expect(response.headers['content-range']).toBe('bytes */20000');
+  });
+
+  it.each([
+    ['chapter.xhtml', 'application/xhtml+xml'],
+    ['style.css', 'text/css'],
+    ['picture.svg', 'image/svg+xml'],
+    ['font.woff2', 'font/woff2'],
+    ['code.js', 'text/plain; charset=utf-8'],
+    ['renamed.txt', 'text/plain; charset=utf-8'],
+  ])('serves %s isolated from the app', async (name, type) => {
+    const response = await app.inject({ method: 'GET', url: `/epub/1/file/OEBPS/${name}` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe(type);
+    expect(response.headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it.each([
+    [undefined, 200],
+    ['bytes=0-9', 206],
+    ['bytes=20000-', 416],
+  ])('serves narration isolated from the app for range %s', async (range, status) => {
+    const response = await app.inject({ method: 'GET', url: requestPath(AUDIO[0].entry), headers: range ? { range } : {} });
+
+    expect(response.statusCode).toBe(status);
+    expect(response.headers['content-type']).toBe('audio/mp4');
+    expect(response.headers['content-security-policy']).toBe("default-src 'none'; sandbox");
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 });

@@ -1,6 +1,7 @@
 import { Controller, Get, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
+import { setUntrustedContentHeaders } from '../../common/utils/untrusted-content.utils';
 import { MetadataHttpProviderService } from './metadata-http-provider.service';
 
 /**
@@ -21,6 +22,7 @@ export class MetadataProviderIconController {
     const icon = await this.providers.findIcon(key);
     if (!icon) throw new NotFoundException(`No icon for metadata provider ${key}`);
     const etag = `"${icon.hash}"`;
+    setUntrustedContentHeaders(reply);
     if (req.headers['if-none-match'] === etag) {
       reply.status(304).send();
       return;
@@ -29,8 +31,6 @@ export class MetadataProviderIconController {
     reply.header('ETag', etag);
     // A versioned URL changes whenever the image does, so it can be kept for good.
     reply.header('Cache-Control', version === icon.hash ? 'private, max-age=31536000, immutable' : 'private, max-age=3600');
-    reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
     reply.send(icon.data);
   }
 }

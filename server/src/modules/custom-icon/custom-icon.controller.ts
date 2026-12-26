@@ -11,6 +11,7 @@ import {
 
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { MultipartRequest } from '../../common/types/multipart-request';
+import { setUntrustedContentHeaders } from '../../common/utils/untrusted-content.utils';
 import { CustomIconService } from './custom-icon.service';
 import { BulkDeleteCustomIconsDto } from './dto/bulk-delete-custom-icons.dto';
 import { ListCustomIconsDto } from './dto/list-custom-icons.dto';
@@ -98,6 +99,7 @@ export class CustomIconController {
   ) {
     const { filePath, icon } = await this.customIconService.getFileInfo(slug);
     const etag = `"${icon.fileHash}"`;
+    setUntrustedContentHeaders(reply);
     if (req.headers['if-none-match'] === etag) {
       reply.status(304).send();
       return;

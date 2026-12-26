@@ -9,6 +9,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { ResolvesMergedBook } from '../../common/decorators/resolves-merged-book.decorator';
+import { inertContentType, setUntrustedContentHeaders } from '../../common/utils/untrusted-content.utils';
 import { imageContentTypeFromPath } from '../../common/image-content-type';
 import type { RequestUser } from '../../common/types/request-user';
 import { fileValidators, planFileResponse } from '../../common/utils/file-range.utils';
@@ -71,12 +72,13 @@ export class WatchDownloadController {
     );
 
     reply.code(status);
-    reply.header('Content-Type', contentType);
+    reply.header('Content-Type', inertContentType(contentType));
     reply.header('Accept-Ranges', 'bytes');
     reply.header('Content-Length', length);
     if (contentRange) reply.header('Content-Range', contentRange);
     if (!contentRange && size > 0) reply.header('X-Content-Length-Full', size);
     reply.header('Cache-Control', 'private, no-store');
+    setUntrustedContentHeaders(reply);
     reply.send(body);
   }
 
