@@ -26,6 +26,9 @@ const NAME_LIST_FIELD_MESSAGES = new Map<string, string>([
   ['narrator', 'Narrator rules require a list of names'],
 ]);
 const NAME_LIST_OPERATORS = new Set<RuleOperator>(['includesAny', 'includesAll', 'excludesAll']);
+const TEXT_FIELDS = new Set<StaticRuleField>(['title', 'publisher', 'language', 'series', 'isbn']);
+const TEXT_VALUE_OPERATORS = new Set<RuleOperator>(['contains', 'notContains', 'startsWith', 'endsWith', 'eq', 'notEq']);
+const LIST_VALUE_OPERATORS = new Set<RuleOperator>(['includesAny', 'includesAll', 'excludesAll']);
 const FIXED_LIST_VALUES: Partial<Record<StaticRuleField, ReadonlySet<string>>> = {
   mediaKinds: new Set<string>(MEDIA_KIND_FILTER_VALUES),
   readAlongState: new Set<string>(READ_ALONG_BOOK_STATES),
@@ -131,6 +134,15 @@ const ruleSchema: z.ZodType<Rule> = z
     if (custom) {
       checkCustomFieldValue(rule, ctx);
       return;
+    }
+    if (rule.value !== undefined) {
+      const operator = rule.operator as RuleOperator;
+      if (TEXT_FIELDS.has(rule.field as StaticRuleField) && TEXT_VALUE_OPERATORS.has(operator) && typeof rule.value !== 'string') {
+        ctx.addIssue({ code: 'custom', message: `Operator '${operator}' requires a text value`, path: ['value'] });
+      }
+      if (LIST_VALUE_OPERATORS.has(operator) && (!Array.isArray(rule.value) || rule.value.some((value) => typeof value !== 'string'))) {
+        ctx.addIssue({ code: 'custom', message: `Operator '${operator}' requires a list of text values`, path: ['value'] });
+      }
     }
     const nameListMessage = NAME_LIST_FIELD_MESSAGES.get(rule.field);
     if (nameListMessage && NAME_LIST_OPERATORS.has(rule.operator as RuleOperator)) {

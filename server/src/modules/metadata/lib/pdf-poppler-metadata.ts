@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
+const PDFINFO_TIMEOUT_MS = 20_000;
 const PDFINFO_MAX_BUFFER_BYTES = 4 * 1024 * 1024;
 
 export interface PopplerPdfMetadata {
@@ -50,7 +51,11 @@ function cleanXmp(value: string | null): string | null {
 }
 
 async function runPdfInfo(args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync('pdfinfo', args, { maxBuffer: PDFINFO_MAX_BUFFER_BYTES });
+  const { stdout } = await execFileAsync('pdfinfo', args, {
+    timeout: PDFINFO_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    maxBuffer: PDFINFO_MAX_BUFFER_BYTES,
+  });
   return stdout;
 }
 

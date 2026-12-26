@@ -92,19 +92,30 @@ function parseExth(rec0: Buffer, mobiHeaderLength: number): ExthRecord[] {
   return records;
 }
 
+function exthText(record: ExthRecord): string {
+  let end = record.data.length;
+  while (end > 0 && record.data[end - 1] === 0) end--;
+  return record.data.toString('utf8', 0, end).trim();
+}
+
 function exthString(records: ExthRecord[], type: number): string | null {
   const rec = records.find((r) => r.type === type);
-  return rec ? rec.data.toString('utf8').replace(/\0+$/, '').trim() || null : null;
+  return rec ? exthText(rec) || null : null;
 }
 
 function exthStrings(records: ExthRecord[], type: number): string[] {
   const raw = records
     .filter((r) => r.type === type)
-    .map((r) => r.data.toString('utf8').replace(/\0+$/, '').trim())
+    .map(exthText)
     .filter(Boolean);
 
   // Some tools write all values as a single semicolon-separated string; split them.
-  return raw.flatMap((v) => v.split(/\s*;\s*/).filter(Boolean));
+  return raw.flatMap((v) =>
+    v
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean),
+  );
 }
 
 function exthUint32(records: ExthRecord[], type: number): number | null {

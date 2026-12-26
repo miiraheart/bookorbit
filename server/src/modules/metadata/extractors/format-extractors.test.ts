@@ -1,8 +1,18 @@
 import type { MockedFunction } from 'vitest';
 
-vi.mock('fs/promises', () => ({
-  readFile: vi.fn(),
-}));
+vi.mock('fs/promises', () => {
+  const readFile = vi.fn();
+  return {
+    readFile,
+    realpath: (path: string) => Promise.resolve(path),
+    open: (path: string) =>
+      Promise.resolve({
+        stat: () => Promise.resolve({ isFile: () => true, size: 1 }),
+        readFile: () => readFile(path) as Promise<Buffer>,
+        close: () => Promise.resolve(),
+      }),
+  };
+});
 
 vi.mock('../lib/epub', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/epub')>()),

@@ -6,12 +6,17 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
+const PDFTOPPM_TIMEOUT_MS = 60_000;
+
 export async function extractPdfCover(absolutePath: string): Promise<Buffer | null> {
   const tmpDir = await mkdtemp(join(tmpdir(), 'pdf-cover-'));
   const outPrefix = join(tmpDir, 'cover');
 
   try {
-    await execFileAsync('pdftoppm', ['-jpeg', '-singlefile', '-cropbox', '-r', '150', '-f', '1', '-l', '1', absolutePath, outPrefix]);
+    await execFileAsync('pdftoppm', ['-jpeg', '-singlefile', '-cropbox', '-r', '150', '-f', '1', '-l', '1', absolutePath, outPrefix], {
+      timeout: PDFTOPPM_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
+    });
     return await readFile(`${outPrefix}.jpg`);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });

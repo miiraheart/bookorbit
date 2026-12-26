@@ -328,6 +328,21 @@ describe('SmartScopeService', () => {
     });
   });
 
+  it('findAll keeps the list when a stored text rule holds a number', async () => {
+    const { service, smartScopeRepo, libraryService, queryBuilder, bookReadService } = makeService();
+    vi.spyOn((service as unknown as { logger: Logger }).logger, 'error').mockImplementation(() => undefined);
+    const filter = { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'title', operator: 'contains', value: 'space' }] };
+    const broken = { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'title', operator: 'contains', value: 5 }] };
+    smartScopeRepo.findAllForUser.mockResolvedValue([makeSmartScope({ id: 1, filter: broken }), makeSmartScope({ id: 2, filter })]);
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([2]);
+    queryBuilder.buildWhere.mockReturnValueOnce('where-2');
+    bookReadService.countBooksAndWorks.mockResolvedValueOnce({ bookCount: 7, workCount: 5 });
+
+    const result = await service.findAll(makeUser({ id: 8 }));
+
+    expect(result.map((scope) => scope.bookCount)).toEqual([null, 7]);
+  });
+
   it('findAll propagates unexpected count query failures', async () => {
     const { service, smartScopeRepo, libraryService, queryBuilder, bookReadService } = makeService();
     const user = makeUser({ id: 8 });

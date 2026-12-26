@@ -13,6 +13,8 @@ const FFMPEG_PATH = process.env.FFMPEG_PATH?.trim() || 'ffmpeg';
 // would surface as a failed read of a perfectly good file.
 const FFPROBE_OUTPUT_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 const MAX_EMBEDDED_COVER_BYTES = 32 * 1_024 * 1_024;
+const MAX_EMBEDDED_COVER_PIXELS = 100_000_000;
+const COVER_TIMEOUT_MS = 30_000;
 
 export interface AudioExtractResult {
   title: string | null;
@@ -49,6 +51,8 @@ export interface AudioFileProbe extends AudioChapterProbe {
 interface FfprobeStream {
   codec_type: string;
   codec_name: string;
+  width?: number;
+  height?: number;
   tags?: Record<string, string>;
 }
 
@@ -307,8 +311,9 @@ export async function extractAudioCover(absolutePath: string): Promise<Buffer | 
 }
 
 async function extractCoverBytes(absolutePath: string, streams: FfprobeStream[]): Promise<Buffer | null> {
-  const hasEmbeddedImage = streams.some((s) => s.codec_type === 'video');
-  if (!hasEmbeddedImage) return null;
+  const images = streams.filter((s) => s.codec_type === 'video');
+  if (images.length === 0) return null;
+  if (images.some(({ width = 0, height = 0 }) => width * height > MAX_EMBEDDED_COVER_PIXELS)) return null;
 
   return new Promise<Buffer | null>((resolve) => {
     const chunks: Buffer[] = [];
@@ -321,14 +326,19 @@ async function extractCoverBytes(absolutePath: string, streams: FfprobeStream[])
     const finish = (value: Buffer | null) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       resolve(value);
     };
+    const stop = () => {
+      proc.kill('SIGKILL');
+      chunks.length = 0;
+      finish(null);
+    };
+    const timer = setTimeout(stop, COVER_TIMEOUT_MS);
     proc.stdout.on('data', (chunk: Buffer) => {
       totalBytes += chunk.length;
       if (totalBytes > MAX_EMBEDDED_COVER_BYTES) {
-        proc.kill();
-        chunks.length = 0;
-        finish(null);
+        stop();
         return;
       }
       chunks.push(chunk);

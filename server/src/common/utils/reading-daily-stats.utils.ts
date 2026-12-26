@@ -25,6 +25,9 @@ export function addDateKeyDays(dateKey: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Two years. A wrong clock or date would otherwise be walked day by day, over thousands of years. */
+const MAX_SPLIT_SPAN_MS = 2 * 366 * 86_400_000;
+
 export function getReadingSessionDayKeys(session: ReadingSessionDailyStatsInput, timeZone: string): string[] {
   return splitReadingSessionByDay(session, timeZone).map((segment) => segment.day);
 }
@@ -48,7 +51,7 @@ export function splitReadingSessionByDay(session: ReadingSessionDailyStatsInput,
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return [];
 
   const wallClockMs = endMs - startMs;
-  if (wallClockMs <= 0) {
+  if (wallClockMs <= 0 || wallClockMs > MAX_SPLIT_SPAN_MS) {
     return [
       {
         day: toDateKeyInTimeZone(session.startedAt, timeZone),

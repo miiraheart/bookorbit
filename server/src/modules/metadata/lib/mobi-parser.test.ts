@@ -143,6 +143,19 @@ describe('parseMobiBuffer', () => {
   });
 
   describe('authors', () => {
+    it.each([
+      ['spaces', ' '.repeat(200_000)],
+      ['null bytes', '\0'.repeat(200_000)],
+    ])('reads an author field padded with %s without stalling', (_name, padding) => {
+      const buffer = buildMobiBuffer({ authors: [`First${padding}Second; Third`] });
+      const startedAt = performance.now();
+
+      const [first, ...others] = parseMobiBuffer(buffer)!.authors;
+      expect(first?.length).toBe('FirstSecond'.length + padding.length);
+      expect(others).toEqual(['Third']);
+      expect(performance.now() - startedAt).toBeLessThan(2_000);
+    });
+
     it('parses a single author', () => {
       const buf = buildMobiBuffer({ authors: ['Frank Herbert'] });
       expect(parseMobiBuffer(buf).authors).toEqual(['Frank Herbert']);

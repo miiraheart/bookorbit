@@ -27,9 +27,10 @@ describe('extractPdfCover', () => {
 
   it('extracts the first-page crop box as jpeg bytes and always cleans up the temp directory', async () => {
     const coverBytes = Buffer.from('cover-bytes');
-    mockExecFile.mockImplementation((file, args, callback) => {
+    mockExecFile.mockImplementation((file, args, options, callback) => {
       expect(file).toBe('pdftoppm');
       expect(args).toEqual(['-jpeg', '-singlefile', '-cropbox', '-r', '150', '-f', '1', '-l', '1', '/books/test.pdf', '/tmp/pdf-cover-abc/cover']);
+      expect(options).toEqual({ timeout: 60_000, killSignal: 'SIGKILL' });
       callback?.(null, '', '');
       return {} as never;
     });
@@ -41,7 +42,7 @@ describe('extractPdfCover', () => {
   });
 
   it('cleans up temp directory even when pdftoppm fails', async () => {
-    mockExecFile.mockImplementation((_file, _args, callback) => {
+    mockExecFile.mockImplementation((_file, _args, _options, callback) => {
       callback?.(new Error('pdftoppm missing'), '', '');
       return {} as never;
     });

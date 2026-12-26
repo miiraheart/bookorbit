@@ -198,4 +198,16 @@ describe('reading daily stats utils', () => {
   it('returns null for an empty affected-day range', () => {
     expect(getDayRangeForDateKeys([], 'UTC')).toBeNull();
   });
+
+  it('counts a session with an impossible span whole on its start day', () => {
+    const session = {
+      startedAt: new Date('2000-01-01T12:00:00.000Z'),
+      endedAt: new Date('9999-12-30T12:00:00.000Z'),
+      durationSeconds: 3600,
+      progressDelta: 4,
+    };
+
+    expect(splitReadingSessionByDay(session, 'UTC')).toEqual([{ day: '2000-01-01', readingSeconds: 3600, progressDelta: 4, sessionsCount: 1 }]);
+    expect(getReadingSessionDayKeys(session, 'UTC')).toEqual(['2000-01-01']);
+  });
 });

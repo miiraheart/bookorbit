@@ -254,4 +254,12 @@ describe('toIsbnCandidates', () => {
     });
     expect(toIsbnCandidates(many)).toHaveLength(20);
   });
+
+  it('reads a text full of labeled numbers in time that grows with its length', () => {
+    const text = `ISBN ${ISBN_13} `.repeat(150_000);
+    const startedAt = performance.now();
+
+    expect(findIsbnInText(text)).toHaveLength(1);
+    expect(performance.now() - startedAt).toBeLessThan(5_000);
+  });
 });

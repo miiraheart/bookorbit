@@ -102,13 +102,14 @@ function labelsIn(text: string): Label[] {
   });
 }
 
-function nearestLabel(labels: Label[], numberStart: number): Label | null {
-  let nearest: Label | null = null;
-  for (const label of labels) {
-    if (label.start >= numberStart) break;
-    if (label.start >= numberStart - LABEL_LOOKBACK) nearest = label;
-  }
-  return nearest;
+/** Finds the label just before a number. Numbers must be asked for in the order of the text, so each label is passed once. */
+function labelFinder(labels: Label[]): (numberStart: number) => Label | null {
+  let passed = 0;
+  return (numberStart) => {
+    while (passed < labels.length && labels[passed].start < numberStart) passed++;
+    const nearest = passed > 0 ? labels[passed - 1] : null;
+    return nearest && nearest.start >= numberStart - LABEL_LOOKBACK ? nearest : null;
+  };
 }
 
 function isbnKind(value: string): 10 | 13 | null {
@@ -151,7 +152,7 @@ function leadingIsbn(run: string, trusted: boolean): { value: string; kind: 10 |
  * by value; a labeled occurrence wins over an unlabeled one.
  */
 export function findIsbnInText(text: string): IsbnHit[] {
-  const labels = labelsIn(text);
+  const nearestLabel = labelFinder(labelsIn(text));
   const byValue = new Map<string, IsbnHit>();
   const candidates = new RegExp(CANDIDATE);
   let previousEnd = 0;
@@ -176,7 +177,7 @@ export function findIsbnInText(text: string): IsbnHit[] {
     const end = start + isbn.length;
     candidates.lastIndex = end;
     const continuesList = previousLabeled && start - previousEnd <= LIST_GAP;
-    const label = nearestLabel(labels, start) ?? (continuesList ? { start, end: start, ebook: false } : null);
+    const label = nearestLabel(start) ?? (continuesList ? { start, end: start, ebook: false } : null);
     const hit: IsbnHit = {
       value: norm,
       kind,

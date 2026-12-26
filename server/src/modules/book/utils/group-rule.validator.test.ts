@@ -660,4 +660,31 @@ describe('custom metadata field rules', () => {
   it('rejects a provider on a custom field rule', () => {
     expect(() => validate({ operator: 'contains', value: 'signed', provider: 'any' })).toThrow(BadRequestException);
   });
+
+  it.each([
+    { field: 'title', operator: 'contains', value: 5 },
+    { field: 'title', operator: 'notEq', value: ['Dune'] },
+    { field: 'publisher', operator: 'eq', value: 5 },
+    { field: 'series', operator: 'contains', value: 5 },
+    { field: 'library', operator: 'includesAny', value: [1] },
+    { field: 'isbn', operator: 'eq', value: 9780441013593 },
+    { field: 'genre', operator: 'includesAny', value: 'Fantasy' },
+    { field: 'language', operator: 'excludesAll', value: [1] },
+    { field: 'readStatus', operator: 'includesAny', value: 'read' },
+  ])('rejects a $field $operator rule whose value has the wrong type', (rule) => {
+    const group = { type: 'group', join: 'AND', rules: [{ type: 'rule', ...rule }] };
+
+    expect(() => validateGroupRule(group)).toThrow(BadRequestException);
+  });
+
+  it.each([
+    { field: 'library', operator: 'includesAny', value: ['Home'] },
+    { field: 'collection', operator: 'excludesAll', value: ['Favourites'] },
+    { field: 'publishedYear', operator: 'eq', value: 1965 },
+    { field: 'genre', operator: 'includesAny' },
+  ])('keeps accepting a valid $field $operator rule', (rule) => {
+    const group = { type: 'group', join: 'AND', rules: [{ type: 'rule', ...rule }] };
+
+    expect(validateGroupRule(group)).toEqual(group);
+  });
 });

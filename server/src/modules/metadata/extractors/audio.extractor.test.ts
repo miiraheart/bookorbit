@@ -432,6 +432,34 @@ describe('extractAudioMetadata — cover', () => {
     expect(result.coverBytes).toBeNull();
   });
 
+  it('stops ffmpeg and keeps the tags when reading the cover never ends', async () => {
+    makeExecFileSuccess(makeProbeOutput({ format: { tags: { title: 'Endless Cover' } }, streams: [{ codec_type: 'video', codec_name: 'mjpeg' }] }));
+    const proc = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: vi.fn() });
+    mockSpawn.mockReturnValue(proc);
+    vi.useFakeTimers();
+    try {
+      const reading = extractAudioMetadata('/path/endless-cover.m4b');
+      await vi.advanceTimersByTimeAsync(30_000);
+      const result = await reading;
+
+      expect(result.coverBytes).toBeNull();
+      expect(result.title).toBe('Endless Cover');
+      expect(proc.kill).toHaveBeenCalledWith('SIGKILL');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves out a cover picture with an unreasonable number of pixels', async () => {
+    makeExecFileSuccess(makeProbeOutput({ streams: [{ codec_type: 'video', codec_name: 'png', width: 60_000, height: 60_000 }] }));
+    mockSpawn.mockClear();
+
+    const result = await extractAudioMetadata('/path/huge-cover.m4b');
+
+    expect(result.coverBytes).toBeNull();
+    expect(mockSpawn).not.toHaveBeenCalled();
+  });
+
   it('spawns ffmpeg with correct arguments', async () => {
     const fakeJpeg = Buffer.from([0xff, 0xd8]);
     makeExecFileSuccess(
