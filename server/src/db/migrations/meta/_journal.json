@@ -1359,6 +1359,13 @@
       "when": 1798111657145,
       "tag": "0193_fork_request_series_position",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798149112603,
+      "tag": "0194_fork_bulk_outage_clock",
+      "breakpoints": true
     }
   ]
 }

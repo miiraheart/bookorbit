@@ -167,6 +167,20 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     expect(await itemsOf(others)).toEqual(othersBefore);
   });
 
+  it('passes over the items set aside, a running one included', async () => {
+    const owner = await user('aside');
+    await onOwnQueue(async (queue) => {
+      const batchId = await queue.createBatch(owner, 'ebook', [
+        { key: 'x', title: 'X' },
+        { key: 'y', title: 'Y' },
+      ]);
+      const [x, y] = (await queue.findBatch(batchId))!.items;
+      await queue.markRunning(x!.id);
+      expect((await queue.nextItem([x!.id]))!.item.id).toBe(y!.id);
+      expect(await queue.nextItem([x!.id, y!.id])).toBeNull();
+    });
+  });
+
   it('counts the items of a batch still open, and tells a stopped batch from a finished one', async () => {
     const owner = await user('progress');
     const batch = await bulk.createBatch(owner, 'ebook', [
@@ -186,6 +200,38 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     const stopped = await bulk.createBatch(owner, 'ebook', [{ key: 'p3', title: 'P3' }]);
     await bulk.stopBatch(stopped, 'selfServeLimit', () => []);
     expect(await bulk.batchProgress(stopped)).toEqual({ open: 0, stoppedReason: 'selfServeLimit' });
+  });
+
+  it('keeps one outage clock on every open batch, whichever of them ends first', async () => {
+    const owner = await user('outage');
+    const others = await bystander('outage');
+    const since = new Date('2026-12-24T10:00:00.000Z');
+    const clockOf = async (queue: BookRequestBulkRepository, id: number) => (await queue.findBatch(id))!.batch.outageSince;
+
+    await onOwnQueue(async (queue) => {
+      expect(await queue.findOutageSince()).toBeNull();
+      const first = await queue.createBatch(owner, 'ebook', [{ key: 'a', title: 'A' }]);
+      const second = await queue.createBatch(owner, 'ebook', [{ key: 'b', title: 'B' }]);
+      const stopped = await queue.createBatch(owner, 'ebook', [{ key: 'c', title: 'C' }]);
+      await queue.stopBatch(stopped, 'selfServeLimit', () => []);
+
+      await queue.markOutage(since);
+      expect(await Promise.all([first, second, stopped].map((id) => clockOf(queue, id)))).toEqual([since, since, null]);
+      expect(await queue.findOutageSince()).toEqual(since);
+
+      const [item] = (await queue.findBatch(first))!.items;
+      await queue.finishItem(item!.id, [], null);
+      expect(await queue.findOutageSince()).toEqual(since);
+      await queue.stopBatch(second, 'selfServeLimit', () => []);
+      expect(await queue.findOutageSince()).toBeNull();
+
+      const later = await queue.createBatch(owner, 'ebook', [{ key: 'd', title: 'D' }], since);
+      expect(await clockOf(queue, later)).toEqual(since);
+      await queue.clearOutage();
+      expect(await Promise.all([first, second, later].map((id) => clockOf(queue, id)))).toEqual([null, null, null]);
+    });
+
+    expect((await bulk.findBatch(others))!.batch.outageSince).toBeNull();
   });
 
   it('takes turns between batches: the next queued item is the earliest position of any batch', async () => {
@@ -340,6 +386,45 @@ describe('Bulk requests and complete books (e2e)', { timeout: 60_000 }, () => {
     });
 
     expect(await itemsOf(others)).toEqual(othersBefore);
+  });
+
+  it('finds the requests an item made, never one made by hand, joined, or made by another item or user', async () => {
+    const mine = await user('own-mine');
+    const theirs = await user('own-theirs');
+    const batchId = await bulk.createBatch(mine, 'both', [
+      { key: 'own-a', title: 'Own A' },
+      { key: 'own-b', title: 'Own B' },
+    ]);
+    const [a, b] = (await bulk.findBatch(batchId))!.items;
+    const madeBy = async (itemId: number, mediaKind: 'ebook' | 'audiobook') => {
+      const id = await request(mine, mediaKind, 'searching');
+      await db.update(schema.bookRequests).set({ bulkItemId: itemId }).where(eq(schema.bookRequests.id, id));
+      return id;
+    };
+    const ebook = await madeBy(a!.id, 'ebook');
+    const audiobook = await madeBy(a!.id, 'audiobook');
+    const other = await madeBy(b!.id, 'ebook');
+    const byHand = await request(mine, 'ebook', 'searching');
+    const joined = await request(theirs, 'audiobook', 'searching');
+    const unjoined = await request(theirs, 'ebook', 'searching');
+    const theirBatch = await bulk.createBatch(theirs, 'ebook', [{ key: 'own-c', title: 'Own C' }]);
+    const [c] = (await bulk.findBatch(theirBatch))!.items;
+    const theirOwn = await request(theirs, 'ebook', 'searching');
+    await db.update(schema.bookRequests).set({ bulkItemId: c!.id }).where(eq(schema.bookRequests.id, theirOwn));
+    await db.insert(schema.bookRequestSubscribers).values({ requestId: joined, userId: mine });
+
+    expect(await bulk.findItemRequests(a!.id)).toEqual([
+      { id: ebook, mediaKind: 'ebook' },
+      { id: audiobook, mediaKind: 'audiobook' },
+    ]);
+    expect(await bulk.findItemRequests(b!.id)).toEqual([{ id: other, mediaKind: 'ebook' }]);
+    expect(await bulk.findItemRequests(c!.id)).toEqual([{ id: theirOwn, mediaKind: 'ebook' }]);
+    const found = (await Promise.all([a, b].map((item) => bulk.findItemRequests(item!.id)))).flat().map((row) => row.id);
+    for (const id of [byHand, joined, unjoined, theirOwn]) expect(found).not.toContain(id);
+
+    await db.delete(schema.bookRequestBulkBatches).where(eq(schema.bookRequestBulkBatches.id, batchId));
+    const [kept] = await db.select().from(schema.bookRequests).where(eq(schema.bookRequests.id, ebook));
+    expect(kept!.bulkItemId).toBeNull();
   });
 
   it('reads links, the plain EPUB and the newest job the way a step needs them', async () => {

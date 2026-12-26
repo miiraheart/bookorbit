@@ -18,6 +18,7 @@ import {
 import { BOOK_REQUEST_MEDIA_KINDS } from '@bookorbit/types';
 import type { BookRequestMetadataSource, LegacyBookRequestMediaKind } from '@bookorbit/types';
 
+import { bookRequestBulkItems } from './book-complete';
 import { books } from './books';
 import { bookDockFiles } from './book-dock';
 import { libraries, libraryFolders } from './libraries';
@@ -88,6 +89,13 @@ export const bookRequests = pgTable(
      * requests it filed for other people.
      */
     createdByUserId: integer('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+
+    /**
+     * The bulk item that made this request, written with the row itself: a request the same user
+     * made by hand, or one an item only joined, never carries it. An item whose send got no answer
+     * finds its requests by it, also after a restart.
+     */
+    bulkItemId: integer('bulk_item_id').references((): AnyPgColumn => bookRequestBulkItems.id, { onDelete: 'set null' }),
 
     decidedByUserId: integer('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -187,6 +195,9 @@ export const bookRequests = pgTable(
     index('book_requests_source_book_id_idx')
       .on(t.sourceBookId)
       .where(sql`${t.sourceBookId} is not null`),
+    index('book_requests_bulk_item_id_idx')
+      .on(t.bulkItemId)
+      .where(sql`${t.bulkItemId} is not null`),
     index('book_requests_self_serve_idx')
       .on(t.selfServe, t.status, t.createdAt)
       .where(sql`${t.selfServe}`),

@@ -49,6 +49,7 @@ export const EN = {
     possiblyOwned: 'May already be in your library',
     requested: 'Already requested',
     selfServeLimit: 'Not asked: too many downloads in flight',
+    unconfirmed: 'Could not be confirmed: it may already be requested, check your requests',
   },
   openRequest: 'Open request',
   openBook: 'Open book',

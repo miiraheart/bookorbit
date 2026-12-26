@@ -38,4 +38,10 @@ describe('mapBookRequestRow', () => {
   ])('hands the stored position %j back as written, and as the number %j where it is a whole volume', (stored, whole) => {
     expect(mapBookRequestRow(joined(stored), [], null, false)).toMatchObject({ seriesPosition: stored, seriesIndex: whole });
   });
+
+  it('never shows which bulk item made a request', () => {
+    const row = joined(null);
+    row.request.bulkItemId = 12;
+    expect(mapBookRequestRow(row, [], null, false)).not.toHaveProperty('bulkItemId');
+  });
 });

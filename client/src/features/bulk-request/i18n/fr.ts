@@ -53,6 +53,7 @@ export const FR: typeof EN = {
     possiblyOwned: 'Peut-être déjà dans votre bibliothèque',
     requested: 'Déjà demandé',
     selfServeLimit: 'Non demandé : trop de téléchargements en cours',
+    unconfirmed: 'Non confirmé : peut-être déjà demandé, vérifiez vos demandes',
   },
   openRequest: 'Ouvrir la demande',
   openBook: 'Ouvrir le livre',

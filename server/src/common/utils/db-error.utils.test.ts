@@ -1,8 +1,15 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+  GatewayTimeoutException,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { describe, expect, it } from 'vitest';
 
-import { isUniqueViolation, postgresErrorCode, queryFailureReason } from './db-error.utils';
+import { isDatabaseUnreachable, isUniqueViolation, postgresErrorCode, queryFailureReason } from './db-error.utils';
 
 describe('isUniqueViolation', () => {
   it('matches the driver error raised straight off the pool', () => {
@@ -98,5 +105,46 @@ describe('postgresErrorCode', () => {
     expect(postgresErrorCode(new Error('query failed', { cause: { code: '23505' } }))).toBeNull();
     expect(postgresErrorCode('57014')).toBeNull();
     expect(postgresErrorCode(null)).toBeNull();
+  });
+});
+
+describe('isDatabaseUnreachable', () => {
+  const pgError = (code: string) => Object.assign(new DatabaseError('down', 0, 'error'), { code });
+
+  it('names the database being out of reach, however it is wrapped', () => {
+    for (const code of ['08006', '08001', '08003', '57P01', '57P03', '57P05', '53300', '53100']) {
+      expect(isDatabaseUnreachable(pgError(code))).toBe(true);
+      expect(isDatabaseUnreachable(new DrizzleQueryError('select 1', [], pgError(code)))).toBe(true);
+    }
+    for (const code of ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'EPIPE']) {
+      expect(isDatabaseUnreachable(Object.assign(new Error('socket'), { code }))).toBe(true);
+      expect(isDatabaseUnreachable(new Error('wrapped', { cause: Object.assign(new Error('socket'), { code }) }))).toBe(true);
+    }
+    expect(isDatabaseUnreachable(new Error('Connection terminated unexpectedly'))).toBe(true);
+    expect(isDatabaseUnreachable(new Error('timeout exceeded when trying to connect'))).toBe(true);
+    expect(isDatabaseUnreachable(new Error('Client has encountered a connection error and is not queryable'))).toBe(true);
+    expect(isDatabaseUnreachable(new Error('Query read timeout'))).toBe(true);
+  });
+
+  it('never reads the outage words out of the values a failed query sent', () => {
+    const badTitle = new DrizzleQueryError('insert into book_requests (title) values ($1)', ['Connection Refused\u0000'], pgError('22021'));
+    expect(isDatabaseUnreachable(badTitle)).toBe(false);
+    const dropped = new DrizzleQueryError('select 1', [], new Error('Connection terminated unexpectedly'));
+    expect(isDatabaseUnreachable(dropped)).toBe(true);
+  });
+
+  it('never counts an HTTP error, which can be a lasting state and carry what a person typed', () => {
+    expect(isDatabaseUnreachable(new ServiceUnavailableException('ffmpeg is not available'))).toBe(false);
+    expect(isDatabaseUnreachable(new GatewayTimeoutException())).toBe(false);
+    expect(isDatabaseUnreachable(new BadGatewayException('Prowlarr rejected the API key'))).toBe(false);
+    expect(isDatabaseUnreachable(new BadRequestException('Title "Connection refused" is too long'))).toBe(false);
+  });
+
+  it('leaves out what is wrong with the work itself, and states that would come back on every try', () => {
+    for (const code of ['23505', '22P02', '08P01', '53400', '57014', '57P04']) expect(isDatabaseUnreachable(pgError(code))).toBe(false);
+    expect(isDatabaseUnreachable(new Error('cannot read title of undefined'))).toBe(false);
+    expect(isDatabaseUnreachable(new InternalServerErrorException())).toBe(false);
+    expect(isDatabaseUnreachable(Object.assign(new Error('no such file'), { code: 'ENOENT' }))).toBe(false);
+    expect(isDatabaseUnreachable('down')).toBe(false);
   });
 });

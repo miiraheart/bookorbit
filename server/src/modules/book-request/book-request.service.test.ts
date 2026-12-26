@@ -770,6 +770,15 @@ describe('BookRequestService.submit on behalf of another user', () => {
     expect(auth.findActingUser).not.toHaveBeenCalled();
   });
 
+  it('writes the bulk item that made a request on its row, and none on one made by hand', async () => {
+    const { service, repo } = makeService();
+
+    await service.submit({ ...dto, bulkItemId: 12 }, user());
+    await service.submit(dto, user());
+
+    expect(repo.create.mock.calls.map(([data]) => (data as { bulkItemId: unknown }).bulkItemId)).toEqual([12, null]);
+  });
+
   it('treats a caller naming their own id as an ordinary request, with no permission needed', async () => {
     const { service, repo, auth } = makeService();
 
@@ -2375,6 +2384,18 @@ describe('BookRequestService.submitPair', () => {
       return Promise.resolve(found ? { ...joined(), request: found } : undefined);
     });
   }
+
+  it('writes the bulk item that made a pair on both of its rows', async () => {
+    const { ebook, audiobook } = pairRows();
+    const { service, repo } = makeService({
+      repo: { createPair: vi.fn().mockResolvedValue([ebook, audiobook]), findById: findByIdFor([ebook, audiobook]) },
+    });
+
+    await service.submitPair({ ...pairDto, bulkItemId: 12 }, user());
+
+    const [entries] = repo.createPair.mock.calls[0] as [Array<{ data: Record<string, unknown> }>];
+    expect(entries.map((entry) => entry.data.bulkItemId)).toEqual([12, 12]);
+  });
 
   it('creates both halves in one insert, each carrying its own medium, destination and formats', async () => {
     const { ebook, audiobook } = pairRows();

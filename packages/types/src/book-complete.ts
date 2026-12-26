@@ -54,7 +54,7 @@ export interface CreateBulkRequestPayload {
 }
 
 /** Why one half of a book was not asked for. */
-export const BULK_SKIP_REASONS = ["owned", "possiblyOwned", "requested", "selfServeLimit"] as const;
+export const BULK_SKIP_REASONS = ["owned", "possiblyOwned", "requested", "selfServeLimit", "unconfirmed"] as const;
 export type BulkSkipReason = (typeof BULK_SKIP_REASONS)[number];
 
 export interface BulkRequestHalfResult {
