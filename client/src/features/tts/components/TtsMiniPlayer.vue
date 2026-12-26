@@ -8,12 +8,14 @@ import { useTtsVoices } from '../composables/useTtsVoices'
 import TtsMiniPlayerExpanded from './TtsMiniPlayerExpanded.vue'
 import { formatVoiceDisplayName } from '../lib/voice-display'
 import CoverFill from '@/features/book/components/CoverFill.vue'
+import { useBottomChrome } from '@/composables/useBottomChrome'
 
 const { playbackState, currentBook, currentBlockIndex, currentChapterIndex, speed, currentProviderId, currentVoiceId, togglePlayPause } =
   useTtsPlayer()
 
 const { t } = useI18n()
 const { mode, isReaderFooterVisible, setMode } = useTtsMiniPlayerUi()
+const { shown: bottomChromeShown } = useBottomChrome()
 const { allVoices, loadVoices } = useTtsVoices()
 const isVisible = computed(() => playbackState.value !== 'idle')
 const miniPlayerRootRef = ref<HTMLElement | null>(null)
@@ -28,10 +30,12 @@ let resizeObserver: ResizeObserver | null = null
 
 const containerPositionClass = computed(() => {
   if (mode.value === 'micro') {
-    return isReaderFooterVisible.value ? 'bottom-[calc(1.75rem+2.5rem)] sm:bottom-[calc(1.75rem+2.75rem)]' : 'bottom-7'
+    return isReaderFooterVisible.value
+      ? 'bottom-[calc(1.75rem+2.5rem)] sm:bottom-[calc(1.75rem+2.75rem)]'
+      : 'bottom-[calc(1.75rem+var(--bottom-chrome,0px))]'
   }
 
-  return isReaderFooterVisible.value ? 'bottom-[calc(1rem+2.5rem)] sm:bottom-[calc(1rem+2.75rem)]' : 'bottom-4'
+  return isReaderFooterVisible.value ? 'bottom-[calc(1rem+2.5rem)] sm:bottom-[calc(1rem+2.75rem)]' : 'bottom-[calc(1rem+var(--bottom-chrome,0px))]'
 })
 
 const containerWidthClass = computed(() => {
@@ -101,6 +105,11 @@ function updateToasterClearance() {
 
   const clearance = window.innerHeight - rect.top + MIN_TOAST_BOTTOM_GAP_PX
   setToasterClearance(clearance)
+}
+
+/** The bar moves the player with a transition, and a move does not resize it: measure where it lands. */
+function handleTransitionEnd(event: TransitionEvent) {
+  if (event.propertyName === 'bottom') updateToasterClearance()
 }
 
 function attachResizeObserver() {
@@ -174,7 +183,7 @@ onMounted(() => {
   )
 
   watch(
-    () => [isVisible.value, mode.value, isReaderFooterVisible.value] as const,
+    () => [isVisible.value, mode.value, isReaderFooterVisible.value, bottomChromeShown.value] as const,
     () => {
       void nextTick(() => {
         updateToasterClearance()
@@ -201,6 +210,7 @@ onUnmounted(() => {
       ref="miniPlayerRootRef"
       v-if="isVisible"
       class="tts-mini-player fixed z-50 transition-[bottom,width] duration-300"
+      @transitionend="handleTransitionEnd"
       :class="[containerWidthClass, containerPositionClass, containerHorizontalClass]"
     >
       <div v-if="isMicroMode" class="relative">

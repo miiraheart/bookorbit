@@ -573,6 +573,22 @@
         "zebraStriping": {
           "label": "Zebra striping",
           "hint": "Alternate row background colors for easier scanning"
+        },
+        "phoneTabs": {
+          "title": "Phone tab bar",
+          "enable": {
+            "label": "Show the tab bar on phones",
+            "hint": "Four places of your choice at the bottom of the screen, and More for everything else."
+          },
+          "tabs": {
+            "label": "Tabs",
+            "hint": "Choose the four places and their order. More always comes last.",
+            "slot": "Tab {n}",
+            "moveUp": "Move {name} up",
+            "moveDown": "Move {name} down",
+            "reset": "Use the default tabs"
+          },
+          "saveError": "Your tab choice could not be saved. The tabs are back as they were."
         }
       },
       "behavior": {
@@ -13469,6 +13485,11 @@
       "spectrum-x": "Spectrum X",
       "spectrum-plus": "Spectrum Plus",
       "eclipse": "Eclipse"
+    },
+    "phoneTabs": {
+      "label": "Main navigation",
+      "more": "More",
+      "waiting": "{count, plural, one {# waiting} other {# waiting}}"
     }
   },
   "customIcons": {

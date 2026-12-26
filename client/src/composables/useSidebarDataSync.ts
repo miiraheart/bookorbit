@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { Permission } from '@bookorbit/types'
 import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { useEditionCountsRefresh } from '@/composables/useEditionCountsRefresh'
@@ -8,6 +8,7 @@ import { useBookDockSummary } from '@/features/book-dock/composables/useBookDock
 import { useBookRequestProgress } from '@/features/book-requests/composables/useBookRequestProgress'
 import { useBookRequestSummary } from '@/features/book-requests/composables/useBookRequestSummary'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import { useOutstandingRequestTotal } from '@/features/book-requests/composables/useOutstandingRequestTotal'
 import { useRefreshOnBookChanges } from '@/features/book/composables/useRefreshOnBookChanges'
 import { useCollections } from '@/features/collection/composables/useCollections'
 import { useLibraries } from '@/features/library/composables/useLibraries'
@@ -31,7 +32,7 @@ export function useSidebarDataSync() {
   const { counts: browseCounts, fetchCounts: fetchBrowseCounts, refreshCounts: refreshBrowseCounts } = useBrowseCounts()
   const { loadAppInfo } = useAppInfo()
   const { fetchSummary: fetchBookDockSummary, subscribe: subscribeBookDockSummary } = useBookDockSummary()
-  const { summary: bookRequestSummary, fetchSummary: fetchBookRequestSummary, refreshSummary: refreshBookRequestSummary } = useBookRequestSummary()
+  const { fetchSummary: fetchBookRequestSummary, refreshSummary: refreshBookRequestSummary } = useBookRequestSummary()
   const { subscribe: subscribeLibraryActivity } = useSidebarLibraryActivity()
   const { onLibraryUploadCompleted } = useLibraryUploadEvents()
   const requestProgress = hasPermission(Permission.BookRequestAccess) ? useBookRequestProgress() : null
@@ -41,9 +42,7 @@ export function useSidebarDataSync() {
   useRefreshOnBookChanges(refreshSmartScopeCounts, smartScopesLoaded.value)
   useRefreshOnBookChanges(refreshBrowseCounts, browseCounts.value !== null)
 
-  const outstandingRequestTotal = computed(() =>
-    hasPermission(Permission.ManageBookRequests) ? (bookRequestSummary.value?.active ?? 0) : (bookRequestSummary.value?.mine ?? 0),
-  )
+  const outstandingRequestTotal = useOutstandingRequestTotal()
 
   onMounted(async () => {
     openScanSocket()

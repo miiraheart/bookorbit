@@ -573,6 +573,22 @@
         "zebraStriping": {
           "label": "Rayure zébrée",
           "hint": "Alterner la couleur de fond des lignes pour parcourir le tableau plus facilement"
+        },
+        "phoneTabs": {
+          "title": "Barre d'onglets sur téléphone",
+          "enable": {
+            "label": "Afficher la barre d'onglets sur téléphone",
+            "hint": "Quatre endroits de votre choix en bas de l'écran, et Plus pour tout le reste."
+          },
+          "tabs": {
+            "label": "Onglets",
+            "hint": "Choisissez les quatre endroits et leur ordre. Plus reste toujours en dernier.",
+            "slot": "Onglet {n}",
+            "moveUp": "Monter {name}",
+            "moveDown": "Descendre {name}",
+            "reset": "Revenir aux onglets par défaut"
+          },
+          "saveError": "Votre choix d'onglets n'a pas pu être enregistré. Les onglets sont revenus comme avant."
         }
       },
       "behavior": {
@@ -12989,6 +13005,11 @@
       "spectrum-x": "Spectre X",
       "spectrum-plus": "Spectrum Plus",
       "eclipse": "Eclipse"
+    },
+    "phoneTabs": {
+      "label": "Navigation principale",
+      "more": "Plus",
+      "waiting": "{count, plural, one {# en attente} other {# en attente} many {# en attente}}"
     }
   },
   "customIcons": {

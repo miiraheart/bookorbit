@@ -14,6 +14,7 @@ import router from '@/router'
 import { cancelPendingDisplaySettingsSync, initDisplaySettingsSync, loadDisplaySettingsFromServer } from '@/composables/useDisplaySettingsSync'
 import { cancelPendingThemeSync, forgetCustomWallpaper, initThemeSync, loadFromServer } from '@/composables/useThemeSync'
 import { cancelPendingLocaleSync, hydrateLocalePreference, initLocaleSync } from '@/composables/useLocaleSync'
+import { cancelPendingPhoneNavSave } from '@/composables/usePhoneNavPrefs'
 import { useSetupStatus } from './useSetupStatus'
 import { disconnectAuthorEnrichmentSocket } from '@/features/settings/composables/useAuthorEnrichmentStatus'
 import { disconnectBookMetadataFetchSocket } from '@/features/book-metadata-fetch/composables/useBookMetadataFetchStatus'
@@ -76,6 +77,7 @@ function clearAuth() {
   forgetCustomWallpaper()
   cancelPendingDisplaySettingsSync()
   cancelPendingLocaleSync()
+  cancelPendingPhoneNavSave()
   stopSessionRefresh()
   resetLibraries()
   resetSmartScopes()

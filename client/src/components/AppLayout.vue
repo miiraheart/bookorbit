@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileShellBar from '@/components/MobileShellBar.vue'
+import PhoneTabBar from '@/components/PhoneTabBar.vue'
 import CommandPalette from '@/features/command-palette/components/CommandPalette.vue'
 import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue'
 import { useAppStyleScope } from '@/composables/useAppStyleScope'
@@ -76,6 +77,7 @@ const viewKey = computed(() => {
           </Transition>
         </router-view>
       </div>
+      <PhoneTabBar />
     </SidebarInset>
     <BookMetadataFetchWidget :hide-book-card="route.name === 'settings-metadata-auto-fetch'" />
     <CommandPalette />
