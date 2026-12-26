@@ -31,7 +31,7 @@ import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholde
 import SkipSecondsIcon from '../shared/components/SkipSecondsIcon.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { bookCoverPalette } from '@/features/book/lib/book-cover'
-import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwork'
+import { useTtsMediaSession } from '@/features/tts/composables/useTtsMediaSession'
 import { useAudioProgress } from './composables/useAudioProgress'
 import { useNewerPlaybackOffer } from './composables/useNewerPlaybackOffer'
 import NewerPositionDialog from '../epub/components/NewerPositionDialog.vue'
@@ -88,10 +88,7 @@ const progress = useAudioProgress(props.bookId, {
 
 function offerNewerState(state: AudiobookPlaybackState) {
   newerPlayback.offer(state)
-  if (queue?.isPlaying.value) {
-    queue.pause()
-    isPlaying.value = false
-  }
+  pausePlayback()
 }
 
 function currentPlace(): { assetId: string; positionMs: number } | null {
@@ -180,19 +177,22 @@ function initQueue(startAssetId: string, startPosition: number) {
   queue.setVolume(settings.volume.value)
   stopQueuePlayingWatch?.()
   stopQueuePlayingWatch = watch(
-    queue.isPlaying,
-    (playing) => {
-      if (isPlaying.value !== playing) {
-        isPlaying.value = playing
-      }
+    queue.playRequested,
+    (requested) => {
+      isPlaying.value = requested
     },
     { immediate: true },
   )
   stopQueueErrorWatch?.()
   stopQueueErrorWatch = watch(
     queue.loadError,
-    (message) => {
-      if (message && !error.value) error.value = message
+    (message, previous) => {
+      if (!message) {
+        if (previous && error.value === previous) error.value = null
+        return
+      }
+      isPlaying.value = false
+      if (!error.value) error.value = message
     },
     { immediate: true },
   )
@@ -203,7 +203,7 @@ function initQueue(startAssetId: string, startPosition: number) {
 
 function syncRefs() {
   if (!queue) return
-  isPlaying.value = queue.isPlaying.value
+  isPlaying.value = queue.playRequested.value
   currentPosition.value = queue.position()
   currentFileIndex.value = queue.currentIndex.value
   if (queue.loadError.value && !error.value) {
@@ -288,19 +288,13 @@ watch(isPlaying, (val) => {
 })
 
 let mounted = true
-let mediaSessionArtworkUrl: string | null = null
-let mediaSessionArtworkRevision = 0
-
-function releaseMediaSessionArtwork() {
-  mediaSessionArtworkRevision++
-  if (!mediaSessionArtworkUrl) return
-  URL.revokeObjectURL(mediaSessionArtworkUrl)
-  mediaSessionArtworkUrl = null
-}
+// The lock screen is shared with read-aloud and read-along: this player takes it when it plays, and
+// gives back only what it holds.
+const mediaSession = useTtsMediaSession()
 
 onUnmounted(() => {
   mounted = false
-  releaseMediaSessionArtwork()
+  resumeAttempt++
   stopQueuePlayingWatch?.()
   stopQueuePlayingWatch = null
   stopQueueErrorWatch?.()
@@ -310,14 +304,7 @@ onUnmounted(() => {
   progress.flush()
   cancelSleepTimer()
   document.removeEventListener('keydown', handleKey)
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', null)
-    navigator.mediaSession.setActionHandler('pause', null)
-    navigator.mediaSession.setActionHandler('seekbackward', null)
-    navigator.mediaSession.setActionHandler('seekforward', null)
-    navigator.mediaSession.setActionHandler('previoustrack', null)
-    navigator.mediaSession.setActionHandler('nexttrack', null)
-  }
+  mediaSession.clearHandlers()
 })
 
 const displayTitle = computed(() => {
@@ -333,57 +320,53 @@ const coverSrc = computed(() => (detail.value?.coverSource ? coverUrl(props.book
 
 // ── Media Session ─────────────────────────────────────────────────────────────
 
-watch(displayTitle, (newTitle) => {
-  if ('mediaSession' in navigator && navigator.mediaSession.metadata) {
-    navigator.mediaSession.metadata.title = newTitle
-  }
-})
+// The title last given to the lock screen, so a title watch only republishes a real change.
+let mediaTitle: string | null = null
 
-function updateMediaPlaybackState() {
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.playbackState = isPlaying.value ? 'playing' : 'paused'
+function mediaSessionBook(book: BookDetail) {
+  mediaTitle = displayTitle.value
+  return {
+    title: displayTitle.value,
+    author: book.authors.map((author) => author.name).join(', ') || null,
+    coverUrl: book.coverSource ? coverUrl(props.bookId, 'cover', book.coverVersion, 'audio') : null,
   }
 }
 
-function updateMediaSessionMetadata(book: BookDetail) {
-  if (!('mediaSession' in navigator)) return
-  releaseMediaSessionArtwork()
-  const revision = mediaSessionArtworkRevision
-  const src = book.coverSource ? coverUrl(props.bookId, 'cover', book.coverVersion, 'audio') : null
-  const metadata = (artwork: MediaImage[] = []) =>
-    new MediaMetadata({
-      title: displayTitle.value,
-      artist: book.authors.map((author) => author.name).join(', '),
-      artwork,
-    })
+watch(displayTitle, (title) => {
+  if (detail.value && title !== mediaTitle) mediaSession.updateMetadata(mediaSessionBook(detail.value), null)
+})
 
-  navigator.mediaSession.metadata = metadata()
-  if (!src) return
-
-  void createCoverFillArtworkUrl(src).then((artworkUrl) => {
-    if (!artworkUrl) return
-    if (!mounted || revision !== mediaSessionArtworkRevision) {
-      URL.revokeObjectURL(artworkUrl)
-      return
-    }
-    mediaSessionArtworkUrl = artworkUrl
-    navigator.mediaSession.metadata = metadata([{ src: artworkUrl, sizes: '512x512', type: 'image/jpeg' }])
-  })
+function updateMediaPlaybackState() {
+  mediaSession.setPlaybackState(isPlaying.value ? 'playing' : 'paused')
 }
 
 // ── Controls ──────────────────────────────────────────────────────────────────
 
-async function togglePlay() {
-  if (!queue) return
-  if (queue.isPlaying.value) {
-    queue.pause()
-    isPlaying.value = false
-  } else {
-    if (!(await newerPlayback.beforeResume()) || !queue) return
-    queue.play()
-    isPlaying.value = true
-    session.onActivity()
-  }
+// The view's isPlaying is the play request, set at once; the queue's own turns true only once the file has
+// loaded, so a pause pressed while it loads must follow the request, not the queue.
+function togglePlay() {
+  if (isPlaying.value) pausePlayback()
+  else void startPlayback()
+}
+
+// Resuming a long pause first asks the server for a newer place; a pause, a newer press or closing the
+// player meanwhile drops that resume.
+let resumeAttempt = 0
+
+async function startPlayback() {
+  if (!queue || isPlaying.value) return
+  const attempt = ++resumeAttempt
+  if (!(await newerPlayback.beforeResume()) || !queue || attempt !== resumeAttempt) return
+  queue.play()
+  isPlaying.value = true
+  session.onActivity()
+}
+
+function pausePlayback() {
+  resumeAttempt++
+  if (!queue || !isPlaying.value) return
+  queue.pause()
+  isPlaying.value = false
 }
 
 function skipBack() {
@@ -620,7 +603,7 @@ function setSleepTimer(minutes: number) {
     if (sleepTimerRemaining.value <= 0) {
       clearInterval(sleepTimerInterval!)
       sleepTimerInterval = null
-      queue?.pause()
+      pausePlayback()
     }
   }, 1000)
 }
@@ -840,16 +823,15 @@ onMounted(async () => {
     detail.value = detailRes
     manifest.value = manifestRes
 
-    if ('mediaSession' in navigator) {
-      updateMediaSessionMetadata(detailRes)
-      navigator.mediaSession.setActionHandler('play', togglePlay)
-      navigator.mediaSession.setActionHandler('pause', togglePlay)
-      navigator.mediaSession.setActionHandler('seekbackward', skipBack)
-      navigator.mediaSession.setActionHandler('seekforward', skipForward)
-      navigator.mediaSession.setActionHandler('previoustrack', prevTrack)
-      navigator.mediaSession.setActionHandler('nexttrack', nextTrack)
-      navigator.mediaSession.playbackState = 'none'
-    }
+    mediaSession.offerMetadata(mediaSessionBook(detailRes))
+    mediaSession.registerHandlers({
+      play: startPlayback,
+      pause: pausePlayback,
+      previoustrack: prevTrack,
+      nexttrack: nextTrack,
+      seekbackward: skipBack,
+      seekforward: skipForward,
+    })
   } catch (e) {
     if (!mounted) return
     error.value = e instanceof Error ? e.message : t('reader.audiobook.loadError')
