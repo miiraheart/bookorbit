@@ -81,6 +81,16 @@ describe('EbookSettings', () => {
     expect(readerSettingsMock.reset).toHaveBeenCalledOnce()
   })
 
+  it('associates the font select with its visible label and its hint', async () => {
+    const wrapper = mount(EbookSettings, { props: { embedded: true }, attachTo: document.body })
+    await flushPromises()
+
+    const select = wrapper.get('select[id^="ebook-font-"]:not([id^="ebook-font-style-"])')
+    expect(wrapper.get(`label[for="${select.attributes('id')}"]`).text()).toBe('Font')
+    expect(document.getElementById(select.attributes('aria-describedby')!)?.textContent?.trim()).toBe('Typeface used for body text')
+    wrapper.unmount()
+  })
+
   it('associates the new font style select with its visible label', async () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()
@@ -168,7 +178,7 @@ describe('EbookSettings', () => {
     await flushPromises()
 
     expect(readerSettingsMock.update).not.toHaveBeenCalled()
-    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for')).element as HTMLSelectElement
+    const styles = wrapper.get('select[id^="ebook-font-style-"]').element as HTMLSelectElement
     expect(styles.selectedOptions[0]?.textContent?.trim()).toBe('Regular')
   })
 
@@ -177,7 +187,7 @@ describe('EbookSettings', () => {
     const wrapper = mount(EbookSettings, { props: { embedded: true } })
     await flushPromises()
 
-    const styles = wrapper.get('#' + wrapper.get('label.settings-label[for]').attributes('for'))
+    const styles = wrapper.get('select[id^="ebook-font-style-"]')
     const labels = styles.findAll('option').map((option) => option.text())
     expect(labels.length).toBeGreaterThan(0)
     expect(labels.some((label) => /italic/i.test(label))).toBe(false)
@@ -197,7 +207,7 @@ describe('EbookSettings', () => {
       if (el.getAttribute('aria-label')) return el.getAttribute('aria-label')
       return el.id ? (document.querySelector(`label[for="${el.id}"]`)?.textContent?.trim() ?? '') : ''
     }
-    const unnamed = wrapper.findAll('[role="switch"], input[type="range"]').filter((control) => !nameOf(control.element))
+    const unnamed = wrapper.findAll('[role="switch"], input[type="range"], select').filter((control) => !nameOf(control.element))
     expect(unnamed.map((control) => control.html().slice(0, 80))).toEqual([])
 
     const pressed = (text: string) =>

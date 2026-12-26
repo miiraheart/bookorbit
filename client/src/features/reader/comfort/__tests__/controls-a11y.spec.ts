@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import type { CustomReaderTheme } from '@bookorbit/types'
+import { EPUB_COMFORT_DEFAULTS, type CustomReaderTheme } from '@bookorbit/types'
 import MediaOverlayMiniPlayer from '../../media-overlay/components/MediaOverlayMiniPlayer.vue'
 import { useMediaOverlay } from '../../media-overlay/composables/useMediaOverlay'
 import type { FoliateMediaOverlay } from '../../epub/composables/useFoliate'
+import ComfortAidsSettings from '../components/ComfortAidsSettings.vue'
 import CustomThemeEditor from '../components/CustomThemeEditor.vue'
 import HighlightColorPicker from '../components/HighlightColorPicker.vue'
+import { EN } from '../i18n/en'
 
 const FOCUS_RING = /focus-(visible|within):(ring-2|outline-2)/
 
@@ -56,6 +58,24 @@ describe('custom theme editor', () => {
       .find((button) => button.attributes('aria-label')?.includes('Calm'))!
       .trigger('click')
     for (const control of wrapper.findAll('form input, form button')) expect(hasFocusRing(control)).toBe(true)
+  })
+})
+
+describe('comfort presets', () => {
+  it('names each preset button by its title and reads its hint as a description', () => {
+    const wrapper = mount(ComfortAidsSettings, {
+      props: { comfort: EPUB_COMFORT_DEFAULTS, look: { fontFamily: null, letterSpacing: null, wordSpacing: null } },
+      attachTo: document.body,
+    })
+    const textOf = (ids: string | undefined) =>
+      (ids ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+        .join(' ')
+    const buttons = wrapper.findAll('button[data-preset]')
+    expect(buttons.map((button) => textOf(button.attributes('aria-labelledby')))).toEqual([EN.presets.dyslexia, EN.presets.adhd])
+    expect(buttons.map((button) => textOf(button.attributes('aria-describedby')))).toEqual([EN.presets.dyslexiaHint, EN.presets.adhdHint])
+    wrapper.unmount()
   })
 })
 

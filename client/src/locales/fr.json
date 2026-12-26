@@ -15902,7 +15902,7 @@
       "bookLabel": "Livre",
       "position": "{scope} {elapsed} / {total} · {percent}",
       "left": "Reste {time}",
-      "progressText": "{percent} : {elapsed} sur {total}, reste {left}",
+      "progressText": "{percent} : {elapsed} sur {total}, reste {left}",
       "ended": "Vous êtes arrivé à la fin de la narration.",
       "continue": "Continuer",
       "errors": {
