@@ -5,6 +5,7 @@ set -euo pipefail
 DEPLOY="$(cd "$(dirname "$0")" && pwd)/host/bookorbit-deploy"
 SCRATCH=$(cd "$(mktemp -d)" && pwd -P)
 export BOOKORBIT_FORK_HOME="$SCRATCH" BOOKORBIT_DEPLOY_FUNCTIONS_ONLY=1
+cp "$(dirname "$DEPLOY")/gate-passed.sh" "$SCRATCH/"
 # shellcheck source=host/bookorbit-deploy
 . "$DEPLOY" test-tag
 set +e

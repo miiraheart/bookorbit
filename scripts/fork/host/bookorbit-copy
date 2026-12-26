@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# A copy of live (app plus database) for a check or screenshots, inside Mira's server budget (2026-12-24): at most two
+# copies run on the server at once, one per helper, the app capped at 2 CPUs and 3 GB and the database at 1 CPU and
+# 2 GB, under nice, on the closed test network, stopped as soon as the check is done.
+# Usage:
+#   bookorbit-copy start <owner> <image> [source-app]   fresh dump of live into <owner>-db, then <owner>-app from <image>
+#                                                       with the source app's settings and data folder (default: live)
+#   bookorbit-copy stop <owner>                         stops both; removing them stays in Mira's cleanup script
+#   bookorbit-copy list                                 the copies started by this command, running or stopped
+# Live is only read (pg_dump, docker inspect, docker cp out of it). Nothing named bookorbit* is changed.
+set -u
+FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
+APP_HOME="${BOOKORBIT_APP_HOME:-$HOME/apps/docker/bookorbit}"
+NETWORK="${BOOKORBIT_COPY_NETWORK:-smoke312b-net}"
+MAX_COPIES=2
+LABEL=fork.copy.owner
+
+copy_owners_running() {
+  docker ps --filter "label=$LABEL" --format "{{.Label \"$LABEL\"}}" | sort -u
+}
+
+# Refuses a copy over the budget: a second one for the same owner, or a third on the server.
+copy_allowed() {
+  local owner="$1" running
+  running=$(copy_owners_running)
+  if printf '%s\n' "$running" | grep -qx -- "$owner"; then
+    echo "REFUSED: $owner already has a copy running; stop it first (bookorbit-copy stop $owner)"
+    return 1
+  fi
+  if [ "$(printf '%s\n' "$running" | grep -c .)" -ge "$MAX_COPIES" ]; then
+    echo "REFUSED: $MAX_COPIES copies already run on the server ($(printf '%s' "$running" | tr '\n' ' ')); wait for one to stop"
+    return 1
+  fi
+}
+
+copy_start() {
+  local owner="$1" image="$2" src="${3:-bookorbit}" free db app dump hash state="" i
+  case "$owner" in '' | *[!a-z0-9-]*) echo "owner must be lowercase letters, digits and dashes"; return 2 ;; esac
+  db="$owner-db"
+  app="$owner-app"
+  fail() { echo "$1"; docker stop "$app" "$db" > /dev/null 2>&1; }
+  envs() { docker inspect "$src" --format '{{range .Config.Env}}{{println .}}{{end}}'; }
+
+  # From the budget check until the copy's labelled database exists, one start at a time: two starts checked at once
+  # would both pass the limit.
+  exec 8>> "$FORK_HOME/copy.lock"
+  flock 8
+  copy_allowed "$owner" || { flock -u 8; return 3; }
+  for name in "$db" "$app"; do
+    docker inspect "$name" > /dev/null 2>&1 && { echo "REFUSED: $name exists; it waits for Mira's cleanup, or choose another owner name"; flock -u 8; return 1; }
+  done
+  docker image inspect "$image" > /dev/null 2>&1 || { echo "no such image: $image"; flock -u 8; return 2; }
+  docker inspect "$src" > /dev/null 2>&1 || { echo "no such source app: $src"; flock -u 8; return 2; }
+  [ "$(docker network inspect -f '{{.Internal}}' "$NETWORK" 2> /dev/null)" = true ] || { echo "REFUSED: $NETWORK is not an internal network"; flock -u 8; return 1; }
+  docker inspect smoke312b-db > /dev/null 2>&1 || { echo "REFUSED: smoke312b-db (the test password) is missing"; flock -u 8; return 1; }
+  free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+  [ "${free:-0}" -ge 15 ] || { echo "only ${free}G free on /: clean up before a copy"; flock -u 8; return 4; }
+  docker run -d --name "$db" --label "$LABEL=$owner" --cpus=1 --memory=2g --memory-swap=2g --cpu-shares=512 --network "$NETWORK" \
+    --env-file <(envs | grep -E '^POSTGRES_(USER|PASSWORD|DB)=') pgvector/pgvector:pg18 > /dev/null || { flock -u 8; fail "cannot start $db"; return 1; }
+  flock -u 8
+  exec 8>&-
+
+  local ok=0
+  for _ in $(seq 1 60); do
+    if docker exec "$db" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select 1"' > /dev/null 2>&1; then
+      ok=$((ok + 1))
+      [ "$ok" -ge 3 ] && break
+    else ok=0; fi
+    sleep 2
+  done
+  [ "$ok" -ge 3 ] || { fail "$db never became ready"; return 1; }
+  # The dump holds live's data: only Mira's account reads it. It stays for Mira's cleanup, like every dump here.
+  dump="$APP_HOME/backups/bookorbit-db-copy-$owner-$(date +%Y%m%d%H%M).dump"
+  (umask 077 && docker exec bookorbit-db nice -n 10 sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$dump") || { fail "dump of live failed"; return 1; }
+  echo "fresh live dump: $(stat -c %s "$dump") bytes at $dump"
+  docker exec -i "$db" nice -n 10 sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < "$dump" 2>&1 | tail -n 2
+  [ "$(docker exec "$db" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select count(*) > 0 from users"')" = t ] || { fail "restore of live failed"; return 1; }
+  # The first account signs in with the test password, never with Mira's.
+  hash=$(docker exec smoke312b-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select password_hash from users where id=1"')
+  [ -n "$hash" ] || { fail "no test password in smoke312b-db"; return 1; }
+  [ "$(printf '%s' "$hash" | docker exec -i "$db" sh -c 'H=$(cat); echo "update users set password_hash = :'"'"'h'"'"' where id=1;" | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v h="$H"')" = "UPDATE 1" ] || { unset hash; fail "cannot set the test password"; return 1; }
+  unset hash
+  # Live's settings, but its own token secret: a sign-in on the copy must never hold on live.
+  docker create --name "$app" --label "$LABEL=$owner" --network "$NETWORK" --init --tmpfs /tmp --cpus=2 --memory=3g --memory-swap=3g --cpu-shares=512 \
+    -v /datalib:/datalib:ro -v "$APP_HOME/books-root:/books:ro" \
+    --env-file <({ envs | grep -v -E '^(PATH|NODE_VERSION|APP_VERSION|KOBO_CLOUDSCRAPER_PYTHON|KOREADER_PLUGIN_PATH|POSTGRES_HOST|PUSH_VAPID_SUBJECT|READ_ALOUD_WORKER_URL|JWT_SECRET|JWT_SECRET_FILE)=' | grep -v '^$'; echo "JWT_SECRET=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; }) \
+    -e POSTGRES_HOST="$db" -e PUSH_VAPID_SUBJECT=https://rel-copy.example -e READ_ALOUD_WORKER_URL=http://127.0.0.1:9 "$image" > /dev/null || { fail "cannot create $app"; return 1; }
+  docker cp "$src":/data/. - | docker cp - "$app":/data/
+  [ "${PIPESTATUS[0]}${PIPESTATUS[1]}" = 00 ] || { fail "cannot copy the data folder"; return 1; }
+  docker start "$app" > /dev/null || { fail "cannot start $app"; return 1; }
+  for i in $(seq 1 60); do
+    state=$(docker inspect "$app" --format '{{.State.Health.Status}}')
+    [ "$state" = healthy ] && break
+    sleep 3
+  done
+  [ "$state" = healthy ] || { fail "$app never became healthy ($state)"; return 1; }
+  echo "$app healthy after $((i * 3))s; database $db; stop with: bookorbit-copy stop $owner"
+}
+
+copy_stop() {
+  local owner="$1"
+  for name in "$owner-app" "$owner-db"; do
+    if [ "$(docker inspect "$name" --format "{{index .Config.Labels \"$LABEL\"}}" 2> /dev/null)" = "$owner" ]; then
+      docker stop "$name" > /dev/null && echo "stopped $name"
+    else
+      echo "not a copy of $owner: $name"
+    fi
+  done
+}
+
+copy_list() {
+  docker ps -a --filter "label=$LABEL" --format "{{.Names}} {{.Status}} owner={{.Label \"$LABEL\"}}"
+}
+
+[ "${BOOKORBIT_COPY_FUNCTIONS_ONLY:-0}" = 1 ] && return 0 2> /dev/null
+
+case "${1:-}" in
+  start) [ $# -ge 3 ] || { echo "usage: bookorbit-copy start <owner> <image> [source-app]"; exit 2; }; copy_start "$2" "$3" "${4:-bookorbit}" ;;
+  stop) [ $# -ge 2 ] || { echo "usage: bookorbit-copy stop <owner>"; exit 2; }; copy_stop "$2" ;;
+  list) copy_list ;;
+  *) echo "usage: bookorbit-copy start <owner> <image> [source-app] | stop <owner> | list"; exit 2 ;;
+esac

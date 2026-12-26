@@ -18,6 +18,7 @@ LOGS="$FORK_HOME/gate-logs"
 REPO="$FORK_HOME/bookorbit"
 STATE="$LOGS/deploy.state"
 LIVE_BRANCH=audibox/3.12.0
+. "$FORK_HOME/gate-passed.sh" || { echo "REFUSED: no $FORK_HOME/gate-passed.sh: install it next to heavy.sh"; exit 1; }
 q() { docker exec bookorbit-db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"$1\""; }
 refuse() { echo "REFUSED: $1"; exit 1; }
 # Brings the app up on whatever image the live tag points at. A failed compose command is a failure here,
@@ -251,7 +252,7 @@ fi
 NEW=$(docker image inspect "bookorbit-custom:$TAG" --format '{{.Id}}' 2>/dev/null) || refuse "no image bookorbit-custom:$TAG"
 SHA=$(docker image inspect "$NEW" --format '{{index .Config.Labels "fork.commit"}}')
 [ -n "$SHA" ] || refuse "image has no commit label: build it with bookorbit-build"
-tail -1 "$LOGS/$SHA.log" 2>/dev/null | grep -q "^GATE PASS $SHA" || refuse "the gate did not pass for commit $SHA"
+gate_passed "$SHA" || refuse "the gate did not pass for commit $SHA: dispatch the Fork gate on $LIVE_BRANCH on GitHub, or run bookorbit-gate on it"
 git -C "$REPO" fetch --quiet origin "+refs/heads/$LIVE_BRANCH:refs/remotes/origin/$LIVE_BRANCH" || refuse "cannot read $LIVE_BRANCH from GitHub, so the merge cannot be proven"
 git -C "$REPO" merge-base --is-ancestor "$SHA" "origin/$LIVE_BRANCH" || refuse "commit $SHA is not merged into $LIVE_BRANCH on GitHub: merge its pull request first"
 OLD=$(running_image)

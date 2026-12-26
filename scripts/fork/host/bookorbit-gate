@@ -13,6 +13,8 @@
 # skip or waive come from the live branch on GitHub, which only changes through a reviewed pull request. A change
 # to either takes effect once it is merged.
 set -u
+# The heavy slot's waiting notice reaches the caller here, past the logs the run writes into.
+exec 3>&2
 ARG="${1:?worktree path or commit}"
 FORK_HOME="${BOOKORBIT_FORK_HOME:-$HOME/forks/bookorbit}"
 REPO="$FORK_HOME/bookorbit"
@@ -120,7 +122,7 @@ snap_git() { git --git-dir="$SNAP_GIT" --work-tree="$SNAP" "$@"; }
 # by this host into a folder no container mounts, so the judged code cannot turn it into a link to another file before
 # it is read here.
 IN_SLOT='
-docker run --rm --init --name "$4-install" --label bookorbit-gate=1 -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+docker run --rm --init $FORK_DOCKER_CAPS --name "$4-install" --label bookorbit-gate=1 -u "$5" -e HOME=/tmp -e HUSKY=0 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   -v "$1:$1" -v "$3:$3" -w "$1" node:24 \
   corepack pnpm install --frozen-lockfile --store-dir "$3" --package-import-method copy > "$8" 2>&1 || {
   tail -30 "$8"
@@ -131,14 +133,14 @@ echo "[PASS] install from the lockfile"
 password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d " \n")
 docker network create --label bookorbit-gate=1 "$NET" > /dev/null || { echo "[FAIL] cannot create the database network"; exit 1; }
 # On tmpfs, capped, with no host port: nothing of it outlives the run, even an anonymous volume.
-docker run -d --name "$DB" --label bookorbit-gate=1 --network "$NET" --memory 4g --shm-size 256m \
+docker run -d --name "$DB" --label bookorbit-gate=1 --network "$NET" --label "$FORK_HEAVY_LABEL" --cpus=1 --memory=4g --memory-swap=4g --shm-size 256m \
   --tmpfs /var/lib/postgresql:size=2g -e POSTGRES_USER=bookorbit -e POSTGRES_PASSWORD="$password" \
   -e POSTGRES_DB=bookorbit "$DB_IMAGE" > /dev/null || { echo "[FAIL] cannot start the throwaway database"; exit 1; }
 # Over TCP: the image first runs a socket-only server to initialise, which a socket check would take for ready.
 ready=0
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -U bookorbit > /dev/null 2>&1 && { ready=1; break; }; sleep 2; done
 [ "$ready" = 1 ] || { docker logs --tail 20 "$DB"; echo "[FAIL] the throwaway database did not come up in 2 minutes"; exit 1; }
-docker run --rm --init --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
+docker run --rm --init $FORK_DOCKER_CAPS --name "$4" --label bookorbit-gate=1 -u "$5" --network "$NET" -e HOME=/tmp -e FORK_GATE_OUT="$2" \
   -e FORK_GATE_WAIVABLE="$6" -e FORK_GATE_SKIP="$9" -e FORK_GATE_DB_URL="postgres://bookorbit:$password@$DB:5432/bookorbit_e2e" \
   -v "$1:$1" -v "$2:$2" -v "$7:$1/scripts/fork/gate.sh:ro" -v "${10}:$1/scripts/fork/known-upstream-failures.txt:ro" \
   -v "$DB_LIST:/gate/known-database-failures.txt:ro" -e FORK_GATE_DB_LIST=/gate/known-database-failures.txt \
@@ -149,7 +151,7 @@ export DB NET DB_LIST DB_IMAGE
   echo "gate $(date -u +%FT%TZ) commit $SHA from $FROM copy $SNAP"
   echo "note: gate.sh and the listed upstream failures from $LIVE_BRANCH at $TRUSTED_SHA"
   echo "note: listed upstream failures $waive_note"
-  setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
+  HEAVY_NOTICE_FD=3 setsid -w "$FORK_HOME/heavy.sh" bash -c "$IN_SLOT" _ "$SNAP" "$OUT" "$STORE" "gate-${SHA:0:9}" "$(id -u):$(id -g)" "${waivable# }" "$GATE_SH" "$INSTALL_LOG" "${skipped# }" "$LIST" &
   slot=$!
   wait "$slot"
   code=$?
