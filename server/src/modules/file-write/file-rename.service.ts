@@ -199,7 +199,8 @@ export class FileRenameService implements OnModuleDestroy {
       const owner = (await this.renameRepo.findFolderOwners(data.libraryId, [newFolderPath])).get(newFolderPath);
       if (owner && owner.bookId !== bookId) {
         const sameWork = isSameWork({ title: data.metadata.title, primaryAuthor: data.authors[0] ?? null }, owner);
-        if (!sameWork || !(await this.pathExists(newFolderPath))) {
+        const mayMerge = sameWork && (await this.pathExists(newFolderPath)) && (await this.consolidation.mayMerge(userId, [bookId, owner.bookId]));
+        if (!mayMerge) {
           const reason = 'target folder belongs to another book';
           this.logger.warn(
             `[${FILE_RENAME_EVENT}] [end] bookId=${bookId} userId=${userId} durationMs=${Date.now() - startedAt} status=skipped reason="${sanitizeLogValue(reason)}" ownerBookId=${owner.bookId} newFolder="${sanitizeLogValue(newFolderPath)}" - rename skipped: target folder belongs to another book`,
@@ -536,6 +537,9 @@ export class FileRenameService implements OnModuleDestroy {
       absolutePath: fileTargets.get(file.id)!,
       relPath: relative(data.libraryFolderPath, fileTargets.get(file.id)!),
     }));
+    if (!(await this.consolidation.mayMerge(userId, [bookId, targetBookId]))) {
+      throw new ConflictException('The target folder belongs to another book');
+    }
     // The merge deletes the source book and its slot rows with it, so they are read first.
     const sourceSlots = await this.coverStore.slotsForAdoption(bookId);
 

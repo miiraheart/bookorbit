@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { DB } from '../../db';
+import type { ContentFilterRules } from '@bookorbit/types';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
+import { findRestrictedReaders, labelsChangingVisibility, loadTagsAndGenres } from './label-visibility';
 import { AUDIO_FORMAT_LIST, BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -41,6 +45,8 @@ function rowsOf<T>(result: unknown): T[] {
 /** Every statement of a book consolidation. Each takes the caller's transaction. */
 @Injectable()
 export class BookConsolidationRepository {
+  constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+
   async lockBooks(tx: ConsolidationTx, bookIds: number[]): Promise<LockedBookRow[]> {
     return tx
       .select({
@@ -719,12 +725,47 @@ export class BookConsolidationRepository {
     await mergeBookCompletionRows(tx, k, s);
   }
 
+  async areAllEditable(
+    tx: ConsolidationTx | null,
+    bookIds: number[],
+    editableLibraryIds: number[],
+    contentFilters: ContentFilterRules | undefined,
+  ): Promise<boolean> {
+    if (editableLibraryIds.length === 0) return false;
+    const rows = await (tx ?? this.db)
+      .select({ id: schema.books.id })
+      .from(schema.books)
+      .where(
+        and(
+          inArray(schema.books.id, bookIds),
+          inArray(schema.books.libraryId, editableLibraryIds),
+          ...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []),
+        ),
+      );
+    return rows.length === new Set(bookIds).size;
+  }
+
+  async findLabelsChangingVisibility(tx: ConsolidationTx, targetBookId: number, sourceBookId: number, libraryId: number) {
+    const readers = await findRestrictedReaders(tx, libraryId);
+    const labels = readers.length > 0 ? await loadTagsAndGenres(tx, [targetBookId, sourceBookId]) : { tags: [], genres: [] };
+    return {
+      tagIds: labelsChangingVisibility('tag', targetBookId, labels, readers).map((label) => label.id),
+      genreIds: labelsChangingVisibility('genre', targetBookId, labels, readers).map((label) => label.id),
+    };
+  }
+
   /**
    * Link groups: the kept book takes the source's place, groups merge (the kept book's lead wins), and
-   * groups below two members dissolve. Two groups are never folded past BOOK_LINK_MAX_MEMBERS: then the
+   * groups below two members dissolve. Two groups are never folded past BOOK_LINK_MAX_MEMBERS, nor
+   * when the merging account cannot edit every book in them: then the
    * kept book keeps its group and the source's other members keep theirs.
    */
-  async reconcileLinks(tx: ConsolidationTx, targetBookId: number, sourceBookId: number): Promise<void> {
+  async reconcileLinks(
+    tx: ConsolidationTx,
+    targetBookId: number,
+    sourceBookId: number,
+    mayEditAll: (bookIds: number[]) => Promise<boolean>,
+  ): Promise<void> {
     const rows = rowsOf<{ book_id: number; group_id: number }>(
       await tx.execute(sql`select book_id, group_id from book_links where book_id in (${targetBookId}, ${sourceBookId})`),
     );
@@ -736,10 +777,10 @@ export class BookConsolidationRepository {
       await tx.execute(sql`update book_links set book_id = ${targetBookId} where book_id = ${sourceBookId}`);
     } else if (Number(targetGroup) !== Number(sourceGroup)) {
       await tx.execute(sql`delete from book_links where book_id = ${sourceBookId}`);
-      const sizes = rowsOf<{ members: number }>(
-        await tx.execute(sql`select count(*)::int as members from book_links where group_id in (${targetGroup}, ${sourceGroup})`),
-      );
-      if (Number(sizes[0]?.members ?? 0) <= BOOK_LINK_MAX_MEMBERS) {
+      const members = rowsOf<{ book_id: number }>(
+        await tx.execute(sql`select book_id from book_links where group_id in (${targetGroup}, ${sourceGroup}) order by book_id for update`),
+      ).map((row) => Number(row.book_id));
+      if (members.length <= BOOK_LINK_MAX_MEMBERS && (await mayEditAll(members))) {
         await tx.execute(sql`update book_links set group_id = ${targetGroup} where group_id = ${sourceGroup}`);
         await tx.execute(sql`delete from book_link_groups where id = ${sourceGroup}`);
       }

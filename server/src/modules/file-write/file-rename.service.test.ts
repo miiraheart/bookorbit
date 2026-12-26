@@ -120,7 +120,11 @@ describe('FileRenameService', () => {
       removeCoverDirectory: vi.fn().mockResolvedValue(undefined),
     };
 
-    const consolidation = { consolidate: vi.fn().mockResolvedValue({ finishedUserIds: [] }), announceFinished: vi.fn() };
+    const consolidation = {
+      mayMerge: vi.fn().mockResolvedValue(true),
+      consolidate: vi.fn().mockResolvedValue({ finishedUserIds: [] }),
+      announceFinished: vi.fn(),
+    };
 
     const selfWriteRegistry = new SelfWriteRegistry();
     const service = new FileRenameService(
@@ -1257,6 +1261,40 @@ describe('FileRenameService', () => {
     expect(mockRename).toHaveBeenNthCalledWith(1, '/library/2666.epub', '/library/Frank Herbert/Dune/Dune.epub');
     expect(mockRename).toHaveBeenNthCalledWith(2, '/library/2666.opf', '/library/Frank Herbert/Dune/2666.opf');
     expect(mockRename).toHaveBeenNthCalledWith(3, '/library/2666.jpg', '/library/Frank Herbert/Dune/2666.jpg');
+  });
+
+  it('leaves both books alone when the account may not merge them', async () => {
+    const { service, consolidation, renameRepo } = makeService();
+    renameRepo.findBookRenameData.mockResolvedValue(
+      makeRenameData({
+        organizationMode: 'book_per_folder',
+        fileNamingPattern: '{authors}/{title} ({year})/{title} ({year})',
+        file: {
+          absolutePath: '/library/Incoming/old.epub',
+          relPath: 'Incoming/old.epub',
+        },
+        bookFolderPath: '/library/Incoming',
+      }),
+    );
+    renameRepo.findAllBookFiles.mockResolvedValue([
+      { id: 10, absolutePath: '/library/Incoming/old.epub', relPath: 'Incoming/old.epub', role: 'primary', format: 'epub' },
+      { id: 11, absolutePath: '/library/Incoming/old.opf', relPath: 'Incoming/old.opf', role: 'metadata', format: 'opf' },
+    ]);
+    mockAccess.mockImplementation((path: any) => {
+      if (path.toString() === '/library/Frank Herbert/Dune (1965)') return Promise.resolve(undefined);
+      return Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    });
+    renameRepo.findFolderOwners.mockResolvedValue(
+      new Map([['/library/Frank Herbert/Dune (1965)', { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert' }]]),
+    );
+    consolidation.mayMerge.mockResolvedValue(false);
+
+    const result = await service.performRename(5, 12);
+
+    expect(result).toEqual(expect.objectContaining({ status: 'skipped', reason: 'target folder belongs to another book' }));
+    expect(consolidation.mayMerge).toHaveBeenCalledWith(12, [5, 99]);
+    expect(consolidation.consolidate).not.toHaveBeenCalled();
+    expect(mockRename).not.toHaveBeenCalled();
   });
 
   it('merges renamed files into an existing folder book when target filenames are free', async () => {

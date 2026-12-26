@@ -1,4 +1,5 @@
 import { libraryFilePolicy } from '../../common/services/library-file-policy';
+import { labelsChangingVisibility, passesFilter } from '../book-consolidation/label-visibility';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { constants as fsConstants } from 'fs';
@@ -24,7 +25,6 @@ import {
   type BookMergeUserDataCount,
   type BookMergeVisibilityCandidate,
   type BookMergeWarning,
-  type ContentFilterRules,
   type CoverMedium,
 } from '@bookorbit/types';
 
@@ -154,19 +154,6 @@ function isExcludedPath(libraryFolderPath: string, absolutePath: string, exclude
   return relative(libraryFolderPath, absolutePath)
     .split(sep)
     .some((segment) => segment !== '' && excluded(segment));
-}
-
-function passesFilter(rules: ContentFilterRules, tagIds: ReadonlySet<number>, genreIds: ReadonlySet<number>): boolean {
-  const includeTags = rules.includeTagIds.length > 0;
-  const includeGenres = rules.includeGenreIds.length > 0;
-  if (includeTags || includeGenres) {
-    const tagHit = includeTags && rules.includeTagIds.some((id) => tagIds.has(id));
-    const genreHit = includeGenres && rules.includeGenreIds.some((id) => genreIds.has(id));
-    if (!tagHit && !genreHit) return false;
-  }
-  if (rules.excludeTagIds.some((id) => tagIds.has(id))) return false;
-  if (rules.excludeGenreIds.some((id) => genreIds.has(id))) return false;
-  return true;
 }
 
 /** The cover slots a book's folder image would fill: one per medium of its content files. */
@@ -1056,29 +1043,16 @@ export class BookMergePlanner {
     const targetTags = tagsOf(target.id);
     const targetGenres = genresOf(target.id);
 
-    const evaluate = (kind: 'tag' | 'genre', locked: boolean, rows: Array<{ bookId: number; id: number; name: string }>, current: Set<number>) => {
-      const candidates: BookMergeVisibilityCandidate[] = [];
-      if (locked) return candidates;
-      const seen = new Set<number>();
-      for (const row of rows) {
-        if (row.bookId === target.id || current.has(row.id) || seen.has(row.id)) continue;
-        seen.add(row.id);
-        let widens = false;
-        let narrows = false;
-        for (const reader of readers) {
-          const nextTags = kind === 'tag' ? new Set([...targetTags, row.id]) : targetTags;
-          const nextGenres = kind === 'genre' ? new Set([...targetGenres, row.id]) : targetGenres;
-          const before = passesFilter(reader.rules, targetTags, targetGenres);
-          const after = passesFilter(reader.rules, nextTags, nextGenres);
-          if (!before && after) widens = true;
-          if (before && !after) narrows = true;
-        }
-        if (widens || narrows) candidates.push({ id: row.id, name: row.name, effect: widens ? 'widens' : 'narrows' });
-      }
-      return candidates;
-    };
-    const tagCandidates = evaluate('tag', target.facts.lockedFields.has('tags'), tags, targetTags);
-    const genreCandidates = evaluate('genre', target.facts.lockedFields.has('genres'), genres, targetGenres);
+    const evaluate = (kind: 'tag' | 'genre', locked: boolean): BookMergeVisibilityCandidate[] =>
+      locked
+        ? []
+        : labelsChangingVisibility(kind, target.id, { tags, genres }, readers).map(({ id, name, widens }) => ({
+            id,
+            name,
+            effect: widens ? 'widens' : 'narrows',
+          }));
+    const tagCandidates = evaluate('tag', target.facts.lockedFields.has('tags'));
+    const genreCandidates = evaluate('genre', target.facts.lockedFields.has('genres'));
     const includeTags = new Set(canSeeOthers(user) ? (request.includeTagIds ?? []) : []);
     const includeGenres = new Set(canSeeOthers(user) ? (request.includeGenreIds ?? []) : []);
     const excludeTagIds = tagCandidates.filter((candidate) => !includeTags.has(candidate.id)).map((candidate) => candidate.id);

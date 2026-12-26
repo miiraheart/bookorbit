@@ -1,16 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findRestrictedReaders, loadTagsAndGenres, type RestrictedReader } from '../book-consolidation/label-visibility';
 import { and, asc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { sep } from 'path';
 
 import { ACTIVE_BOOK_REQUEST_STATUSES } from '@bookorbit/types';
-import type {
-  BookMergeBusyReason,
-  BookMergeJobStatus,
-  BookMergeSourceOutcome,
-  BookMergeUserDataCategory,
-  ContentFilterRules,
-} from '@bookorbit/types';
+import type { BookMergeBusyReason, BookMergeJobStatus, BookMergeSourceOutcome, BookMergeUserDataCategory } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -66,11 +61,6 @@ export interface MergeLibraryRow {
   fileWriteEnabled: boolean;
   fileNamingPattern: string | null;
   watch: boolean;
-}
-
-export interface RestrictedReader {
-  userId: number;
-  rules: ContentFilterRules;
 }
 
 export interface MergeRequestLink {
@@ -233,21 +223,8 @@ export class BookMergeRepository {
     );
   }
 
-  async loadTagsAndGenres(bookIds: number[]) {
-    if (bookIds.length === 0) return { tags: [], genres: [] };
-    const [tags, genres] = await Promise.all([
-      this.db
-        .select({ bookId: schema.bookTags.bookId, id: schema.tags.id, name: schema.tags.name })
-        .from(schema.bookTags)
-        .innerJoin(schema.tags, eq(schema.tags.id, schema.bookTags.tagId))
-        .where(inArray(schema.bookTags.bookId, bookIds)),
-      this.db
-        .select({ bookId: schema.bookGenres.bookId, id: schema.genres.id, name: schema.genres.name })
-        .from(schema.bookGenres)
-        .innerJoin(schema.genres, eq(schema.genres.id, schema.bookGenres.genreId))
-        .where(inArray(schema.bookGenres.bookId, bookIds)),
-    ]);
-    return { tags, genres };
+  loadTagsAndGenres(bookIds: number[]) {
+    return loadTagsAndGenres(this.db, bookIds);
   }
 
   async findCoverMediums(bookId: number): Promise<string[]> {
@@ -376,29 +353,8 @@ export class BookMergeRepository {
   }
 
   /** Non-superusers with access to the library and a content filter: the readers a merge can show or hide K from. */
-  async findRestrictedReaders(libraryId: number): Promise<RestrictedReader[]> {
-    const rows = rowsOf<{ user_id: number; kind: 'tag' | 'genre'; filter_type: 'include' | 'exclude'; item_id: number }>(
-      await this.db.execute(sql`
-        with readers as (
-          select a.user_id from user_library_access a join users u on u.id = a.user_id
-          where a.library_id = ${libraryId} and not u.is_superuser
-        )
-        select t.user_id, 'tag' as kind, t.filter_type::text as filter_type, t.tag_id as item_id
-        from user_content_filter_tags t join readers r on r.user_id = t.user_id
-        union all
-        select g.user_id, 'genre', g.filter_type::text, g.genre_id
-        from user_content_filter_genres g join readers r on r.user_id = g.user_id
-      `),
-    );
-    const byUser = new Map<number, ContentFilterRules>();
-    for (const row of rows) {
-      const userId = Number(row.user_id);
-      const rules = byUser.get(userId) ?? { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
-      const key = `${row.filter_type}${row.kind === 'tag' ? 'TagIds' : 'GenreIds'}` as keyof Omit<ContentFilterRules, 'exemptRequestsFromUserId'>;
-      rules[key].push(Number(row.item_id));
-      byUser.set(userId, rules);
-    }
-    return [...byUser].map(([userId, rules]) => ({ userId, rules }));
+  findRestrictedReaders(libraryId: number): Promise<RestrictedReader[]> {
+    return findRestrictedReaders(this.db, libraryId);
   }
 
   /** Readers (any user) who have data on the merged-away books, bounded to the given candidates. */

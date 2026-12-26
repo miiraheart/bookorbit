@@ -20,6 +20,7 @@ import { BOOK_LINK_MAX_MEMBERS, Permission } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../src/common/utils/log-sanitize.utils';
 import * as schema from '../src/db/schema';
+import { BookConsolidationRepository } from '../src/modules/book-consolidation/book-consolidation.repository';
 import { BookConsolidationService } from '../src/modules/book-consolidation/book-consolidation.service';
 import { BookMergeRecoveryService } from '../src/modules/book-merge/book-merge-recovery.service';
 import { ScanGateway } from '../src/modules/scanner/scan.gateway';
@@ -1047,6 +1048,41 @@ describe('Book merge (e2e)', () => {
 
       expect((await readFile(from)).equals(bytes)).toBe(true);
       expect(await exists(to)).toBe(false);
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    'folds two link groups only when the account may edit every book in them',
+    async () => {
+      const title = `Links ${randomUUID().slice(0, 8)}`;
+      const names = ['kept', 'keptPeer', 'source', 'sourcePeer'];
+      const { ids } = await libraryWithBooks(
+        names.map((name) => ({ folder: `${title} ${name}`, file: `${name}.epub`, kind: 'epub' as const, title: `${title} ${name}` })),
+      );
+      const [kept, keptPeer, source, sourcePeer] = ids;
+      const groupIds: number[] = [];
+      for (const members of [
+        [kept, keptPeer],
+        [source, sourcePeer],
+      ]) {
+        const [group] = await ctx.db.insert(schema.bookLinkGroups).values({ leadBookId: members[0] }).returning({ id: schema.bookLinkGroups.id });
+        groupIds.push(group.id);
+        await ctx.db.insert(schema.bookLinks).values(members.map((bookId) => ({ bookId, groupId: group.id })));
+      }
+
+      const repository = ctx.app.get(BookConsolidationRepository);
+      const asked: number[][] = [];
+      await ctx.db.transaction((tx) =>
+        repository.reconcileLinks(tx, kept, source, (bookIds) => {
+          asked.push([...bookIds].sort((a, b) => a - b));
+          return Promise.resolve(false);
+        }),
+      );
+
+      expect(asked).toEqual([[kept, keptPeer, sourcePeer].sort((a, b) => a - b)]);
+      const links = await ctx.db.select({ bookId: schema.bookLinks.bookId }).from(schema.bookLinks).where(eq(schema.bookLinks.groupId, groupIds[0]));
+      expect(links.map((row) => row.bookId).sort((a, b) => a - b)).toEqual([kept, keptPeer].sort((a, b) => a - b));
     },
     SCENARIO_TIMEOUT_MS,
   );

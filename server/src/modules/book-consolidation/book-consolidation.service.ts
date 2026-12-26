@@ -1,4 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Permission } from '@bookorbit/types';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
+import { UserService } from '../user/user.service';
 import { BOOK_MERGE_FIELDS, type BookMergeField } from '@bookorbit/types';
 
 import type { BookMergeSnapshot } from '../../db/schema';
@@ -48,6 +51,7 @@ export interface ConsolidateInput {
   droppedSidecarFileIds?: number[];
   /** Which book each field comes from, decided over the whole request. Omitted: the defaults for this pair. */
   fieldSources?: ReadonlyMap<BookMergeField, number>;
+  /** Labels of the source left out. Omitted: every label that would change who can see the kept book. */
   excludeTagIds?: number[];
   excludeGenreIds?: number[];
   /** Requests whose requester could not see the kept book: left to the delete, which nulls them. */
@@ -94,6 +98,8 @@ export class BookConsolidationService {
   constructor(
     private readonly repository: BookConsolidationRepository,
     private readonly readingAttemptEvents: ReadingAttemptEventsService,
+    private readonly users: UserService,
+    private readonly libraryScope: LibraryScopeService,
   ) {}
 
   async consolidate(tx: ConsolidationTx, input: ConsolidateInput): Promise<ConsolidateResult> {
@@ -134,8 +140,9 @@ export class BookConsolidationService {
     if (fieldSources.get('authors') === s) await this.repository.replaceAuthors(tx, k, s);
     if (fieldSources.get('narrators') === s) await this.repository.replaceNarrators(tx, k, s);
     if (fieldSources.get('series') === s) await this.repository.replaceSeries(tx, k, s);
-    if (!targetFacts.lockedFields.has('genres')) await this.repository.uniteGenres(tx, k, s, input.excludeGenreIds ?? []);
-    if (!targetFacts.lockedFields.has('tags')) await this.repository.uniteTags(tx, k, s, input.excludeTagIds ?? []);
+    const excluded = input.excludeTagIds && input.excludeGenreIds ? null : await this.repository.findLabelsChangingVisibility(tx, k, s, libraryId);
+    if (!targetFacts.lockedFields.has('genres')) await this.repository.uniteGenres(tx, k, s, input.excludeGenreIds ?? excluded?.genreIds ?? []);
+    if (!targetFacts.lockedFields.has('tags')) await this.repository.uniteTags(tx, k, s, input.excludeTagIds ?? excluded?.tagIds ?? []);
     await this.repository.fillBookLevelRows(tx, k, s, { communityRatingLocked: targetFacts.lockedFields.has('communityRating') });
     if (sourceOwnsAudio) await this.repository.adoptAudioHistory(tx, k, s);
 
@@ -155,7 +162,7 @@ export class BookConsolidationService {
 
     // System rows, links, unkeyed references, alias.
     await this.repository.moveSystemRows(tx, k, s, input.hiddenRequestIds ?? []);
-    await this.repository.reconcileLinks(tx, k, s);
+    await this.repository.reconcileLinks(tx, k, s, (bookIds) => this.mayEditAll(tx, input.mergedByUserId, bookIds));
     await this.repository.rewriteUnkeyedReferences(tx, k, s);
     if (input.recordAlias !== false) {
       await this.repository.recordAlias(tx, {
@@ -199,6 +206,27 @@ export class BookConsolidationService {
    */
   announceFinished(targetBookId: number, result: Pick<ConsolidateResult, 'finishedUserIds'> | null): void {
     for (const userId of result?.finishedUserIds ?? []) this.readingAttemptEvents.notifyFinished(userId, [targetBookId]);
+  }
+
+  /** Whether this account may merge these books now: an active one, with the merge right, editing all of them. */
+  async mayMerge(userId: number, bookIds: number[]): Promise<boolean> {
+    const user = await this.users.findByIdWithPermissions(userId);
+    if (!user?.active) return false;
+    if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryMergeBooks)) return false;
+    return this.repository.areAllEditable(
+      null,
+      bookIds,
+      await this.libraryScope.editableIds(user),
+      user.isSuperuser ? undefined : user.contentFilters,
+    );
+  }
+
+  /** A merge nobody asked for by hand, the scanner's, has no account to hold to anything. */
+  private async mayEditAll(tx: ConsolidationTx, userId: number | null, bookIds: number[]): Promise<boolean> {
+    if (userId === null) return true;
+    const user = await this.users.findByIdWithPermissions(userId);
+    if (!user?.active) return false;
+    return this.repository.areAllEditable(tx, bookIds, await this.libraryScope.editableIds(user), user.isSuperuser ? undefined : user.contentFilters);
   }
 
   /**
