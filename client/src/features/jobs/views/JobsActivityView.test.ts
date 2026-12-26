@@ -165,6 +165,29 @@ describe('JobsActivityView', () => {
     expect(wrapper.findAll('[data-band]')).toHaveLength(0)
   })
 
+  it('keeps the AI badge beside the title, so a long title truncates before the badge is lost', async () => {
+    const label = 'A very long book title that fills the whole title cell and then some more words besides'
+    vi.spyOn(jobsApi, 'listJobs').mockResolvedValue(
+      page([
+        item({
+          id: 'story-guide:long',
+          subject: { label, byline: 'Arthur Conan Doyle', url: '/book/7', image: null },
+          extra: { aiModels: ['gemma3:4b'] },
+        }),
+        item({ id: 'library-scan:1', type: 'library-scan', kind: null }),
+      ]),
+    )
+    const wrapper = await mountView()
+
+    const [guide, scan] = rows(wrapper)
+    const group = guide!.get('[data-testid="job-title-group"]')
+    expect(group.element.firstElementChild?.getAttribute('data-testid')).toBe('job-title')
+    expect(group.find('[data-testid="ai-badge"]').attributes('title')).toBe('Uses a language model: gemma3:4b')
+    const cellItems = Array.from(group.element.parentElement!.children).map((child) => child.getAttribute('data-testid'))
+    expect(cellItems).not.toContain('ai-badge')
+    expect(scan!.find('[data-testid="ai-badge"]').exists()).toBe(false)
+  })
+
   it("lets a manager switch to everyone's jobs, which names who asked", async () => {
     mocks.permissions.add('manage_app_settings')
     const list = vi.spyOn(jobsApi, 'listJobs').mockResolvedValue(page([item({ requester: null })]))

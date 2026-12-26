@@ -9,6 +9,8 @@ import { formatConjunctionList, formatDateTime, formatRelativeTimeFromNow } from
 import { formatBytes } from '@/lib/formatting'
 import { formatAiDollars, formatBuildTime, modelPairLabel } from '../lib/ai-format'
 import AiJobCover from './AiJobCover.vue'
+import JobAiBadge from '@/features/jobs/components/JobAiBadge.vue'
+import { storyGuideModelNames } from '@/features/story-guide/lib/story-guide-presentation'
 
 const props = defineProps<{
   item: StoryGuideListItem
@@ -22,6 +24,7 @@ const emit = defineEmits<{ rebuild: [item: StoryGuideListItem]; delete: [item: S
 const { t } = useI18n()
 
 const name = computed(() => props.item.title ?? t('aiArea.storyGuides.list.noBook'))
+const aiUse = computed(() => ({ model: 'language' as const, names: storyGuideModelNames(props.item) }))
 const bookUrl = computed(() => (props.item.bookId === null ? null : `/book/${props.item.bookId}`))
 const builtText = computed(() => formatRelativeTimeFromNow(props.item.builtAt, { smallestUnit: 'minute' }))
 const builtTitle = computed(() => formatDateTime(new Date(props.item.builtAt)))
@@ -55,14 +58,17 @@ function handleDelete() {
       <div class="flex min-w-0 items-center gap-2.5">
         <AiJobCover :src="item.image" class="h-9 w-6 rounded-xs" :icon-size="12" />
         <div class="min-w-0 flex-1">
-          <RouterLink
-            v-if="bookUrl"
-            :to="bookUrl"
-            class="block truncate text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            {{ name }}
-          </RouterLink>
-          <span v-else class="block truncate text-sm font-medium text-muted-foreground">{{ name }}</span>
+          <div class="flex min-w-0 items-center gap-1.5">
+            <RouterLink
+              v-if="bookUrl"
+              :to="bookUrl"
+              class="block truncate text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {{ name }}
+            </RouterLink>
+            <span v-else class="block truncate text-sm font-medium text-muted-foreground">{{ name }}</span>
+            <JobAiBadge :use="aiUse" />
+          </div>
           <p class="truncate text-xs text-muted-foreground">
             <span v-if="item.byline">{{ item.byline }}</span>
             <template v-for="(note, index) in notes" :key="note.id">

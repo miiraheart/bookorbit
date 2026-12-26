@@ -17986,6 +17986,12 @@
     }
   },
   "jobsArea": {
+    "ai": {
+      "label": "IA",
+      "language": "Utilise un modèle de langage",
+      "languageNamed": "Utilise un modèle de langage : {names}",
+      "speech": "Utilise le modèle vocal"
+    },
     "title": "Tâches",
     "subtitle": "Les travaux de longue durée, et où en est chacun.",
     "sectionsLabel": "Sections des tâches",

@@ -462,6 +462,7 @@
     "src/features/hardcover/components/HardcoverLinkedBooks.vue",
     "src/features/hardcover/components/HardcoverSettings.vue",
     "src/features/hardcover/components/HardcoverSyncProgress.vue",
+    "src/features/jobs/components/JobAiBadge.vue",
     "src/features/jobs/components/JobDetailLine.vue",
     "src/features/jobs/components/JobStatusBadge.vue",
     "src/features/jobs/components/JobTableRow.vue",

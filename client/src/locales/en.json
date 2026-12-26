@@ -18495,6 +18495,12 @@
     }
   },
   "jobsArea": {
+    "ai": {
+      "label": "AI",
+      "language": "Uses a language model",
+      "languageNamed": "Uses a language model: {names}",
+      "speech": "Uses the speech model"
+    },
     "title": "Jobs",
     "subtitle": "Long-running work, and where each job stands.",
     "sectionsLabel": "Jobs sections",
