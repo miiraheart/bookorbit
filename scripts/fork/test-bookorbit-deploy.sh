@@ -78,5 +78,79 @@ check "probe: the service networks and only its secret files" "$(probe_args <<< 
 check "probe: database settings only, doubled \$ undone, unset left out" "$(probe_env <<< "$CONFIG" | sort | paste -sd' ' -)" \
   "DATABASE_URL_FILE=/run/secrets/db-url POSTGRES_HOST=bookorbit-db POSTGRES_PASSWORD=pa\$word POSTGRES_USER=book"
 
+# The work hold, with the database replaced by a stand-in that writes down each statement and answers from ANSWERS.
+SENT="$SCRATCH/sent.sql"
+q() {
+  printf '%s\n' "$1" >> "$SENT"
+  local pattern
+  for pattern in "${!ANSWERS[@]}"; do
+    [[ "$1" != *"$pattern"* ]] || { printf '%s\n' "${ANSWERS[$pattern]}"; return 0; }
+  done
+}
+app_probe() { echo "idle"; }
+declare -A ANSWERS
+: > "$SENT"
+ANSWERS=(["to_regclass"]=t)
+check "hold: supported when the app has the work_holds table" "$(hold_supported && echo yes)" yes
+ANSWERS=(["to_regclass"]=f)
+check "hold: an older app without the table is not held" "$(hold_supported && echo yes || echo no)" no
+
+: > "$SENT"
+ANSWERS=(["insert into work_holds"]=6f9619ff-8b86-4d01-b42d-00cf4fc964ff)
+take_hold
+check "hold: taken, with its id kept" "$HOLD" 6f9619ff-8b86-4d01-b42d-00cf4fc964ff
+check "hold: a stale active hold is expired first" "$(head -1 "$SENT" | grep -c "set status = 'expired', ended_at = now()")" 1
+check "hold: taken for 30 minutes by the deploy" "$(sed -n 2p "$SENT" | grep -c "'bookorbit-deploy', now() + interval '30 minutes'")" 1
+ANSWERS=()
+check "hold: refused when none comes back (another one is active)" "$(take_hold && echo taken || echo refused)" refused
+HOLD=6f9619ff-8b86-4d01-b42d-00cf4fc964ff
+
+ANSWERS=(["update work_holds set expires_at"]=1)
+check "hold: renewed while it stands" "$(renew_hold && echo yes)" yes
+ANSWERS=(["update work_holds set expires_at"]=0)
+check "hold: not renewed once it was lifted" "$(renew_hold && echo yes || echo no)" no
+ANSWERS=(["acknowledged_at is not null"]=t)
+check "hold: the app's acknowledgement is read" "$(hold_acknowledged && echo yes)" yes
+
+: > "$SENT"
+ANSWERS=(["count(*)"]=0)
+busy_reason held > /dev/null
+check "hold: while held, queued read-aloud jobs are not waited for" "$(grep -c "status = 'queued'" "$SENT")" 0
+check "hold: grabbed requests count as in flight" "$(grep -c "'searching','grabbed','downloading','importing'" "$SENT")" 1
+: > "$SENT"
+busy_reason > /dev/null
+check "hold: without it, queued read-aloud jobs are waited for" "$(grep -c "status = 'queued'" "$SENT")" 1
+
+: > "$SENT"
+ANSWERS=()
+release_hold deployed
+check "hold: released with its end and its reason, only while still active" \
+  "$(grep -c "set status = 'released', ended_at = now(), end_reason = 'deployed' where id = '6f9619ff-8b86-4d01-b42d-00cf4fc964ff' and status = 'active'" "$SENT")" 1
+check "hold: forgotten once released" "$HOLD" ""
+: > "$SENT"
+release_hold deployed
+check "hold: nothing sent when there is no hold" "$(wc -l < "$SENT" | tr -d ' ')" 0
+HOLD=6f9619ff-8b86-4d01-b42d-00cf4fc964ff
+keep_hold > /dev/null
+release_hold stopped
+check "hold: kept standing when the app is in doubt" "$(wc -l < "$SENT" | tr -d ' ')" 0
+
+: > "$SENT"
+HOLD="" HOLD_ACK_TRIES=1
+ANSWERS=(["insert into work_holds"]=a1 ["acknowledged_at is not null"]=f)
+out=$(hold_new_work 2>&1)
+check "hold: an app that never takes up the hold refuses the deploy" "$(grep -c 'did not take up the work hold' <<< "$out")" 1
+check "hold: a refused deploy releases its hold on the way out" "$(grep -c "set status = 'released', ended_at = now(), end_reason = 'stopped' where id = 'a1'" "$SENT")" 1
+: > "$SENT"
+ANSWERS=(["insert into work_holds"]=a2 ["acknowledged_at is not null"]=t)
+(hold_new_work > /dev/null)
+check "hold: a deploy that stops anywhere releases its hold" "$(grep -c "end_reason = 'stopped' where id = 'a2'" "$SENT")" 1
+: > "$SENT"
+STATE="$SCRATCH/deploy.state"
+printf 'hold=a3\n' > "$STATE"
+ANSWERS=(["update work_holds set expires_at"]=1)
+(hold_new_work resume > /dev/null)
+check "hold: a resume carries on the interrupted deploy's hold" "$(grep -c "expires_at = now() + interval '30 minutes' where id = 'a3'" "$SENT"):$(grep -c 'insert into work_holds' "$SENT")" 1:0
+
 echo "result failures=$failures"
 [ "$failures" = 0 ]
